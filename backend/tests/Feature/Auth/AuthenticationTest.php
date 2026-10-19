@@ -18,6 +18,14 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_the_login_screen_offers_no_passkey_sign_in(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('الدخول بمفتاح المرور')
+            ->assertSee('كلمة المرور');
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();

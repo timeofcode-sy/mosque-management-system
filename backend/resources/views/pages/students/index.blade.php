@@ -230,14 +230,14 @@ new #[Title('الطلاب')] class extends Component {
                 data-test="student-search"
             />
 
-            <flux:select wire:model.live="status" placeholder="كل الحالات">
+            <flux:select wire:model.live="status">
                 <flux:select.option value="">كل الحالات</flux:select.option>
                 @foreach (StudentStatus::options() as $value => $label)
                     <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
                 @endforeach
             </flux:select>
 
-            <flux:select wire:model.live="courseCircleId" placeholder="كل الحلقات">
+            <flux:select wire:model.live="courseCircleId">
                 <flux:select.option value="">كل الحلقات</flux:select.option>
                 <flux:select.option value="{{ StudentListQuery::NO_CIRCLE }}">بلا حلقة</flux:select.option>
                 @foreach ($this->courseCircles as $courseCircle)
