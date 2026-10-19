@@ -7,6 +7,7 @@ import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../reports/report_documents.dart';
 import '../reports/report_fonts.dart';
+import '../reports/report_image.dart';
 import '../widgets/sync_bar.dart';
 
 /// التقاريرُ والطباعة — ✅ م.6.6، **من الجهاز لا من الخادم**.
@@ -250,6 +251,18 @@ class _Preview extends StatelessWidget {
       canChangePageFormat: false,
       pdfFileName:
           '${kind == 'daily' ? 'daily' : 'points'}-$courseCircleId.pdf',
+      // صورةٌ بجانب الطباعة وPDF: تُرسم من المستند نفسه فتطابق المطبوع.
+      actions: [
+        PdfPreviewAction(
+          icon: const NzIcon(NzIcons.image, semanticLabel: 'حفظ صورة'),
+          onPressed: (context, build, format) => ReportImage.export(
+            ScaffoldMessenger.of(context),
+            pdf: Future.value(build(format)),
+            baseName:
+                '${kind == 'daily' ? 'daily' : 'points'}-$courseCircleId',
+          ),
+        ),
+      ],
       build: (format) async {
         final fonts = await ReportFonts.load();
         final snapshot = deps.session.snapshot;

@@ -71,7 +71,10 @@ class CirclePointsReportTest extends TestCase
 
         $this->get(route('reports.print.points', ['courseCircle' => $this->courseCircle, 'range' => DateRange::WEEK]))
             ->assertOk()
-            ->assertSee('تقرير نقاط الحلقة');
+            ->assertSee('تقرير نقاط الحلقة')
+            // تصديرٌ صورةً بجانب PDF.
+            ->assertSee('data-test="report-save-image"', false)
+            ->assertSee('حفظ صورة');
     }
 
     /**
