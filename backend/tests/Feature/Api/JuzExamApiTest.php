@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Enums\ProgressStatus;
+use App\Enums\TeacherRole;
+use App\Models\CourseCircleTeacher;
+use App\Models\Enrollment;
+use App\Models\JuzExam;
+use App\Models\Student;
+use App\Models\StudentCurriculumProgress;
+use Database\Seeders\CurriculumSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\BuildsApiActor;
+use Tests\Concerns\BuildsInstitute;
+use Tests\TestCase;
+
+/**
+ * تبويبُ «الاختبارات» في تطبيق الأستاذ: سبرُ جزءٍ لطالبٍ من حلقاته، وسجلُّ ما سبق من اختباراته.
+ */
+class JuzExamApiTest extends TestCase
+{
+    use BuildsApiActor, BuildsInstitute, RefreshDatabase;
+
+    private Student $student;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->seed(CurriculumSeeder::class);
+        $this->buildInstitute();
+
+        $courseCircle = $this->makeCourseCircle();
+        $teacher = $this->actingAsTeacher($this->institute);
+        CourseCircleTeacher::create(['course_circle_id' => $courseCircle->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main]);
+
+        $this->student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        Enrollment::factory()->create(['course_circle_id' => $courseCircle->id, 'student_id' => $this->student->id]);
+    }
+
+    public function test_a_teacher_records_a_sabr_and_the_juz_becomes_memorized_with_its_score(): void
+    {
+        $this->postJson('/api/v1/teacher/exams', [
+            'student_uuid' => $this->student->uuid,
+            'juz' => 30,
+            'score' => 92,
+            'notes' => 'متقن',
+        ])->assertCreated()
+            ->assertJsonPath('data.juz', 30)
+            ->assertJsonPath('data.score', 92)
+            ->assertJsonPath('data.passed', true);
+
+        $progress = StudentCurriculumProgress::query()->where('student_id', $this->student->id)->sole();
+        $this->assertSame(ProgressStatus::Memorized, $progress->status);
+        $this->assertSame(92, $progress->score);
+    }
+
+    public function test_previous_exams_stay_in_the_history_and_an_older_one_does_not_override_the_latest(): void
+    {
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 29, 'score' => 60, 'examined_on' => now()->subDays(10)->toDateString()])->assertCreated();
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 29, 'score' => 88])->assertCreated();
+        // سبرٌ قديمٌ يُسجَّل متأخّراً: يبقى في السجلّ ولا يغلب الأحدث.
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 29, 'score' => 40, 'examined_on' => now()->subDays(20)->toDateString()])->assertCreated();
+
+        $this->assertSame(3, JuzExam::query()->where('student_id', $this->student->id)->count());
+        $this->assertSame(88, StudentCurriculumProgress::query()->where('student_id', $this->student->id)->sole()->score);
+
+        $this->getJson('/api/v1/teacher/exams?student_uuid='.$this->student->uuid)
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.score', 88)
+            ->assertJsonPath('data.1.passed', false);
+    }
+
+    public function test_a_student_outside_the_teachers_circles_cannot_be_examined(): void
+    {
+        $stranger = Student::factory()->create(['institute_id' => $this->institute->id]);
+
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $stranger->uuid, 'juz' => 1, 'score' => 90])->assertNotFound();
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 31, 'score' => 90])->assertUnprocessable();
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 1, 'score' => 101])->assertUnprocessable();
+    }
+
+    public function test_the_panel_student_page_shows_the_sabr_history(): void
+    {
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 28, 'score' => 75, 'notes' => 'يعيد الربع الأخير'])->assertCreated();
+
+        $this->actingAs($this->admin)
+            ->get(route('students.show', $this->student))
+            ->assertOk()
+            ->assertSee('سجل السبر')
+            ->assertSee('يعيد الربع الأخير')
+            ->assertSee('لم ينجح');
+    }
+}

@@ -216,7 +216,7 @@ new #[Title('الأساتذة')] class extends Component {
                 <flux:input wire:model="specialization" label="التخصّص" />
                 <flux:input wire:model="qualification" label="المؤهّل العلمي" />
                 <flux:input wire:model="address" label="العنوان" />
-                <flux:input wire:model="hired_on" type="date" label="تاريخ المباشرة" />
+                <flux:input wire:model="hired_on" type="date" label="تاريخ بدء العمل" />
 
                 <flux:select wire:model="status" label="الحالة">
                     @foreach (TeacherStatus::options() as $value => $label)

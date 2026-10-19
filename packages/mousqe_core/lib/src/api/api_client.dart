@@ -67,7 +67,7 @@ class _AuthInterceptor extends Interceptor {
 
     switch (response.statusCode) {
       case 401:
-        handler.next(_wrap(err, UnauthenticatedException(message ?? 'Unauthenticated.')));
+        handler.next(_wrap(err, const UnauthenticatedException()));
       case 403:
         final locked = message?.contains('مقفل') ?? false;
         handler.next(_wrap(
@@ -249,6 +249,13 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// تعديلُ تشغيل الحلقة في دورتها: الدوامُ والقاعةُ والطاقةُ الاستيعابية.
+  @PUT('/admin/circles/{uuid}/run')
+  Future<HttpResponse<dynamic>> updateCircleRun(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
   // ── المناهجُ وبنودُها ✅ م.6.5 — الفجوةُ المسمّاة منذ م.6.2 ────────────────
   // نفسُ حجج بنية الدورة: بنيةٌ يُبنى عليها لا حدثٌ يُسجَّل، فسجلُّ محفوظات
   // الطالب يُعلَّق على بنودها. ولا `GET` لها — تصل في `sync/pull`.
@@ -346,6 +353,14 @@ abstract class ApiClient {
   @GET('/teacher/announcements')
   Future<HttpResponse<dynamic>> teacherAnnouncements();
 
+  /// سجلُّ السبر: أحدثُ ما سُبر في حلقات الأستاذ، أو سجلُّ طالبٍ بعينه.
+  @GET('/teacher/exams')
+  Future<HttpResponse<dynamic>> teacherExams(@Query('student_uuid') String? studentUuid);
+
+  /// يسجّل سبرَ جزء: `{student_uuid, juz, score, examined_on?, notes?}`.
+  @POST('/teacher/exams')
+  Future<HttpResponse<dynamic>> storeTeacherExam(@Body() Map<String, dynamic> body);
+
   // ---------------------------------------------------------------- سجلُّ التسميع
 
   /// تسميعاتُ الطالب الأخيرة — تحت شريط الأجزاء في «حفظي».
@@ -411,4 +426,12 @@ abstract class ApiClient {
 
   @DELETE('/admin/traits/{uuid}')
   Future<HttpResponse<dynamic>> deleteTrait(@Path('uuid') String uuid);
+
+  /// ترتيبُ الصفات بالسحب: `{uuids: [...], scope?: global}` — قسمٌ واحد في كل مرّة.
+  @POST('/admin/traits/reorder')
+  Future<HttpResponse<dynamic>> reorderTraits(@Body() Map<String, dynamic> body);
+
+  /// ترتيبُ الواصفات المخصّصة بالسحب: `{uuids: [...]}`.
+  @POST('/admin/custom-fields/reorder')
+  Future<HttpResponse<dynamic>> reorderCustomFields(@Body() Map<String, dynamic> body);
 }

@@ -164,8 +164,8 @@ class AboutLinks extends StatelessWidget {
   }
 }
 
-/// حول التطبيق: نبذةٌ موجزة ونسختُه، و**الدعمُ الفني والتقني** — اتصالاً أو واتساب،
-/// والطريقُ إلى مطوّره.
+/// حول التطبيق: نبذةٌ موجزة ونسختُه، و**هاتفُ المعهد وبريدُه** للتواصل — اتصالاً أو واتساب
+/// أو بريداً، والطريقُ إلى مطوّره.
 class AboutAppScreen extends StatelessWidget {
   const AboutAppScreen({super.key, required this.app});
 
@@ -174,6 +174,7 @@ class AboutAppScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
+    final contact = InstituteContactScope.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('حول التطبيق')),
@@ -208,20 +209,31 @@ class AboutAppScreen extends StatelessWidget {
               ),
             ],
           ),
-          const _Label('الدعم الفني والتقني'),
-          _Group(
-            children: [
-              for (final person in TechnicalSupport.contacts)
-                _Row(
-                  icon: NzIcons.phone,
-                  title: person.name,
-                  subtitle: person.phone,
-                  ltrSubtitle: true,
-                  onTap: () => _reach(context, person),
-                  onLongPress: () => _copy(context, person.phone),
-                ),
-            ],
-          ),
+          if (contact != null && !contact.isEmpty) ...[
+            _Label('التواصل مع ${contact.name}'),
+            _Group(
+              children: [
+                if (contact.hasPhone)
+                  _Row(
+                    icon: NzIcons.phone,
+                    title: 'هاتف المعهد',
+                    subtitle: contact.phone,
+                    ltrSubtitle: true,
+                    onTap: () => _reach(context, contact),
+                    onLongPress: () => _copy(context, contact.phone!),
+                  ),
+                if (contact.hasEmail)
+                  _Row(
+                    icon: NzIcons.envelope,
+                    title: 'بريد المعهد',
+                    subtitle: contact.email,
+                    ltrSubtitle: true,
+                    onTap: () => openLink(context, contact.mailUri),
+                    onLongPress: () => _copy(context, contact.email!),
+                  ),
+              ],
+            ),
+          ],
           const _Label('المزيد'),
           _Group(
             children: [
@@ -278,7 +290,7 @@ class AboutAppScreen extends StatelessWidget {
 
 /// اتصالٌ أو واتساب أو نسخُ الرقم — ورقةٌ سفلية لا افتراضٌ عن الطريقة: من في
 /// المسجد قد لا يستطيع الكلام، ومن على الحاسوب لا يتّصل منه.
-Future<void> _reach(BuildContext context, SupportContact person) {
+Future<void> _reach(BuildContext context, InstituteContact person) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -292,7 +304,7 @@ Future<void> _reach(BuildContext context, SupportContact person) {
               children: [
                 Text(person.name, style: NzType.title),
                 Text(
-                  person.phone,
+                  person.phone!,
                   textDirection: TextDirection.ltr,
                   style: NzType.body.copyWith(color: sheet.nz.inkMuted),
                 ),
@@ -321,7 +333,7 @@ Future<void> _reach(BuildContext context, SupportContact person) {
             title: const Text('نسخ الرقم'),
             onTap: () {
               Navigator.of(sheet).pop();
-              _copy(context, person.phone);
+              _copy(context, person.phone!);
             },
           ),
           const SizedBox(height: NzSpace.s2),

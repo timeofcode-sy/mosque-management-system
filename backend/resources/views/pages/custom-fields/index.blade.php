@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReorderRecords;
 use App\Actions\SaveCustomField;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\CustomFieldType;
@@ -22,8 +23,6 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
 
     public string $label = '';
 
-    public string $key = '';
-
     public string $type = 'text';
 
     public string $optionsText = '';
@@ -33,8 +32,6 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
     public bool $is_required = false;
 
     public bool $is_active = true;
-
-    public int $sort_order = 0;
 
     /**
      * @var array<string, string>
@@ -61,12 +58,11 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
 
     public function create(): void
     {
-        $this->reset('editingId', 'label', 'key', 'optionsText', 'group');
+        $this->reset('editingId', 'label', 'optionsText', 'group');
         $this->entity = 'student';
         $this->type = CustomFieldType::Text->value;
         $this->is_required = false;
         $this->is_active = true;
-        $this->sort_order = $this->fields->count();
         $this->resetValidation();
 
         Flux::modal('field-form')->show();
@@ -77,13 +73,11 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
         $this->editingId = $field->id;
         $this->entity = $field->entity;
         $this->label = $field->label;
-        $this->key = $field->key;
         $this->type = $field->type->value;
         $this->optionsText = implode("\n", $field->options ?? []);
         $this->group = (string) $field->group;
         $this->is_required = $field->is_required;
         $this->is_active = $field->is_active;
-        $this->sort_order = $field->sort_order;
         $this->resetValidation();
 
         Flux::modal('field-form')->show();
@@ -94,25 +88,36 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
         $validated = $this->validate([
             'entity' => ['required', Rule::in(array_keys(self::ENTITIES))],
             'label' => ['required', 'string', 'max:255'],
-            'key' => ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9_]*$/'],
             'type' => ['required', Rule::enum(CustomFieldType::class)],
             'optionsText' => ['nullable', 'string'],
             'group' => ['nullable', 'string', 'max:64'],
             'is_required' => ['boolean'],
             'is_active' => ['boolean'],
-            'sort_order' => ['integer', 'min:0'],
-        ], attributes: ['label' => 'اسم الواصفة', 'key' => 'المفتاح البرمجي']);
+        ], attributes: ['label' => 'اسم الواصفة']);
 
         // الكتابةُ نفسُها في برنامج الإدارة (`/admin/custom-fields`).
         app(SaveCustomField::class)->handle(
             $this->institute,
-            [...$validated, 'options' => $validated['optionsText'] ?? ''],
+            [
+                ...$validated,
+                'options' => $validated['optionsText'] ?? '',
+                // الجديدةُ في آخر القائمة؛ ويُعاد ترتيبُها بالسحب.
+                ...($this->editingId === null ? ['sort_order' => $this->fields->count()] : []),
+            ],
             $this->editingId === null ? null : CustomField::findOrFail($this->editingId),
         );
 
         unset($this->fields);
         Flux::modal('field-form')->close();
         Flux::toast(variant: 'success', text: 'حُفظت الواصفة.');
+    }
+
+    /** السحبُ والإفلات: الواصفةُ [$key] إلى الموضع [$position]. */
+    public function reorder(string $key, int $position): void
+    {
+        app(ReorderRecords::class)->handle($this->fields, $key, $position);
+
+        unset($this->fields);
     }
 
     public function delete(CustomField $field): void
@@ -137,21 +142,21 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
         @else
             <flux:table>
                 <flux:table.columns>
+                    <flux:table.column class="w-10"></flux:table.column>
                     <flux:table.column>الواصفة</flux:table.column>
                     <flux:table.column>الكيان</flux:table.column>
                     <flux:table.column>النوع</flux:table.column>
-                    <flux:table.column>المفتاح</flux:table.column>
                     <flux:table.column>إلزامية</flux:table.column>
                     <flux:table.column></flux:table.column>
                 </flux:table.columns>
 
-                <flux:table.rows>
+                <flux:table.rows wire:sort="reorder" data-test="fields-sortable">
                     @foreach ($this->fields as $field)
-                        <flux:table.row :key="$field->id">
+                        <flux:table.row :key="$field->id" wire:sort:item="{{ $field->uuid }}">
+                            <x-sort-handle />
                             <flux:table.cell>{{ $field->label }}</flux:table.cell>
                             <flux:table.cell>{{ self::ENTITIES[$field->entity] ?? $field->entity }}</flux:table.cell>
                             <flux:table.cell>{{ $field->type->label() }}</flux:table.cell>
-                            <flux:table.cell><code class="text-xs">{{ $field->key }}</code></flux:table.cell>
                             <flux:table.cell>{{ $field->is_required ? 'نعم' : 'لا' }}</flux:table.cell>
                             <flux:table.cell>
                                 <flux:dropdown position="bottom" align="end">
@@ -194,12 +199,8 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
                 <flux:textarea wire:model="optionsText" label="الخيارات" description="خيار في كل سطر" rows="4" />
             @endif
 
-            <div class="grid gap-6 sm:grid-cols-2">
-                <flux:input wire:model="key" label="المفتاح البرمجي" description="أحرف لاتينية صغيرة وشرطة سفلية — يُولَّد تلقائياً إن تُرك فارغاً" />
-                <flux:input wire:model="group" label="المجموعة" />
-            </div>
-
-            <flux:input wire:model="sort_order" type="number" label="ترتيب العرض" min="0" />
+            {{-- المفتاحُ البرمجي يُولَّد من اسم الواصفة عند إنشائها ولا يتبدّل بعدها (SaveCustomField) --}}
+            <flux:input wire:model="group" label="المجموعة" />
 
             <div class="flex gap-6">
                 <flux:switch wire:model="is_required" label="إلزامية" />

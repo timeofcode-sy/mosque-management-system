@@ -177,10 +177,7 @@ class _ChildCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 24,
                   backgroundColor: c.bronzeSoft,
-                  child: Text(
-                    child.fullName.characters.first,
-                    style: NzType.title.copyWith(color: c.bronzeInk),
-                  ),
+                  child: NzIcon(NzIcons.user, size: 24, color: c.bronzeInk),
                 ),
                 Expanded(
                   child: Column(

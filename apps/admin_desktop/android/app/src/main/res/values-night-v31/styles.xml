@@ -3,6 +3,8 @@
     <!-- Android 12+ draws its own splash from the adaptive icon; only the ground is ours. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
         <item name="android:windowSplashScreenBackground">@color/nuzuln_ground</item>
+        <!-- No icon on the system splash: the logo is drawn stroke by stroke on Flutter's splash. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">

@@ -45,6 +45,7 @@ export 'src/data/snapshot_store.dart';
 export 'src/data/student_repository.dart';
 export 'src/data/student_self_repository.dart';
 export 'src/data/teacher_announcements_repository.dart';
+export 'src/data/teacher_exams_repository.dart';
 
 export 'src/api/api_client.dart';
 export 'src/api/api_errors.dart';

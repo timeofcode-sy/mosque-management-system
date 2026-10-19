@@ -481,7 +481,7 @@ new #[Title('المستخدمون')] class extends Component {
                 @if ($new_role === \App\Enums\PanelRole::RegionSupervisor->value)
                     <x-institutes-picker :institutes="$this->institutes" />
                 @elseif (! \App\Enums\PanelRole::tryFrom($new_role)?->isGlobal())
-                    <flux:select wire:model="new_institute" label="المعهد" description="الدور يُسنَد داخل هذا المعهد وحده">
+                    <flux:select wire:model="new_institute" label="المعهد" description="الدور يُسنَد داخل هذا المعهد وحده" placeholder="اختر المعهد">
                         @foreach ($this->institutes as $option)
                             <flux:select.option value="{{ $option->id }}">{{ $option->name }}</flux:select.option>
                         @endforeach
@@ -525,7 +525,7 @@ new #[Title('المستخدمون')] class extends Component {
             @if ($new_role === \App\Enums\PanelRole::RegionSupervisor->value)
                 <x-institutes-picker :institutes="$this->institutes" />
             @elseif (! \App\Enums\PanelRole::tryFrom($new_role)?->isGlobal())
-                <flux:select wire:model="new_institute" label="المعهد">
+                <flux:select wire:model="new_institute" label="المعهد" placeholder="اختر المعهد">
                     @foreach ($this->institutes as $option)
                         <flux:select.option value="{{ $option->id }}">{{ $option->name }}</flux:select.option>
                     @endforeach

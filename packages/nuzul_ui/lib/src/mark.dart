@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+part 'animated_mark.dart';
 part 'generated/mark_data.dart';
 
 /// The v3 mark (the word نزلاً as a house) in one or two inks.

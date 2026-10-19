@@ -13,17 +13,21 @@ use RuntimeException;
 class SavePersonalTrait
 {
     /**
-     * @param  array{name: string, polarity: string, color?: ?string, sort_order?: int, is_active?: bool}  $attributes
+     * الصفةُ العامّة ([$global]) بلا معهد تظهر في المعاهد كلِّها؛ ونطاقُ الصفة لا يتبدّل بعد إنشائها.
+     *
+     * @param  array{name: string, polarity: string, sort_order?: int, is_active?: bool}  $attributes
      */
-    public function handle(Institute $institute, array $attributes, ?PersonalTrait $existing = null): PersonalTrait
+    public function handle(Institute $institute, array $attributes, ?PersonalTrait $existing = null, bool $global = false): PersonalTrait
     {
         $payload = [
             'name' => $attributes['name'],
             'polarity' => $attributes['polarity'],
-            'color' => $attributes['color'] ?? null,
-            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+            // الجديدةُ في آخر قسمها (العامّة أو صفات المعهد)؛ ويُعاد ترتيبُها بالسحب.
+            'sort_order' => (int) ($attributes['sort_order'] ?? $existing?->sort_order ?? (PersonalTrait::query()
+                ->where('institute_id', $global ? null : $institute->id)
+                ->max('sort_order') ?? -1) + 1),
             'is_active' => (bool) ($attributes['is_active'] ?? true),
-            'institute_id' => $institute->id,
+            'institute_id' => $existing !== null ? $existing->institute_id : ($global ? null : $institute->id),
             'slug' => Str::slug($attributes['name']) ?: Str::random(8),
         ];
 

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the updates folder in the app's cache is shared, where the download lands. -->
+<!-- Only two folders in the app's cache are shared: updates (where the download lands) and
+     shared (files the app exports, such as a report saved as an image). -->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

@@ -27,7 +27,7 @@ class BehaviorSection extends StatelessWidget {
               Expanded(
                 child: _Count(
                   value: behavior.positive,
-                  label: 'ثناء',
+                  label: 'إيجابية',
                   icon: NzIcons.checkCircle,
                   color: c.success,
                 ),
@@ -35,7 +35,7 @@ class BehaviorSection extends StatelessWidget {
               Expanded(
                 child: _Count(
                   value: behavior.negative,
-                  label: 'تنبيه',
+                  label: 'سلبية',
                   icon: NzIcons.warning,
                   color: c.danger,
                 ),
@@ -159,8 +159,8 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.nz;
     final (color, icon, kind) = switch (note.polarity) {
-      'positive' => (c.success, NzIcons.checkCircle, 'ثناء'),
-      'negative' => (c.danger, NzIcons.warning, 'تنبيه'),
+      'positive' => (c.success, NzIcons.checkCircle, 'ملاحظة إيجابية'),
+      'negative' => (c.danger, NzIcons.warning, 'ملاحظة سلبية'),
       _ => (c.inkMuted, NzIcons.note, 'ملاحظة'),
     };
 

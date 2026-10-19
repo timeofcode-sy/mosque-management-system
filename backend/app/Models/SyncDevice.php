@@ -14,6 +14,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SyncDevice extends Model
 {
     /**
+     * اسمُ التطبيق كما يُعرض: الأجهزةُ تبعث معرّفاً لاتينياً (`teacher`، `admin_mobile`…) في
+     * `devices/register`، وشاشةُ الأجهزة تقرؤه بالعربية.
+     */
+    public const APP_LABELS = [
+        'teacher' => 'نزلاً · الأستاذ',
+        'guardian' => 'نزلاً · ولي الأمر',
+        'student' => 'نزلاً · الطالب',
+        'admin_mobile' => 'الإدارة · أندرويد',
+        'admin_desktop' => 'الإدارة · ويندوز',
+    ];
+
+    public static function appLabel(?string $app): string
+    {
+        return self::APP_LABELS[$app] ?? (string) $app;
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

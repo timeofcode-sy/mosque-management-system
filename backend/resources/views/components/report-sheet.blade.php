@@ -8,7 +8,7 @@
     <title>{{ $title }}</title>
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    @vite(['resources/css/app.css'])
+    @vite(['resources/css/app.css', 'resources/js/report-image.js'])
 
     <style>
         /* الطباعة: A4 بهوامش معقولة، وإخفاء شريط الأدوات، ومنع كسر الجداول بين الصفحات */
@@ -39,10 +39,15 @@
 </head>
 <body class="bg-sunken font-sans text-ink">
     <div class="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
-        <span class="text-sm text-muted">صفحة مهيّأة للطباعة — استخدم «طباعة» ثم «حفظ بصيغة PDF».</span>
-        <button type="button" onclick="window.print()" class="nz-btn nz-btn--primary nz-btn--sm">
-            طباعة / حفظ PDF
-        </button>
+        <span class="text-sm text-muted">صفحة مهيّأة للطباعة — احفظها PDF من «طباعة»، أو صورةً لمشاركتها.</span>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" data-report-image="{{ $title }}" class="nz-btn nz-btn--secondary nz-btn--sm" data-test="report-save-image">
+                حفظ صورة
+            </button>
+            <button type="button" onclick="window.print()" class="nz-btn nz-btn--primary nz-btn--sm">
+                طباعة / حفظ PDF
+            </button>
+        </div>
     </div>
 
     {{-- الورق الرسمي (letterhead-a4 في الهوية): شعار النظام أعلى اليمين، ثم خطّ نحاسي، ثم المحتوى. --}}

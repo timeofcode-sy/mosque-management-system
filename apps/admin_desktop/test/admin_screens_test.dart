@@ -626,7 +626,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('أحمد المصري'), findsOneWidget);
-      expect(find.text('على رأس العمل · 0933000000'), findsOneWidget);
+      expect(find.text('مستمر · 0933000000'), findsOneWidget);
 
       await tester.tap(find.byTooltip('حذف'));
       await tester.pumpAndSettle();
@@ -684,7 +684,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets('a global trait is locked, an institute one is editable',
+    testWidgets('a global trait is locked for an institute admin, an institute one is editable and draggable',
         (tester) async {
       await boot(SeededRoles.admin);
       await seed();
@@ -708,8 +708,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('صفة إيجابية · عامّة لكل المعاهد'), findsOneWidget);
-      expect(find.text('صفة تحتاج متابعة'), findsOneWidget);
+      expect(find.text('صفة تحتاج متابعة · خاصّة بالمعهد'), findsOneWidget);
+      // مديرُ المعهد يحرّر صفاتِ معهده ويرتّبها، والعامّةُ لمن يكتب العامّة وحده.
       expect(find.byTooltip('إجراءات'), findsOneWidget);
+      expect(find.byType(ReorderableDragStartListener), findsOneWidget);
 
       await settle(tester);
     });

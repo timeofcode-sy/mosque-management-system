@@ -44,7 +44,8 @@ class BrandSplash extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onLogoTap,
-                  child: const BrandGlyph(height: 128),
+                  // تُرسم أمام العين كما في فيديو البدء في الهوية، بلا صوت.
+                  child: const BrandGlyph(height: 128, animated: true),
                 ),
               ),
               // العلامةُ تبقى في مكان شاشة أندرويد الأصلية تماماً، والحديثُ يظهر تحتها بعد
@@ -181,7 +182,8 @@ class SplashGate extends StatefulWidget {
     required this.ready,
     required this.child,
     this.caption,
-    this.minimum = const Duration(seconds: 2),
+    // يكفي لترتسم العلامةُ كلُّها (NzAnimatedMark: 2.4 ثانية) ثم تُرى لحظةً كاملة.
+    this.minimum = const Duration(milliseconds: 2900),
     this.onServerChoice,
   });
 

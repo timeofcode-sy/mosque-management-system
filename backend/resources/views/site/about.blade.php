@@ -1,5 +1,5 @@
-{{-- حول نزلاً: نبذةٌ موجزة عن النظام وتطبيقيه، وطرقُ التواصل مع الدعم الفني والتقني. --}}
-<x-layouts::site title="حول نزلاً" description="نزلاً نظامٌ لإدارة حلقات تحفيظ القرآن الكريم في المساجد والمعاهد، من تطوير Time of Code. نبذةٌ عنه وطرقُ التواصل مع الدعم الفني.">
+{{-- حول نزلاً: نبذةٌ موجزة عن النظام وواجهاته وميزاته، ومطوّرُه. --}}
+<x-layouts::site title="حول نزلاً" description="نزلاً نظامٌ لإدارة حلقات تحفيظ القرآن الكريم في المساجد والمعاهد، من تطوير Time of Code. نبذةٌ عنه وعن ميزاته.">
     <section class="nz-pattern-night py-12 text-star sm:py-16" aria-labelledby="about-title">
         <div class="nz-container grid items-center gap-8 lg:grid-cols-[1.2fr_.8fr]">
             <div>
@@ -39,27 +39,24 @@
         </div>
     </section>
 
-    <section class="nz-pattern-soft py-12 sm:py-16" aria-labelledby="support-title">
+    <section class="nz-pattern-soft py-12 sm:py-16" aria-labelledby="features-title">
         <div class="nz-container">
-            <div class="text-[13px] font-semibold text-bronze-ink">تواصل معنا</div>
-            <h2 id="support-title" class="font-display mt-2 mb-6 text-[26px] leading-[1.35] font-bold sm:text-[30px]">الدعم الفني والتقني</h2>
+            <div class="text-[13px] font-semibold text-bronze-ink">ما يقدّمه النظام</div>
+            <h2 id="features-title" class="font-display mt-2 mb-6 text-[26px] leading-[1.35] font-bold sm:text-[30px]">ميزات النظام</h2>
 
-            <ul class="grid gap-4 sm:grid-cols-2" data-test="support-contacts">
-                @foreach (config('developer.support') as $person)
-                    @php($digits = preg_replace('/\D/', '', $person['phone']))
-                    <li class="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-raised p-5">
-                        <div class="min-w-0 flex-1">
-                            <div class="text-[17px] font-semibold">{{ $person['name'] }}</div>
-                            <div class="text-muted" dir="ltr" style="text-align: right">{{ $person['phone'] }}</div>
-                        </div>
-                        <div class="flex gap-2">
-                            <a href="tel:+{{ $digits }}" class="nz-btn nz-btn--sm" aria-label="اتصال بـ{{ $person['name'] }}">
-                                <flux:icon icon="phone" variant="micro" />اتصال
-                            </a>
-                            <a href="https://wa.me/{{ $digits }}" target="_blank" rel="noopener" class="nz-btn nz-btn--primary nz-btn--sm" aria-label="مراسلة {{ $person['name'] }} عبر واتساب">
-                                <flux:icon icon="chat-bubble-left-right" variant="micro" />واتساب
-                            </a>
-                        </div>
+            <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-test="system-features">
+                @foreach ([
+                    ['icon' => 'clipboard-document-check', 'title' => 'تفقّدٌ بضغطة', 'text' => 'حاضر أو غائب أو متأخّر لكل طالب، ودقائقُ التأخّر تُحسب من بداية الدوام وتبقى قابلةً للتصحيح.'],
+                    ['icon' => 'book-open', 'title' => 'تسميعٌ ومحفوظات', 'text' => 'يُسجَّل التسميعُ من الجزء والسورة والآية بتقديره، وتُرسم أجزاءُ الطالب المحفوظة على خريطة.'],
+                    ['icon' => 'star', 'title' => 'نقاطٌ وترتيب', 'text' => 'نقاطٌ تُحتسب من الحفظ والحضور وما يمنحه الأستاذ، وترتيبٌ للطلاب والحلقات يوماً بيوم وتراكمياً.'],
+                    ['icon' => 'arrow-path', 'title' => 'يعمل دون اتصال', 'text' => 'يتفقّد الأستاذُ ويسمّع في المسجد بلا شبكة، ويتزامن كلُّ شيءٍ وحده حين يعود الاتصال.'],
+                    ['icon' => 'users', 'title' => 'وليُّ الأمر والطالب', 'text' => 'يتابع وليُّ الأمر حضورَ ابنه وحفظَه وسلوكَه، ويقدّم عذرَ الغياب من هاتفه، ويرى الطالبُ إنجازه.'],
+                    ['icon' => 'document-chart-bar', 'title' => 'تقاريرُ وإحصائيات', 'text' => 'تقاريرُ يومية ونقاطٌ وترتيبٌ وملفُّ طالب، تُطبع أو تُحفظ PDF أو صورةً لمشاركتها.'],
+                ] as $feature)
+                    <li class="rounded-xl border border-line bg-raised p-5">
+                        <flux:icon :icon="$feature['icon']" class="size-6 text-primary" />
+                        <h3 class="mt-3 mb-1 text-[17px] font-semibold">{{ $feature['title'] }}</h3>
+                        <p class="text-muted">{{ $feature['text'] }}</p>
                     </li>
                 @endforeach
             </ul>
