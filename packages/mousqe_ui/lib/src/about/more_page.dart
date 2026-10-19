@@ -66,10 +66,7 @@ class MorePage extends StatelessWidget {
                     radius: 26,
                     backgroundColor: c.bronzeSoft,
                     foregroundColor: c.bronzeInk,
-                    child: Text(
-                      userName.isEmpty ? '؟' : userName.characters.first,
-                      style: NzType.title.copyWith(color: c.bronzeInk),
-                    ),
+                    child: NzIcon(NzIcons.user, size: 26, color: c.bronzeInk),
                   ),
                   Expanded(
                     child: Column(

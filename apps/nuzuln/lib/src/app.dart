@@ -93,6 +93,14 @@ class _NuzulAppState extends State<NuzulApp> {
       ),
     );
     final updater = widget.updater;
+    final institute = _session.snapshot?.institute;
+    // هاتفُ المعهد وبريدُه في «حول التطبيق» — من لقطة الجلسة؛ وقبل الدخول لا معهد.
+    final contacted = InstituteContactScope(
+      contact: institute == null
+          ? null
+          : InstituteContact(name: institute.name, phone: institute.phone, email: institute.email),
+      child: app,
+    );
 
     return NuzulScope(
       dependencies: deps,
@@ -103,11 +111,11 @@ class _NuzulAppState extends State<NuzulApp> {
           child: student.AppScope(
             dependencies: deps.student,
             child: updater == null
-                ? app
+                ? contacted
                 : AppUpdateScope(
                     updater: updater,
                     appName: AppConfig.launcherName,
-                    child: app,
+                    child: contacted,
                   ),
           ),
         ),
