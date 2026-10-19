@@ -85,6 +85,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('attendance/{courseCircle}', 'pages::attendance.take')->name('attendance.take');
     });
 
+    /**
+     * متابعةُ تفقّد الأساتذة لمن فوق الأستاذ: attendance.amend يملكها المشرف ولا يملكها الأستاذ،
+     * فلا يرى أستاذٌ سجلَّ زملائه.
+     */
+    Route::livewire('teacher-attendance', 'pages::teacher-attendance.index')
+        ->middleware('permission:attendance.amend')
+        ->name('teacher-attendance.index');
+
     Route::livewire('excuses', 'pages::excuses.index')
         ->middleware('permission:excuses.review')
         ->name('excuses.index');

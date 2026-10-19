@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReorderRecords;
 use App\Actions\SavePersonalTrait;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\TraitPolarity;
@@ -7,12 +8,15 @@ use App\Models\PersonalTrait;
 use App\Queries\InstituteCatalogQuery;
 use Flux\Flux;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+/**
+ * الصفات الشخصية والسلوكية في قسمين: العامّةُ المشتركة بين المعاهد يكتبها المشرفُ الأعلى والمبرمجُ
+ * ومشرفُ المعاهد، وصفاتُ المعهد يكتبها مديرُه. والترتيبُ بالسحب داخل كل قسم.
+ */
 new #[Title('الصفات')] class extends Component {
     use InteractsWithInstitute;
 
@@ -22,9 +26,8 @@ new #[Title('الصفات')] class extends Component {
 
     public string $polarity = 'positive';
 
-    public string $color = '#0F5132';
-
-    public int $sort_order = 0;
+    /** نطاقُ الصفة الجديدة: «global» أو «institute» — يختاره من يكتب العامّة، ولغيره صفاتُ المعهد وحدها. */
+    public string $scope = '';
 
     public bool $is_active = true;
 
@@ -34,8 +37,6 @@ new #[Title('الصفات')] class extends Component {
     }
 
     /**
-     * الصفات العامة المزروعة وصفات هذا المعهد معاً.
-     *
      * @return Collection<int, PersonalTrait>
      */
     #[Computed]
@@ -44,12 +45,49 @@ new #[Title('الصفات')] class extends Component {
         return app(InstituteCatalogQuery::class)->personalTraits($this->institute);
     }
 
+    /**
+     * @return Collection<int, PersonalTrait>
+     */
+    #[Computed]
+    public function globalTraits(): Collection
+    {
+        return $this->personalTraits->whereNull('institute_id')->values();
+    }
+
+    /**
+     * @return Collection<int, PersonalTrait>
+     */
+    #[Computed]
+    public function ownTraits(): Collection
+    {
+        return $this->personalTraits->whereNotNull('institute_id')->values();
+    }
+
+    #[Computed]
+    public function managesGlobal(): bool
+    {
+        return (bool) auth()->user()?->managesGlobalTraits();
+    }
+
+    private function mayWrite(PersonalTrait $personalTrait): bool
+    {
+        if ($personalTrait->institute_id === null) {
+            return $this->managesGlobal;
+        }
+
+        return $personalTrait->institute_id === $this->institute?->id;
+    }
+
+    private function refuse(): void
+    {
+        Flux::toast(variant: 'danger', text: 'الصفات العامّة يكتبها المشرف الأعلى أو مشرف المعاهد.');
+    }
+
     public function create(): void
     {
         $this->reset('editingId', 'name');
         $this->polarity = TraitPolarity::Positive->value;
-        $this->color = '#0F5132';
-        $this->sort_order = $this->personalTraits->count();
+        $this->scope = $this->managesGlobal ? '' : 'institute';
         $this->is_active = true;
         $this->resetValidation();
 
@@ -58,11 +96,16 @@ new #[Title('الصفات')] class extends Component {
 
     public function edit(PersonalTrait $personalTrait): void
     {
+        if (! $this->mayWrite($personalTrait)) {
+            $this->refuse();
+
+            return;
+        }
+
         $this->editingId = $personalTrait->id;
         $this->name = $personalTrait->name;
         $this->polarity = $personalTrait->polarity->value;
-        $this->color = $personalTrait->color ?: '#0F5132';
-        $this->sort_order = $personalTrait->sort_order;
+        $this->scope = $personalTrait->institute_id === null ? 'global' : 'institute';
         $this->is_active = $personalTrait->is_active;
         $this->resetValidation();
 
@@ -74,25 +117,64 @@ new #[Title('الصفات')] class extends Component {
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'polarity' => ['required', Rule::enum(TraitPolarity::class)],
-            'color' => ['nullable', 'string', 'max:16'],
-            'sort_order' => ['integer', 'min:0'],
+            'scope' => ['required', Rule::in($this->managesGlobal ? ['global', 'institute'] : ['institute'])],
             'is_active' => ['boolean'],
-        ], attributes: ['name' => 'اسم الصفة']);
+        ], attributes: ['name' => 'اسم الصفة', 'scope' => 'النطاق']);
 
-        // الكتابةُ نفسُها في برنامج الإدارة (`/admin/traits`).
+        $existing = $this->editingId === null ? null : PersonalTrait::findOrFail($this->editingId);
+
+        if ($existing !== null && ! $this->mayWrite($existing)) {
+            $this->refuse();
+
+            return;
+        }
+
+        $global = $validated['scope'] === 'global';
+        $attributes = collect($validated)->except('scope')->all();
+
+        // الكتابةُ نفسُها في برنامج الإدارة (`/admin/traits`). والجديدةُ في آخر قسمها؛ ويُعاد ترتيبُها بالسحب.
         app(SavePersonalTrait::class)->handle(
             $this->institute,
-            $validated,
-            $this->editingId === null ? null : PersonalTrait::findOrFail($this->editingId),
+            $existing === null ? [...$attributes, 'sort_order' => ($global ? $this->globalTraits : $this->ownTraits)->count()] : $attributes,
+            $existing,
+            $global,
         );
 
-        unset($this->personalTraits);
+        unset($this->personalTraits, $this->globalTraits, $this->ownTraits);
         Flux::modal('trait-form')->close();
         Flux::toast(variant: 'success', text: 'حُفظت الصفة.');
     }
 
+    /** السحبُ والإفلات بين صفات المعهد. */
+    public function reorder(string $key, int $position): void
+    {
+        app(ReorderRecords::class)->handle($this->ownTraits, $key, $position);
+
+        unset($this->personalTraits, $this->globalTraits, $this->ownTraits);
+    }
+
+    /** السحبُ والإفلات بين الصفات العامّة — لمن يكتبها وحده. */
+    public function reorderGlobal(string $key, int $position): void
+    {
+        if (! $this->managesGlobal) {
+            $this->refuse();
+
+            return;
+        }
+
+        app(ReorderRecords::class)->handle($this->globalTraits, $key, $position);
+
+        unset($this->personalTraits, $this->globalTraits, $this->ownTraits);
+    }
+
     public function delete(PersonalTrait $personalTrait): void
     {
+        if (! $this->mayWrite($personalTrait)) {
+            $this->refuse();
+
+            return;
+        }
+
         try {
             app(SavePersonalTrait::class)->delete($personalTrait);
         } catch (RuntimeException $exception) {
@@ -101,63 +183,70 @@ new #[Title('الصفات')] class extends Component {
             return;
         }
 
-        unset($this->personalTraits);
+        unset($this->personalTraits, $this->globalTraits, $this->ownTraits);
         Flux::toast(variant: 'success', text: 'حُذفت الصفة.');
     }
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="الصفات الشخصية والسلوكية" subheading="الصفات المزروعة عامة لكل المعاهد — وما تضيفه هنا خاصٌّ بمعهدك">
+    <x-page-header heading="الصفات الشخصية والسلوكية" subheading="الصفات العامّة مشتركة بين المعاهد — وصفات المعهد خاصّة به">
         <x-slot name="actions">
             <flux:button wire:click="create" variant="primary" icon="plus" data-test="new-trait">صفة جديدة</flux:button>
         </x-slot>
     </x-page-header>
 
-    <div class="rounded-xl border border-line bg-raised">
-        <flux:table>
-            <flux:table.columns>
-                <flux:table.column>الصفة</flux:table.column>
-                <flux:table.column>الاتجاه</flux:table.column>
-                <flux:table.column>النطاق</flux:table.column>
-                <flux:table.column>الطلاب</flux:table.column>
-                <flux:table.column></flux:table.column>
-            </flux:table.columns>
+    @foreach ([
+        ['heading' => 'الصفات العامّة', 'hint' => 'تظهر في كل المعاهد', 'rows' => $this->globalTraits, 'writable' => $this->managesGlobal, 'sort' => 'reorderGlobal', 'test' => 'global-traits'],
+        ['heading' => 'صفات المعهد', 'hint' => 'خاصّة بهذا المعهد', 'rows' => $this->ownTraits, 'writable' => true, 'sort' => 'reorder', 'test' => 'institute-traits'],
+    ] as $section)
+        <div class="rounded-xl border border-line bg-raised" wire:key="{{ $section['test'] }}" data-test="{{ $section['test'] }}">
+            <div class="flex items-baseline gap-2 border-b border-line p-4">
+                <flux:heading size="lg">{{ $section['heading'] }}</flux:heading>
+                <flux:text size="sm">{{ $section['hint'] }}</flux:text>
+            </div>
 
-            <flux:table.rows>
-                @foreach ($this->personalTraits as $personalTrait)
-                    <flux:table.row :key="$personalTrait->id">
-                        <flux:table.cell>
-                            <div class="flex items-center gap-2">
-                                <span class="size-3 rounded-full" style="background-color: {{ $personalTrait->color ?: '#0F5132' }}"></span>
-                                {{ $personalTrait->name }}
-                            </div>
-                        </flux:table.cell>
-                        <flux:table.cell>{{ $personalTrait->polarity->label() }}</flux:table.cell>
-                        <flux:table.cell>
-                            @if ($personalTrait->institute_id === null)
-                                <flux:badge size="sm" color="amber">عامة</flux:badge>
-                            @else
-                                <flux:badge size="sm" color="zinc">خاصّة بالمعهد</flux:badge>
-                            @endif
-                        </flux:table.cell>
-                        <flux:table.cell class="latin-numerals">{{ $personalTrait->students_count }}</flux:table.cell>
-                        <flux:table.cell>
-                            @if ($personalTrait->institute_id !== null)
-                                <flux:dropdown position="bottom" align="end">
-                                    <flux:button icon="ellipsis-horizontal" size="sm" variant="subtle" />
-                                    <flux:menu>
-                                        <flux:menu.item wire:click="edit('{{ $personalTrait->uuid }}')" icon="pencil">تعديل</flux:menu.item>
-                                        <flux:menu.separator />
-                                        <flux:menu.item wire:click="delete('{{ $personalTrait->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
-                                    </flux:menu>
-                                </flux:dropdown>
-                            @endif
-                        </flux:table.cell>
-                    </flux:table.row>
-                @endforeach
-            </flux:table.rows>
-        </flux:table>
-    </div>
+            @if ($section['rows']->isEmpty())
+                <flux:text class="p-6 text-center">لا صفات بعد.</flux:text>
+            @else
+                <flux:table>
+                    <flux:table.columns>
+                        <flux:table.column class="w-10"></flux:table.column>
+                        <flux:table.column>الصفة</flux:table.column>
+                        <flux:table.column>الاتجاه</flux:table.column>
+                        <flux:table.column>الطلاب</flux:table.column>
+                        <flux:table.column></flux:table.column>
+                    </flux:table.columns>
+
+                    <flux:table.rows :wire:sort="$section['writable'] ? $section['sort'] : null">
+                        @foreach ($section['rows'] as $personalTrait)
+                            <flux:table.row :key="$personalTrait->id" :wire:sort:item="$section['writable'] ? $personalTrait->uuid : null">
+                                @if ($section['writable'])
+                                    <x-sort-handle />
+                                @else
+                                    <flux:table.cell class="w-10"></flux:table.cell>
+                                @endif
+                                <flux:table.cell>{{ $personalTrait->name }}</flux:table.cell>
+                                <flux:table.cell>{{ $personalTrait->polarity->label() }}</flux:table.cell>
+                                <flux:table.cell class="latin-numerals">{{ $personalTrait->students_count }}</flux:table.cell>
+                                <flux:table.cell>
+                                    @if ($section['writable'])
+                                        <flux:dropdown position="bottom" align="end">
+                                            <flux:button icon="ellipsis-horizontal" size="sm" variant="subtle" />
+                                            <flux:menu>
+                                                <flux:menu.item wire:click="edit('{{ $personalTrait->uuid }}')" icon="pencil">تعديل</flux:menu.item>
+                                                <flux:menu.separator />
+                                                <flux:menu.item wire:click="delete('{{ $personalTrait->uuid }}')" wire:confirm="حذف هذه الصفة نهائياً؟" icon="trash" variant="danger">حذف</flux:menu.item>
+                                            </flux:menu>
+                                        </flux:dropdown>
+                                    @endif
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforeach
+                    </flux:table.rows>
+                </flux:table>
+            @endif
+        </div>
+    @endforeach
 
     <flux:modal name="trait-form" class="w-full max-w-lg">
         <form wire:submit="save" class="space-y-6">
@@ -171,10 +260,12 @@ new #[Title('الصفات')] class extends Component {
                 @endforeach
             </flux:select>
 
-            <div class="grid gap-6 sm:grid-cols-2">
-                <flux:input wire:model="color" type="color" label="اللون" />
-                <flux:input wire:model="sort_order" type="number" label="ترتيب العرض" min="0" />
-            </div>
+            @if ($this->managesGlobal && $editingId === null)
+                <flux:select wire:model="scope" label="النطاق" placeholder="اختر النطاق" data-test="trait-scope">
+                    <flux:select.option value="global">عامّة لكل المعاهد</flux:select.option>
+                    <flux:select.option value="institute">خاصّة بهذا المعهد</flux:select.option>
+                </flux:select>
+            @endif
 
             <flux:switch wire:model="is_active" label="صفة فعّالة" />
 

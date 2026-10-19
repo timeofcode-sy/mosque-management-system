@@ -110,8 +110,8 @@ class CatalogRepository {
     final course = await _course(null);
 
     final running = course == null
-        ? const <int, List<String>>{}
-        : await _runningShiftNames(course.id);
+        ? const <int, List<_RunningRow>>{}
+        : await _runningRows(course.id);
 
     return [
       for (final circle in circles)
@@ -121,7 +121,13 @@ class CatalogRepository {
           isActive: circle.isActive,
           level: circle.level,
           color: circle.color,
-          runningIn: running[circle.id] ?? const [],
+          runningIn: [
+            for (final row in running[circle.id] ?? const <_RunningRow>[])
+              row.shiftName,
+          ],
+          runShiftUuid: running[circle.id]?.first.shiftUuid,
+          runRoom: running[circle.id]?.first.room,
+          runCapacity: running[circle.id]?.first.capacity,
         ),
     ];
   }
@@ -254,6 +260,23 @@ class CatalogRepository {
     });
   }
 
+  /// تعديلُ تشغيل حلقةٍ في الدورة الجارية (أو [courseUuid]) — الدوامُ والقاعةُ
+  /// والطاقة. القاعةُ الفارغة تُمحى، والطاقةُ الفارغة تعني «بلا حدّ».
+  Future<void> updateCircleRun({
+    required String circleUuid,
+    required String shiftUuid,
+    String? courseUuid,
+    String? room,
+    int? capacity,
+  }) {
+    return _api.updateCircleRun(circleUuid, {
+      if (courseUuid != null) 'course_uuid': courseUuid,
+      'shift_uuid': shiftUuid,
+      'room': room == null || room.trim().isEmpty ? null : room.trim(),
+      'capacity': capacity,
+    });
+  }
+
   Future<void> saveCurriculum({
     String? uuid,
     required String name,
@@ -309,8 +332,8 @@ class CatalogRepository {
     return query.getSingleOrNull();
   }
 
-  /// أسماءُ الدوامات التي شُغّلت فيها كلُّ حلقةٍ ضمن هذه الدورة.
-  Future<Map<int, List<String>>> _runningShiftNames(int courseId) async {
+  /// تشغيلُ كلِّ حلقةٍ ضمن هذه الدورة: دوامُه وقاعتُه وطاقتُه.
+  Future<Map<int, List<_RunningRow>>> _runningRows(int courseId) async {
     final rows = await (_db.select(_db.courseCircles).join([
       innerJoin(
         _db.shifts,
@@ -320,12 +343,20 @@ class CatalogRepository {
           ..where(_db.courseCircles.courseId.equals(courseId)))
         .get();
 
-    final result = <int, List<String>>{};
+    final result = <int, List<_RunningRow>>{};
 
     for (final row in rows) {
-      result
-          .putIfAbsent(row.readTable(_db.courseCircles).circleId, () => [])
-          .add(row.readTable(_db.shifts).name);
+      final courseCircle = row.readTable(_db.courseCircles);
+      final shift = row.readTable(_db.shifts);
+
+      result.putIfAbsent(courseCircle.circleId, () => []).add(
+            _RunningRow(
+              shiftName: shift.name,
+              shiftUuid: shift.uuid,
+              room: courseCircle.room,
+              capacity: courseCircle.capacity,
+            ),
+          );
     }
 
     return result;
@@ -371,4 +402,18 @@ class CatalogRepository {
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+}
+
+class _RunningRow {
+  const _RunningRow({
+    required this.shiftName,
+    required this.shiftUuid,
+    this.room,
+    this.capacity,
+  });
+
+  final String shiftName;
+  final String shiftUuid;
+  final String? room;
+  final int? capacity;
 }

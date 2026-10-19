@@ -123,4 +123,49 @@ class InstituteContentApiTest extends TestCase
         $this->deleteJson("/api/v1/admin/traits/{$trait}")->assertUnprocessable();
         $this->deleteJson("/api/v1/admin/custom-fields/{$field}")->assertOk();
     }
+
+    public function test_only_global_roles_write_the_shared_traits(): void
+    {
+        $global = PersonalTrait::factory()->create(['institute_id' => null, 'name' => 'هادئ']);
+
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        // مديرُ المعهد يكتب صفاتِ معهده ولا يمسّ العامّة.
+        $this->postJson('/api/v1/admin/traits', ['name' => 'عامّة', 'polarity' => 'positive', 'scope' => 'global'])->assertForbidden();
+        $this->putJson("/api/v1/admin/traits/{$global->uuid}", ['name' => 'تعديل', 'polarity' => 'positive'])->assertNotFound();
+        $this->deleteJson("/api/v1/admin/traits/{$global->uuid}")->assertNotFound();
+
+        $this->actingAsGlobalRole('super_admin');
+
+        $this->putJson("/api/v1/admin/traits/{$global->uuid}", ['name' => 'رزين', 'polarity' => 'positive'])->assertOk();
+        $this->assertSame('رزين', $global->refresh()->name);
+        $this->assertNull($global->institute_id);
+
+        $created = $this->postJson('/api/v1/admin/traits', ['name' => 'مبادر', 'polarity' => 'positive', 'scope' => 'global'])
+            ->assertCreated()->json('data.uuid');
+        $this->assertNull(PersonalTrait::query()->where('uuid', $created)->value('institute_id'));
+
+        $this->deleteJson("/api/v1/admin/traits/{$global->uuid}")->assertOk();
+    }
+
+    public function test_traits_and_fields_are_reordered_by_dragging(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $first = PersonalTrait::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 0]);
+        $second = PersonalTrait::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 1]);
+        $foreign = PersonalTrait::factory()->create(['institute_id' => null, 'sort_order' => 0]);
+
+        $this->postJson('/api/v1/admin/traits/reorder', ['uuids' => [$second->uuid, $first->uuid]])->assertOk();
+        $this->assertSame([0, 1], [$second->refresh()->sort_order, $first->refresh()->sort_order]);
+
+        // صفةٌ عامّة في ترتيب صفات المعهد: ليست من القائمة.
+        $this->postJson('/api/v1/admin/traits/reorder', ['uuids' => [$foreign->uuid]])->assertUnprocessable();
+
+        $a = CustomField::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 0]);
+        $b = CustomField::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 1]);
+
+        $this->postJson('/api/v1/admin/custom-fields/reorder', ['uuids' => [$b->uuid, $a->uuid]])->assertOk();
+        $this->assertSame([0, 1], [$b->refresh()->sort_order, $a->refresh()->sort_order]);
+    }
 }

@@ -41,19 +41,23 @@ void main() {
     expect(find.textContaining(Developer.name), findsWidgets);
   });
 
-  testWidgets('the app page lists technical support, and a tap offers call or WhatsApp', (tester) async {
-    await tester.pumpWidget(host());
+  testWidgets('the app page offers the institute phone and email, and a tap offers call or WhatsApp', (tester) async {
+    await tester.pumpWidget(
+      InstituteContactScope(
+        contact: const InstituteContact(name: 'معهد الفرقان', phone: '0949 653 746', email: 'info@furqan.sy'),
+        child: host(),
+      ),
+    );
 
     await tester.tap(find.text('حول التطبيق'));
     await tester.pumpAndSettle();
 
-    expect(find.text('الدعم الفني والتقني'), findsOneWidget);
-    for (final person in TechnicalSupport.contacts) {
-      expect(find.text(person.name), findsOneWidget);
-      expect(find.text(person.phone), findsOneWidget);
-    }
+    // لا أسماءَ أشخاص: هاتفُ المعهد وبريدُه.
+    expect(find.text('التواصل مع معهد الفرقان'), findsOneWidget);
+    expect(find.text('0949 653 746'), findsOneWidget);
+    expect(find.text('info@furqan.sy'), findsOneWidget);
 
-    await tester.tap(find.text(TechnicalSupport.contacts.first.name));
+    await tester.tap(find.text('هاتف المعهد'));
     await tester.pumpAndSettle();
 
     expect(find.text('اتصال'), findsOneWidget);
@@ -61,11 +65,23 @@ void main() {
     expect(find.text('نسخ الرقم'), findsOneWidget);
   });
 
-  test('support links dial and message the same number that is shown', () {
-    const person = SupportContact(name: 'x', phone: '+963 964 630 090');
+  testWidgets('without an institute contact the section is left out', (tester) async {
+    await tester.pumpWidget(host());
 
-    expect(person.telUri, 'tel:+963964630090');
-    expect(person.whatsappUri, 'https://wa.me/963964630090');
+    await tester.tap(find.text('حول التطبيق'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('التواصل مع'), findsNothing);
+    expect(find.text('الدعم الفني والتقني'), findsNothing);
+  });
+
+  test('the institute number dials internationally, a local Syrian number included', () {
+    const local = InstituteContact(name: 'x', phone: '0949 653 746');
+    const international = InstituteContact(name: 'x', phone: '+963 964 630 090');
+
+    expect(local.telUri, 'tel:+963949653746');
+    expect(local.whatsappUri, 'https://wa.me/963949653746');
+    expect(international.whatsappUri, 'https://wa.me/963964630090');
   });
 
   testWidgets('the app page leads to the developer page with every contact', (tester) async {

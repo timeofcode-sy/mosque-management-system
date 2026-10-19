@@ -4,11 +4,13 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\CourseStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\TeacherStatus;
 use App\Models\Circle;
 use App\Models\Course;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
 use App\Models\Curriculum;
+use App\Models\CurriculumItem;
 use App\Models\CustomField;
 use App\Models\Enrollment;
 use App\Models\Institute;
@@ -168,16 +170,32 @@ class AdminPanelTest extends TestCase
         $this->assertNotSoftDeleted($this->shift);
     }
 
-    public function test_a_circle_can_be_created_then_run_in_the_current_course(): void
+    public function test_a_new_circle_is_run_in_the_current_course_from_the_same_form(): void
     {
         Livewire::test('pages::circles.index')
             ->call('create')
+            ->assertSet('shift_id', null)
             ->set('name', 'حلقة أبي بن كعب')
-            ->set('level', 'متقدّم')
+            ->set('level', 'ثانوي')
+            ->set('shift_id', $this->shift->id)
+            ->set('room', 'القاعة 3')
+            ->set('capacity', '15')
             ->call('save')
             ->assertHasNoErrors();
 
         $circle = Circle::query()->where('name', 'حلقة أبي بن كعب')->sole();
+        $courseCircle = CourseCircle::query()->where('circle_id', $circle->id)->sole();
+
+        $this->assertSame('ثانوي', $circle->level);
+        $this->assertSame($this->course->id, $courseCircle->course_id);
+        $this->assertSame($this->shift->id, $courseCircle->shift_id);
+        $this->assertSame('القاعة 3', $courseCircle->room);
+        $this->assertSame(15, $courseCircle->capacity);
+    }
+
+    public function test_a_defined_circle_can_be_run_later(): void
+    {
+        $circle = Circle::factory()->create(['institute_id' => $this->institute->id]);
 
         Livewire::test('pages::circles.index')
             ->call('startRunning', $circle)
@@ -187,11 +205,87 @@ class AdminPanelTest extends TestCase
             ->call('run')
             ->assertHasNoErrors();
 
-        $courseCircle = CourseCircle::query()->where('circle_id', $circle->id)->sole();
+        $this->assertSame(15, CourseCircle::query()->where('circle_id', $circle->id)->sole()->capacity);
+    }
 
-        $this->assertSame($this->course->id, $courseCircle->course_id);
-        $this->assertSame($this->shift->id, $courseCircle->shift_id);
-        $this->assertSame(15, $courseCircle->capacity);
+    public function test_the_circle_level_is_picked_from_a_list(): void
+    {
+        Livewire::test('pages::circles.index')
+            ->call('create')
+            ->set('name', 'حلقة')
+            ->set('level', 'مستوى مخترع')
+            ->set('shift_id', $this->shift->id)
+            ->call('save')
+            ->assertHasErrors('level');
+    }
+
+    public function test_circles_are_reordered_by_dragging(): void
+    {
+        $first = Circle::factory()->create(['institute_id' => $this->institute->id, 'name' => 'أ', 'sort_order' => 0]);
+        $second = Circle::factory()->create(['institute_id' => $this->institute->id, 'name' => 'ب', 'sort_order' => 1]);
+        $third = Circle::factory()->create(['institute_id' => $this->institute->id, 'name' => 'ج', 'sort_order' => 2]);
+
+        Livewire::test('pages::circles.index')->call('reorder', $third->uuid, 0);
+
+        $this->assertSame([0, 1, 2], [$third->refresh()->sort_order, $first->refresh()->sort_order, $second->refresh()->sort_order]);
+    }
+
+    public function test_starting_to_run_a_circle_picks_no_shift_on_the_admins_behalf(): void
+    {
+        $circle = Circle::factory()->create(['institute_id' => $this->institute->id]);
+
+        Livewire::test('pages::circles.index')
+            ->call('startRunning', $circle)
+            ->assertSet('shift_id', null)
+            ->call('run')
+            ->assertHasErrors(['shift_id' => 'required']);
+    }
+
+    public function test_a_running_circle_has_its_shift_room_and_capacity_edited(): void
+    {
+        $courseCircle = $this->makeCourseCircle();
+        $evening = Shift::factory()->create(['course_id' => $this->course->id, 'name' => 'المسائي']);
+
+        Livewire::test('pages::circles.index')
+            ->call('edit', $courseCircle->circle)
+            ->assertSet('editingCourseCircleId', $courseCircle->id)
+            ->set('shift_id', $evening->id)
+            ->set('room', 'قاعة 4')
+            ->set('capacity', '12')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $courseCircle->refresh();
+        $this->assertSame($evening->id, $courseCircle->shift_id);
+        $this->assertSame('قاعة 4', $courseCircle->room);
+        $this->assertSame(12, $courseCircle->capacity);
+
+        Livewire::test('pages::circles.show', ['courseCircle' => $courseCircle])
+            ->call('editRun')
+            ->assertSet('runRoom', 'قاعة 4')
+            ->set('runRoom', '')
+            ->set('runCapacity', '')
+            ->call('saveRun')
+            ->assertHasNoErrors();
+
+        $courseCircle->refresh();
+        $this->assertNull($courseCircle->room);
+        $this->assertNull($courseCircle->capacity);
+    }
+
+    public function test_capacity_below_the_enrolled_count_is_refused_on_the_circle_screen(): void
+    {
+        $courseCircle = $this->makeCourseCircle();
+        $courseCircle->update(['capacity' => 10]);
+        Enrollment::factory()->count(2)->create(['course_circle_id' => $courseCircle->id]);
+
+        Livewire::test('pages::circles.show', ['courseCircle' => $courseCircle])
+            ->call('editRun')
+            ->set('runCapacity', '1')
+            ->call('saveRun')
+            ->assertHasErrors('runCapacity');
+
+        $this->assertSame(10, $courseCircle->refresh()->capacity);
     }
 
     public function test_a_student_is_enrolled_and_then_transferred_from_the_circle_screen(): void
@@ -296,13 +390,20 @@ class AdminPanelTest extends TestCase
             ->set('label', 'blood type')
             ->set('type', 'select')
             ->set('optionsText', "A+\nO+\n")
-            ->set('key', '')
             ->call('save')
             ->assertHasNoErrors();
 
-        $field = CustomField::query()->sole();
+        // لا حقلَ للمفتاح في الواجهة: يُشتقّ من الاسم، ويُزاد لاحقةً إن سبقته واصفةٌ بالاسم نفسه.
+        Livewire::test('pages::custom-fields.index')
+            ->call('create')
+            ->set('label', 'blood type')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $field = CustomField::query()->orderBy('id')->first();
 
         $this->assertSame('blood_type', $field->key);
+        $this->assertSame('blood_type_2', CustomField::query()->orderByDesc('id')->value('key'));
         $this->assertSame(['A+', 'O+'], $field->options);
         $this->assertSame($this->institute->id, $field->institute_id);
     }
@@ -395,5 +496,55 @@ class AdminPanelTest extends TestCase
         $this->withSession(['institute_id' => null]);
 
         $this->get(route('dashboard'))->assertOk()->assertSee('حسابك غير مرتبط بمعهد');
+    }
+
+    public function test_shifts_traits_and_fields_are_reordered_by_dragging(): void
+    {
+        $morning = $this->shift;
+        $morning->update(['sort_order' => 0]);
+        $evening = Shift::factory()->create(['course_id' => $this->course->id, 'sort_order' => 1]);
+
+        Livewire::test('pages::shifts.index')->call('reorder', $evening->uuid, 0);
+        $this->assertSame([0, 1], [$evening->refresh()->sort_order, $morning->refresh()->sort_order]);
+
+        $global = PersonalTrait::factory()->create(['institute_id' => null, 'sort_order' => 0]);
+        $calm = PersonalTrait::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 0]);
+        $shy = PersonalTrait::factory()->create(['institute_id' => $this->institute->id, 'sort_order' => 1]);
+
+        Livewire::test('pages::traits.index')->call('reorder', $shy->uuid, 0);
+        $this->assertSame([0, 1], [$shy->refresh()->sort_order, $calm->refresh()->sort_order]);
+        // العامّةُ لا يمسّها ترتيبُ معهد.
+        $this->assertSame(0, $global->refresh()->sort_order);
+    }
+
+    public function test_curriculum_items_are_reordered_by_dragging_and_keep_their_code(): void
+    {
+        $curriculum = Curriculum::factory()->create(['institute_id' => $this->institute->id, 'type' => 'custom']);
+        $first = CurriculumItem::factory()->create(['curriculum_id' => $curriculum->id, 'sort_order' => 0, 'code' => 'a']);
+        $second = CurriculumItem::factory()->create(['curriculum_id' => $curriculum->id, 'sort_order' => 1, 'code' => 'b']);
+
+        Livewire::test('pages::curricula.index')->call('reorderItem', $second->uuid, 0);
+        $this->assertSame([0, 1], [$second->refresh()->sort_order, $first->refresh()->sort_order]);
+
+        Livewire::test('pages::curricula.index')
+            ->call('editItem', $first)
+            ->set('itemName', 'اسمٌ جديد')
+            ->call('saveItem')
+            ->assertHasNoErrors();
+
+        $first->refresh();
+        $this->assertSame('اسمٌ جديد', $first->name);
+        $this->assertSame('a', $first->code);
+        $this->assertSame(1, $first->sort_order);
+    }
+
+    public function test_a_teacher_is_either_continuing_or_former_with_a_work_start_date(): void
+    {
+        $this->assertSame(['active' => 'مستمر', 'left' => 'أستاذ سابق'], TeacherStatus::options());
+
+        $this->get(route('teachers.index'))
+            ->assertOk()
+            ->assertSee('تاريخ بدء العمل')
+            ->assertDontSee('تاريخ المباشرة');
     }
 }

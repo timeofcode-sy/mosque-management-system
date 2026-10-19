@@ -9,6 +9,8 @@ import 'package:nuzuln/src/features/teacher/di/app_scope.dart';
 import 'package:nuzuln/src/features/teacher/screens/announcements_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/attendance_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/circles_screen.dart';
+import 'package:nuzuln/src/features/teacher/screens/exams_screen.dart';
+import 'package:nuzuln/src/features/teacher/screens/teacher_shell.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -301,6 +303,48 @@ void main() {
 
     expect(find.text('حفظ التفقّد'), findsOneWidget);
     expect(find.text('إقفال'), findsOneWidget);
+
+    await settle(tester);
+  });
+
+  testWidgets('each student offers present, absent or late, with his doors beside his name', (tester) async {
+    await boot();
+    final circle = await seed(sessionStatus: 'draft');
+    await pump(tester, AttendanceScreen(circle: circle, date: day));
+
+    expect(find.text('حاضر'), findsWidgets);
+    expect(find.text('متأخر'), findsWidgets);
+    // «غائب بعذر» يصل من عذرٍ قبلته الإدارة ولا يُختار هنا.
+    expect(find.text('غائب بعذر'), findsNothing);
+    for (final door in ['تسميع', 'نقاط', 'ملاحظة', 'ملف الطالب']) {
+      expect(find.byTooltip(door), findsOneWidget);
+    }
+
+    // «متأخر» تُظهر دقائقَه سطراً يُنقر للتصحيح اليدوي.
+    await tester.tap(find.text('متأخر').last);
+    await tester.pump();
+    expect(find.textContaining('اضغط'), findsOneWidget);
+
+    await settle(tester);
+  });
+
+  testWidgets('the teacher works from five tabs, exams among them', (tester) async {
+    await boot();
+    await seed();
+    when(() => api.teacherExams(any())).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+    await pump(tester, const TeacherShell());
+
+    for (final tab in ['الرئيسية', 'سجل الجلسات', 'الاختبارات', 'الإعلانات', 'المزيد']) {
+      expect(find.text(tab), findsWidgets);
+    }
+
+    await tester.tap(find.text('الاختبارات'));
+    // قائمةُ الطلاب من drift ثم السجلُّ من الشبكة: إطاراتٌ قليلة حتى يستقرّا.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(ExamsScreen), findsOneWidget);
+    expect(find.text('أحدثُ ما سُبر في حلقاتك'), findsOneWidget);
 
     await settle(tester);
   });

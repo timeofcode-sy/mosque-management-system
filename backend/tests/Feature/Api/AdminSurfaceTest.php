@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\CourseStatus;
 use App\Models\Circle;
 use App\Models\Course;
+use App\Models\Enrollment;
 use App\Models\Institute;
 use App\Models\Shift;
 use App\Models\User;
@@ -180,6 +181,43 @@ class AdminSurfaceTest extends TestCase
 
         $this->assertDatabaseHas('circles', ['uuid' => $circleUuid, 'institute_id' => $this->institute->id]);
         $this->assertDatabaseHas('courses', ['uuid' => $courseUuid, 'institute_id' => $this->institute->id]);
+
+        // وما شُغّل يُعدَّل بعده: الدوامُ والقاعةُ والطاقة.
+        $eveningUuid = $this->postJson('/api/v1/admin/shifts', [
+            'course_uuid' => $courseUuid,
+            'name' => 'الدوام المسائي',
+            'starts_at' => '16:00',
+            'ends_at' => '18:00',
+            'weekdays' => [1, 3],
+        ])->assertCreated()->json('data.uuid');
+
+        $this->putJson("/api/v1/admin/circles/{$circleUuid}/run", [
+            'course_uuid' => $courseUuid,
+            'shift_uuid' => $eveningUuid,
+            'room' => 'قاعة 5',
+            'capacity' => 20,
+        ])->assertOk()->assertJsonPath('data.room', 'قاعة 5');
+
+        $this->assertDatabaseHas('course_circles', [
+            'circle_id' => Circle::query()->where('uuid', $circleUuid)->value('id'),
+            'shift_id' => Shift::query()->where('uuid', $eveningUuid)->value('id'),
+            'room' => 'قاعة 5',
+            'capacity' => 20,
+        ]);
+    }
+
+    public function test_capacity_cannot_drop_below_the_enrolled_students(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $courseCircle = $this->makeCourseCircle();
+        Enrollment::factory()->count(3)->create(['course_circle_id' => $courseCircle->id]);
+
+        $this->putJson("/api/v1/admin/circles/{$courseCircle->circle->uuid}/run", [
+            'course_uuid' => $courseCircle->course->uuid,
+            'shift_uuid' => $courseCircle->shift->uuid,
+            'capacity' => 2,
+        ])->assertStatus(422)->assertJsonPath('message', 'الطاقة الاستيعابية أقلّ من عدد المسجَّلين الآن (3).');
     }
 
     public function test_catalog_writes_never_cross_the_institute_boundary(): void

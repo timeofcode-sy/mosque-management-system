@@ -45,11 +45,16 @@ class BootstrapController extends Controller
                 // «حلقاتي» من مخزنه المحلي، لأن course_circle_teachers يصله في
                 // sync/pull بمعرّف أستاذٍ لا يعرف أنه هو (SYNC-PROTOCOL §8 البند 7).
                 'teacher_uuid' => $user->teacher?->uuid,
+                // يكتب الصفاتِ العامّة المشتركة بين المعاهد؟ (المشرف الأعلى والمبرمج ومشرف المعاهد)
+                'manages_global_traits' => $user->managesGlobalTraits(),
             ],
             'institute' => [
                 'uuid' => $institute->uuid,
                 'name' => $institute->name,
                 'logo_path' => $institute->logo_path,
+                // هاتفُ المعهد وبريدُه — «حول التطبيق» يعرضهما للتواصل بدل أسماء أشخاص.
+                'phone' => $institute->phone,
+                'email' => $institute->email,
                 // الألوان الثلاثة — منها يبني mousqe_ui سلالمَه بنفس نسب InstituteTheme.
                 'theme' => InstituteTheme::for($institute)->toArray(),
                 // ما يحتاجه العميل ليحسب دقائق التأخير محلياً قبل أن يؤكّدها الخادم.

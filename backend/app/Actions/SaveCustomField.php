@@ -39,13 +39,16 @@ class SaveCustomField
             // العنوان من جديد يقطعها عن واصفتها. والعنوانُ العربيُّ قد لا يعطي slug.
             'key' => ($attributes['key'] ?? null)
                 ?: $existing?->key
-                ?: (Str::slug($attributes['label'], '_') ?: 'field_'.Str::lower(Str::random(6))),
+                ?: $this->generatedKey($institute, $attributes['entity'], $attributes['label']),
             'type' => $attributes['type'],
             'options' => $options ?: null,
             'group' => ($attributes['group'] ?? null) ?: null,
             'is_required' => (bool) ($attributes['is_required'] ?? false),
             'is_active' => (bool) ($attributes['is_active'] ?? true),
-            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+            // الجديدةُ في آخر القائمة؛ ويُعاد ترتيبُها بالسحب.
+            'sort_order' => (int) ($attributes['sort_order'] ?? $existing?->sort_order ?? (CustomField::query()
+                ->where('institute_id', $institute->id)
+                ->max('sort_order') ?? -1) + 1),
         ];
 
         if ($existing !== null) {
@@ -55,5 +58,22 @@ class SaveCustomField
         }
 
         return CustomField::create($payload);
+    }
+
+    /**
+     * المفتاحُ لا يُكتب في الواجهات: يُشتقّ من اسم الواصفة، ويُزاد لاحقةً إن سبقته واصفةٌ أخرى
+     * في الكيان نفسه — فلا يصطدم بقيد (institute_id, entity, key).
+     */
+    private function generatedKey(Institute $institute, string $entity, string $label): string
+    {
+        $base = Str::limit(Str::slug($label, '_'), 56, '') ?: 'field_'.Str::lower(Str::random(6));
+        $key = $base;
+        $suffix = 1;
+
+        while (CustomField::withTrashed()->where('institute_id', $institute->id)->where('entity', $entity)->where('key', $key)->exists()) {
+            $key = $base.'_'.(++$suffix);
+        }
+
+        return $key;
     }
 }

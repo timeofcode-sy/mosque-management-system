@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\AttendanceStatus;
 use App\Enums\CourseStatus;
+use App\Models\Attendance;
+use App\Models\AttendanceSession;
+use App\Models\Enrollment;
 use App\Models\Institute;
+use App\Models\Student;
 use App\Models\SyncConflict;
 use App\Models\SyncDevice;
 use App\Models\Teacher;
@@ -74,7 +79,10 @@ class SuperAdminPanelTest extends TestCase
             ->assertSeeText('الشركة المصنّعة')
             ->assertSeeText('Samsung')
             ->assertSeeText('Android 14')
-            ->assertSee('2 · 67%');
+            ->assertSee('2 · 67%')
+            // معرّفُ التطبيق اللاتيني يُعرض بالعربية.
+            ->assertSeeText('نزلاً · ولي الأمر')
+            ->assertDontSeeText('guardian');
     }
 
     /**
@@ -200,5 +208,27 @@ class SuperAdminPanelTest extends TestCase
 
         $this->assertNotNull($conflict->fresh()->resolved_at);
         $this->assertSame($this->developer->id, $conflict->fresh()->reviewed_by);
+    }
+
+    public function test_the_change_log_reads_in_arabic(): void
+    {
+        $courseCircle = $this->makeCourseCircle('حلقة الفجر');
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'زيد', 'family_name' => 'الحسن']);
+        $enrollment = Enrollment::factory()->create(['course_circle_id' => $courseCircle->id, 'student_id' => $student->id]);
+        $session = AttendanceSession::factory()->create(['course_circle_id' => $courseCircle->id, 'session_date' => '2026-10-18']);
+        Attendance::factory()->create([
+            'attendance_session_id' => $session->id,
+            'student_id' => $student->id,
+            'enrollment_id' => $enrollment->id,
+            'status' => AttendanceStatus::Late,
+        ]);
+
+        $this->get(route('system.change-log'))
+            ->assertOk()
+            ->assertSeeText('تفقّد طالب')
+            ->assertSeeText('متأخّر')
+            ->assertSeeText('حلقة الفجر · 2026-10-18')
+            ->assertSeeText($this->institute->name)
+            ->assertDontSeeText('attendance_sessions');
     }
 }

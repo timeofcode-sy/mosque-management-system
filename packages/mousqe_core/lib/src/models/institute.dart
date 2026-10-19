@@ -14,6 +14,10 @@ abstract class Institute with _$Institute {
     required String uuid,
     required String name,
     String? logoPath,
+
+    /// هاتفُ المعهد وبريدُه، إن أُضيفا في بياناته — للتواصل من «حول التطبيق».
+    String? phone,
+    String? email,
     required InstituteTheme theme,
     required AttendanceSettings attendance,
 

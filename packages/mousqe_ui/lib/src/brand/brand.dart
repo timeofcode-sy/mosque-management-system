@@ -21,18 +21,28 @@ class Brand {
 
 /// العلامةُ على الأرضيات الداكنة (شاشة البدء، الدخول): شرائطُ نحاسية وهلالٌ ونجمتان بيض.
 class BrandGlyph extends StatelessWidget {
-  const BrandGlyph({super.key, required this.height});
+  const BrandGlyph({super.key, required this.height, this.animated = false});
 
   final double height;
 
+  /// تُرسم أمام العين كما في فيديو البدء (بلا صوت) — لشاشة البدء.
+  final bool animated;
+
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-        child: NzMark(
-          height: height,
-          ribbons: NzBrand.bronze,
-          lights: NzBrand.star,
-          semanticLabel: null,
-        ),
+        child: animated
+            ? NzAnimatedMark(
+                height: height,
+                ribbons: NzBrand.bronze,
+                lights: NzBrand.star,
+                semanticLabel: null,
+              )
+            : NzMark(
+                height: height,
+                ribbons: NzBrand.bronze,
+                lights: NzBrand.star,
+                semanticLabel: null,
+              ),
       );
 }
 

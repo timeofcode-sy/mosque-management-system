@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
-import '../../../config.dart';
 import '../di/app_scope.dart';
 import '../widgets/sync_button.dart';
-import 'announcements_screen.dart';
 import 'attendance_screen.dart';
-import 'sessions_log_screen.dart';
 
 /// «حلقاتي» — الشاشة الأولى بعد الدخول.
 ///
@@ -30,42 +27,8 @@ class CirclesScreen extends StatelessWidget {
         title: Text(snapshot?.institute.name ?? 'حلقاتي'),
         // المزامنةُ زرٌّ يتبدّل شكلُه بالحال لا شريطٌ يأكل من الشاشة، وما لا يتّسع له شريطُ
         // هاتفٍ بعرض 360 في قائمة «المزيد».
-        actions: [
-          const AppSyncButton(),
-          IconButton(
-            tooltip: 'الإعلانات',
-            icon: const NzIcon(NzIcons.announcement),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AnnouncementsScreen(),
-              ),
-            ),
-          ),
-          AboutMenuButton(
-            app: AppConfig.about,
-            leading: [
-              AboutMenuEntry(
-                label: 'سجل الجلسات',
-                icon: NzIcons.clock,
-                onSelected: teacherUuid == null
-                    ? null
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SessionsLogScreen(),
-                        ),
-                      ),
-              ),
-            ],
-            trailing: [
-              AboutMenuEntry(
-                label: 'تسجيل الخروج',
-                icon: NzIcons.logout,
-                danger: true,
-                onSelected: () => _confirmSignOut(context),
-              ),
-            ],
-          ),
-        ],
+        // سجلُّ الجلسات والإعلاناتُ و«المزيد» صارت ألسنةً في الشريط السفلي ([TeacherShell]).
+        actions: const [AppSyncButton()],
       ),
       body: _body(context, teacherUuid, snapshot?.courseName),
     );
@@ -92,13 +55,21 @@ class CirclesScreen extends StatelessWidget {
         final circles = snapshot.data!;
 
         if (circles.isEmpty) {
-          // حالةٌ مفهومة لا شاشةٌ فارغة: لا دورة جارية أصلاً، أو لم تُسنَد حلقة بعد.
-          return EmptyState(
-            message: courseName == null
-                ? 'لا دورة جارية في المعهد الآن.\nستظهر حلقاتك فور أن تبدأ الدورة.'
-                : 'لم تُسنَد إليك حلقةٌ في «$courseName» بعد.',
-            icon: NzIcons.certificate,
-            onRetry: deps.sync.syncNow,
+          // قبل أوّل سحبٍ ناجح لا يُحكم بشيء: المخزنُ فارغٌ لأنه لم يمتلئ بعد، لا لأن الأستاذ بلا حلقة.
+          return StreamBuilder<DateTime?>(
+            stream: deps.sync.lastPulledAt,
+            builder: (context, pulled) => pulled.data == null
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 16,
+                      children: [
+                        CircularProgressIndicator(),
+                        Text('جارٍ تحميل حلقاتك وطلابها…'),
+                      ],
+                    ),
+                  )
+                : _noCircles(deps, courseName),
           );
         }
 
@@ -115,42 +86,14 @@ class CirclesScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmSignOut(BuildContext context) async {
-    final deps = AppScope.of(context);
-    final pending = await deps.syncEngine.watchPendingCount().first;
-
-    if (!context.mounted) {
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        // الخروج يمسح المخزن المحلي، فالمعلَّق يضيع — تحذيرٌ صريح لا سؤالٌ عام.
-        content: Text(
-          pending == 0
-              ? 'سيُمسح المخزن المحلي على هذا الجهاز.'
-              : 'ما زالت $pending عملية بانتظار المزامنة وستضيع بالخروج.\n'
-                    'زامِن أولاً إن كنت متّصلاً.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('خروج'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed ?? false) {
-      await deps.session.signOut();
-    }
-  }
+  /// حالةٌ مفهومة لا شاشةٌ فارغة: لا دورة جارية أصلاً، أو لم تُسنَد حلقة بعد.
+  Widget _noCircles(AppDependencies deps, String? courseName) => EmptyState(
+        message: courseName == null
+            ? 'لا دورة جارية في المعهد الآن.\nستظهر حلقاتك فور أن تبدأ الدورة.'
+            : 'لم تُسنَد إليك حلقةٌ في «$courseName» بعد.',
+        icon: NzIcons.certificate,
+        onRetry: deps.sync.syncNow,
+      );
 }
 
 class _CircleCard extends StatelessWidget {

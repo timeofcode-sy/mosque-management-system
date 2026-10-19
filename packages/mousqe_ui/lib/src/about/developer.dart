@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// المطوِّرُ والمالك — **مصدرُه الواحد في تطبيقات فلاتر**.
 ///
 /// ونظيرُه للموقع واللوحة `backend/config/developer.php`: من يعدّل هنا يعدّل هناك.
@@ -71,36 +73,60 @@ abstract final class Developer {
   ];
 }
 
-/// الدعمُ الفنّي والتقني — من يُتّصل به حين يتعطّل شيءٌ في التطبيق.
+/// هاتفُ المعهد وبريدُه — يُعرضان في «حول التطبيق» لمن يحتاج المساعدة، بدل أسماء أشخاص.
 ///
-/// ونظيرُه للموقع `backend/config/developer.php` (`support`).
-abstract final class TechnicalSupport {
-  static const List<SupportContact> contacts = [
-    SupportContact(
-      name: 'محمد علاء عبد الرحمن الشحرور',
-      phone: '+963 964 630 090',
-    ),
-    SupportContact(
-      name: 'غالب صلاح النن',
-      phone: '+963 980 149 515',
-    ),
-  ];
-}
-
-/// شخصٌ في الدعم: اسمُه ورقمُه كما يُقرأ، ومنه يُشتقّ رابطا الاتصال وواتساب.
-class SupportContact {
-  const SupportContact({required this.name, required this.phone});
+/// يأتيان في `/bootstrap` مع المعهد العامل ([InstituteContactScope])، وما لم يُضف أحدُهما في
+/// بيانات المعهد لا يُعرض.
+class InstituteContact {
+  const InstituteContact({required this.name, this.phone, this.email});
 
   final String name;
+  final String? phone;
+  final String? email;
 
-  /// بمسافاتٍ للقراءة — `+963 964 630 090`.
-  final String phone;
+  bool get hasPhone => phone != null && phone!.trim().isNotEmpty;
 
-  String get digits => phone.replaceAll(RegExp(r'\D'), '');
+  bool get hasEmail => email != null && email!.trim().isNotEmpty;
+
+  bool get isEmpty => !hasPhone && !hasEmail;
+
+  /// الرقمُ دولياً بلا رموز: `00963…` و`+963…` كما هما، والمحليُّ بصفرٍ أوّل (`0949…`) رقمٌ سوري.
+  String get digits {
+    final raw = (phone ?? '').replaceAll(RegExp(r'\D'), '');
+
+    if (raw.startsWith('00')) {
+      return raw.substring(2);
+    }
+
+    if (raw.startsWith('0')) {
+      return '963${raw.substring(1)}';
+    }
+
+    return raw;
+  }
 
   String get telUri => 'tel:+$digits';
 
   String get whatsappUri => 'https://wa.me/$digits';
+
+  String get mailUri => 'mailto:${email!.trim()}';
+}
+
+/// يحمل [InstituteContact] للمعهد العامل إلى «حول التطبيق»؛ يضعه التطبيقُ فوق شاشاته من لقطة
+/// الجلسة. وقبل الدخول لا معهد، فلا قسمَ تواصل.
+class InstituteContactScope extends InheritedWidget {
+  const InstituteContactScope({super.key, required this.contact, required super.child});
+
+  final InstituteContact? contact;
+
+  static InstituteContact? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InstituteContactScope>()?.contact;
+
+  @override
+  bool updateShouldNotify(InstituteContactScope oldWidget) =>
+      oldWidget.contact?.name != contact?.name ||
+      oldWidget.contact?.phone != contact?.phone ||
+      oldWidget.contact?.email != contact?.email;
 }
 
 enum ContactKind { website, email, phone, whatsapp, telegram, facebook, instagram }

@@ -124,6 +124,12 @@ class Student extends Model implements Syncable
         return $this->hasMany(StudentCurriculumProgress::class);
     }
 
+    /** سجلُّ السبر: كلُّ اختبارٍ لجزءٍ بعلامته وتاريخه. */
+    public function juzExams(): HasMany
+    {
+        return $this->hasMany(JuzExam::class);
+    }
+
     public function memorizationLogs(): HasMany
     {
         return $this->hasMany(MemorizationLog::class);

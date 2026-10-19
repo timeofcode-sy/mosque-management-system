@@ -101,6 +101,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/circles', [CatalogController::class, 'storeCircle']);
                 Route::put('/circles/{uuid}', [CatalogController::class, 'updateCircle']);
                 Route::post('/circles/{uuid}/run', [CatalogController::class, 'runCircle']);
+                Route::put('/circles/{uuid}/run', [CatalogController::class, 'updateRun']);
             });
 
             // ما كان في اللوحة وحدها: الأساتذة والإعلانات والواصفات المخصّصة والصفات —
@@ -126,6 +127,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/traits', [InstituteContentController::class, 'storeTrait']);
                 Route::put('/traits/{uuid}', [InstituteContentController::class, 'updateTrait']);
                 Route::delete('/traits/{uuid}', [InstituteContentController::class, 'destroyTrait']);
+                Route::post('/traits/reorder', [InstituteContentController::class, 'reorderTraits']);
+                Route::post('/custom-fields/reorder', [InstituteContentController::class, 'reorderFields']);
             });
 
             // ✅ م.6.5 — الفجوة المسمّاة منذ م.6.2: المناهج بلا نقطة.
@@ -142,6 +145,9 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/circles', [TeacherController::class, 'circles']);
             Route::get('/sessions/{date}', [TeacherController::class, 'session']);
             Route::get('/announcements', [TeacherController::class, 'announcements']);
+            // سجلُّ السبر: يُقرأ ويُكتب بالشبكة (بلا طابورٍ ولا جدولٍ في drift).
+            Route::get('/exams', [TeacherController::class, 'exams']);
+            Route::post('/exams', [TeacherController::class, 'storeExam'])->middleware('permission:progress.manage');
         });
 
         Route::middleware('role:guardian')->prefix('/guardian')->group(function (): void {

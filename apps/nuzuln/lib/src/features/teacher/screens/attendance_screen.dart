@@ -104,24 +104,40 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _Summary(roster: roster),
         if (!editable) _LockedBanner(status: session.status!),
         Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.only(bottom: 16),
-            itemCount: roster.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => _StudentTile(
-              entry: roster[index],
-              editable: editable,
-              onStatus: (status) =>
-                  _setStatus(session, roster[index], status, editable),
-              onMore: () => _showActions(session, roster[index], editable),
-              onRecitation: (recitation) =>
-                  _openRecitation(session, roster[index], recitation),
-              onDeleteRecitation: (recitation) =>
-                  _deleteRecitation(session, roster[index], recitation),
-              onPoint: (award) => _openPoints(session, roster[index], award),
-              onDeletePoint: (award) =>
-                  _deletePoints(session, roster[index], award),
-            ),
+          // بطاقةٌ لكل طالب، وفي شبكةٍ من عمودين حين يتّسع العرض (لوحيٌّ أو هاتفٌ بالعرض).
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 720 ? 2 : 1;
+              final width = (constraints.maxWidth - 24 - (columns - 1) * 8) / columns;
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final entry in roster)
+                      SizedBox(
+                        width: width,
+                        child: _StudentTile(
+                          entry: entry,
+                          editable: editable,
+                          onStatus: (status) => _setStatus(session, entry, status, editable),
+                          onOpenRecitation: () => _openRecitation(session, entry, null),
+                          onOpenPoints: () => _openPoints(session, entry, null),
+                          onNote: () => _editNote(entry),
+                          onProfile: () => _openProfile(entry),
+                          onLateMinutes: () => _editLateMinutes(entry),
+                          onRecitation: (recitation) => _openRecitation(session, entry, recitation),
+                          onDeleteRecitation: (recitation) => _deleteRecitation(session, entry, recitation),
+                          onPoint: (award) => _openPoints(session, entry, award),
+                          onDeletePoint: (award) => _deletePoints(session, entry, award),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
         if (editable)
@@ -241,87 +257,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     });
   }
 
-  Future<void> _showActions(
-    SessionView session,
-    RosterEntry entry,
-    bool editable,
-  ) async {
-    // الغائبُ لم يحضر: لا تسميعَ له في الجلسة ولا نقاطَ ولا ملاحظةَ سلوك.
-    final absent = entry.status.isAbsence;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                entry.fullName,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              subtitle: Text(_originLabel(entry.origin)),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const NzIcon(NzIcons.user),
-              title: const Text('ملف الطالب'),
-              onTap: () => Navigator.of(context).pop('profile'),
-            ),
-            ListTile(
-              leading: const NzIcon(NzIcons.mushaf),
-              title: const Text('تسجيل تسميع'),
-              subtitle: absent ? const Text(_absentHint) : null,
-              enabled: !absent,
-              onTap: () => Navigator.of(context).pop('recitation'),
-            ),
-            ListTile(
-              leading: const NzIcon(NzIcons.star),
-              title: const Text('منح نقاط'),
-              subtitle: absent ? const Text(_absentHint) : null,
-              enabled: !absent,
-              onTap: () => Navigator.of(context).pop('points'),
-            ),
-            if (editable) ...[
-              ListTile(
-                leading: const NzIcon(NzIcons.clock),
-                title: const Text('تعديل دقائق التأخير'),
-                enabled: entry.status == AttendanceStatus.late,
-                onTap: () => Navigator.of(context).pop('late'),
-              ),
-              ListTile(
-                leading: const NzIcon(NzIcons.note),
-                title: const Text('ملاحظة'),
-                subtitle: absent ? const Text(_absentHint) : null,
-                enabled: !absent,
-                onTap: () => Navigator.of(context).pop('note'),
-              ),
-            ],
-          ],
+  Future<void> _openProfile(RosterEntry entry) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => StudentProfileScreen(studentId: entry.studentId),
         ),
-      ),
-    );
-
-    if (!mounted || action == null) {
-      return;
-    }
-
-    switch (action) {
-      case 'profile':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => StudentProfileScreen(studentId: entry.studentId),
-          ),
-        );
-      case 'recitation':
-        await _openRecitation(session, entry, null);
-      case 'points':
-        await _openPoints(session, entry, null);
-      case 'late':
-        await _editLateMinutes(entry);
-      case 'note':
-        await _editNote(entry);
-    }
-  }
+      );
 
   /// شاشةُ التسميع واحدة للتسجيل وللتصحيح: [recitation] فارغاً تسجيلٌ جديد،
   /// ومملوءاً تصحيحُ ما سُجّل — والمعرّف هو ما يفرّق بينهما على الخادم.
@@ -494,6 +434,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final result = await showDialog<(String, NotePolarity?)>(
       context: context,
       builder: (context) => NoteDialog(
+        title: 'ملاحظة على ${entry.fullName}',
         note: entry.note ?? '',
         polarity: entry.notePolarity,
       ),
@@ -619,13 +560,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         '${pointsReasonLabels[award.reason] ?? ''}'.trim();
   }
 
-  static const _absentHint = 'الطالب غائب في هذه الجلسة';
-
-  static String _originLabel(AttendanceOrigin origin) => switch (origin) {
-    AttendanceOrigin.suggested => 'قيمة مقترحة — لم تُسجَّل بعد',
-    AttendanceOrigin.pending => 'بانتظار المزامنة',
-    AttendanceOrigin.synced => 'مؤكَّدة من الخادم',
-  };
 }
 
 class _DateBar extends StatelessWidget {
@@ -689,8 +623,9 @@ class _Summary extends StatelessWidget {
             ),
           ),
           Expanded(
+            // الغائبُ بعذرٍ مقبول غائبٌ هنا أيضاً: الأستاذُ لا يعلّمه، يأتي من عذرٍ قبلته الإدارة.
             child: StatCard(
-              value: '${count(AttendanceStatus.absent)}',
+              value: '${count(AttendanceStatus.absent) + count(AttendanceStatus.excused)}',
               label: 'غائب',
             ),
           ),
@@ -698,12 +633,6 @@ class _Summary extends StatelessWidget {
             child: StatCard(
               value: '${count(AttendanceStatus.late)}',
               label: 'متأخر',
-            ),
-          ),
-          Expanded(
-            child: StatCard(
-              value: '${count(AttendanceStatus.excused)}',
-              label: 'غائب بعذر',
             ),
           ),
         ],
@@ -735,12 +664,20 @@ class _LockedBanner extends StatelessWidget {
   }
 }
 
+/// بطاقةُ الطالب: اسمُه وبجانبه أبوابُه (تسميع · نقاط · ملاحظة · ملفّه)، ثم حالتُه بضغطة —
+/// حاضر · غائب · متأخر — ودقائقُ التأخّر ظاهرةٌ تُصحَّح بنقرة.
+///
+/// «غائب بعذر» ليس خياراً هنا: يصل من عذرٍ قبلته الإدارة، فيُعرض ولا يُختار.
 class _StudentTile extends StatelessWidget {
   const _StudentTile({
     required this.entry,
     required this.editable,
     required this.onStatus,
-    required this.onMore,
+    required this.onOpenRecitation,
+    required this.onOpenPoints,
+    required this.onNote,
+    required this.onProfile,
+    required this.onLateMinutes,
     required this.onRecitation,
     required this.onDeleteRecitation,
     required this.onPoint,
@@ -750,7 +687,11 @@ class _StudentTile extends StatelessWidget {
   final RosterEntry entry;
   final bool editable;
   final ValueChanged<AttendanceStatus> onStatus;
-  final VoidCallback onMore;
+  final VoidCallback onOpenRecitation;
+  final VoidCallback onOpenPoints;
+  final VoidCallback onNote;
+  final VoidCallback onProfile;
+  final VoidCallback onLateMinutes;
   final ValueChanged<RecitationEntry> onRecitation;
   final ValueChanged<RecitationEntry> onDeleteRecitation;
   final ValueChanged<PointEntry> onPoint;
@@ -759,110 +700,142 @@ class _StudentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final c = context.nz;
+    // الغائبُ لم يحضر: لا تسميعَ له في الجلسة ولا نقاطَ ولا ملاحظةَ سلوك.
+    final absent = entry.status.isAbsence;
+    final noteColor = switch (entry.notePolarity) {
+      NotePolarity.positive => c.success,
+      NotePolarity.negative => c.danger,
+      null => null,
+    };
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(entry.fullName, style: theme.textTheme.titleSmall),
-              ),
-              if (entry.origin == AttendanceOrigin.pending)
-                const NzIcon(NzIcons.clock, size: 16)
-              else if (entry.origin == AttendanceOrigin.suggested)
-                NzIcon(NzIcons.informationCircle, size: 16, color: theme.disabledColor),
-              IconButton(
-                icon: const NzIcon(NzIcons.more),
-                onPressed: onMore,
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-          SegmentedButton<AttendanceStatus>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: AttendanceStatus.present,
-                label: Text('حاضر'),
-              ),
-              ButtonSegment(
-                value: AttendanceStatus.absent,
-                label: Text('غائب'),
-              ),
-              ButtonSegment(value: AttendanceStatus.late, label: Text('متأخر')),
-              ButtonSegment(
-                value: AttendanceStatus.excused,
-                label: Text('غائب بعذر'),
-              ),
-            ],
-            selected: {entry.status},
-            onSelectionChanged: editable
-                ? (values) => onStatus(values.first)
-                : null,
-          ),
-          if (entry.status == AttendanceStatus.late &&
-              entry.lateMinutes != null)
+    Widget door(String icon, String tooltip, VoidCallback? onPressed, {Color? color}) => IconButton(
+          tooltip: tooltip,
+          visualDensity: VisualDensity.compact,
+          icon: NzIcon(icon, size: 20, color: onPressed == null ? null : color),
+          onPressed: onPressed,
+        );
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 6, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      Flexible(
+                        child: Text(entry.fullName, style: theme.textTheme.titleSmall),
+                      ),
+                      if (entry.origin == AttendanceOrigin.pending)
+                        const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة'),
+                    ],
+                  ),
+                ),
+                door(NzIcons.mushaf, 'تسميع', absent ? null : onOpenRecitation),
+                door(NzIcons.star, 'نقاط', absent ? null : onOpenPoints),
+                door(
+                  NzIcons.note,
+                  entry.note == null ? 'ملاحظة' : 'تعديل الملاحظة',
+                  absent || !editable ? null : onNote,
+                  color: noteColor,
+                ),
+                door(NzIcons.user, 'ملف الطالب', onProfile),
+              ],
+            ),
+            const SizedBox(height: 6),
             Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                entry.lateMinutesOverride == null
-                    ? 'تأخّر ${entry.lateMinutes} دقيقة (محسوبة من بداية الدوام)'
-                    : 'تأخّر ${entry.lateMinutes} دقيقة (مُدخَلة يدوياً)',
-                style: theme.textTheme.bodySmall,
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: SegmentedButton<AttendanceStatus>(
+                showSelectedIcon: false,
+                emptySelectionAllowed: true,
+                segments: const [
+                  ButtonSegment(value: AttendanceStatus.present, label: Text('حاضر')),
+                  ButtonSegment(value: AttendanceStatus.absent, label: Text('غائب')),
+                  ButtonSegment(value: AttendanceStatus.late, label: Text('متأخر')),
+                ],
+                selected: {
+                  if (entry.status != AttendanceStatus.excused) entry.status,
+                },
+                onSelectionChanged: editable
+                    ? (values) {
+                        if (values.isNotEmpty) {
+                          onStatus(values.first);
+                        }
+                      }
+                    : null,
               ),
             ),
-          if (entry.note != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '${noteKindLabel(entry.notePolarity)}: ${entry.note}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: switch (entry.notePolarity) {
-                    NotePolarity.positive => context.nz.success,
-                    NotePolarity.negative => context.nz.danger,
-                    null => null,
-                  },
+            if (entry.status == AttendanceStatus.excused)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'غائب بعذرٍ قبلته الإدارة',
+                  style: theme.textTheme.bodySmall?.copyWith(color: c.inkMuted),
                 ),
               ),
-            ),
-          // ما سُجّل للطالب في هذه الجلسة، معروضاً تحت اسمه: الأستاذ يرى أثر ما
-          // أدخله قبل أن يُزامَن، وينقر عليه فيصحّحه بدل أن يحذفه ويعيده.
-          if (entry.recitations.isNotEmpty || entry.points.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final recitation in entry.recitations)
-                    _RecordChip(
-                      label: _recitationLabel(recitation),
-                      pending: recitation.pending,
-                      editable: editable,
-                      // ما بقي لغائبٍ يُحذف ولا يُصحَّح: الخادمُ يرفض تصحيحَه.
-                      correctable: !entry.status.isAbsence,
-                      onTap: () => onRecitation(recitation),
-                      onDelete: () => onDeleteRecitation(recitation),
-                    ),
-                  for (final award in entry.points)
-                    _RecordChip(
-                      label: _awardLabel(award),
-                      pending: award.pending,
-                      editable: editable,
-                      correctable: !entry.status.isAbsence,
-                      color: award.points < 0
-                          ? theme.colorScheme.error
-                          : null,
-                      onTap: () => onPoint(award),
-                      onDelete: () => onDeletePoint(award),
-                    ),
-                ],
+            if (entry.status == AttendanceStatus.late)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: editable ? onLateMinutes : null,
+                  icon: const NzIcon(NzIcons.clock, size: 16),
+                  label: Text(
+                    entry.lateMinutes == null
+                        ? 'دقائق التأخّر: تُحسب عند المزامنة — اضغط لإدخالها'
+                        : entry.lateMinutesOverride == null
+                            ? 'تأخّر ${entry.lateMinutes} دقيقة (محسوبة) — اضغط للتعديل'
+                            : 'تأخّر ${entry.lateMinutes} دقيقة (مُدخَلة يدوياً) — اضغط للتعديل',
+                  ),
+                ),
               ),
-            ),
-        ],
+            if (entry.note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '${noteKindLabel(entry.notePolarity)}: ${entry.note}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: noteColor),
+                ),
+              ),
+            // ما سُجّل للطالب في هذه الجلسة، معروضاً تحت اسمه: الأستاذ يرى أثر ما
+            // أدخله قبل أن يُزامَن، وينقر عليه فيصحّحه بدل أن يحذفه ويعيده.
+            if (entry.recitations.isNotEmpty || entry.points.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final recitation in entry.recitations)
+                      _RecordChip(
+                        label: _recitationLabel(recitation),
+                        pending: recitation.pending,
+                        editable: editable,
+                        // ما بقي لغائبٍ يُحذف ولا يُصحَّح: الخادمُ يرفض تصحيحَه.
+                        correctable: !absent,
+                        onTap: () => onRecitation(recitation),
+                        onDelete: () => onDeleteRecitation(recitation),
+                      ),
+                    for (final award in entry.points)
+                      _RecordChip(
+                        label: _awardLabel(award),
+                        pending: award.pending,
+                        editable: editable,
+                        correctable: !absent,
+                        color: award.points < 0 ? theme.colorScheme.error : null,
+                        onTap: () => onPoint(award),
+                        onDelete: () => onDeletePoint(award),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

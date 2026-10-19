@@ -129,6 +129,17 @@ new #[Title('ملف الطالب')] class extends Component
             : $this->curricula->flatMap->items->firstWhere('id', $this->progressItemId);
     }
 
+    /**
+     * سجلُّ السبر: كلُّ اختبارٍ لجزءٍ بعلامته وتاريخه ومن سبره — يكتبه الأستاذُ من تبويب «الاختبارات».
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\JuzExam>
+     */
+    #[Computed]
+    public function juzExams(): \Illuminate\Support\Collection
+    {
+        return $this->student->juzExams()->with('teacher')->orderByDesc('examined_on')->orderByDesc('id')->get();
+    }
+
     #[Computed]
     public function sabr(): SabrSettings
     {
@@ -436,6 +447,39 @@ new #[Title('ملف الطالب')] class extends Component
             </flux:table>
         @endif
     </div>
+
+    @if ($this->juzExams->isNotEmpty())
+        <div class="rounded-xl border border-line bg-raised" data-test="sabr-history">
+            <div class="border-b border-line p-4">
+                <flux:heading size="lg">سجل السبر</flux:heading>
+            </div>
+
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>التاريخ</flux:table.column>
+                    <flux:table.column>الجزء</flux:table.column>
+                    <flux:table.column>العلامة</flux:table.column>
+                    <flux:table.column>الأستاذ</flux:table.column>
+                    <flux:table.column>ملاحظات</flux:table.column>
+                </flux:table.columns>
+
+                <flux:table.rows>
+                    @foreach ($this->juzExams as $exam)
+                        @php($passed = $this->sabr->passed($exam->score))
+                        <flux:table.row :key="'exam-'.$exam->id">
+                            <flux:table.cell class="latin-numerals">{{ $exam->examined_on->toDateString() }}</flux:table.cell>
+                            <flux:table.cell class="latin-numerals">{{ $exam->juz }}</flux:table.cell>
+                            <flux:table.cell>
+                                <flux:badge size="sm" :color="$passed ? 'green' : 'red'" class="latin-numerals">{{ $exam->score }} · {{ $passed ? 'ناجح' : 'لم ينجح' }}</flux:badge>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $exam->teacher?->display_name ?? '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ $exam->notes ?: '—' }}</flux:table.cell>
+                        </flux:table.row>
+                    @endforeach
+                </flux:table.rows>
+            </flux:table>
+        </div>
+    @endif
 
     @if ($this->transfers->isNotEmpty())
         <div class="rounded-xl border border-line bg-raised">

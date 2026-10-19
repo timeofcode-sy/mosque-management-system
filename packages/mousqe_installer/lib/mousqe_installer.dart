@@ -46,3 +46,27 @@ class ApkInstaller {
     await channel.invokeMethod<bool>('install', {'path': path});
   }
 }
+
+/// مشاركةُ ملفٍّ صدّره التطبيقُ على أندرويد (حفظٌ في الملفات، واتساب…) — عبر مزوّد ملفات الحزمة نفسه.
+///
+/// الملفُّ يُكتب أولاً في مجلّد `shared/` داخل ذاكرة التطبيق المؤقتة (`getTemporaryDirectory()`)،
+/// وهو وحده مع `updates/` ما يشاركه المزوّد.
+class FileSharer {
+  const FileSharer();
+
+  static bool get supported => !kIsWeb && Platform.isAndroid;
+
+  /// يفتح قائمةَ المشاركة على [path] بنوع [mimeType]، ويعيد `false` إن لم يجد تطبيقاً يستقبله.
+  Future<bool> share(String path, {required String mimeType, String? title}) async {
+    if (!supported) {
+      throw UnsupportedError('المشاركة من داخل التطبيق على أندرويد وحده.');
+    }
+
+    return await ApkInstaller.channel.invokeMethod<bool>('share', {
+          'path': path,
+          'mimeType': mimeType,
+          'title': title,
+        }) ??
+        false;
+  }
+}

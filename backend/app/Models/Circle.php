@@ -22,6 +22,21 @@ class Circle extends Model implements Syncable
     /** @use HasFactory<CircleFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges, SoftDeletes;
 
+    /** مستوياتُ الحلقة: اختيارٌ من قائمة لا نصٌّ حرّ، فلا تتفرّق «إعدادي» و«اعدادي» في التقارير. */
+    public const LEVELS = ['تمهيدي', 'ابتدائي', 'إعدادي', 'ثانوي', 'جامعي', 'كبار'];
+
+    /**
+     * القائمةُ ومعها قيمةٌ قديمة خارجها إن وُجدت — فلا يضيع مستوى كُتب نصّاً قبل أن تصير قائمة.
+     *
+     * @return array<int, string>
+     */
+    public static function levelOptions(?string $current = null): array
+    {
+        return $current === null || $current === '' || in_array($current, self::LEVELS, true)
+            ? self::LEVELS
+            : [...self::LEVELS, $current];
+    }
+
     /**
      * @return array<string, string>
      */

@@ -725,6 +725,9 @@ class CircleDefinitionView {
     this.level,
     this.color,
     this.runningIn = const [],
+    this.runShiftUuid,
+    this.runRoom,
+    this.runCapacity,
   });
 
   final String uuid;
@@ -732,6 +735,11 @@ class CircleDefinitionView {
   final bool isActive;
   final String? level;
   final String? color;
+
+  /// دوامُ تشغيلها في الدورة الجارية وقاعتُه وطاقتُه — لتعديلها بعد التفعيل.
+  final String? runShiftUuid;
+  final String? runRoom;
+  final int? runCapacity;
 
   /// أسماءُ الدوامات التي شُغّلت فيها في الدورة الجارية — فارغةٌ لحلقةٍ مُعرَّفةٍ
   /// ولم تُشغَّل بعد، وهي حالةٌ يراها المشرف ليشغّلها.

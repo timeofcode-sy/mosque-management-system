@@ -4,7 +4,6 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
-import '../widgets/color_field.dart';
 import '../widgets/connected_action.dart';
 import '../widgets/sync_bar.dart';
 
@@ -61,6 +60,13 @@ class _FieldsTab extends StatelessWidget {
 
     return _ListBody<CustomFieldDefinition>(
       stream: deps.content.watchCustomFields(),
+      keyOf: (field) => field.uuid,
+      canDrag: (_) => true,
+      onReorder: (fields, _) => runConnected(
+        context,
+        () => deps.content.reorderCustomFields([for (final field in fields) field.uuid]),
+        success: 'حُفظ الترتيب.',
+      ),
       emptyMessage: 'لا واصفات إضافية بعد.\nأضف حقلاً يظهر في استمارة الطالب أو الأستاذ أو الحلقة.',
       createLabel: 'واصفة جديدة',
       onCreate: () => _edit(context),
@@ -98,7 +104,6 @@ class _FieldsTab extends StatelessWidget {
     final label = TextEditingController(text: field?.label ?? '');
     final options = TextEditingController(text: field?.options.join('\n') ?? '');
     final group = TextEditingController(text: field?.group ?? '');
-    final order = TextEditingController(text: '${field?.sortOrder ?? 0}');
     var entity = field?.entity ?? 'student';
     var type = field?.type ?? 'text';
     var isRequired = field?.isRequired ?? false;
@@ -159,30 +164,13 @@ class _FieldsTab extends StatelessWidget {
                       alignLabelWithHint: true,
                     ),
                   ),
-                Row(
-                  spacing: 12,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: group,
-                        decoration: const InputDecoration(
-                          labelText: 'المجموعة (اختياري)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: order,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'الترتيب',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
+                // الترتيبُ بالسحب في القائمة لا بحقلٍ رقمي.
+                TextField(
+                  controller: group,
+                  decoration: const InputDecoration(
+                    labelText: 'المجموعة (اختياري)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -235,7 +223,6 @@ class _FieldsTab extends StatelessWidget {
         group: group.text,
         isRequired: isRequired,
         isActive: isActive,
-        sortOrder: int.tryParse(order.text.trim()) ?? 0,
       ),
       success: field == null ? 'أُضيفت الواصفة.' : 'حُفظت الواصفة.',
     );
@@ -272,34 +259,49 @@ class _TraitsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
+    // العامّةُ مشتركةٌ بين المعاهد: يكتبها ويرتّبها المشرفُ الأعلى والمبرمجُ ومشرفُ المعاهد وحدهم.
+    final managesGlobal = deps.session.snapshot?.managesGlobalTraits ?? false;
+    bool writable(TraitView trait) => !trait.isGlobal || managesGlobal;
 
     return _ListBody<TraitView>(
-      stream: deps.content.watchTraits(),
+      // العامّةُ أوّلاً ثم صفاتُ المعهد — والسحبُ داخل القسم الواحد.
+      stream: deps.content.watchTraits().map(
+            (traits) => [
+              ...traits.where((trait) => trait.isGlobal),
+              ...traits.where((trait) => !trait.isGlobal),
+            ],
+          ),
+      keyOf: (trait) => trait.uuid,
+      groupOf: (trait) => trait.isGlobal,
+      canDrag: writable,
+      onReorder: (traits, global) => runConnected(
+        context,
+        () => deps.content.reorderTraits(
+          [for (final trait in traits) trait.uuid],
+          global: global == true,
+        ),
+        success: 'حُفظ الترتيب.',
+      ),
       emptyMessage: 'لا صفات بعد.',
       createLabel: 'صفة جديدة',
-      onCreate: () => _edit(context),
+      onCreate: () => _edit(context, managesGlobal: managesGlobal),
       itemBuilder: (context, trait) => ListTile(
-        leading: CircleAvatar(
-          radius: 8,
-          backgroundColor: _color(trait.color) ?? _polarityColor(context, trait.polarity),
-        ),
         title: Text(trait.name),
         subtitle: Text(
           [
             FieldsTraitsScreen.polarities[trait.polarity] ?? trait.polarity,
-            if (trait.isGlobal) 'عامّة لكل المعاهد',
+            trait.isGlobal ? 'عامّة لكل المعاهد' : 'خاصّة بالمعهد',
             if (!trait.isActive) 'معطّلة',
           ].join(' · '),
         ),
-        // العامّةُ مزروعةٌ لكل المعاهد، فلا يحرّرها معهدٌ واحد.
-        trailing: trait.isGlobal
+        trailing: !writable(trait)
             ? const NzIcon(NzIcons.lockClosed, size: 18)
             : RowActionsMenu(
                 actions: [
                   RowAction(
                     icon: NzIcons.edit,
                     label: 'تحرير',
-                    onPressed: () => _edit(context, trait),
+                    onPressed: () => _edit(context, trait: trait),
                   ),
                   RowAction(
                     icon: NzIcons.trash,
@@ -313,26 +315,16 @@ class _TraitsTab extends StatelessWidget {
     );
   }
 
-  static Color? _color(String? hex) {
-    final value = int.tryParse((hex ?? '').replaceFirst('#', ''), radix: 16);
-
-    return value == null || (hex ?? '').replaceFirst('#', '').length != 6
-        ? null
-        : Color(0xFF000000 | value);
-  }
-
-  static Color _polarityColor(BuildContext context, String polarity) => switch (polarity) {
-        'positive' => context.nz.success,
-        'negative' => context.nz.warning,
-        _ => context.nz.inkMuted,
-      };
-
-  Future<void> _edit(BuildContext context, [TraitView? trait]) async {
+  Future<void> _edit(
+    BuildContext context, {
+    TraitView? trait,
+    bool managesGlobal = false,
+  }) async {
     final name = TextEditingController(text: trait?.name ?? '');
-    final order = TextEditingController(text: '${trait?.sortOrder ?? 0}');
     var polarity = trait?.polarity ?? 'positive';
-    var color = trait?.color ?? '';
     var isActive = trait?.isActive ?? true;
+    // النطاقُ يُختار عند الإنشاء وحده، ولمن يكتب العامّة؛ وغيرُه يضيف صفاتِ معهده.
+    bool? global = managesGlobal ? null : false;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -366,19 +358,20 @@ class _TraitsTab extends StatelessWidget {
                   ],
                   onChanged: (value) => setDialogState(() => polarity = value ?? polarity),
                 ),
-                ColorField(
-                  label: 'اللون (اختياري)',
-                  value: color,
-                  onChanged: (value) => color = value,
-                ),
-                TextField(
-                  controller: order,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'الترتيب',
-                    border: OutlineInputBorder(),
+                if (trait == null && managesGlobal)
+                  DropdownButtonFormField<bool>(
+                    initialValue: global,
+                    hint: const Text('اختر النطاق'),
+                    decoration: const InputDecoration(
+                      labelText: 'النطاق',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: true, child: Text('عامّة لكل المعاهد')),
+                      DropdownMenuItem(value: false, child: Text('خاصّة بهذا المعهد')),
+                    ],
+                    onChanged: (value) => setDialogState(() => global = value),
                   ),
-                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('مفعّلة'),
@@ -394,7 +387,9 @@ class _TraitsTab extends StatelessWidget {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              onPressed: trait == null && global == null
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(true),
               child: const Text('حفظ'),
             ),
           ],
@@ -414,9 +409,8 @@ class _TraitsTab extends StatelessWidget {
         uuid: trait?.uuid,
         name: name.text.trim(),
         polarity: polarity,
-        color: color.trim().isEmpty ? null : color.trim(),
-        sortOrder: int.tryParse(order.text.trim()) ?? 0,
         isActive: isActive,
+        global: global ?? false,
       ),
       success: trait == null ? 'أُضيفت الصفة.' : 'حُفظت الصفة.',
     );
@@ -445,47 +439,132 @@ class _TraitsTab extends StatelessWidget {
   }
 }
 
-class _ListBody<T> extends StatelessWidget {
+/// قائمةٌ تُرتَّب بالسحب والإفلات (بدل حقل «الترتيب» الرقمي).
+///
+/// [groupOf] يقسمها أقساماً لا يُسحب عنصرٌ من أحدها إلى غيره (الصفاتُ العامّة وصفاتُ المعهد)،
+/// و[canDrag] يُخفي المقبضَ عمّا لا يملك المستخدمُ ترتيبَه. والترتيبُ يُعرض فوراً ثم يُرسَل،
+/// ويعود من الخادم في السحب التالي.
+class _ListBody<T> extends StatefulWidget {
   const _ListBody({
     required this.stream,
+    required this.keyOf,
     required this.emptyMessage,
     required this.createLabel,
     required this.onCreate,
     required this.itemBuilder,
+    this.groupOf,
+    this.canDrag,
+    this.onReorder,
   });
 
   final Stream<List<T>> stream;
+  final String Function(T) keyOf;
+  final Object? Function(T)? groupOf;
+  final bool Function(T)? canDrag;
+  final Future<void> Function(List<T> group, Object? groupKey)? onReorder;
   final String emptyMessage;
   final String createLabel;
   final VoidCallback onCreate;
   final Widget Function(BuildContext, T) itemBuilder;
 
   @override
+  State<_ListBody<T>> createState() => _ListBodyState<T>();
+}
+
+class _ListBodyState<T> extends State<_ListBody<T>> {
+  late final Stream<List<T>> _stream = widget.stream;
+
+  /// الترتيبُ المحلي بعد سحبٍ لم يرجع أثرُه من الخادم بعد.
+  List<T>? _pending;
+
+  Object? _group(T item) => widget.groupOf?.call(item);
+
+  /// [newIndex] بعد إزالة العنصر من موضعه (onReorderItem).
+  void _reorder(List<T> rows, int oldIndex, int newIndex) {
+    final moved = rows[oldIndex];
+    final target = rows[newIndex];
+
+    // لا يعبر عنصرٌ إلى قسمٍ آخر.
+    if (_group(moved) != _group(target) || oldIndex == newIndex) {
+      return;
+    }
+
+    final next = [...rows]
+      ..removeAt(oldIndex)
+      ..insert(newIndex, moved);
+
+    setState(() => _pending = next);
+
+    final group = _group(moved);
+    widget.onReorder?.call(
+      [for (final item in next) if (_group(item) == group) item],
+      group,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: onCreate,
+        onPressed: widget.onCreate,
         icon: const NzIcon(NzIcons.plus),
-        label: Text(createLabel),
+        label: Text(widget.createLabel),
       ),
       body: StreamBuilder<List<T>>(
-        stream: stream,
+        stream: _stream,
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final rows = snapshot.data!;
+          final fresh = snapshot.data!;
+          final pending = _pending;
+          // ما دام الترتيبُ المحلي لم يرجع من الخادم يُعرض هو؛ فإذا طابقه المخزنُ زال.
+          final rows = pending != null &&
+                  pending.length == fresh.length &&
+                  pending.map(widget.keyOf).toSet().containsAll(fresh.map(widget.keyOf))
+              ? pending
+              : fresh;
 
           if (rows.isEmpty) {
-            return EmptyState(message: emptyMessage, icon: NzIcons.list);
+            return EmptyState(message: widget.emptyMessage, icon: NzIcons.list);
           }
 
-          return ListView.separated(
+          return ReorderableListView.builder(
             padding: EdgeInsets.fromLTRB(context.gutter(), 16, context.gutter(), 96),
+            buildDefaultDragHandles: false,
             itemCount: rows.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => itemBuilder(context, rows[index]),
+            onReorderItem: (oldIndex, newIndex) => _reorder(rows, oldIndex, newIndex),
+            itemBuilder: (context, index) {
+              final item = rows[index];
+              final draggable = widget.onReorder != null && (widget.canDrag?.call(item) ?? false);
+
+              return Column(
+                key: ValueKey(widget.keyOf(item)),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      if (draggable)
+                        ReorderableDragStartListener(
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsetsDirectional.only(start: 4, end: 4),
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.grab,
+                              child: NzIcon(NzIcons.menu, size: 18, semanticLabel: 'اسحب لتغيير الترتيب'),
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(width: 26),
+                      Expanded(child: widget.itemBuilder(context, item)),
+                    ],
+                  ),
+                  if (index < rows.length - 1) const Divider(height: 1),
+                ],
+              );
+            },
           );
         },
       ),

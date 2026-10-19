@@ -18,7 +18,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
 
 /**
- * Hands an APK the app downloaded to the system installer.
+ * Hands an APK the app downloaded to the system installer — and shares files the app exported.
  *
  * The app downloads and verifies the file itself (Dart); this side only answers whether the
  * app may ask to install packages, opens that setting, and starts the installer. Android shows
@@ -72,6 +72,17 @@ class MousqeInstallerPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     result.error("INSTALL_FAILED", error.message, null)
                 }
             }
+            "share" -> {
+                val path = call.argument<String>("path")
+                    ?: return result.error("BAD_ARGS", "No file path.", null)
+                val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                val title = call.argument<String>("title")
+                try {
+                    result.success(share(context, File(path), mimeType, title))
+                } catch (error: Exception) {
+                    result.error("SHARE_FAILED", error.message, null)
+                }
+            }
             else -> result.notImplemented()
         }
     }
@@ -102,6 +113,22 @@ class MousqeInstallerPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         if (!start(context, intent)) {
             throw IllegalStateException("No installer can open the update.")
         }
+    }
+
+    /**
+     * Offers a file the app wrote under `cache/shared/` to other apps (save to files, WhatsApp…),
+     * through the same file provider as the installer.
+     */
+    private fun share(context: Context, file: File, mimeType: String, title: String?): Boolean {
+        require(file.exists()) { "The file to share is missing: ${file.path}" }
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.mousqe_installer", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        return start(context, Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
     /** From the activity when there is one, so the installer opens on top of the app. */

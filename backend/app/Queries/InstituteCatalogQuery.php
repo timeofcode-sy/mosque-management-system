@@ -83,6 +83,8 @@ class InstituteCatalogQuery
             ->where(fn ($query) => $query->whereNull('institute_id')->orWhere('institute_id', $institute?->id))
             ->with('items')
             ->withCount('items')
+            // العامّةُ أوّلاً، ثم مناهجُ المعهد بترتيبه هو — يُرتّبها بالسحب.
+            ->orderByRaw('institute_id is not null')
             ->orderBy('sort_order')
             ->get();
     }
@@ -97,6 +99,8 @@ class InstituteCatalogQuery
         return PersonalTrait::query()
             ->where(fn ($query) => $query->whereNull('institute_id')->orWhere('institute_id', $institute?->id))
             ->withCount('students')
+            // العامّةُ أوّلاً بترتيبها، ثم صفاتُ المعهد بترتيبه هو — فسحبُ صفةٍ لا يمسّ ما يشترك فيه المعاهد كلُّها.
+            ->orderByRaw('institute_id is not null')
             ->orderBy('sort_order')
             ->get();
     }
