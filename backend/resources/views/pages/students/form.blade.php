@@ -535,8 +535,11 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
                                         wire:model="customFields.{{ $field->id }}"
                                         :label="$field->label"
                                         :multiple="$field->type === CustomFieldType::MultiSelect"
-                                        placeholder="اختر"
                                     >
+                                        @if ($field->type === CustomFieldType::Select)
+                                            {{-- خيارٌ فارغٌ حقيقي لا عنوان: الحقلُ اختياري، فمن اختار قيمةً يستطيع العودة عنها --}}
+                                            <flux:select.option value="">—</flux:select.option>
+                                        @endif
                                         @foreach ($field->options ?? [] as $option)
                                             <flux:select.option value="{{ $option }}">{{ $option }}</flux:select.option>
                                         @endforeach
@@ -554,7 +557,8 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         <flux:fieldset class="rounded-xl border border-line bg-raised p-6">
             <flux:legend>الحلقة والملاحظات</flux:legend>
 
-            <flux:select wire:model="courseCircleId" label="الحلقة في الدورة الجارية" placeholder="بلا تسجيل الآن" class="sm:max-w-md">
+            <flux:select wire:model="courseCircleId" label="الحلقة في الدورة الجارية" class="sm:max-w-md">
+                <flux:select.option value="">بلا تسجيل الآن</flux:select.option>
                 @foreach ($this->courseCircles as $courseCircle)
                     <flux:select.option value="{{ $courseCircle->id }}">
                         {{ $courseCircle->circle->name }} · {{ $courseCircle->shift->name }}

@@ -383,6 +383,16 @@
     @apply !mb-0 !leading-tight;
 }
 
+/**
+ * مجموعةُ مربّعاتٍ مرصوفةٌ شبكةً: Flux يعطي كلَّ خيارٍ هامشاً سفلياً إلا الأخير، فيتمدّد الأخيرُ في صفّه
+ * ويهبط نصُّه عن جيرانه. الشبكةُ تتكفّل بالمسافة بـ gap، فلا هامشَ لأحد ويلتصق كلُّ خيارٍ بأعلى خليته.
+ */
+[data-flux-checkbox-group].grid > [data-flux-field] {
+    margin-bottom: 0 !important;
+    align-self: start;
+    align-content: start;
+}
+
 /* مدخلات Flux: حلقة التركيز الموحَّدة بدل ring-offset الافتراضية. */
 [data-flux-control]:focus-visible {
     outline: 2px solid var(--focus);
