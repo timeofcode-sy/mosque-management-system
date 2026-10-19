@@ -17,9 +17,8 @@ class TeachersScreen extends StatelessWidget {
   const TeachersScreen({super.key});
 
   static const statuses = {
-    'active': 'على رأس العمل',
-    'suspended': 'موقوف',
-    'left': 'منتهي الخدمة',
+    'active': 'مستمر',
+    'left': 'أستاذ سابق',
   };
 
   @override
@@ -84,9 +83,8 @@ class TeachersScreen extends StatelessWidget {
     ];
 
     return ListTile(
-      leading: CircleAvatar(
-        child: Text(teacher.displayName.isEmpty ? '؟' : teacher.displayName.characters.first),
-      ),
+      // لا صورةَ شخصية في التطبيق: أيقونةُ شخصٍ لا أوّلُ حرفٍ من الاسم.
+      leading: const CircleAvatar(child: NzIcon(NzIcons.user, size: 20)),
       title: Text(teacher.displayName),
       subtitle: Text(
         [
@@ -147,7 +145,7 @@ class TeachersScreen extends StatelessWidget {
                   ),
                 ),
                 DropdownButtonFormField<String>(
-                  initialValue: status,
+                  initialValue: statuses.containsKey(status) ? status : 'active',
                   decoration: const InputDecoration(
                     labelText: 'الحالة',
                     border: OutlineInputBorder(),

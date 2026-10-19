@@ -137,6 +137,16 @@ class User extends Authenticatable implements PasskeyUser
         )));
     }
 
+    /**
+     * هل يكتب الصفاتِ العامّة المشتركة بين المعاهد؟ المشرفُ الأعلى والمبرمجُ ومشرفُ المعاهد —
+     * أمّا مديرُ المعهد فيكتب صفاتِ معهده وحدها.
+     */
+    public function managesGlobalTraits(): bool
+    {
+        return $this->hasGlobalRole()
+            || in_array(PanelRole::RegionSupervisor->value, $this->allRoleNames(), true);
+    }
+
     public function isAdministrative(): bool
     {
         foreach ($this->panelRoles() as $role) {

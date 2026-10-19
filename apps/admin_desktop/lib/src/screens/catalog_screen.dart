@@ -408,8 +408,8 @@ class _CirclesTab extends StatelessWidget {
             ? RowActionsMenu(
                 actions: [
                   RowAction(
-                    icon: NzIcons.play,
-                    label: circle.isRunning ? 'تفعيل في وقت دوام آخر' : 'تفعيل',
+                    icon: circle.isRunning ? NzIcons.edit : NzIcons.play,
+                    label: circle.isRunning ? 'الدوام والقاعة والطاقة' : 'تفعيل',
                     onPressed: () => _run(context, circle),
                   ),
                   RowAction(
@@ -425,7 +425,7 @@ class _CirclesTab extends StatelessWidget {
                   TextButton(
                     onPressed: () => _run(context, circle),
                     child: Text(
-                      circle.isRunning ? 'تفعيل في وقت دوام آخر' : 'تفعيل',
+                      circle.isRunning ? 'الدوام والقاعة والطاقة' : 'تفعيل',
                     ),
                   ),
                   IconButton(
@@ -519,15 +519,25 @@ class _CirclesTab extends StatelessWidget {
       return;
     }
 
-    final room = TextEditingController();
-    final capacity = TextEditingController();
-    String? shiftUuid = shifts.first.uuid;
+    // الحلقةُ تعمل مرّةً واحدة في الدورة: المشغَّلةُ يُعدَّل تشغيلُها (الدوامُ والقاعةُ
+    // والطاقة) ولا تُشغَّل ثانيةً — الخادمُ يرفض ذلك أصلاً.
+    final editing = circle.isRunning;
+    final room = TextEditingController(text: circle.runRoom ?? '');
+    final capacity = TextEditingController(
+      text: circle.runCapacity?.toString() ?? '',
+    );
+    // لا يُختار دوامٌ نيابةً عن المشرف: الحقلُ فارغٌ حتى يختاره، وزرُّ الحفظ معطَّلٌ قبلها.
+    String? shiftUuid = shifts.any((shift) => shift.uuid == circle.runShiftUuid)
+        ? circle.runShiftUuid
+        : null;
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('تفعيل «${circle.name}»'),
+          title: Text(
+            editing ? 'تشغيل «${circle.name}»' : 'تفعيل «${circle.name}»',
+          ),
           content: SizedBox(
             width: 420,
             child: Column(
@@ -537,6 +547,7 @@ class _CirclesTab extends StatelessWidget {
                 DropdownButtonFormField<String>(
                   initialValue: shiftUuid,
                   isExpanded: true,
+                  hint: const Text('اختر الدوام'),
                   decoration: const InputDecoration(
                     labelText: 'الدوام',
                     border: OutlineInputBorder(),
@@ -574,8 +585,10 @@ class _CirclesTab extends StatelessWidget {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('تفعيل'),
+              onPressed: shiftUuid == null
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(true),
+              child: Text(editing ? 'حفظ' : 'تفعيل'),
             ),
           ],
         ),
@@ -588,6 +601,21 @@ class _CirclesTab extends StatelessWidget {
 
     // وتشغيلُ حلقةٍ مشغَّلةٍ في نفس الدورة يعود **رسالةً مقروءة** لا 500:
     // `RunCircleInCourse` يفحص `unique(course_id, circle_id)` قبل الكتابة.
+    if (editing) {
+      await runConnected(
+        context,
+        () => deps.catalog.updateCircleRun(
+          circleUuid: circle.uuid,
+          shiftUuid: shiftUuid!,
+          room: room.text,
+          capacity: int.tryParse(capacity.text),
+        ),
+        success: 'حُفظ تشغيلُ الحلقة.',
+      );
+
+      return;
+    }
+
     await runConnected(
       context,
       () => deps.catalog.runCircle(

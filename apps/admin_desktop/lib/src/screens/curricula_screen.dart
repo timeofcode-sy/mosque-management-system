@@ -122,13 +122,9 @@ class _CurriculumCard extends StatelessWidget {
             ListTile(
               dense: true,
               title: Text(item.name),
-              subtitle: Text(
-                [
-                  item.code,
-                  if (item.count != null)
-                    '${curriculum.countLabel}: ${item.count}',
-                ].join(' · '),
-              ),
+              subtitle: item.count == null
+                  ? null
+                  : Text('${curriculum.countLabel}: ${item.count}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

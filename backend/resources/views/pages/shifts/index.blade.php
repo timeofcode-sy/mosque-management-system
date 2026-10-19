@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReorderRecords;
 use App\Actions\SaveShift;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\Weekday;
@@ -21,8 +22,6 @@ new #[Title('أوقات الدوام')] class extends Component {
     public string $starts_at = '16:00';
 
     public string $ends_at = '18:00';
-
-    public int $sort_order = 0;
 
     public bool $is_active = true;
 
@@ -50,7 +49,6 @@ new #[Title('أوقات الدوام')] class extends Component {
     public function create(): void
     {
         $this->reset('editingId', 'name', 'starts_at', 'ends_at', 'weekdays');
-        $this->sort_order = $this->shifts->count();
         $this->is_active = true;
         $this->resetValidation();
 
@@ -63,7 +61,6 @@ new #[Title('أوقات الدوام')] class extends Component {
         $this->name = $shift->name;
         $this->starts_at = substr((string) $shift->starts_at, 0, 5);
         $this->ends_at = substr((string) $shift->ends_at, 0, 5);
-        $this->sort_order = $shift->sort_order;
         $this->is_active = $shift->is_active;
         $this->weekdays = $shift->days->pluck('weekday')->map(fn (int $day) => (string) $day)->all();
         $this->resetValidation();
@@ -77,15 +74,17 @@ new #[Title('أوقات الدوام')] class extends Component {
             'name' => ['required', 'string', 'max:255'],
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
-            'sort_order' => ['integer', 'min:0'],
             'is_active' => ['boolean'],
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['integer', 'between:0,6'],
         ], attributes: ['weekdays' => 'أيام الدوام']);
 
+        $attributes = collect($validated)->except('weekdays')->all();
+
         app(SaveShift::class)->handle(
             $this->currentCourse,
-            collect($validated)->except('weekdays')->all(),
+            // الجديدُ في آخر القائمة؛ ويُعاد ترتيبُه بالسحب.
+            $this->editingId === null ? [...$attributes, 'sort_order' => $this->shifts->count()] : $attributes,
             array_map('intval', $validated['weekdays']),
             $this->editingId === null ? null : Shift::find($this->editingId),
         );
@@ -93,6 +92,14 @@ new #[Title('أوقات الدوام')] class extends Component {
         unset($this->shifts);
         Flux::modal('shift-form')->close();
         Flux::toast(variant: 'success', text: 'حُفظ الدوام.');
+    }
+
+    /** السحبُ والإفلات: الدوامُ [$key] إلى الموضع [$position]. */
+    public function reorder(string $key, int $position): void
+    {
+        app(ReorderRecords::class)->handle($this->shifts, $key, $position);
+
+        unset($this->shifts);
     }
 
     public function delete(Shift $shift): void
@@ -128,11 +135,12 @@ new #[Title('أوقات الدوام')] class extends Component {
             </x-slot>
         </flux:callout>
     @else
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3" wire:sort="reorder" data-test="shifts-sortable">
             @forelse ($this->shifts as $shift)
-                <div class="rounded-xl border border-line bg-raised p-4" wire:key="shift-{{ $shift->id }}">
+                <div class="rounded-xl border border-line bg-raised p-4" wire:key="shift-{{ $shift->id }}" wire:sort:item="{{ $shift->uuid }}">
                     <div class="flex items-start justify-between gap-2">
-                        <div>
+                        <x-sort-handle :cell="false" class="mt-1.5" />
+                        <div class="flex-1">
                             <flux:heading size="lg">{{ $shift->name }}</flux:heading>
                             <flux:text class="latin-numerals mt-1">
                                 {{ substr((string) $shift->starts_at, 0, 5) }} – {{ substr((string) $shift->ends_at, 0, 5) }}
@@ -181,7 +189,6 @@ new #[Title('أوقات الدوام')] class extends Component {
                 @endforeach
             </flux:checkbox.group>
 
-            <flux:input wire:model="sort_order" type="number" label="ترتيب العرض" min="0" />
             <flux:switch wire:model="is_active" label="دوام فعّال" />
 
             <div class="flex gap-2">

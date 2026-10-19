@@ -249,6 +249,13 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// تعديلُ تشغيل الحلقة في دورتها: الدوامُ والقاعةُ والطاقةُ الاستيعابية.
+  @PUT('/admin/circles/{uuid}/run')
+  Future<HttpResponse<dynamic>> updateCircleRun(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
   // ── المناهجُ وبنودُها ✅ م.6.5 — الفجوةُ المسمّاة منذ م.6.2 ────────────────
   // نفسُ حجج بنية الدورة: بنيةٌ يُبنى عليها لا حدثٌ يُسجَّل، فسجلُّ محفوظات
   // الطالب يُعلَّق على بنودها. ولا `GET` لها — تصل في `sync/pull`.
@@ -411,4 +418,12 @@ abstract class ApiClient {
 
   @DELETE('/admin/traits/{uuid}')
   Future<HttpResponse<dynamic>> deleteTrait(@Path('uuid') String uuid);
+
+  /// ترتيبُ الصفات بالسحب: `{uuids: [...], scope?: global}` — قسمٌ واحد في كل مرّة.
+  @POST('/admin/traits/reorder')
+  Future<HttpResponse<dynamic>> reorderTraits(@Body() Map<String, dynamic> body);
+
+  /// ترتيبُ الواصفات المخصّصة بالسحب: `{uuids: [...]}`.
+  @POST('/admin/custom-fields/reorder')
+  Future<HttpResponse<dynamic>> reorderCustomFields(@Body() Map<String, dynamic> body);
 }

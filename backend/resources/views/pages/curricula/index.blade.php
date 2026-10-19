@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ReorderRecords;
 use App\Actions\SaveCurriculum;
 use App\Actions\SaveCurriculumItem;
 use App\Concerns\InteractsWithInstitute;
@@ -26,8 +27,6 @@ new #[Title('المناهج')] class extends Component
 
     public string $description = '';
 
-    public int $sort_order = 0;
-
     public bool $is_active = true;
 
     public ?int $itemCurriculumId = null;
@@ -35,10 +34,6 @@ new #[Title('المناهج')] class extends Component
     public ?int $editingItemId = null;
 
     public string $itemName = '';
-
-    public string $itemCode = '';
-
-    public int $itemSortOrder = 0;
 
     /** عدّاد البند: عدد الأحاديث لبنود الحديث، وعدد الأبيات لبنود المتون. */
     public ?int $itemCount = null;
@@ -74,7 +69,6 @@ new #[Title('المناهج')] class extends Component
     {
         $this->reset('editingId', 'name', 'description');
         $this->type = CurriculumType::Custom->value;
-        $this->sort_order = $this->curricula->count();
         $this->is_active = true;
         $this->resetValidation();
 
@@ -91,7 +85,6 @@ new #[Title('المناهج')] class extends Component
         $this->name = $curriculum->name;
         $this->type = $curriculum->type->value;
         $this->description = (string) $curriculum->description;
-        $this->sort_order = $curriculum->sort_order;
         $this->is_active = $curriculum->is_active;
         $this->resetValidation();
 
@@ -104,9 +97,13 @@ new #[Title('المناهج')] class extends Component
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', Rule::enum(CurriculumType::class)],
             'description' => ['nullable', 'string'],
-            'sort_order' => ['integer', 'min:0'],
             'is_active' => ['boolean'],
         ], attributes: ['name' => 'اسم المنهج']);
+
+        if ($this->editingId === null) {
+            // الجديدُ في آخر مناهج المعهد؛ ويُعاد ترتيبُه بالسحب.
+            $validated['sort_order'] = $this->ownCurricula()->count();
+        }
 
         // ✅ م.6.5 — الفعلُ المشترك بدل الكتابة المباشرة، فلا يفترق كاتبا المنهج
         // بين اللوحة والديسكتوب. وفيه حراسةُ «العامُّ لا يُحرَّر من معهد».
@@ -138,8 +135,7 @@ new #[Title('المناهج')] class extends Component
         }
 
         $this->itemCurriculumId = $curriculum->id;
-        $this->reset('editingItemId', 'itemName', 'itemCode', 'itemCount');
-        $this->itemSortOrder = $curriculum->items()->count();
+        $this->reset('editingItemId', 'itemName', 'itemCount');
         $this->resetValidation();
         unset($this->itemCurriculum);
 
@@ -155,8 +151,6 @@ new #[Title('المناهج')] class extends Component
         $this->itemCurriculumId = $item->curriculum_id;
         $this->editingItemId = $item->id;
         $this->itemName = $item->name;
-        $this->itemCode = (string) $item->code;
-        $this->itemSortOrder = $item->sort_order;
         $this->itemCount = $this->countOf($item);
         $this->resetValidation();
         unset($this->itemCurriculum);
@@ -174,22 +168,13 @@ new #[Title('المناهج')] class extends Component
 
         $validated = $this->validate([
             'itemName' => ['required', 'string', 'max:255'],
-            'itemCode' => [
-                'nullable', 'string', 'max:64',
-                Rule::unique('curriculum_items', 'code')
-                    ->where('curriculum_id', $this->itemCurriculumId)
-                    ->ignore($this->editingItemId),
-            ],
-            'itemSortOrder' => ['integer', 'min:0'],
             'itemCount' => ['nullable', 'integer', 'min:0', 'max:10000'],
-        ], attributes: ['itemName' => 'اسم البند', 'itemCode' => 'الرمز', 'itemCount' => 'العدّاد']);
+        ], attributes: ['itemName' => 'اسم البند', 'itemCount' => 'العدّاد']);
 
         app(SaveCurriculumItem::class)->handle(
             $curriculum,
             [
                 'name' => $validated['itemName'],
-                'code' => $validated['itemCode'],
-                'sort_order' => $validated['itemSortOrder'],
                 'meta' => $this->metaFor($curriculum, $validated['itemCount']),
             ],
             $this->editingItemId,
@@ -198,6 +183,39 @@ new #[Title('المناهج')] class extends Component
         unset($this->curricula, $this->itemCurriculum);
         Flux::modal('item-form')->close();
         Flux::toast(variant: 'success', text: 'حُفظ البند.');
+    }
+
+    /**
+     * مناهجُ المعهد وحدها — العامّةُ مشتركةٌ بين المعاهد فلا يرتّبها معهدٌ واحد.
+     *
+     * @return Collection<int, Curriculum>
+     */
+    private function ownCurricula(): Collection
+    {
+        return $this->curricula->whereNotNull('institute_id')->values();
+    }
+
+    /** السحبُ والإفلات: المنهجُ [$key] إلى الموضع [$position] بين مناهج المعهد. */
+    public function reorder(string $key, int $position): void
+    {
+        app(ReorderRecords::class)->handle($this->ownCurricula(), $key, $position);
+
+        unset($this->curricula);
+    }
+
+    /** السحبُ والإفلات داخل منهج: البندُ [$key] إلى الموضع [$position]. أجزاءُ القرآن ثابتة. */
+    public function reorderItem(string $key, int $position): void
+    {
+        $item = CurriculumItem::query()->where('uuid', $key)->firstOrFail();
+        $curriculum = $this->curricula->firstWhere('id', $item->curriculum_id);
+
+        if ($curriculum === null || $this->rejectFixedQuran($curriculum)) {
+            return;
+        }
+
+        app(ReorderRecords::class)->handle($curriculum->items()->get(), $key, $position);
+
+        unset($this->curricula);
     }
 
     public function deleteItem(CurriculumItem $item): void
@@ -283,12 +301,19 @@ new #[Title('المناهج')] class extends Component
         </x-slot>
     </x-page-header>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-4" wire:sort="reorder" data-test="curricula-sortable">
         @foreach ($this->curricula as $curriculum)
-            <div wire:key="curriculum-{{ $curriculum->id }}" class="rounded-xl border border-line bg-raised">
+            <div
+                wire:key="curriculum-{{ $curriculum->id }}"
+                class="rounded-xl border border-line bg-raised"
+                @if ($curriculum->institute_id !== null) wire:sort:item="{{ $curriculum->uuid }}" @endif
+            >
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
                     <div>
                         <div class="flex items-center gap-2">
+                            @if ($curriculum->institute_id !== null)
+                                <x-sort-handle :cell="false" />
+                            @endif
                             <flux:heading size="lg">{{ $curriculum->name }}</flux:heading>
                             <flux:badge size="sm" color="zinc">{{ $curriculum->type->label() }}</flux:badge>
                             @if ($curriculum->institute_id === null)
@@ -318,7 +343,10 @@ new #[Title('المناهج')] class extends Component
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2 p-4">
+                <div
+                    class="flex flex-wrap gap-2 p-4"
+                    @if ($curriculum->type !== CurriculumType::Quran) wire:sort="reorderItem" @endif
+                >
                     @forelse ($curriculum->items as $item)
                         @php
                             $count = match ($curriculum->type) {
@@ -329,10 +357,12 @@ new #[Title('المناهج')] class extends Component
                             $countLabel = $count === null ? null : $count.($curriculum->type === CurriculumType::Hadith ? ' حديثاً' : ' بيتاً');
                         @endphp
 
-                        <flux:badge wire:key="item-{{ $item->id }}" color="zinc">
+                        @php($itemSortKey = $curriculum->type === CurriculumType::Quran ? null : $item->uuid)
+                        <flux:badge wire:key="item-{{ $item->id }}" color="zinc" :wire:sort:item="$itemSortKey" @class(['cursor-grab' => $itemSortKey])>
                             @if ($curriculum->type === CurriculumType::Quran)
                                 {{ $item->name }}
                             @else
+                                {{-- البندُ يُسحب كلُّه (بلا مقبض): مقبضٌ هنا كان سيلتقطه سحبُ المنهج الذي يحويه --}}
                                 <button type="button" wire:click="editItem('{{ $item->uuid }}')" class="cursor-pointer">
                                     {{ $item->name }}@if ($countLabel)<span class="latin-numerals text-muted"> · {{ $countLabel }}</span>@endif
                                 </button>
@@ -360,7 +390,6 @@ new #[Title('المناهج')] class extends Component
             </flux:select>
 
             <flux:textarea wire:model="description" label="الوصف" rows="2" />
-            <flux:input wire:model="sort_order" type="number" label="ترتيب العرض" min="0" />
             <flux:switch wire:model="is_active" label="منهج فعّال" />
 
             <div class="flex gap-2">
@@ -375,7 +404,6 @@ new #[Title('المناهج')] class extends Component
             <flux:heading size="lg">{{ $editingItemId ? 'تعديل البند' : 'بند جديد' }}</flux:heading>
 
             <flux:input wire:model="itemName" label="اسم البند" required />
-            <flux:input wire:model="itemCode" label="الرمز" />
 
             @php($countLabel = match ($this->itemCurriculum?->type) {
                 CurriculumType::Hadith => 'عدد الأحاديث',
@@ -394,8 +422,6 @@ new #[Title('المناهج')] class extends Component
                     data-test="curriculum-item-count"
                 />
             @endif
-
-            <flux:input wire:model="itemSortOrder" type="number" label="ترتيب العرض" min="0" />
 
             <div class="flex gap-2">
                 <flux:button type="submit" variant="primary" data-test="save-curriculum-item">حفظ</flux:button>

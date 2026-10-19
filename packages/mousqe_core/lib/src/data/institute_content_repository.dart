@@ -181,8 +181,8 @@ class InstituteContentRepository {
     String? group,
     bool isRequired = false,
     bool isActive = true,
-    int sortOrder = 0,
   }) {
+    // الترتيبُ لا يُرسَل: الجديدةُ في آخر القائمة، ويُعاد ترتيبُها بالسحب ([reorderCustomFields]).
     final body = <String, dynamic>{
       'entity': entity,
       'label': label,
@@ -192,7 +192,6 @@ class InstituteContentRepository {
       'group': (group?.trim().isEmpty ?? true) ? null : group!.trim(),
       'is_required': isRequired,
       'is_active': isActive,
-      'sort_order': sortOrder,
     };
 
     return uuid == null
@@ -201,6 +200,10 @@ class InstituteContentRepository {
   }
 
   Future<void> deleteCustomField(String uuid) => _api.deleteCustomField(uuid);
+
+  /// الواصفاتُ بترتيبها الجديد بعد السحب والإفلات.
+  Future<void> reorderCustomFields(List<String> uuids) =>
+      _api.reorderCustomFields({'uuids': uuids});
 
   // ---------------------------------------------------------------- الصفات
 
@@ -219,7 +222,6 @@ class InstituteContentRepository {
           uuid: row.uuid,
           name: row.name,
           polarity: row.polarity,
-          color: row.color,
           sortOrder: row.sortOrder,
           isActive: row.isActive,
           isGlobal: row.instituteId == null,
@@ -229,26 +231,33 @@ class InstituteContentRepository {
 
   Stream<List<TraitView>> watchTraits() => _watch(loadTraits);
 
+  /// [global] يُنشئ صفةً عامّة لكل المعاهد — لمن يكتب العامّة وحده
+  /// (`BootstrapSnapshot.managesGlobalTraits`)، ولا يتبدّل النطاقُ بعد الإنشاء.
   Future<void> saveTrait({
     String? uuid,
     required String name,
     required String polarity,
-    String? color,
-    int sortOrder = 0,
     bool isActive = true,
+    bool global = false,
   }) {
     final body = <String, dynamic>{
       'name': name,
       'polarity': polarity,
-      'color': color,
-      'sort_order': sortOrder,
       'is_active': isActive,
+      if (uuid == null) 'scope': global ? 'global' : 'institute',
     };
 
     return uuid == null ? _api.storeTrait(body) : _api.updateTrait(uuid, body);
   }
 
   Future<void> deleteTrait(String uuid) => _api.deleteTrait(uuid);
+
+  /// صفاتُ قسمٍ واحد (العامّة أو صفات المعهد) بترتيبها الجديد بعد السحب والإفلات.
+  Future<void> reorderTraits(List<String> uuids, {bool global = false}) =>
+      _api.reorderTraits({
+        'uuids': uuids,
+        if (global) 'scope': 'global',
+      });
 
   // ---------------------------------------------------------------- مساعدات
 
@@ -370,7 +379,6 @@ class TraitView {
     required this.sortOrder,
     required this.isActive,
     required this.isGlobal,
-    this.color,
   });
 
   final String uuid;
@@ -378,10 +386,9 @@ class TraitView {
 
   /// `positive` \| `neutral` \| `negative`.
   final String polarity;
-  final String? color;
   final int sortOrder;
   final bool isActive;
 
-  /// من الصفات التسع المزروعة لكل المعاهد — تُعرض ولا تُحرَّر من معهد.
+  /// صفةٌ عامّة لكل المعاهد — يحرّرها المشرفُ الأعلى والمبرمجُ ومشرفُ المعاهد وحدهم.
   final bool isGlobal;
 }

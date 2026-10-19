@@ -2,12 +2,14 @@
 
 use App\Actions\EnrollStudent;
 use App\Actions\TransferStudent;
+use App\Actions\UpdateCourseCircle;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\EnrollmentStatus;
 use App\Enums\TeacherRole;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
+use App\Models\Shift;
 use App\Models\Student;
 use App\Queries\CircleQuery;
 use App\Queries\JuzProgressQuery;
@@ -35,6 +37,12 @@ new #[Title('الحلقة')] class extends Component {
     public ?int $teacherId = null;
 
     public string $teacherRole = 'main';
+
+    public ?int $runShiftId = null;
+
+    public string $runRoom = '';
+
+    public string $runCapacity = '';
 
     public function mount(CourseCircle $courseCircle): void
     {
@@ -189,6 +197,51 @@ new #[Title('الحلقة')] class extends Component {
         Flux::toast(variant: 'success', text: 'أُسند الأستاذ إلى الحلقة.');
     }
 
+    /**
+     * @return Collection<int, Shift>
+     */
+    #[Computed]
+    public function shifts(): Collection
+    {
+        return $this->courseCircle->course->shifts()->orderBy('sort_order')->get();
+    }
+
+    public function editRun(): void
+    {
+        $this->runShiftId = $this->courseCircle->shift_id;
+        $this->runRoom = (string) $this->courseCircle->room;
+        $this->runCapacity = (string) $this->courseCircle->capacity;
+        $this->resetValidation();
+
+        Flux::modal('edit-run')->show();
+    }
+
+    public function saveRun(UpdateCourseCircle $updateCourseCircle): void
+    {
+        $validated = $this->validate([
+            'runShiftId' => ['required', 'integer'],
+            'runRoom' => ['nullable', 'string', 'max:255'],
+            'runCapacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ], attributes: ['runShiftId' => 'الدوام', 'runRoom' => 'القاعة', 'runCapacity' => 'الطاقة الاستيعابية']);
+
+        try {
+            $updateCourseCircle->handle(
+                $this->courseCircle,
+                Shift::findOrFail($validated['runShiftId']),
+                $validated['runRoom'] ?: null,
+                $validated['runCapacity'] === '' || $validated['runCapacity'] === null ? null : (int) $validated['runCapacity'],
+            );
+        } catch (\RuntimeException $exception) {
+            $this->addError('runCapacity', $exception->getMessage());
+
+            return;
+        }
+
+        $this->courseCircle->load('shift.days');
+        Flux::modal('edit-run')->close();
+        Flux::toast(variant: 'success', text: 'حُفظ تشغيل الحلقة.');
+    }
+
     public function unassignTeacher(CourseCircleTeacher $assignment): void
     {
         $assignment->update(['left_on' => Carbon::today()->toDateString()]);
@@ -205,6 +258,7 @@ new #[Title('الحلقة')] class extends Component {
     >
         <x-slot name="actions">
             <flux:button :href="route('circles.index')" wire:navigate variant="ghost" icon="arrow-right">الحلقات</flux:button>
+            <flux:button wire:click="editRun" icon="pencil-square" data-test="edit-run">الدوام والقاعة والطاقة</flux:button>
             <flux:modal.trigger name="enroll-student">
                 <flux:button variant="primary" icon="user-plus" data-test="open-enroll">تسجيل طالب</flux:button>
             </flux:modal.trigger>
@@ -289,6 +343,28 @@ new #[Title('الحلقة')] class extends Component {
             </flux:table>
         @endif
     </div>
+
+    <flux:modal name="edit-run" class="w-full max-w-lg">
+        <form wire:submit="saveRun" class="space-y-6">
+            <flux:heading size="lg">تشغيل الحلقة في الدورة</flux:heading>
+
+            <flux:select wire:model="runShiftId" label="الدوام" placeholder="اختر الدوام" data-test="run-shift">
+                @foreach ($this->shifts as $shift)
+                    <flux:select.option value="{{ $shift->id }}">{{ $shift->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
+            <div class="grid gap-6 sm:grid-cols-2">
+                <flux:input wire:model="runRoom" label="القاعة" data-test="run-room" />
+                <flux:input wire:model="runCapacity" type="number" label="الطاقة الاستيعابية" min="1" class="latin-numerals" data-test="run-capacity" />
+            </div>
+
+            <div class="flex gap-2">
+                <flux:button type="submit" variant="primary" data-test="save-run">حفظ</flux:button>
+                <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>
+            </div>
+        </form>
+    </flux:modal>
 
     <flux:modal name="enroll-student" class="w-full max-w-lg">
         <form wire:submit="enroll" class="space-y-6">
