@@ -67,7 +67,7 @@ class _AuthInterceptor extends Interceptor {
 
     switch (response.statusCode) {
       case 401:
-        handler.next(_wrap(err, UnauthenticatedException(message ?? 'Unauthenticated.')));
+        handler.next(_wrap(err, const UnauthenticatedException()));
       case 403:
         final locked = message?.contains('مقفل') ?? false;
         handler.next(_wrap(

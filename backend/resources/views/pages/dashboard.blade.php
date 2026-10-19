@@ -129,7 +129,7 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
         <div class="grid gap-4 sm:grid-cols-3" data-test="teacher-dashboard">
             <x-stat-card label="حلقاتي" :value="$this->myCircles->count()" />
             <x-stat-card label="طلابي" :value="$this->myCircles->sum('students')" tone="gold" />
-            <x-stat-card label="جلسات اليوم المفتوحة" :value="$this->myCircles->whereNotNull('today')->count().' / '.$this->myCircles->count()" tone="ink" />
+            <x-stat-card label="جلسات اليوم المفتوحة" :value="$this->myCircles->whereNotNull('today')->count().' من '.$this->myCircles->count()" tone="ink" />
         </div>
 
         <div class="rounded-xl border border-line bg-raised">
@@ -187,7 +187,7 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
 
                     <div class="grid grid-cols-3 gap-3">
                         <x-stat-card label="نسبة الحضور" :value="$card['rate'] === null ? '—' : $card['rate'].'%'" />
-                        <x-stat-card label="الترتيب في الحلقة" :value="$card['rank'] === null ? '—' : $card['rank'].' / '.$card['peers']" tone="gold" />
+                        <x-stat-card label="الترتيب في الحلقة" :value="$card['rank'] === null ? '—' : $card['rank'].' من '.$card['peers']" tone="gold" />
                         <x-stat-card label="النقاط" :value="rtrim(rtrim(number_format((float) $card['points'], 2, '.', ''), '0'), '.')" tone="ink" />
                     </div>
 

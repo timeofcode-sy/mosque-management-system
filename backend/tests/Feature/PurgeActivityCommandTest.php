@@ -2,15 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Actions\RecordJuzExam;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\ChangeLog;
 use App\Models\Enrollment;
+use App\Models\JuzExam;
 use App\Models\MemorizationLog;
 use App\Models\PersonalTrait;
 use App\Models\Student;
 use App\Models\StudentPoint;
 use App\Models\TeacherAttendance;
+use Database\Seeders\CurriculumSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsInstitute;
@@ -55,5 +58,20 @@ class PurgeActivityCommandTest extends TestCase
 
         $this->assertTrue(ChangeLog::query()->where('row_uuid', $attendance->uuid)->where('operation', 'delete')->exists());
         $this->assertTrue(ChangeLog::query()->where('row_uuid', $session->uuid)->where('operation', 'delete')->exists());
+    }
+
+    public function test_a_trial_sabr_leaves_no_memorized_juz_behind(): void
+    {
+        $this->seed(CurriculumSeeder::class);
+        $this->buildInstitute();
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+
+        app(RecordJuzExam::class)->handle($student, 2, 87);
+        $this->assertSame(1, $student->curriculumProgress()->count());
+
+        $this->artisan('mousqe:purge-activity', ['--force' => true])->assertSuccessful();
+
+        $this->assertSame(0, $student->curriculumProgress()->count());
+        $this->assertSame(0, JuzExam::withTrashed()->count());
     }
 }
