@@ -9,8 +9,11 @@ use App\Models\CustomFieldValue;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\GuardianStudent;
+use App\Models\PersonalTrait;
 use App\Models\Student;
+use App\Models\StudentPoint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsInstitute;
 use Tests\TestCase;
@@ -137,5 +140,33 @@ class StudentsIndexTest extends TestCase
             ->call('removeFilter', 'courseCircleId')
             ->assertSee('سامي أنس حمدان')
             ->assertDontSee('عدي عبد اللطيف السقر');
+    }
+
+    public function test_students_are_filtered_by_trait_and_by_points_in_the_current_course(): void
+    {
+        $courseCircle = $this->makeCourseCircle();
+        $calm = $this->student('زيد', 'عمر', 'الحسن');
+        $lively = $this->student('بكر', 'خالد', 'السالم');
+        $trait = PersonalTrait::factory()->create(['institute_id' => $this->institute->id, 'name' => 'هادئ']);
+        $calm->personalTraits()->attach($trait->id, ['uuid' => (string) Str::uuid()]);
+
+        Livewire::test('pages::students.index')
+            ->set('traitId', (string) $trait->id)
+            ->assertSee('زيد عمر الحسن')
+            ->assertDontSee('بكر خالد السالم')
+            ->assertSee('الصفة: هادئ');
+
+        StudentPoint::factory()->create(['student_id' => $lively->id, 'course_circle_id' => $courseCircle->id, 'points' => 12, 'awarded_on' => now()->toDateString()]);
+        StudentPoint::factory()->create(['student_id' => $calm->id, 'course_circle_id' => $courseCircle->id, 'points' => 3, 'awarded_on' => now()->toDateString()]);
+
+        Livewire::test('pages::students.index')
+            ->set('pointsMin', '10')
+            ->assertSee('بكر خالد السالم')
+            ->assertDontSee('زيد عمر الحسن');
+
+        Livewire::test('pages::students.index')
+            ->set('pointsMax', '5')
+            ->assertSee('زيد عمر الحسن')
+            ->assertDontSee('بكر خالد السالم');
     }
 }

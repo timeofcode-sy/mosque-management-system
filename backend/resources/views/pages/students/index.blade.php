@@ -49,6 +49,35 @@ new #[Title('الطلاب')] class extends Component {
     #[Url(as: 'juz', except: '')]
     public string $juzMin = '';
 
+    #[Url(as: 'juz_max', except: '')]
+    public string $juzMax = '';
+
+    /** بنودُ الحديث المحفوظة (الأربعون وغيرها) على الأقل. */
+    #[Url(as: 'hadith', except: '')]
+    public string $hadithMin = '';
+
+    /** بنودُ المتون المحفوظة على الأقل. */
+    #[Url(as: 'mutun', except: '')]
+    public string $mutunMin = '';
+
+    /** معرّف الصفة الشخصية. */
+    #[Url(as: 'trait', except: '')]
+    public string $traitId = '';
+
+    /** نقاطُ الدورة الجارية: من … إلى. */
+    #[Url(as: 'pts_min', except: '')]
+    public string $pointsMin = '';
+
+    #[Url(as: 'pts_max', except: '')]
+    public string $pointsMax = '';
+
+    /** نسبةُ الحضور: من … إلى (٪). */
+    #[Url(as: 'rate_min', except: '')]
+    public string $rateMin = '';
+
+    #[Url(as: 'rate_max', except: '')]
+    public string $rateMax = '';
+
     /**
      * الواصفات ذات الخيارات (السكن…): معرّف الواصفة ← الخيار.
      *
@@ -92,6 +121,17 @@ new #[Title('الطلاب')] class extends Component {
             'father' => $this->father,
             'address' => $this->address,
             'juz_min' => $this->juzMin,
+            'juz_max' => $this->juzMax,
+            'hadith_min' => $this->hadithMin,
+            'mutun_min' => $this->mutunMin,
+            'trait' => $this->traitId,
+            'points_min' => $this->pointsMin,
+            'points_max' => $this->pointsMax,
+            // النقاطُ في الدورة الجارية: من بدايتها إلى اليوم.
+            'points_from' => $this->currentCourse?->starts_on?->toDateString() ?? '1970-01-01',
+            'points_to' => now()->toDateString(),
+            'rate_min' => $this->rateMin,
+            'rate_max' => $this->rateMax,
             'fields' => $this->fields,
         ];
     }
@@ -170,6 +210,38 @@ new #[Title('الطلاب')] class extends Component {
             $add('juzMin', "حافظ {$this->juzMin} أجزاء فأكثر");
         }
 
+        if ($this->juzMax !== '') {
+            $add('juzMax', "حافظ {$this->juzMax} أجزاء فأقل");
+        }
+
+        if ((int) $this->hadithMin > 0) {
+            $add('hadithMin', "الحديث: {$this->hadithMin} بنود فأكثر");
+        }
+
+        if ((int) $this->mutunMin > 0) {
+            $add('mutunMin', "المتون: {$this->mutunMin} بنود فأكثر");
+        }
+
+        if ($this->traitId !== '') {
+            $add('traitId', 'الصفة: '.($this->options['traits']->firstWhere('id', (int) $this->traitId)?->name ?? ''));
+        }
+
+        if ($this->pointsMin !== '') {
+            $add('pointsMin', "النقاط ≥ {$this->pointsMin}");
+        }
+
+        if ($this->pointsMax !== '') {
+            $add('pointsMax', "النقاط ≤ {$this->pointsMax}");
+        }
+
+        if ($this->rateMin !== '') {
+            $add('rateMin', "الحضور ≥ {$this->rateMin}%");
+        }
+
+        if ($this->rateMax !== '') {
+            $add('rateMax', "الحضور ≤ {$this->rateMax}%");
+        }
+
         foreach (array_filter($this->fields, fn ($value) => filled($value)) as $fieldId => $value) {
             $label = $this->options['fields']->firstWhere('id', (int) $fieldId)?->label ?? '';
             $add("fields.{$fieldId}", "{$label}: {$value}");
@@ -180,7 +252,10 @@ new #[Title('الطلاب')] class extends Component {
 
     private function advancedCount(): int
     {
-        return collect([$this->gender, $this->grade, $this->bornFrom, $this->bornTo, $this->father, $this->address, $this->juzMin])
+        return collect([
+            $this->gender, $this->grade, $this->bornFrom, $this->bornTo, $this->father, $this->address, $this->juzMin,
+            $this->juzMax, $this->hadithMin, $this->mutunMin, $this->traitId, $this->pointsMin, $this->pointsMax, $this->rateMin, $this->rateMax,
+        ])
             ->filter(fn ($value) => $value !== '')
             ->count() + count(array_filter($this->fields, fn ($value) => filled($value)));
     }
@@ -198,7 +273,10 @@ new #[Title('الطلاب')] class extends Component {
 
     public function clearFilters(): void
     {
-        $this->reset('status', 'courseCircleId', 'gender', 'grade', 'bornFrom', 'bornTo', 'father', 'address', 'juzMin', 'fields');
+        $this->reset(
+            'status', 'courseCircleId', 'gender', 'grade', 'bornFrom', 'bornTo', 'father', 'address', 'juzMin', 'fields',
+            'juzMax', 'hadithMin', 'mutunMin', 'traitId', 'pointsMin', 'pointsMax', 'rateMin', 'rateMax',
+        );
         $this->resetPage();
     }
 
@@ -304,7 +382,32 @@ new #[Title('الطلاب')] class extends Component {
                 </div>
 
                 {{-- نصٌّ بلوحة أرقام لا type="number": المتصفّح العربي يعرض الرقم فيه بالأرقام الهندية، والنظام لاتينيّ الأرقام. --}}
-                <flux:input wire:model.live.debounce.400ms="juzMin" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="latin-numerals" label="الأجزاء المحفوظة (على الأقل)" />
+                <div class="grid grid-cols-2 gap-2">
+                    <flux:input wire:model.live.debounce.400ms="juzMin" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="latin-numerals" label="الأجزاء من" />
+                    <flux:input wire:model.live.debounce.400ms="juzMax" inputmode="numeric" pattern="[0-9]*" maxlength="2" class="latin-numerals" label="إلى" data-test="filter-juz-max" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <flux:input wire:model.live.debounce.400ms="hadithMin" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="latin-numerals" label="بنود الحديث (على الأقل)" />
+                    <flux:input wire:model.live.debounce.400ms="mutunMin" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="latin-numerals" label="بنود المتون (على الأقل)" />
+                </div>
+
+                <flux:select wire:model.live="traitId" label="الصفة الشخصية" data-test="filter-trait">
+                    <flux:select.option value="">الكل</flux:select.option>
+                    @foreach ($this->options['traits'] as $personalTrait)
+                        <flux:select.option value="{{ $personalTrait->id }}">{{ $personalTrait->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <flux:input wire:model.live.debounce.400ms="pointsMin" inputmode="decimal" class="latin-numerals" label="نقاط الدورة من" data-test="filter-points-min" />
+                    <flux:input wire:model.live.debounce.400ms="pointsMax" inputmode="decimal" class="latin-numerals" label="إلى" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <flux:input wire:model.live.debounce.400ms="rateMin" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="latin-numerals" label="الحضور من (%)" />
+                    <flux:input wire:model.live.debounce.400ms="rateMax" inputmode="numeric" pattern="[0-9]*" maxlength="3" class="latin-numerals" label="إلى (%)" />
+                </div>
             </div>
         @endif
 
