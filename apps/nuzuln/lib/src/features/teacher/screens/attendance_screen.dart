@@ -494,6 +494,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final result = await showDialog<(String, NotePolarity?)>(
       context: context,
       builder: (context) => NoteDialog(
+        title: 'ملاحظة على ${entry.fullName}',
         note: entry.note ?? '',
         polarity: entry.notePolarity,
       ),

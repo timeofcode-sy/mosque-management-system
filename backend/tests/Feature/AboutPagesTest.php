@@ -14,22 +14,16 @@ class AboutPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_about_page_is_public_and_lists_technical_support(): void
+    public function test_the_about_page_is_public_and_presents_the_system_features(): void
     {
-        $response = $this->get(route('about'));
-
-        $response->assertOk()
-            ->assertSee('الدعم الفني والتقني')
-            ->assertSee(config('developer.name'));
-
-        foreach (config('developer.support') as $person) {
-            $digits = preg_replace('/\D/', '', $person['phone']);
-
-            $response->assertSee($person['name'])
-                ->assertSee($person['phone'])
-                ->assertSee('tel:+'.$digits, false)
-                ->assertSee('https://wa.me/'.$digits, false);
-        }
+        $this->get(route('about'))
+            ->assertOk()
+            ->assertSee('ميزات النظام')
+            ->assertSee('data-test="system-features"', false)
+            ->assertSee(config('developer.name'))
+            // لا أسماءَ أشخاصٍ في الدعم: التواصلُ مع المعهد من التطبيقات، ومع المطوِّر من صفحته.
+            ->assertDontSee('الدعم الفني والتقني')
+            ->assertDontSee('الشحرور');
     }
 
     public function test_the_developer_page_is_public_and_lists_every_contact(): void

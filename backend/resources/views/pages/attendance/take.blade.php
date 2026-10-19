@@ -248,6 +248,15 @@ new #[Title('تفقّد الحلقة')] class extends Component {
      */
     public function saveNote(): void
     {
+        // النوعُ إلزاميٌّ لملاحظةٍ مكتوبة — كما في تطبيق الأستاذ وبرنامج الإدارة.
+        if ($this->noteStudentId !== null
+            && filled($this->rows[$this->noteStudentId]['note'] ?? null)
+            && blank($this->rows[$this->noteStudentId]['note_polarity'] ?? null)) {
+            $this->addError('rows.'.$this->noteStudentId.'.note_polarity', 'اختر نوع الملاحظة: إيجابية أو سلبية.');
+
+            return;
+        }
+
         $this->persist();
 
         Flux::modal('student-note')->close();

@@ -353,6 +353,16 @@ class SessionRecitationTest extends TestCase
         $this->assertSame(NotePolarity::Negative, $attendance->note_polarity);
     }
 
+    public function test_a_written_note_needs_its_polarity_as_in_the_apps(): void
+    {
+        Livewire::test('pages::attendance.take', ['courseCircle' => $this->courseCircle])
+            ->set('date', '2026-09-01')
+            ->call('openNote', $this->student->id)
+            ->set("rows.{$this->student->id}.note", 'بلا نوع')
+            ->call('saveNote')
+            ->assertHasErrors("rows.{$this->student->id}.note_polarity");
+    }
+
     public function test_a_teacher_never_sees_the_lock_button(): void
     {
         $teacher = User::factory()->create();

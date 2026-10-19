@@ -1,7 +1,7 @@
 <?php
 
 /**
- * المطوِّر والمالك والدعم الفني — تعرضها صفحتا «حول نزلاً» و«المطوِّر» في الموقع.
+ * المطوِّر والمالك — تعرضهما صفحتا «حول نزلاً» و«المطوِّر» في الموقع.
  *
  * ونظيرُها في تطبيقات فلاتر `packages/mousqe_ui/lib/src/about/developer.dart`:
  * من يعدّل هنا يعدّل هناك.
@@ -32,11 +32,5 @@ return [
         ['label' => 'تيليغرام', 'value' => '@Time_of_Code', 'url' => 'https://t.me/Time_of_Code', 'icon' => 'paper-airplane'],
         ['label' => 'فيسبوك', 'value' => 'TimeofCode.sy', 'url' => 'https://www.facebook.com/TimeofCode.sy', 'icon' => 'link'],
         ['label' => 'إنستغرام', 'value' => '@timeofcode.sy', 'url' => 'https://www.instagram.com/timeofcode.sy', 'icon' => 'camera'],
-    ],
-
-    /** الدعم الفني والتقني: من يُتّصل به حين يتعطّل شيءٌ في النظام. */
-    'support' => [
-        ['name' => 'محمد علاء عبد الرحمن الشحرور', 'phone' => '+963 964 630 090'],
-        ['name' => 'غالب صلاح النن', 'phone' => '+963 980 149 515'],
     ],
 ];
