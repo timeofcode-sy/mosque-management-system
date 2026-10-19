@@ -9,7 +9,7 @@ import 'features/guardian/screens/guardian_shell.dart';
 import 'features/student/di/app_scope.dart' as student;
 import 'features/student/screens/student_shell.dart';
 import 'features/teacher/di/app_scope.dart' as teacher;
-import 'features/teacher/screens/circles_screen.dart';
+import 'features/teacher/screens/teacher_shell.dart';
 import 'screens/login_screen.dart';
 
 /// جذر التطبيق: يبدّل بين شاشة الدخول ورئيسيّةِ السطح الذي حسمه الدخول.
@@ -128,7 +128,7 @@ class _NuzulAppState extends State<NuzulApp> {
   Widget _home(String? surface) => KeyedSubtree(
         key: ValueKey(surface),
         child: switch (surface) {
-          Surface.teacher => const CirclesScreen(),
+          Surface.teacher => const TeacherShell(),
           Surface.guardian => const GuardianShell(),
           Surface.student => const StudentShell(),
           // الجلسةُ لا تبلغ `ready` بلا سطح؛ فرعٌ للمحلّل لا للمستخدم.
