@@ -7,11 +7,13 @@ use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircle;
 use App\Actions\SaveCourse;
 use App\Actions\SaveShift;
+use App\Actions\UpdateCourseCircle;
 use App\Enums\CourseStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\CourseCircleResource;
 use App\Models\Circle;
 use App\Models\Course;
+use App\Models\CourseCircle;
 use App\Models\Institute;
 use App\Models\Shift;
 use App\Support\ApiScope;
@@ -151,6 +153,50 @@ class CatalogController extends Controller
         $courseCircle->loadMissing('circle', 'shift')->loadCount('activeEnrollments');
 
         return response()->json(['data' => new CourseCircleResource($courseCircle)], 201);
+    }
+
+    /**
+     * تعديلُ تشغيل الحلقة في دورتها (الدوام · القاعة · الطاقة) — الحلقةُ تعمل مرّةً في الدورة،
+     * فالصفُّ يُعرف بالحلقة والدورة معاً.
+     */
+    public function updateRun(Request $request, string $uuid, UpdateCourseCircle $updateCourseCircle): JsonResponse
+    {
+        $institute = $this->institute($request);
+
+        $validated = $request->validate([
+            'course_uuid' => ['nullable', 'uuid'],
+            'shift_uuid' => ['required', 'uuid'],
+            'room' => ['nullable', 'string', 'max:255'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ]);
+
+        $circle = Circle::query()->where('uuid', $uuid)->where('institute_id', $institute->id)->firstOrFail();
+        $course = $this->courseOrCurrent($validated['course_uuid'] ?? null, $institute);
+
+        $courseCircle = CourseCircle::query()
+            ->where('course_id', $course->id)
+            ->where('circle_id', $circle->id)
+            ->firstOrFail();
+
+        $shift = Shift::query()
+            ->where('uuid', $validated['shift_uuid'])
+            ->where('course_id', $course->id)
+            ->firstOrFail();
+
+        try {
+            $courseCircle = $updateCourseCircle->handle(
+                $courseCircle,
+                $shift,
+                $validated['room'] ?? null,
+                isset($validated['capacity']) ? (int) $validated['capacity'] : null,
+            );
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $courseCircle->loadMissing('circle', 'shift')->loadCount('activeEnrollments');
+
+        return response()->json(['data' => new CourseCircleResource($courseCircle)]);
     }
 
     /**

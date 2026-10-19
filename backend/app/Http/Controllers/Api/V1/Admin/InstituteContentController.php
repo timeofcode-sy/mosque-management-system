@@ -17,8 +17,10 @@ use App\Models\PersonalTrait;
 use App\Models\Teacher;
 use App\Queries\AnnouncementQuery;
 use App\Support\ApiScope;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -141,9 +143,17 @@ class InstituteContentController extends Controller
         return response()->json(['deleted' => true]);
     }
 
+    /**
+     * `scope: global` يُنشئ صفةً عامّة لكل المعاهد — لمن يكتب العامّة وحده (User::managesGlobalTraits).
+     */
     public function storeTrait(Request $request, SavePersonalTrait $save): JsonResponse
     {
-        $trait = $save->handle($this->institute($request), $this->traitAttributes($request));
+        $request->validate(['scope' => ['nullable', Rule::in(['global', 'institute'])]]);
+        $global = $request->input('scope') === 'global';
+
+        abort_if($global && ! $request->user()->managesGlobalTraits(), 403, 'الصفات العامّة يكتبها المشرف الأعلى أو مشرف المعاهد.');
+
+        $trait = $save->handle($this->institute($request), $this->traitAttributes($request), global: $global);
 
         return response()->json(['data' => ['uuid' => $trait->uuid]], 201);
     }
@@ -151,7 +161,7 @@ class InstituteContentController extends Controller
     public function updateTrait(Request $request, string $uuid, SavePersonalTrait $save): JsonResponse
     {
         $institute = $this->institute($request);
-        $trait = PersonalTrait::query()->where('institute_id', $institute->id)->where('uuid', $uuid)->firstOrFail();
+        $trait = $this->writableTrait($request, $uuid);
 
         $trait = $save->handle($institute, $this->traitAttributes($request), $trait);
 
@@ -160,7 +170,7 @@ class InstituteContentController extends Controller
 
     public function destroyTrait(Request $request, string $uuid, SavePersonalTrait $save): JsonResponse
     {
-        $trait = PersonalTrait::query()->where('institute_id', $this->institute($request)->id)->where('uuid', $uuid)->firstOrFail();
+        $trait = $this->writableTrait($request, $uuid);
 
         try {
             $save->delete($trait);
@@ -171,7 +181,90 @@ class InstituteContentController extends Controller
         return response()->json(['deleted' => true]);
     }
 
+    /**
+     * ترتيبُ الصفات بالسحب: `uuids` بترتيبها الجديد، كلُّها من قسمٍ واحد — صفاتُ المعهد، أو العامّةُ
+     * لمن يكتبها. فلا يرتّب معهدٌ ما يشترك فيه المعاهد كلُّها.
+     */
+    public function reorderTraits(Request $request): JsonResponse
+    {
+        $uuids = $this->orderedUuids($request);
+        $global = $request->input('scope') === 'global';
+
+        abort_if($global && ! $request->user()->managesGlobalTraits(), 403, 'الصفات العامّة يكتبها المشرف الأعلى أو مشرف المعاهد.');
+
+        $traits = PersonalTrait::query()
+            ->when($global, fn ($query) => $query->whereNull('institute_id'), fn ($query) => $query->where('institute_id', $this->institute($request)->id))
+            ->orderBy('sort_order')
+            ->get();
+
+        return $this->applyOrder($traits, $uuids);
+    }
+
+    /** ترتيبُ الواصفات المخصّصة بالسحب: `uuids` بترتيبها الجديد. */
+    public function reorderFields(Request $request): JsonResponse
+    {
+        $fields = CustomField::query()
+            ->where('institute_id', $this->institute($request)->id)
+            ->orderBy('sort_order')
+            ->get();
+
+        return $this->applyOrder($fields, $this->orderedUuids($request));
+    }
+
     // ---------------------------------------------------------------- مساعدات
+
+    /**
+     * @return array<int, string>
+     */
+    private function orderedUuids(Request $request): array
+    {
+        return $request->validate([
+            'scope' => ['nullable', Rule::in(['global', 'institute'])],
+            'uuids' => ['required', 'array', 'min:1'],
+            'uuids.*' => ['uuid'],
+        ])['uuids'];
+    }
+
+    /**
+     * القائمةُ كاملةً بالترتيب المرسَل؛ ومعرّفٌ ليس منها يعني أن العميل يرتّب ما لا يملك — 422.
+     *
+     * @param  Collection<int, Model>  $rows
+     * @param  array<int, string>  $uuids
+     */
+    private function applyOrder(Collection $rows, array $uuids): JsonResponse
+    {
+        $byUuid = $rows->keyBy('uuid');
+
+        if (array_diff($uuids, $byUuid->keys()->all()) !== []) {
+            return response()->json(['message' => 'في الترتيب عنصرٌ ليس من هذه القائمة.'], 422);
+        }
+
+        // المرسَلُ أوّلاً بترتيبه، وما لم يُرسَل (أُضيف من جهازٍ آخر) يبقى بعده بترتيبه القديم.
+        $ordered = collect($uuids)->map(fn (string $uuid) => $byUuid[$uuid])
+            ->concat($rows->reject(fn (Model $row): bool => in_array($row->getAttribute('uuid'), $uuids, true)))
+            ->values();
+
+        foreach ($ordered as $index => $row) {
+            if ((int) $row->getAttribute('sort_order') !== $index) {
+                $row->forceFill(['sort_order' => $index])->save();
+            }
+        }
+
+        return response()->json(['ordered' => count($uuids)]);
+    }
+
+    /** صفةُ المعهد، أو صفةٌ عامّة لمن يكتب العامّة — وما سواهما 404 لا 403 فلا يُكشف وجودُها. */
+    private function writableTrait(Request $request, string $uuid): PersonalTrait
+    {
+        $instituteId = $this->institute($request)->id;
+        $managesGlobal = $request->user()->managesGlobalTraits();
+
+        return PersonalTrait::query()
+            ->where('uuid', $uuid)
+            ->where(fn ($query) => $query->where('institute_id', $instituteId)
+                ->when($managesGlobal, fn ($query) => $query->orWhereNull('institute_id')))
+            ->firstOrFail();
+    }
 
     private function institute(Request $request): Institute
     {
@@ -228,7 +321,6 @@ class InstituteContentController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'polarity' => ['required', Rule::enum(TraitPolarity::class)],
-            'color' => ['nullable', 'string', 'max:16'],
             'sort_order' => ['integer', 'min:0'],
             'is_active' => ['boolean'],
         ]);

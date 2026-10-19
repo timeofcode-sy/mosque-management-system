@@ -50,6 +50,8 @@ class PanelAccessTest extends TestCase
              */
             'الإعلانات' => ['announcements.index', ['admin', 'supervisor', 'super_admin', 'developer']],
             'التفقّد' => ['attendance.index', ['admin', 'supervisor', 'teacher', 'super_admin', 'developer']],
+            /** الأستاذُ يتفقّد طلابه ولا يرى سجلَّ زملائه. */
+            'تفقّد الأساتذة' => ['teacher-attendance.index', ['admin', 'supervisor', 'super_admin', 'developer']],
             'أعذار الغياب' => ['excuses.index', ['admin', 'supervisor', 'teacher', 'super_admin', 'developer']],
             /**
              * 🔄 م.7.1: **خرج ولي الأمر من الصفّين.** كان يحمل reports.view منذ

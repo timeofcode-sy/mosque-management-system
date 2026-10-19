@@ -2,6 +2,7 @@
 
 use App\Enums\SyncOperation;
 use App\Models\ChangeLog;
+use App\Support\ChangeLogPresenter;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -61,6 +62,17 @@ new #[Title('سجل التغييرات')] class extends Component {
         return ChangeLog::query()->distinct()->orderBy('table_name')->pluck('table_name')->all();
     }
 
+    /**
+     * كلُّ قيدٍ في الصفحة بلغة القارئ: ما الذي تغيّر، ولمن، وفي أيّ معهد، ومن أين.
+     *
+     * @return array<int, array{what: string, subject: string, institute: ?string, origin: string}>
+     */
+    #[Computed]
+    public function described(): array
+    {
+        return app(ChangeLogPresenter::class)->describe($this->entries->getCollection());
+    }
+
     #[Computed]
     public function inspected(): ?ChangeLog
     {
@@ -76,15 +88,15 @@ new #[Title('سجل التغييرات')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="سجل التغييرات" subheading="مصدر sync/pull نفسه — من غيّر ماذا ومتى" />
+    <x-page-header heading="سجل التغييرات" subheading="كل ما أُنشئ أو عُدِّل أو حُذف في المعهد — من غيّره ومتى ومن أين، وهو ما تتزامن به الأجهزة" />
 
     <div class="flex flex-wrap items-end gap-4">
-        <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="ابحث بمعرّف الصفّ أو مفتاح النطاق" class="sm:max-w-xs" />
+        <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="ابحث بمعرّف السجل" class="sm:max-w-xs" />
 
         <flux:select wire:model.live="table" class="sm:max-w-56">
-            <flux:select.option value="">كل الجداول</flux:select.option>
+            <flux:select.option value="">كل الأنواع</flux:select.option>
             @foreach ($this->tables as $name)
-                <flux:select.option value="{{ $name }}">{{ $name }}</flux:select.option>
+                <flux:select.option value="{{ $name }}">{{ ChangeLogPresenter::TABLES[$name] ?? $name }}</flux:select.option>
             @endforeach
         </flux:select>
 
@@ -102,26 +114,39 @@ new #[Title('سجل التغييرات')] class extends Component {
         @else
             <flux:table :paginate="$this->entries">
                 <flux:table.columns>
-                    <flux:table.column>التسلسل</flux:table.column>
-                    <flux:table.column>الجدول</flux:table.column>
-                    <flux:table.column>الصفّ</flux:table.column>
-                    <flux:table.column>العملية</flux:table.column>
-                    <flux:table.column>النطاق</flux:table.column>
-                    <flux:table.column>الفاعل</flux:table.column>
                     <flux:table.column>الوقت</flux:table.column>
+                    <flux:table.column>العملية</flux:table.column>
+                    <flux:table.column>ما تغيّر</flux:table.column>
+                    <flux:table.column>التفاصيل</flux:table.column>
+                    <flux:table.column>بواسطة</flux:table.column>
+                    <flux:table.column>المعهد</flux:table.column>
+                    <flux:table.column>التسلسل</flux:table.column>
                     <flux:table.column></flux:table.column>
                 </flux:table.columns>
 
                 <flux:table.rows>
                     @foreach ($this->entries as $entry)
+                        @php($described = $this->described[$entry->id])
                         <flux:table.row :key="$entry->id">
-                            <flux:table.cell class="latin-numerals">{{ $entry->id }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals">{{ $entry->table_name }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals text-xs">{{ Str::limit($entry->row_uuid, 13) }}</flux:table.cell>
-                            <flux:table.cell>{{ $entry->operation->label() }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals text-xs">{{ $entry->scope_key }}</flux:table.cell>
-                            <flux:table.cell>{{ $entry->actor?->name ?? '—' }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals">{{ $entry->created_at?->format('Y-m-d H:i:s') }}</flux:table.cell>
+                            <flux:table.cell class="latin-numerals whitespace-nowrap">
+                                {{ $entry->created_at?->format('Y-m-d') }}
+                                <span class="block text-xs text-muted">{{ $entry->created_at?->format('H:i:s') }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                <flux:badge size="sm" :color="match ($entry->operation) {
+                                    SyncOperation::Create => 'green',
+                                    SyncOperation::Update => 'blue',
+                                    SyncOperation::Delete => 'red',
+                                }">{{ $entry->operation->label() }}</flux:badge>
+                            </flux:table.cell>
+                            <flux:table.cell class="font-medium">{{ $described['what'] }}</flux:table.cell>
+                            <flux:table.cell class="max-w-80 whitespace-normal">{{ $described['subject'] }}</flux:table.cell>
+                            <flux:table.cell>
+                                {{ $entry->actor?->name ?? 'النظام' }}
+                                <span class="block text-xs text-muted">من {{ $described['origin'] }}</span>
+                            </flux:table.cell>
+                            <flux:table.cell>{{ $described['institute'] ?? '—' }}</flux:table.cell>
+                            <flux:table.cell class="latin-numerals text-xs text-muted">{{ $entry->id }}</flux:table.cell>
                             <flux:table.cell>
                                 <flux:button wire:click="inspect({{ $entry->id }})" size="sm" variant="subtle" icon="eye" />
                             </flux:table.cell>
@@ -134,10 +159,25 @@ new #[Title('سجل التغييرات')] class extends Component {
 
     <flux:modal name="entry-payload" class="w-full max-w-2xl">
         <div class="space-y-4">
-            <flux:heading size="lg">حمولة القيد</flux:heading>
+            <flux:heading size="lg">تفاصيل التغيير</flux:heading>
 
             @if ($this->inspected)
-                <pre dir="ltr" class="latin-numerals max-h-96 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                <dl class="max-h-96 divide-y divide-line overflow-auto rounded-lg border border-line text-sm">
+                    @foreach ((array) $this->inspected->payload as $key => $value)
+                        <div class="grid grid-cols-3 gap-3 px-3 py-2">
+                            <dt class="text-muted">{{ ChangeLogPresenter::field((string) $key) }}</dt>
+                            <dd class="latin-numerals col-span-2 break-words" dir="auto">
+                                @if (is_bool($value))
+                                    {{ $value ? 'نعم' : 'لا' }}
+                                @elseif (is_array($value))
+                                    <code dir="ltr" class="text-xs">{{ json_encode($value, JSON_UNESCAPED_UNICODE) }}</code>
+                                @else
+                                    {{ $value ?? '—' }}
+                                @endif
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
             @endif
 
             <flux:modal.close><flux:button variant="ghost">إغلاق</flux:button></flux:modal.close>

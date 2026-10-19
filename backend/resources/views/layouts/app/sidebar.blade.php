@@ -43,6 +43,12 @@
                         </flux:sidebar.item>
                     @endcan
 
+                    @can('attendance.amend')
+                        <flux:sidebar.item icon="user-group" :href="route('teacher-attendance.index')" :current="request()->routeIs('teacher-attendance.*')" wire:navigate>
+                            تفقّد الأساتذة
+                        </flux:sidebar.item>
+                    @endcan
+
                     @can('excuses.review')
                         <flux:sidebar.item icon="envelope-open" :href="route('excuses.index')" :current="request()->routeIs('excuses.*')" wire:navigate>
                             أعذار الغياب
@@ -193,7 +199,7 @@
             <flux:dropdown position="bottom" align="end">
                 <flux:profile
                     class="min-h-12"
-                    :initials="auth()->user()->initials()"
+                    avatar:icon="user"
                     icon-trailing="chevron-down"
                     aria-label="قائمة المستخدم"
                 />
@@ -202,7 +208,7 @@
                     <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
                         <flux:avatar
                             :name="auth()->user()->name"
-                            :initials="auth()->user()->initials()"
+                            icon="user"
                         />
 
                         <div class="grid flex-1 text-start text-sm leading-tight">

@@ -18,6 +18,7 @@ class BootstrapSnapshot {
     required this.roles,
     required this.permissions,
     required this.teacherUuid,
+    this.managesGlobalTraits = false,
     required this.institute,
     required this.courseUuid,
     required this.courseName,
@@ -39,6 +40,9 @@ class BootstrapSnapshot {
   /// معرّف صفّ الأستاذ — به وحده يرشّح العميل «حلقاتي» من مخزنه المحلي، لأن
   /// السحب معهدٌ كامل ([SYNC-PROTOCOL.md §8](../../../../../docs/SYNC-PROTOCOL.md) البند 7).
   final String? teacherUuid;
+
+  /// يكتب الصفاتِ العامّة المشتركة بين المعاهد؟ (المشرف الأعلى والمبرمج ومشرف المعاهد)
+  final bool managesGlobalTraits;
 
   final Institute institute;
   final String? courseUuid;
@@ -72,6 +76,7 @@ class BootstrapSnapshot {
       permissions:
           (user['permissions'] as List<dynamic>? ?? const []).cast<String>(),
       teacherUuid: user['teacher_uuid'] as String?,
+      managesGlobalTraits: user['manages_global_traits'] as bool? ?? false,
       institute: Institute.fromJson(
         (json['institute'] as Map).cast<String, dynamic>(),
       ),

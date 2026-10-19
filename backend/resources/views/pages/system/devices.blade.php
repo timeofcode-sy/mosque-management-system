@@ -106,7 +106,7 @@ new #[Title('الأجهزة المزامِنة')] class extends Component {
                 'manufacturer' => ['label' => 'الشركة المصنّعة', 'rows' => $group(fn ($device) => $device->manufacturer ? Str::title($device->manufacturer) : null)],
                 'os' => ['label' => 'نسخة النظام', 'rows' => $group(fn ($device) => $device->os_version)],
                 'version' => ['label' => 'نسخة التطبيق', 'rows' => $group(fn ($device) => $device->app_version)],
-                'app' => ['label' => 'التطبيق', 'rows' => $group(fn ($device) => $device->app)],
+                'app' => ['label' => 'التطبيق', 'rows' => $group(fn ($device) => SyncDevice::appLabel($device->app))],
                 'screen' => ['label' => 'مقاس الشاشة', 'rows' => $group(fn ($device) => $device->screen)],
             ],
         ];
@@ -121,7 +121,7 @@ new #[Title('الأجهزة المزامِنة')] class extends Component {
         <flux:select wire:model.live="app" class="sm:max-w-48" data-test="app-filter">
             <flux:select.option value="">كل التطبيقات</flux:select.option>
             @foreach ($this->apps as $appName)
-                <flux:select.option value="{{ $appName }}">{{ $appName }}</flux:select.option>
+                <flux:select.option value="{{ $appName }}">{{ SyncDevice::appLabel($appName) }}</flux:select.option>
             @endforeach
         </flux:select>
     </div>
@@ -190,13 +190,13 @@ new #[Title('الأجهزة المزامِنة')] class extends Component {
                             <flux:table.cell class="latin-numerals text-xs">{{ Str::limit($device->device_uuid, 13) }}</flux:table.cell>
                             <flux:table.cell>{{ $device->user?->name ?? '—' }}</flux:table.cell>
                             <flux:table.cell class="latin-numerals">
-                                {{ $device->app }}
+                                {{ SyncDevice::appLabel($device->app) }}
                                 <span class="block text-xs text-muted" dir="ltr">{{ $device->app_version }}{{ $device->app_build ? ' ('.$device->app_build.')' : '' }}</span>
                             </flux:table.cell>
                             <flux:table.cell class="latin-numerals" dir="auto">
                                 {{ trim(Str::title((string) $device->manufacturer).' '.$device->model) ?: '—' }}
                                 @if ($device->device_type || $device->screen)
-                                    <span class="block text-xs text-muted">{{ ['phone' => 'هاتف', 'tablet' => 'لوحي', 'desktop' => 'حاسوب'][$device->device_type] ?? '' }} {{ $device->screen }}</span>
+                                    <span class="block text-xs text-muted">{{ ['phone' => 'هاتف', 'tablet' => 'لوحي', 'desktop' => 'حاسوب'][$device->device_type] ?? '' }} <bdi dir="ltr" class="latin-numerals">{{ $device->screen }}</bdi></span>
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell class="latin-numerals" dir="auto">{{ $device->os_version ?: ($device->platform ?: '—') }}</flux:table.cell>
