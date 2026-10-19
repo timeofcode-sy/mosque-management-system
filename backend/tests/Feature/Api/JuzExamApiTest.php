@@ -83,4 +83,16 @@ class JuzExamApiTest extends TestCase
         $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 31, 'score' => 90])->assertUnprocessable();
         $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 1, 'score' => 101])->assertUnprocessable();
     }
+
+    public function test_the_panel_student_page_shows_the_sabr_history(): void
+    {
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 28, 'score' => 75, 'notes' => 'يعيد الربع الأخير'])->assertCreated();
+
+        $this->actingAs($this->admin)
+            ->get(route('students.show', $this->student))
+            ->assertOk()
+            ->assertSee('سجل السبر')
+            ->assertSee('يعيد الربع الأخير')
+            ->assertSee('لم ينجح');
+    }
 }

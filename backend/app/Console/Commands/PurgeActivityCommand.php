@@ -69,6 +69,22 @@ class PurgeActivityCommand extends Command
             ->merge(JuzExam::withTrashed()->whereIn('student_id', $studentIds)->distinct()->pluck('student_id'))
             ->unique();
 
+        // السبرُ كتب علامتَه في إنجاز الجزء: صفٌّ أنشأه السبرُ يُمحى، وصفٌّ كان قبله تُرفع عنه العلامة.
+        foreach (JuzExam::withTrashed()->whereIn('student_id', $studentIds)->get() as $exam) {
+            $row = StudentCurriculumProgress::query()
+                ->where('student_id', $exam->student_id)
+                ->where('curriculum_item_id', $exam->curriculum_item_id)
+                ->first();
+
+            if ($row === null) {
+                continue;
+            }
+
+            $row->created_at >= $exam->created_at->copy()->subSecond()
+                ? $row->forceDelete()
+                : $row->update(['score' => null]);
+        }
+
         DB::transaction(function () use ($targets, $sessionIds): void {
             foreach ($targets as $query) {
                 $query->get()->each(fn (Model $model) => method_exists($model, 'forceDelete') ? $model->forceDelete() : $model->delete());

@@ -9,8 +9,13 @@ sealed class ApiException implements Exception {
 }
 
 /// `401` — بلا توكن أو توكن مُبطَل.
+///
+/// ورسالتُها عربيةٌ دائماً: لارافيل يردّ «Unauthenticated.» بالإنجليزية، وهي تظهر لصاحب الجهاز
+/// على شاشة الدخول.
 class UnauthenticatedException extends ApiException {
-  const UnauthenticatedException([super.message = 'Unauthenticated.']);
+  const UnauthenticatedException([super.message = sessionEnded]);
+
+  static const String sessionEnded = 'انتهت جلستك على هذا الجهاز — سجّل الدخول من جديد.';
 }
 
 /// `403` بنص «هذا الحساب مقفل» — يُعالَج في طبقة أعلى بمسح drift كاملاً

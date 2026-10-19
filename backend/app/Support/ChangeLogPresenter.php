@@ -104,7 +104,8 @@ class ChangeLogPresenter
                 ? $institutes[substr($entry->scope_key, 10)] ?? null
                 : null,
             'origin' => $entry->device_uuid === null
-                ? 'اللوحة'
+                // بلا جهازٍ مزامِن: كتابةٌ مباشرة — من اللوحة، أو من تطبيقٍ بطلبٍ مباشر لا بالطابور.
+                ? 'اتصال مباشر'
                 : (SyncDevice::appLabel($devices[$entry->device_uuid] ?? null) ?: 'جهاز'),
         ]])->all();
     }
