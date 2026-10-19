@@ -353,6 +353,14 @@ abstract class ApiClient {
   @GET('/teacher/announcements')
   Future<HttpResponse<dynamic>> teacherAnnouncements();
 
+  /// سجلُّ السبر: أحدثُ ما سُبر في حلقات الأستاذ، أو سجلُّ طالبٍ بعينه.
+  @GET('/teacher/exams')
+  Future<HttpResponse<dynamic>> teacherExams(@Query('student_uuid') String? studentUuid);
+
+  /// يسجّل سبرَ جزء: `{student_uuid, juz, score, examined_on?, notes?}`.
+  @POST('/teacher/exams')
+  Future<HttpResponse<dynamic>> storeTeacherExam(@Body() Map<String, dynamic> body);
+
   // ---------------------------------------------------------------- سجلُّ التسميع
 
   /// تسميعاتُ الطالب الأخيرة — تحت شريط الأجزاء في «حفظي».
