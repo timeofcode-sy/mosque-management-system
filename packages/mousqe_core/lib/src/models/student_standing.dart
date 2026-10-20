@@ -18,6 +18,7 @@ abstract class StudentStanding with _$StudentStanding {
     @Default(0) int peers,
     double? rate,
     @Default(0) num points,
+    String? photoPath,
   }) = _StudentStanding;
 
   factory StudentStanding.fromJson(Map<String, dynamic> json) =>

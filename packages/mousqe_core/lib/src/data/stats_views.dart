@@ -155,11 +155,19 @@ class CircleDailyReport {
     required this.rank,
     required this.cumulativeRate,
     required this.sessionsCount,
+    this.courseName,
+    this.overallRank,
   });
 
   final String circleName;
   final String shiftName;
   final String? room;
+
+  /// اسمُ الدورة — يُكتب في ترويسة الورقة.
+  final String? courseName;
+
+  /// الترتيبُ التراكميّ في الدوام من أوّل الدورة إلى هذا اليوم — `null` حين لا يُقاس.
+  final int? overallRank;
   final String teachersLabel;
   final DateTime date;
 

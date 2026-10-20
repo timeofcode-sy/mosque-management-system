@@ -8,6 +8,7 @@ import '../widgets/adaptive.dart';
 import '../reports/report_documents.dart';
 import '../reports/report_fonts.dart';
 import '../reports/report_image.dart';
+import '../reports/report_logo.dart';
 import '../widgets/sync_bar.dart';
 
 /// التقاريرُ والطباعة — ✅ م.6.6، **من الجهاز لا من الخادم**.
@@ -278,6 +279,12 @@ class _Preview extends StatelessWidget {
             report: report!,
             fonts: fonts,
             instituteName: institute,
+            institutePhone: snapshot?.institute.phone,
+            // الشعارُ من الخادم ولا يُنتظر بلا نهاية: يغيب فيظهر الاسمُ نصّاً والطباعةُ تمضي.
+            instituteLogo: await ReportLogo.load(
+              deps.endpoint.mediaUrl(snapshot?.institute.logoPath),
+            ),
+            rows: report.exists ? await _sheetRows(deps) : const [],
           );
 
           return document.save();
@@ -298,10 +305,65 @@ class _Preview extends StatelessWidget {
           report: report!,
           fonts: fonts,
           instituteName: institute,
+          institutePhone: snapshot?.institute.phone,
+          instituteLogo: await ReportLogo.load(
+            deps.endpoint.mediaUrl(snapshot?.institute.logoPath),
+          ),
         );
 
         return document.save();
       },
     );
   }
+
+  /// صفوفُ كشف الحضور بما تعرضه اللوحةُ: الحالةُ والتسميعاتُ ونقاطُ اليوم والملاحظة (ودقائقُ التأخّر فيها).
+  ///
+  /// الكشفُ من [CircleRepository.loadSession] نفسِه الذي تتفقّد به الشاشةُ — فيحمل ما سُجّل على هذا الجهاز ولم
+  /// يصل الخادمَ بعد — والنقاطُ من تقرير النقاط ليوم واحد، فيطابق مجموعُ الطالب ما تحسبه اللوحة (حضورٌ وتسميعٌ ويدوية).
+  Future<List<DailySheetRow>> _sheetRows(AppDependencies deps) async {
+    final circle = (await deps.circles.loadCircles()).where((row) => row.id == courseCircleId).firstOrNull;
+
+    if (circle == null) {
+      return const [];
+    }
+
+    final session = await deps.circles.loadSession(
+      circle: circle,
+      date: date,
+      graceMinutes: deps.session.graceMinutes,
+    );
+
+    final points = await deps.stats.loadPointsReport(
+      courseCircleId: courseCircleId,
+      from: date,
+      to: date,
+      points: deps.session.snapshot?.institute.points ?? const PointsSettings(),
+    );
+
+    final totals = {for (final row in points?.rows ?? const <PointsReportRow>[]) row.studentId: row.total};
+
+    return [
+      for (final entry in session.roster)
+        DailySheetRow(
+          name: entry.fullName,
+          status: entry.status,
+          recitations: [
+            for (final recitation in entry.recitations)
+              '${_recitationLabel[recitation.type]}: ${recitation.rangeLabel}',
+          ],
+          points: totals[entry.studentId] ?? 0,
+          note: [
+            // فراغان قبل الرقم: `pdf` يُسقط الفراغَ الواحد بين الكلمة العربية والرقم اللاتيني فيلتصقان.
+            if (entry.status == AttendanceStatus.late && (entry.lateMinutes ?? 0) > 0)
+              'تأخّر  ${entry.lateMinutes} دقيقة',
+            if (entry.note != null && entry.note!.isNotEmpty) entry.note!,
+          ].join(' · '),
+        ),
+    ];
+  }
+
+  static const Map<RecitationType, String> _recitationLabel = {
+    RecitationType.hifz: 'حفظ',
+    RecitationType.tilawah: 'تلاوة',
+  };
 }

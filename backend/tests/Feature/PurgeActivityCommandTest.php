@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Actions\RecordJuzExam;
+use App\Models\AbsenceExcuse;
+use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\ChangeLog;
@@ -42,6 +44,8 @@ class PurgeActivityCommandTest extends TestCase
         TeacherAttendance::factory()->create(['attendance_session_id' => $session->id]);
         StudentPoint::factory()->create(['student_id' => $student->id, 'course_circle_id' => $courseCircle->id]);
         MemorizationLog::factory()->create(['student_id' => $student->id, 'course_circle_id' => $courseCircle->id]);
+        AbsenceExcuse::factory()->approved()->create(['student_id' => $student->id]);
+        Announcement::query()->create(['institute_id' => $this->institute->id, 'scope' => 'institute', 'title' => 'إعلان تجربة', 'body' => 'نص', 'published_at' => now()]);
         $student->personalTraits()->attach(PersonalTrait::factory()->create()->id, ['uuid' => (string) Str::uuid()]);
 
         $this->artisan('mousqe:purge-activity', ['--force' => true])->assertSuccessful();
@@ -51,6 +55,8 @@ class PurgeActivityCommandTest extends TestCase
         $this->assertSame(0, TeacherAttendance::withTrashed()->count());
         $this->assertSame(0, StudentPoint::withTrashed()->count());
         $this->assertSame(0, MemorizationLog::withTrashed()->count());
+        $this->assertSame(0, AbsenceExcuse::withTrashed()->count());
+        $this->assertSame(0, Announcement::withTrashed()->count());
         $this->assertSame(0, $student->personalTraits()->count());
 
         $this->assertNotNull($student->fresh());

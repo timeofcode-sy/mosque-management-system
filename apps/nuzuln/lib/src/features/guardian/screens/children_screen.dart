@@ -174,11 +174,7 @@ class _ChildCard extends StatelessWidget {
             Row(
               spacing: 12,
               children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: c.bronzeSoft,
-                  child: NzIcon(NzIcons.user, size: 24, color: c.bronzeInk),
-                ),
+                StudentAvatar(photoPath: child.photoPath, size: 48),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

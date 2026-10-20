@@ -33,7 +33,8 @@ class InstituteForm
             'theme.surface' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'attendance.late_grace_minutes' => ['required', 'integer', 'min:0', 'max:240'],
             'sabr.pass_mark' => ['required', 'integer', 'min:0', 'max:100'],
-            'points.quran_per_15_lines' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'points.quran_hifz_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'points.quran_tilawah_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.hadith_per_item' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.mutun_per_bayt' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.attendance.*' => ['required', 'numeric', 'min:-100', 'max:100'],
@@ -47,7 +48,8 @@ class InstituteForm
     public static function attributes(): array
     {
         return [
-            'points.quran_per_15_lines' => 'نقاط كل خمسة عشر سطراً',
+            'points.quran_hifz_per_page' => 'نقاط صفحة الحفظ',
+            'points.quran_tilawah_per_page' => 'نقاط صفحة التلاوة',
             'points.hadith_per_item' => 'نقاط الحديث الواحد',
             'points.mutun_per_bayt' => 'نقاط البيت الواحد',
             'theme.primary' => 'اللون الأساسي',

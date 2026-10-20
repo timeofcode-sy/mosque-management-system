@@ -141,6 +141,7 @@ class RosterEntry {
     required this.studentId,
     required this.studentUuid,
     required this.fullName,
+    this.photoPath,
     required this.status,
     required this.origin,
     required this.lateMinutes,
@@ -155,6 +156,9 @@ class RosterEntry {
   final int studentId;
   final String studentUuid;
   final String fullName;
+
+  /// مسارُ صورة الطالب على الخادم — `null` فتظهر الأيقونةُ الافتراضية.
+  final String? photoPath;
   final AttendanceStatus status;
   final AttendanceOrigin origin;
 
@@ -206,6 +210,7 @@ class RosterEntry {
       studentId: studentId,
       studentUuid: studentUuid,
       fullName: fullName,
+      photoPath: photoPath,
       status: status ?? this.status,
       origin: origin ?? this.origin,
       lateMinutes: clearLateMinutes ? null : (lateMinutes ?? this.lateMinutes),
@@ -458,6 +463,7 @@ class StudentProfile {
     required this.studentId,
     required this.uuid,
     required this.fullName,
+    this.photoPath,
     required this.registrationNo,
     required this.attendance,
     required this.recitations,
@@ -469,6 +475,7 @@ class StudentProfile {
   final int studentId;
   final String uuid;
   final String fullName;
+  final String? photoPath;
   final String? registrationNo;
   final List<StudentAttendanceEntry> attendance;
   final List<RecitationRow> recitations;

@@ -254,7 +254,7 @@ class DemoMemorizationSeeder extends Seeder
 
             return ['attendance' => $attendance, 'type' => match (true) {
                 $roll <= 65 => MemorizationType::Hifz,
-                $roll <= 95 => MemorizationType::Murajaa,
+                $roll <= 95 => MemorizationType::Tilawah,
                 default => MemorizationType::Tilawah,
             }];
         })->all();
@@ -285,7 +285,7 @@ class DemoMemorizationSeeder extends Seeder
             $done[] = [...$chunk, 'date' => $date];
 
             if (count($done) > 2 && fake()->boolean(30)) {
-                $this->recite($student, fake()->randomElement($done), $date, MemorizationType::Murajaa);
+                $this->recite($student, fake()->randomElement($done), $date, MemorizationType::Tilawah);
             }
         }
     }
@@ -314,7 +314,7 @@ class DemoMemorizationSeeder extends Seeder
                     $done[] = [...$chunk, 'date' => $date];
                 } elseif ($done !== []) {
                     // لا مراجعةَ بلا محفوظ؛ وحفظٌ لم يبقَ له مقطعٌ يصير مراجعة.
-                    $review = $type === MemorizationType::Hifz ? MemorizationType::Murajaa : $type;
+                    $review = $type === MemorizationType::Hifz ? MemorizationType::Tilawah : $type;
 
                     $this->recite($student, fake()->randomElement($done), $date, $review, $session, $teacher, $note);
                 }
@@ -364,7 +364,7 @@ class DemoMemorizationSeeder extends Seeder
             'juz' => RecitationWalker::juzOf($chunk['surah'], $chunk['from']),
             'lines' => $lines,
             'new_lines' => $newLines,
-            'points' => $this->settings->quranPoints($newLines, $grade),
+            'points' => $this->settings->quranPoints($newLines, $grade, $type),
             'teacher_id' => $teacher?->id,
             'notes' => $note,
         ]);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
+import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 
@@ -105,9 +106,17 @@ class _PointsScreenState extends State<PointsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              widget.entry.fullName,
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              spacing: 12,
+              children: [
+                StudentAvatar(photoPath: widget.entry.photoPath, size: 44),
+                Expanded(
+                  child: Text(
+                    widget.entry.fullName,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             TextFormField(

@@ -178,15 +178,24 @@ class _ChildSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
-    final label = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final label = Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: 8,
       children: [
-        Text(title),
-        Text(
-          selected.fullName,
-          style: NzType.caption.copyWith(color: c.inkMuted),
-          overflow: TextOverflow.ellipsis,
+        StudentAvatar(photoPath: selected.photoPath, size: 32),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(title),
+              Text(
+                selected.fullName,
+                style: NzType.caption.copyWith(color: c.inkMuted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -203,7 +212,14 @@ class _ChildSwitcher extends StatelessWidget {
           CheckedPopupMenuItem(
             value: child,
             checked: child.uuid == selected.uuid,
-            child: Text(child.fullName),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                StudentAvatar(photoPath: child.photoPath, size: 28),
+                Flexible(child: Text(child.fullName)),
+              ],
+            ),
           ),
       ],
       child: Row(

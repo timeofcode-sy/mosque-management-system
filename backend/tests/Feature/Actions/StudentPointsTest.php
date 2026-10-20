@@ -122,9 +122,9 @@ class StudentPointsTest extends TestCase
         $first = $this->save(1, 12);
         $second = $this->save(1, 30);
 
-        $this->assertEqualsWithDelta(12 / 30 * 31, (float) $first->new_lines, 0.01);
-        $this->assertEqualsWithDelta(31.0, (float) $second->lines, 0.01);
-        $this->assertEqualsWithDelta(18 / 30 * 31, (float) $second->new_lines, 0.01);
+        $this->assertEqualsWithDelta(12 / 30 * 35, (float) $first->new_lines, 0.01);
+        $this->assertEqualsWithDelta(35.0, (float) $second->lines, 0.01);
+        $this->assertEqualsWithDelta(18 / 30 * 35, (float) $second->new_lines, 0.01);
     }
 
     public function test_the_grade_multiplier_scales_the_points(): void

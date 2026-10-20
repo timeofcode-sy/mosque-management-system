@@ -42,7 +42,7 @@ class RecitationLogEntry {
   final String uuid;
   final DateTime? date;
 
-  /// `hifz` \| `murajaa` \| `tilawah` كما في `MemorizationType`، و[typeLabel] عنوانُه العربي.
+  /// `hifz` \| `tilawah` كما في `MemorizationType`، و[typeLabel] عنوانُه العربي.
   final String? type;
   final String? typeLabel;
 

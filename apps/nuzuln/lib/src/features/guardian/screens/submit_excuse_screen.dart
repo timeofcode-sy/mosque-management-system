@@ -46,7 +46,13 @@ class _SubmitExcuseScreenState extends State<SubmitExcuseScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(widget.child.fullName, style: theme.textTheme.titleMedium),
+            Row(
+              spacing: 12,
+              children: [
+                StudentAvatar(photoPath: widget.child.photoPath, size: 44),
+                Expanded(child: Text(widget.child.fullName, style: theme.textTheme.titleMedium)),
+              ],
+            ),
             const SizedBox(height: 16),
             _DateField(
               label: 'من تاريخ',
