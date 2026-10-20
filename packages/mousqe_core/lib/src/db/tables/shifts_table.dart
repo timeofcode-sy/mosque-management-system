@@ -13,6 +13,14 @@ class Shifts extends Table {
   TextColumn get name => text()();
   TextColumn get startsAt => text()();
   TextColumn get endsAt => text()();
+
+  /// صلاةُ البداية (`fajr`…`isha`) أو `null` لساعةٍ ثابتة في [startsAt] — 🔄 schemaVersion 9.
+  TextColumn get startsAnchor => text().nullable()();
+  IntColumn get startsOffset => integer().withDefault(const Constant(0))();
+
+  /// صلاةُ النهاية، أو `duration` (البداية + [endsOffset] دقيقة)، أو `null` لساعةٍ ثابتة.
+  TextColumn get endsAnchor => text().nullable()();
+  IntColumn get endsOffset => integer().withDefault(const Constant(0))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
 }

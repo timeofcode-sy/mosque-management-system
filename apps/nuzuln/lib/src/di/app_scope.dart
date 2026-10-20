@@ -84,7 +84,7 @@ class NuzulDependencies {
       app: Surface.teacher,
       deviceUuid: deviceUuid,
     );
-    final circles = CircleRepository(db: db, syncEngine: syncEngine);
+    final circles = CircleRepository(db: db, syncEngine: syncEngine, prayerZone: () => session.snapshot?.institute.prayerZone ?? PrayerZone.damascus);
 
     return NuzulDependencies(
       endpoint: server,

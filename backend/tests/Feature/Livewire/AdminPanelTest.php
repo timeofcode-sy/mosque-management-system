@@ -20,6 +20,7 @@ use App\Models\Student;
 use App\Models\StudentTransfer;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Support\ShiftSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsInstitute;
@@ -148,6 +149,29 @@ class AdminPanelTest extends TestCase
 
         $this->assertSame([1, 3, 5], $shift->weekdays());
         $this->assertSame(['الاثنين', 'الأربعاء', 'الجمعة'], $shift->weekdayLabels());
+    }
+
+    public function test_a_shift_can_follow_the_prayer_times(): void
+    {
+        Livewire::test('pages::shifts.index')
+            ->call('create')
+            ->set('name', 'بعد العشاء')
+            ->set('starts_anchor', 'isha')
+            ->set('starts_offset', '15')
+            ->set('ends_anchor', 'duration')
+            ->set('ends_offset', '60')
+            ->set('weekdays', ['0', '2'])
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('بعد العشاء بـ15 دقيقة ← لمدة 60 دقيقة')
+            ->assertSee('اليوم:');
+
+        $shift = Shift::query()->where('name', 'بعد العشاء')->sole();
+
+        $this->assertSame('isha', $shift->starts_anchor->value);
+        $this->assertSame(60, $shift->ends_offset);
+        // عمودا الساعة يحملان وقتَ يوم الحفظ لتطبيقٍ لم يُحدَّث بعد.
+        $this->assertSame(ShiftSchedule::startsOn($shift, today()), substr((string) $shift->starts_at, 0, 5));
     }
 
     public function test_a_shift_needs_at_least_one_weekday(): void

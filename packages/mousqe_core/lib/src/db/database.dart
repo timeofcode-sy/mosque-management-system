@@ -88,7 +88,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   /// 7 ⇒ 8: نوعُ ملاحظة التفقّد (`note_polarity`) على المسودّة المحلية — كان
   /// الجدولُ المتزامن يحمله منذ وصل من الخادم، والمسودّةُ وحدها بلا عمودٍ له،
@@ -205,6 +205,14 @@ class AppDatabase extends _$AppDatabase {
 
           if (from < 8) {
             await m.addColumn(localAttendances, localAttendances.notePolarity);
+          }
+
+          // الدوامُ المربوط بالصلاة: صلاةُ كل طرفٍ وإزاحتُه.
+          if (from < 9) {
+            await m.addColumn(shifts, shifts.startsAnchor);
+            await m.addColumn(shifts, shifts.startsOffset);
+            await m.addColumn(shifts, shifts.endsAnchor);
+            await m.addColumn(shifts, shifts.endsOffset);
           }
         },
       );

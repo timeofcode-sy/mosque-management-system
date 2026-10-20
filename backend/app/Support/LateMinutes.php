@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 /**
  * دقائق تأخير الطالب — محسوبةً من بداية الدوام لا من لحظة فتح الجلسة.
  *
- * المرجع `shifts.starts_at` ثابتٌ ومعروف قبل أن يفتح أحدٌ شيئاً، فالرقم قابل للمقارنة
+ * المرجع بدايةُ الدوام ذلك اليوم (ساعةٌ ثابتة أو صلاةٌ بإزاحة — ShiftSchedule) معروفةٌ قبل أن يفتح أحدٌ شيئاً، فالرقم قابل للمقارنة
  * بين حلقةٍ وأخرى وبين جهازٍ وآخر. ولو قِيس من لحظة الفتح لصار «تأخيرُ الطالب» تابعاً
  * لتأخير أستاذه في فتح الجلسة، ولاختلف الرقمُ نفسه باختلاف من فتح.
  *
@@ -31,9 +31,9 @@ class LateMinutes
      */
     public static function forSession(AttendanceSession $session, ?CarbonInterface $recordedAt = null): ?int
     {
-        $startsAt = $session->courseCircle?->shift?->starts_at;
+        $shift = $session->courseCircle?->shift;
 
-        if (blank($startsAt)) {
+        if ($shift === null || blank($shift->starts_at)) {
             return null;
         }
 
@@ -47,7 +47,8 @@ class LateMinutes
             return null;
         }
 
-        $start = Carbon::parse($sessionDate)->setTimeFromTimeString((string) $startsAt);
+        // بدايةُ دوام **ذلك اليوم**: ساعةٌ ثابتة، أو صلاةٌ تتبدّل كل يوم (ShiftSchedule).
+        $start = Carbon::parse($sessionDate)->startOfDay()->addMinutes(ShiftSchedule::startMinutes($shift, $sessionDate));
 
         return max(0, (int) floor($start->diffInMinutes($recordedAt, absolute: false)));
     }

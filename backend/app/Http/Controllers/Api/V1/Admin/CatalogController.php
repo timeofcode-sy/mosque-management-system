@@ -17,6 +17,7 @@ use App\Models\CourseCircle;
 use App\Models\Institute;
 use App\Models\Shift;
 use App\Support\ApiScope;
+use App\Support\ShiftForm;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -222,26 +223,28 @@ class CatalogController extends Controller
      */
     private function shiftInput(Request $request, ?Course $course = null): array
     {
+        // قواعدُ اللوحة نفسُها (ShiftForm): طرفا الدوام ساعةٌ ثابتة أو صلاةٌ بإزاحة، والنهايةُ قد تكون مدّة.
         $validated = $request->validate([
+            ...ShiftForm::rules(),
             'course_uuid' => ['nullable', 'uuid'],
-            'name' => ['required', 'string', 'max:255'],
-            'starts_at' => ['required', 'date_format:H:i'],
-            'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['integer', 'between:0,6'],
-        ], attributes: ['weekdays' => 'أيام الدوام']);
+        ], attributes: ShiftForm::attributes());
 
         $weekdays = array_map('intval', $validated['weekdays']);
+        $course ??= $this->courseOrCurrent($request->input('course_uuid'), $this->institute($request));
 
-        unset($validated['weekdays'], $validated['course_uuid']);
+        $attributes = array_filter(
+            ShiftForm::attributesFor($validated),
+            fn ($value, string $key): bool => $value !== null || in_array($key, ['starts_anchor', 'ends_anchor'], true),
+            ARRAY_FILTER_USE_BOTH,
+        );
 
-        return [
-            array_filter($validated, fn ($value): bool => $value !== null),
-            $weekdays,
-            $course ?? $this->courseOrCurrent($request->input('course_uuid'), $this->institute($request)),
-        ];
+        ShiftForm::assertEndsAfterStart($attributes, $course);
+
+        return [$attributes, $weekdays, $course];
     }
 
     /**
@@ -319,6 +322,10 @@ class CatalogController extends Controller
             'name' => $shift->name,
             'starts_at' => substr((string) $shift->starts_at, 0, 5),
             'ends_at' => substr((string) $shift->ends_at, 0, 5),
+            'starts_anchor' => $shift->starts_anchor?->value,
+            'starts_offset' => (int) $shift->starts_offset,
+            'ends_anchor' => $shift->ends_anchor,
+            'ends_offset' => (int) $shift->ends_offset,
             'sort_order' => $shift->sort_order,
             'is_active' => (bool) $shift->is_active,
             'weekdays' => $shift->days()->pluck('weekday')->map(fn ($day): int => (int) $day)->all(),

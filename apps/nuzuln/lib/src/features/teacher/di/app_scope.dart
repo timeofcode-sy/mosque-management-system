@@ -62,8 +62,9 @@ class AppDependencies {
       deviceUuid: deviceUuid,
     );
 
-    final repository = CircleRepository(db: db, syncEngine: syncEngine);
-    final session = SessionController(
+    late final SessionController session;
+    final repository = CircleRepository(db: db, syncEngine: syncEngine, prayerZone: () => session.snapshot?.institute.prayerZone ?? PrayerZone.damascus);
+    session = SessionController(
       db: db,
       apiClient: apiClient,
       tokenStore: tokenStore,

@@ -7,6 +7,8 @@ import '../db/database.dart';
 import '../models/enums.dart';
 import '../models/student_behavior.dart';
 import '../support/late_minutes.dart';
+import '../models/prayer_zone.dart';
+import '../support/shift_schedule.dart';
 import '../sync/sync_engine.dart';
 import 'circle_views.dart';
 
@@ -38,11 +40,18 @@ import 'circle_views.dart';
 ///    تمنعه، وهو الفرق نفسُه الذي يحرسه الخادم في `SyncPush::assertPermitted`.
 /// 3. **[lockSession] و[saveTeacherAttendance]** — بابان لا يفتحهما الأستاذ.
 class CircleRepository {
-  CircleRepository({required AppDatabase db, required SyncEngine syncEngine})
-    : _db = db,
-      _syncEngine = syncEngine;
+  CircleRepository({
+    required AppDatabase db,
+    required SyncEngine syncEngine,
+    PrayerZone Function()? prayerZone,
+  }) : _db = db,
+       _syncEngine = syncEngine,
+       _prayerZone = prayerZone;
 
   final AppDatabase _db;
+
+  /// منطقةُ مواقيت المعهد من لقطة الجلسة — منها بدايةُ الدوام المربوط بالصلاة كلَّ يوم.
+  final PrayerZone Function()? _prayerZone;
 
   final SyncEngine _syncEngine;
 
@@ -100,14 +109,24 @@ class CircleRepository {
 
     for (final row in rows) {
       final courseCircle = row.readTable(_db.courseCircles);
+      final shift = row.readTable(_db.shifts);
 
       circles.add(
         CircleView(
           id: courseCircle.id,
           uuid: courseCircle.uuid,
           circleName: row.readTable(_db.circles).name,
-          shiftName: row.readTable(_db.shifts).name,
-          shiftStartsAt: row.readTable(_db.shifts).startsAt,
+          shiftName: shift.name,
+          shiftStartsAt: shift.startsAt,
+          shiftRule: ShiftRule(
+            startsAt: shift.startsAt,
+            endsAt: shift.endsAt,
+            startsAnchor: shift.startsAnchor,
+            startsOffset: shift.startsOffset,
+            endsAnchor: shift.endsAnchor,
+            endsOffset: shift.endsOffset,
+          ),
+          prayerZone: _prayerZone?.call() ?? PrayerZone.damascus,
           room: courseCircle.room,
           capacity: courseCircle.capacity,
           status: courseCircle.status,
@@ -1417,7 +1436,7 @@ class CircleRepository {
 
     return LateMinutes.afterGrace(
       LateMinutes.forSession(
-        shiftStartsAt: circle.shiftStartsAt,
+        shiftStartsAt: circle.shiftStartsOn(day),
         sessionDate: day,
         recordedAt: recordedAt,
       ),

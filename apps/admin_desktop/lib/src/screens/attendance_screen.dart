@@ -189,7 +189,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final computed = status == AttendanceStatus.late
         ? LateMinutes.afterGrace(
             LateMinutes.forSession(
-              shiftStartsAt: widget.circle.shiftStartsAt,
+              // بدايةُ دوام ذلك اليوم: ساعةٌ ثابتة أو صلاةٌ بإزاحة.
+              shiftStartsAt: widget.circle.shiftStartsOn(_date),
               sessionDate: _date,
               recordedAt: now,
             ),

@@ -285,6 +285,10 @@ class _Preview extends StatelessWidget {
               deps.endpoint.mediaUrl(snapshot?.institute.logoPath),
             ),
             rows: report.exists ? await _sheetRows(deps) : const [],
+            shiftTime: (await deps.circles.loadCircles())
+                .where((circle) => circle.id == courseCircleId)
+                .firstOrNull
+                ?.shiftTimesOn(date),
           );
 
           return document.save();

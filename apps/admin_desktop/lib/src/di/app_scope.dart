@@ -124,7 +124,8 @@ class AppDependencies {
       activeInstitute: activeInstitute,
     );
 
-    final circles = CircleRepository(db: db, syncEngine: syncEngine);
+    // منطقةُ المواقيت من لقطة الجلسة: منها بدايةُ الدوام المربوط بالصلاة كلَّ يوم.
+    final circles = CircleRepository(db: db, syncEngine: syncEngine, prayerZone: () => session.snapshot?.institute.prayerZone ?? PrayerZone.damascus);
     final students = StudentRepository(db: db, syncEngine: syncEngine);
 
     final sync = SyncController(
@@ -149,7 +150,11 @@ class AppDependencies {
       institutes: InstituteSwitcher(session: session, sync: sync),
       circles: circles,
       students: students,
-      catalog: CatalogRepository(db: db, apiClient: apiClient),
+      catalog: CatalogRepository(
+        db: db,
+        apiClient: apiClient,
+        prayerZone: () => session.snapshot?.institute.prayerZone ?? PrayerZone.damascus,
+      ),
       admin: AdminRepository(apiClient: apiClient),
       content: InstituteContentRepository(db: db, apiClient: apiClient),
       stats: StatsRepository(db: db),
