@@ -158,6 +158,37 @@ class StudentRegistrationTest extends TestCase
         $this->assertSame('عائشة العلي', $student->refresh()->mother()->full_name);
     }
 
+    /**
+     * «الأب متوفى» و«الأم متوفاة» في بيانات العائلة الأساسية: تُحفظ في سجلّ الوليّ وتُقرأ عند التعديل.
+     */
+    public function test_a_deceased_parent_is_recorded_from_the_family_section(): void
+    {
+        $student = $this->register('يوسف', 'حسان', 'الأحمد', 'عائشة الشيخ حسن');
+
+        Livewire::test('pages::students.form', ['student' => $student])
+            ->assertSee('الأب متوفى')
+            ->assertSee('الأم متوفاة')
+            ->assertSet('father_deceased', false)
+            ->set('father_deceased', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->refresh()->load('guardians');
+        $this->assertFalse($student->father()->is_alive);
+        $this->assertTrue($student->mother()->is_alive);
+
+        Livewire::test('pages::students.form', ['student' => $student])
+            ->assertSet('father_deceased', true)
+            ->set('father_deceased', false)
+            ->set('mother_deceased', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->refresh()->load('guardians');
+        $this->assertTrue($student->father()->is_alive);
+        $this->assertFalse($student->mother()->is_alive);
+    }
+
     public function test_a_confirmed_sibling_shares_the_guardians_of_the_registered_brother(): void
     {
         $brother = $this->register('محمد', 'حسان', 'الأحمد', 'عائشة العلي', fatherPhone: '0951018624');

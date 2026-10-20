@@ -76,6 +76,11 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
 
     public string $mother_phone = '';
 
+    /** الأبُ والأمُّ متوفَّيان؟ — من بيانات العائلة الأساسية لا من الواصفات، وتُحفظ في سجلّ الوليّ (يشترك فيه الإخوة). */
+    public bool $father_deceased = false;
+
+    public bool $mother_deceased = false;
+
     public string $family_members_count = '';
 
     /** الحالة الصحية والملاحظات */
@@ -159,6 +164,8 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         $this->mother_family_name = (string) $mother?->family_name;
         $this->mother_occupation = (string) $mother?->occupation;
         $this->mother_phone = (string) $mother?->phone;
+        $this->father_deceased = $father !== null && ! $father->is_alive;
+        $this->mother_deceased = $mother !== null && ! $mother->is_alive;
 
         $this->traitIds = $student->personalTraits->pluck('id')->map(fn (int $id) => (string) $id)->all();
 
@@ -295,6 +302,8 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
             'mother_family_name' => ['nullable', 'string', 'max:255'],
             'mother_occupation' => ['nullable', 'string', 'max:255'],
             'mother_phone' => ['nullable', 'string', 'max:32'],
+            'father_deceased' => ['boolean'],
+            'mother_deceased' => ['boolean'],
             'family_members_count' => ['nullable', 'integer', 'min:1', 'max:60'],
             'student_health_status' => ['nullable', 'string'],
             'family_health_status' => ['nullable', 'string'],
@@ -343,12 +352,14 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
                     'family_name' => $this->family_name,
                     'occupation' => $this->father_occupation ?: null,
                     'phone' => $this->father_phone ?: null,
+                    'is_alive' => ! $this->father_deceased,
                 ],
                 GuardianRelation::Mother->value => [
                     'first_name' => $this->mother_first_name,
                     'family_name' => $this->mother_family_name,
                     'occupation' => $this->mother_occupation ?: null,
                     'phone' => $this->mother_phone ?: null,
+                    'is_alive' => ! $this->mother_deceased,
                 ],
             ],
             traitIds: array_map('intval', $this->traitIds),
@@ -468,6 +479,11 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
                 <flux:input wire:model="mother_occupation" label="عمل الأم" />
                 <flux:input wire:model="mother_phone" label="جوال الأم" />
                 <flux:input wire:model="family_members_count" type="number" min="1" label="عدد أفراد العائلة" />
+            </div>
+
+            <div class="mt-6 flex flex-wrap gap-8">
+                <flux:switch wire:model="father_deceased" label="الأب متوفى" data-test="father-deceased" />
+                <flux:switch wire:model="mother_deceased" label="الأم متوفاة" data-test="mother-deceased" />
             </div>
         </flux:fieldset>
 

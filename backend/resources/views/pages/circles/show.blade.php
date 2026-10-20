@@ -13,6 +13,7 @@ use App\Models\Shift;
 use App\Models\Student;
 use App\Queries\CircleQuery;
 use App\Queries\JuzProgressQuery;
+use App\Support\ArabicSearch;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,6 +28,9 @@ new #[Title('الحلقة')] class extends Component {
     public CourseCircle $courseCircle;
 
     public ?int $enrollStudentId = null;
+
+    /** البحثُ في نافذة التسجيل: بالاسم أو اسم الأب أو الكنية أو رقم التسجيل — بدل قائمةٍ منسدلة بالمئات. */
+    public string $enrollSearch = '';
 
     public ?int $transferringStudentId = null;
 
@@ -86,6 +90,45 @@ new #[Title('الحلقة')] class extends Component {
     }
 
     /**
+     * من يطابق البحثَ بقواعد البحث العربي (أحمد = احمد، والتشكيلُ والتطويلُ لا يفرّقان)، الأقربُ أولاً — وأوّلُ
+     * ثلاثين بلا بحث، فالنافذةُ لا تُغرق بالمئات.
+     *
+     * @return Collection<int, Student>
+     */
+    #[Computed]
+    public function enrollCandidates(): Collection
+    {
+        $search = trim($this->enrollSearch);
+
+        if ($search === '') {
+            return $this->enrollableStudents->take(30)->values();
+        }
+
+        return $this->enrollableStudents
+            ->map(fn (Student $student) => [$student, ArabicSearch::match($search, [
+                $student->first_name, $student->father_name, $student->family_name, (string) $student->registration_no,
+            ])])
+            ->filter(fn (array $pair) => $pair[1]['complete'])
+            ->sortByDesc(fn (array $pair) => $pair[1]['score'])
+            ->take(30)
+            ->map(fn (array $pair) => $pair[0])
+            ->values();
+    }
+
+    public function openEnroll(): void
+    {
+        $this->reset('enrollStudentId', 'enrollSearch');
+        $this->resetValidation();
+
+        Flux::modal('enroll-student')->show();
+    }
+
+    public function chooseEnrollStudent(int $studentId): void
+    {
+        $this->enrollStudentId = $studentId;
+    }
+
+    /**
      * @return Collection<int, CourseCircle>
      */
     #[Computed]
@@ -129,8 +172,8 @@ new #[Title('الحلقة')] class extends Component {
             return;
         }
 
-        $this->reset('enrollStudentId');
-        unset($this->enrollments, $this->enrollableStudents);
+        $this->reset('enrollStudentId', 'enrollSearch');
+        unset($this->enrollments, $this->enrollableStudents, $this->enrollCandidates);
         Flux::modal('enroll-student')->close();
         Flux::toast(variant: 'success', text: 'سُجِّل الطالب في الحلقة.');
     }
@@ -260,7 +303,7 @@ new #[Title('الحلقة')] class extends Component {
             <flux:button :href="route('circles.index')" wire:navigate variant="ghost" icon="arrow-right">الحلقات</flux:button>
             <flux:button wire:click="editRun" icon="pencil-square" data-test="edit-run">الدوام والقاعة والطاقة</flux:button>
             <flux:modal.trigger name="enroll-student">
-                <flux:button variant="primary" icon="user-plus" data-test="open-enroll">تسجيل طالب</flux:button>
+                <flux:button wire:click="openEnroll" variant="primary" icon="user-plus" data-test="open-enroll">تسجيل طالب</flux:button>
             </flux:modal.trigger>
         </x-slot>
     </x-page-header>
@@ -370,14 +413,54 @@ new #[Title('الحلقة')] class extends Component {
         <form wire:submit="enroll" class="space-y-6">
             <flux:heading size="lg">تسجيل طالب في الحلقة</flux:heading>
 
-            <flux:select wire:model="enrollStudentId" label="الطالب" placeholder="اختر طالباً غير مسجَّل في هذه الدورة">
-                @foreach ($this->enrollableStudents as $student)
-                    <flux:select.option value="{{ $student->id }}">{{ $student->full_name }}</flux:select.option>
-                @endforeach
-            </flux:select>
+            {{-- بحثٌ لا قائمةٌ منسدلة: المعهدُ مئاتُ الطلاب، والمطلوبُ واحدٌ يُعرف باسمه --}}
+            <flux:input
+                wire:model.live.debounce.250ms="enrollSearch"
+                icon="magnifying-glass"
+                placeholder="ابحث بالاسم أو اسم الأب أو الكنية أو رقم التسجيل"
+                autofocus
+                data-test="enroll-search"
+            />
+
+            <flux:field>
+                <div class="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line" role="listbox" aria-label="الطلاب غير المسجَّلين">
+                    @forelse ($this->enrollCandidates as $student)
+                        <button
+                            type="button"
+                            role="option"
+                            aria-selected="{{ $enrollStudentId === $student->id ? 'true' : 'false' }}"
+                            wire:key="candidate-{{ $student->id }}"
+                            wire:click="chooseEnrollStudent({{ $student->id }})"
+                            data-test="enroll-candidate-{{ $student->id }}"
+                            @class([
+                                'flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition',
+                                'bg-primary text-white' => $enrollStudentId === $student->id,
+                                'hover:bg-sunken' => $enrollStudentId !== $student->id,
+                            ])
+                        >
+                            <span>{{ $student->full_name }}</span>
+                            @if ($student->registration_no)
+                                <span class="latin-numerals text-xs opacity-70">{{ $student->registration_no }}</span>
+                            @endif
+                        </button>
+                    @empty
+                        <p class="px-3 py-4 text-center text-sm text-muted">
+                            {{ $enrollSearch === '' ? 'لا طلاب غير مسجَّلين في هذه الدورة.' : 'لا طالب يطابق «'.$enrollSearch.'».' }}
+                        </p>
+                    @endforelse
+                </div>
+
+                @if ($enrollSearch === '' && $this->enrollableStudents->count() > 30)
+                    <flux:description class="latin-numerals">
+                        أول 30 من {{ $this->enrollableStudents->count() }} طالباً غير مسجَّل — ابحث لتجد غيرهم.
+                    </flux:description>
+                @endif
+
+                <flux:error name="enrollStudentId" />
+            </flux:field>
 
             <div class="flex gap-2">
-                <flux:button type="submit" variant="primary" data-test="save-enrollment">تسجيل</flux:button>
+                <flux:button type="submit" variant="primary" :disabled="$enrollStudentId === null" data-test="save-enrollment">تسجيل</flux:button>
                 <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>
             </div>
         </form>

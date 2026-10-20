@@ -248,6 +248,8 @@ void main() {
         'family_name': 'الشيخ حسن',
         'occupation': null,
         'phone': '0999249219',
+        // «الأم متوفاة» في الاستمارة — وافتراضُها حيّة.
+        'is_alive': true,
       });
       // والأبُ من البيانات الشخصية: اسمُ الأب والكنية.
       expect(guardians['father']['first_name'], 'فواز');
