@@ -184,6 +184,9 @@
 
             <flux:spacer />
 
+            {{-- شعارُ نزلاً أسفلَ القائمة، ورأسُها لشعار المعهد وحده --}}
+            <x-sidebar-brand />
+
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
         </flux:sidebar>
 
