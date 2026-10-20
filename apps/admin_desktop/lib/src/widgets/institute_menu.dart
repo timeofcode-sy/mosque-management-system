@@ -4,15 +4,19 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 
-/// ترويسةُ القائمة الجانبية: اسمُ المعهد العامل، **ومبدّلُه لمن له أكثر من معهد**.
+/// ترويسةُ القائمة الجانبية: **شعارُ المعهد وحده** (أو اسمُه إن لم يُرفع له شعار)، **ومبدّلُه لمن له أكثر من معهد** —
+/// كرأس قائمة الموقع. وشعارُ نزلاً في أسفل القائمة لا هنا.
 ///
 /// لا يظهر المبدّلُ لمديرِ معهدٍ واحد: `institutes.manage` منزوعةٌ من `admin`
 /// عمداً ([APPS-FEATURES.md §4.3])، فقائمتُه معهدٌ واحد ولا معنى لزرٍّ يفتحها.
 class InstituteMenu extends StatelessWidget {
-  const InstituteMenu({super.key, this.compact = false});
+  const InstituteMenu({super.key, this.compact = false, this.trailing});
 
   /// نسخةٌ بلا ترويسة — تُعرض في شاشة «لا أبواب» حيث لا قائمةَ جانبية أصلاً.
   final bool compact;
+
+  /// ما يُلحق بآخر الترويسة — زرُّ طيّ القائمة، في موضعه من رأس قائمة الموقع.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +35,12 @@ class InstituteMenu extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        // رأسُ SideNav في الهوية: علامةُ النظام ثم اسمُ المعهد وسطرُ الدورة. العلامةُ ثابتةٌ لا يغيّرها معهد.
         final c = context.nz;
+        final name = Text(
+          snapshot?.institute.name ?? Brand.name,
+          style: NzType.body.copyWith(fontWeight: FontWeight.w700, color: c.ink),
+          overflow: TextOverflow.ellipsis,
+        );
 
         return Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
@@ -43,21 +51,14 @@ class InstituteMenu extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const BrandMark(size: 44),
-              const SizedBox(width: NzSpace.s3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      snapshot?.institute.name ?? Brand.name,
-                      style: NzType.body.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: c.ink,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    // الشعارُ يحمل اسمَ المعهد فيحلّ محلَّه، ويُعرض الاسمُ إن لم يُرفع أو تعذّر تحميلُه بلا شبكة.
+                    InstituteLogo(height: 56, maxWidth: 176, fallback: name),
+                    const SizedBox(height: NzSpace.s1),
                     Text(
                       snapshot?.courseName ?? 'لا دورةَ جارية',
                       style: NzType.caption.copyWith(color: c.inkMuted),
@@ -72,6 +73,7 @@ class InstituteMenu extends StatelessWidget {
                   icon: const NzIcon(NzIcons.chevronsUpDown, size: 20),
                   onPressed: () => _open(context, dependencies),
                 ),
+              ?trailing,
             ],
           ),
         );
@@ -104,6 +106,49 @@ class InstituteMenu extends StatelessWidget {
     } on Object catch (failure) {
       messenger.showSnackBar(SnackBar(content: Text(messageFor(failure))));
     }
+  }
+}
+
+/// شعارُ المعهد العامل من الخادم (`institutes.logo_path`)، على لوحةٍ بيضاء في السمة الليلية لأن حروفه عنّابية — و[fallback]
+/// حين لا شعارَ له أو لا شبكة.
+class InstituteLogo extends StatelessWidget {
+  const InstituteLogo({
+    super.key,
+    required this.height,
+    required this.maxWidth,
+    this.fallback = const SizedBox.shrink(),
+  });
+
+  final double height;
+  final double maxWidth;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = AppScope.of(context).session.snapshot;
+    final url = MediaScope.urlOf(context, snapshot?.institute.logoPath);
+
+    if (url == null) {
+      return fallback;
+    }
+
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: height),
+      padding: dark ? const EdgeInsets.all(4) : EdgeInsets.zero,
+      decoration: dark
+          ? BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(NzRadius.sm))
+          : null,
+      child: Image.network(
+        url,
+        height: height,
+        fit: BoxFit.contain,
+        alignment: AlignmentDirectional.centerStart,
+        semanticLabel: snapshot?.institute.name,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      ),
+    );
   }
 }
 

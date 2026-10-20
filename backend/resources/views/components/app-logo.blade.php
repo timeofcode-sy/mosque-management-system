@@ -13,21 +13,34 @@
 @endphp
 
 {{--
-    رأس القائمة الجانبية (SideNav في الهوية): علامة النظام ثم اسم المعهد. علامة نزلاً ثابتة لا يغيّرها
-    معهد. وشعار المعهد (إن رُفع) يحمل اسمه فيحلّ محلّ الاسم النصّي بحجمٍ يُقرأ، ولوحةٌ بيضاء في السمة الليلية
-    لأن حروفه عنّابية لا تُرى على الأرضية الداكنة؛ ومعهدٌ بلا شعارٍ يظهر باسمه وعنوانٍ فرعي.
+    رأس القائمة الجانبية: شعارُ المعهد وحده — وشعارُ نزلاً في أسفل القائمة (x-sidebar-brand). الشعارُ يحمل اسمَ المعهد
+    فلا يُكتب بجانبه، وعلى لوحةٍ بيضاء في السمة الليلية لأن حروفه عنّابية لا تُرى على الأرضية الداكنة. ومعهدٌ بلا
+    شعارٍ يظهر باسمه، وفي القائمة المطويّة بحرفه الأول؛ والشعارُ فيها مصغّرٌ بعرضها.
+
+    المقاساتُ في style لا أداةَ Tailwind: بناءُ CSS قديمٌ يُسقط الأداةَ فيظهر الشعارُ بمقاسه الأصلي.
 --}}
 <a {{ $attributes->class('flex min-w-0 items-center gap-3 rounded-sm py-1 text-ink') }} data-flux-sidebar-brand>
-    <x-app-logo-icon :small="true" class="size-11" :alt="config('app.name')" />
-
-    <span class="flex min-w-0 items-center gap-2 in-data-flux-sidebar-collapsed-desktop:hidden">
-        @if ($institute?->logo_path)
-            <img src="{{ Storage::url($institute->logo_path) }}" alt="{{ $institute->name }}" class="w-auto min-w-0 shrink object-contain dark:rounded-md dark:bg-white dark:p-1" style="height: 3rem; max-width: 9rem" data-test="sidebar-institute-logo" />
-        @else
-            <span class="grid min-w-0 leading-tight">
-                <span class="truncate text-[15px] font-bold">{{ $brandName }}</span>
-                <span class="truncate text-xs text-muted">إدارة الحلقات</span>
-            </span>
-        @endif
-    </span>
+    @if ($institute?->logo_path)
+        <img
+            src="{{ Storage::url($institute->logo_path) }}"
+            alt="{{ $institute->name }}"
+            class="w-auto min-w-0 shrink object-contain in-data-flux-sidebar-collapsed-desktop:hidden dark:rounded-md dark:bg-white dark:p-1"
+            style="height: 3.5rem; max-width: 11rem"
+            data-test="sidebar-institute-logo"
+        />
+        <img
+            src="{{ Storage::url($institute->logo_path) }}"
+            alt="{{ $institute->name }}"
+            class="hidden object-contain in-data-flux-sidebar-collapsed-desktop:block dark:rounded-sm dark:bg-white dark:p-0.5"
+            style="width: 2.75rem; height: 2.75rem"
+        />
+    @else
+        <span class="grid min-w-0 leading-tight in-data-flux-sidebar-collapsed-desktop:hidden">
+            <span class="truncate text-[15px] font-bold">{{ $brandName }}</span>
+            <span class="truncate text-xs text-muted">إدارة الحلقات</span>
+        </span>
+        <span class="hidden size-10 items-center justify-center rounded-md bg-sunken text-base font-bold in-data-flux-sidebar-collapsed-desktop:flex" aria-hidden="true">
+            {{ mb_substr($brandName, 0, 1) }}
+        </span>
+    @endif
 </a>
