@@ -325,7 +325,7 @@ new #[Title('الحلقة')] class extends Component {
         <div class="flex flex-wrap gap-2 p-4">
             @forelse ($this->assignments as $assignment)
                 <flux:badge wire:key="assignment-{{ $assignment->id }}" color="zinc">
-                    {{ $assignment->teacher->display_name }} · {{ $assignment->role->label() }}
+                    {{ $assignment->teacher?->display_name ?? '—' }} · {{ $assignment->role->label() }}
                     <flux:badge.close wire:click="unassignTeacher('{{ $assignment->uuid }}')" />
                 </flux:badge>
             @empty

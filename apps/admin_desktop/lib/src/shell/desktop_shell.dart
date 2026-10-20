@@ -364,13 +364,26 @@ class _Sidebar extends StatelessWidget {
       ),
       child: Column(
         children: [
+          // رأسُ القائمة كما في الموقع: شعارُ المعهد وحده وبجانبه زرُّ الطيّ؛ وفي المطويّة الشعارُ مصغّراً وتحته الزرّ.
           if (rail)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: NzSpace.s4),
-              child: BrandMark(size: 40),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: NzSpace.s3),
+              child: Column(
+                spacing: NzSpace.s2,
+                children: [
+                  InstituteLogo(
+                    height: 44,
+                    maxWidth: 52,
+                    fallback: _InitialBadge(),
+                  ),
+                  if (onToggle != null) _CollapseButton(rail: rail, onTap: onToggle!),
+                ],
+              ),
             )
           else
-            const InstituteMenu(),
+            InstituteMenu(
+              trailing: onToggle == null ? null : _CollapseButton(rail: rail, onTap: onToggle!),
+            ),
           Expanded(
             // شريطُ تمرير القائمة عند أقصى اليمين (حافّة النافذة) لا بينها وبين المحتوى.
             child: Scrollbar(
@@ -412,7 +425,8 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
-          if (onToggle != null) _CollapseTile(rail: rail, onTap: onToggle!),
+          // شعارُ نزلاً في أسفل القائمة — ورأسُها لشعار المعهد.
+          _NuzulnBrand(rail: rail),
           Divider(height: 1, color: c.line),
           _AccountFooter(rail: rail),
         ],
@@ -421,9 +435,10 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
-/// زرُّ طيّ القائمة وتوسيعها: عنصرٌ في أسفل القائمة بالارتفاع نفسه (40px) وتلميحٍ في الحالتين.
-class _CollapseTile extends StatelessWidget {
-  const _CollapseTile({required this.rail, required this.onTap});
+/// زرُّ طيّ القائمة وتوسيعها — كزرّ الموقع (`flux:sidebar.collapse`): مربّعٌ 40px في رأس القائمة بأيقونة «اللوحة الجانبية»
+/// نفسِها، معكوسةً في الواجهة العربية، وتلميحٌ بالحالتين.
+class _CollapseButton extends StatelessWidget {
+  const _CollapseButton({required this.rail, required this.onTap});
 
   final bool rail;
   final VoidCallback onTap;
@@ -432,54 +447,128 @@ class _CollapseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.nz;
     final label = rail ? 'توسيع القائمة' : 'طيّ القائمة';
-    final radius = BorderRadius.circular(NzRadius.sm);
+    final radius = BorderRadius.circular(NzRadius.md);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: NzSpace.s3,
-        vertical: NzSpace.s1,
-      ),
-      child: Tooltip(
-        message: label,
-        child: Semantics(
-          button: true,
-          label: label,
-          child: Material(
-            color: Colors.transparent,
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
             borderRadius: radius,
-            child: InkWell(
-              borderRadius: radius,
-              hoverColor: c.surfaceSunken,
-              onTap: onTap,
-              child: SizedBox(
-                height: 40,
-                child: Padding(
-                  padding: EdgeInsetsDirectional.symmetric(
-                    horizontal: rail ? 0 : NzSpace.s3,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: rail
-                        ? MainAxisAlignment.center
-                        : MainAxisAlignment.start,
-                    children: [
-                      NzIcon(NzIcons.menu, size: 22, color: c.inkMuted),
-                      if (!rail) ...[
-                        const SizedBox(width: NzSpace.s3),
-                        Text(
-                          label,
-                          style: NzType.label.copyWith(
-                            fontSize: 14,
-                            color: c.inkMuted,
-                          ),
-                        ),
-                      ],
-                    ],
+            hoverColor: c.surfaceSunken,
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: 40,
+              child: Center(
+                child: CustomPaint(
+                  size: const Size.square(20),
+                  painter: _PanelIconPainter(
+                    color: c.inkMuted,
+                    mirrored: Directionality.of(context) == TextDirection.rtl,
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// أيقونةُ زرّ الطيّ في الموقع (Flux): مستطيلٌ مدوَّر الزوايا بخطٍّ عموديٍّ يفصل لوحةً جانبية — بالمقاييس نفسِها
+/// (20×20، والخطّ 1.25)، ومعكوسةٌ في الواجهة العربية كما يعكسها الموقع (`rtl:rotate-180`).
+class _PanelIconPainter extends CustomPainter {
+  const _PanelIconPainter({required this.color, required this.mirrored});
+
+  final Color color;
+  final bool mirrored;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / 20;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25 * unit
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    if (mirrored) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+
+    canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(2.5 * unit, 3.75 * unit, 17.5 * unit, 16.25 * unit),
+          Radius.circular(0.94 * unit),
+        ),
+        paint,
+      )
+      ..drawLine(Offset(7.5 * unit, 3.75 * unit), Offset(7.5 * unit, 16.25 * unit), paint);
+  }
+
+  @override
+  bool shouldRepaint(_PanelIconPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.mirrored != mirrored;
+}
+
+/// معهدٌ بلا شعارٍ في القائمة المطويّة: حرفُ اسمه الأول في مربّع — كما في الموقع.
+class _InitialBadge extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+    final name = AppScope.of(context).session.snapshot?.institute.name ?? Brand.name;
+
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: c.surfaceSunken, borderRadius: BorderRadius.circular(NzRadius.md)),
+      child: Text(
+        name.characters.first,
+        style: NzType.body.copyWith(fontWeight: FontWeight.w700, color: c.ink),
+      ),
+    );
+  }
+}
+
+/// شعارُ نزلاً في أسفل القائمة: العلامةُ واسمُ النظام في الموسّعة، والعلامةُ وحدها في المطويّة.
+class _NuzulnBrand extends StatelessWidget {
+  const _NuzulnBrand({required this.rail});
+
+  final bool rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+
+    return Semantics(
+      label: 'نزلاً · نظام إدارة الحلقات في المساجد والمعاهد',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4, vertical: NzSpace.s2),
+        child: rail
+            ? const Center(child: BrandMark(size: 32))
+            : Row(
+                spacing: NzSpace.s2,
+                children: [
+                  const BrandMark(size: 32),
+                  Expanded(
+                    child: Text(
+                      'نزلاً · نظام إدارة الحلقات',
+                      style: NzType.caption.copyWith(color: c.inkMuted, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
