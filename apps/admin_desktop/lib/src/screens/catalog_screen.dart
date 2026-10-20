@@ -282,6 +282,11 @@ class _ShiftsTab extends StatelessWidget {
     final name = TextEditingController(text: shift?.name ?? '');
     var startsAt = shift?.startsAt ?? '08:00';
     var endsAt = shift?.endsAt ?? '10:00';
+    // طرفا الدوام: ساعةٌ ثابتة (`null`) أو صلاةٌ بإزاحة — والنهايةُ قد تكون مدّةً بعد البداية.
+    var startsAnchor = shift?.startsAnchor;
+    var endsAnchor = shift?.endsAnchor;
+    final startsOffset = TextEditingController(text: '${shift?.startsOffset ?? 0}');
+    final endsOffset = TextEditingController(text: '${shift?.endsOffset ?? 0}');
     final weekdays = {...?shift?.weekdays};
 
     final saved = await showDialog<bool>(
@@ -308,22 +313,51 @@ class _ShiftsTab extends StatelessWidget {
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: _TimeField(
+                      child: _AnchorField(
                         label: 'يبدأ',
-                        value: startsAt,
-                        onChanged: (value) =>
-                            setDialogState(() => startsAt = value),
+                        value: startsAnchor,
+                        onChanged: (value) => setDialogState(() => startsAnchor = value),
                       ),
                     ),
                     Expanded(
-                      child: _TimeField(
-                        label: 'ينتهي',
-                        value: endsAt,
-                        onChanged: (value) =>
-                            setDialogState(() => endsAt = value),
-                      ),
+                      child: startsAnchor == null
+                          ? _TimeField(
+                              label: 'الساعة',
+                              value: startsAt,
+                              onChanged: (value) => setDialogState(() => startsAt = value),
+                            )
+                          : _MinutesField(controller: startsOffset, label: 'بعد الأذان بـ (دقيقة)'),
                     ),
                   ],
+                ),
+                Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: _AnchorField(
+                        label: 'ينتهي',
+                        value: endsAnchor,
+                        withDuration: true,
+                        onChanged: (value) => setDialogState(() => endsAnchor = value),
+                      ),
+                    ),
+                    Expanded(
+                      child: switch (endsAnchor) {
+                        null => _TimeField(
+                            label: 'الساعة',
+                            value: endsAt,
+                            onChanged: (value) => setDialogState(() => endsAt = value),
+                          ),
+                        ShiftRule.duration => _MinutesField(controller: endsOffset, label: 'المدة (دقيقة)'),
+                        _ => _MinutesField(controller: endsOffset, label: 'بعد الأذان بـ (دقيقة)'),
+                      },
+                    ),
+                  ],
+                ),
+                Text(
+                  'المواقيت محسوبةٌ على مواقيت وزارة الأوقاف، فيتبدّل الدوامُ المربوط بالصلاة كلَّ يوم. '
+                  'وبعد الإقامة: أضف مدّتها إلى الإزاحة.',
+                  style: Theme.of(dialogContext).textTheme.bodySmall,
                 ),
                 const Text('أيام الدوام'),
                 Wrap(
@@ -373,6 +407,10 @@ class _ShiftsTab extends StatelessWidget {
         name: name.text.trim(),
         startsAt: startsAt,
         endsAt: endsAt,
+        startsAnchor: startsAnchor,
+        startsOffset: int.tryParse(startsOffset.text.trim()) ?? 0,
+        endsAnchor: endsAnchor,
+        endsOffset: int.tryParse(endsOffset.text.trim()) ?? 0,
         weekdays: weekdays.toList()..sort(),
       ),
       success: 'حُفظ الدوام.',
@@ -722,6 +760,55 @@ class _DateField extends StatelessWidget {
         ),
         child: Text(value == null ? '—' : _date(value!)),
       ),
+    );
+  }
+}
+
+/// طريقةُ طرف الدوام: ساعةٌ ثابتة، أو صلاة، أو (للنهاية) مدّةٌ بعد البداية.
+class _AnchorField extends StatelessWidget {
+  const _AnchorField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.withDuration = false,
+  });
+
+  final String label;
+  final String? value;
+  final bool withDuration;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String?>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('ساعة ثابتة')),
+        if (withDuration)
+          const DropdownMenuItem(value: ShiftRule.duration, child: Text('بعد مدّةٍ من البداية')),
+        for (final anchor in PrayerAnchor.values)
+          DropdownMenuItem(value: anchor.name, child: Text(anchor.label)),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// دقائقُ الإزاحة أو المدة — سالبةٌ قبل الأذان.
+class _MinutesField extends StatelessWidget {
+  const _MinutesField({required this.controller, required this.label});
+
+  final TextEditingController controller;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(signed: true),
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../models/prayer_zone.dart';
 import 'admin_views.dart';
 
 /// بنيةُ المعهد: الدوراتُ والدواماتُ والحلقاتُ والمناهج — ✅ م.6.5.
@@ -21,11 +22,18 @@ import 'admin_views.dart';
 /// «الديسكتوب لا يصير مصدرَ الحقيقة»
 /// ([APPS-FEATURES.md §4.3](../../../../../docs/APPS-FEATURES.md)).
 class CatalogRepository {
-  CatalogRepository({required AppDatabase db, required ApiClient apiClient})
-      : _db = db,
-        _api = apiClient;
+  CatalogRepository({
+    required AppDatabase db,
+    required ApiClient apiClient,
+    PrayerZone Function()? prayerZone,
+  })  : _db = db,
+        _api = apiClient,
+        _prayerZone = prayerZone;
 
   final AppDatabase _db;
+
+  /// منطقةُ المواقيت — يُعرض بها وقتُ اليوم للدوام المربوط بالصلاة.
+  final PrayerZone Function()? _prayerZone;
 
   final ApiClient _api;
 
@@ -85,6 +93,11 @@ class CatalogRepository {
           name: shift.name,
           startsAt: shift.startsAt,
           endsAt: shift.endsAt,
+          startsAnchor: shift.startsAnchor,
+          startsOffset: shift.startsOffset,
+          endsAnchor: shift.endsAnchor,
+          endsOffset: shift.endsOffset,
+          prayerZone: _prayerZone?.call() ?? PrayerZone.damascus,
           weekdays: [
             for (final day in days)
               if (day.shiftId == shift.id) day.weekday,
@@ -206,12 +219,23 @@ class CatalogRepository {
     required String endsAt,
     required List<int> weekdays,
     bool isActive = true,
+    String? startsAnchor,
+    int startsOffset = 0,
+    String? endsAnchor,
+    int endsOffset = 0,
   }) async {
+    // طرفٌ مربوطٌ بالصلاة لا ساعةَ له: الخادمُ يكتب فيها وقتَ يوم الحفظ تقريباً لمن لم يُحدَّث.
     final body = <String, dynamic>{
       if (courseUuid != null) 'course_uuid': courseUuid,
       'name': name,
-      'starts_at': _hhmm(startsAt),
-      'ends_at': _hhmm(endsAt),
+      if (startsAnchor == null) 'starts_at': _hhmm(startsAt) else ...{
+        'starts_anchor': startsAnchor,
+        'starts_offset': startsOffset,
+      },
+      if (endsAnchor == null) 'ends_at': _hhmm(endsAt) else ...{
+        'ends_anchor': endsAnchor,
+        'ends_offset': endsOffset,
+      },
       'weekdays': weekdays,
       'is_active': isActive,
     };

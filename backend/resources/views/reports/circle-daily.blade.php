@@ -6,7 +6,7 @@
     :title="'تقرير '.$v['circle_name'].' — '.$v['date']"
     :institute="$courseCircle->course->institute"
     heading="تقرير التفقّد اليومي"
-    :subheading="$v['circle_name'].' · '.$v['shift_name']"
+    :subheading="$v['circle_name'].' · '.$v['shift_name'].' · '.$v['shift_time']"
     :meta="[
         'اليوم' => $v['weekday'],
         'التاريخ' => $v['date'],

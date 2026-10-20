@@ -74,6 +74,7 @@ class ReportDocuments {
     pw.ImageProvider? instituteLogo,
     String? institutePhone,
     DateTime? generatedOn,
+    String? shiftTime,
   }) async {
     final document = pw.Document(theme: fonts.theme);
     final now = generatedOn ?? DateTime.now();
@@ -93,7 +94,8 @@ class ReportDocuments {
             instituteName: instituteName,
             instituteLogo: instituteLogo,
             title: 'تقريرُ التفقّد اليومي',
-            subtitle: '${report.circleName} · ${report.shiftName}',
+            // وقتُ الدوام ذلك اليوم — يتبدّل مع المواقيت في الدوام المربوط بالصلاة.
+            subtitle: [report.circleName, report.shiftName, ?shiftTime].join(' · '),
             generatedOn: now,
           ),
           pw.SizedBox(height: 10),

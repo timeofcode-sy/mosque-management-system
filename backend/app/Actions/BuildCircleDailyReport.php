@@ -14,6 +14,7 @@ use App\Models\MemorizationLog;
 use App\Queries\StudentPointsQuery;
 use App\Support\HijriDate;
 use App\Support\Quran;
+use App\Support\ShiftSchedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -169,6 +170,8 @@ class BuildCircleDailyReport
             'course_name' => (string) $courseCircle->course->name,
             'circle_name' => (string) $courseCircle->circle->name,
             'shift_name' => (string) $courseCircle->shift->name,
+            // وقتُ الدوام **ذلك اليوم** — يتبدّل مع المواقيت في الدوام المربوط بالصلاة.
+            'shift_time' => ShiftSchedule::startsOn($courseCircle->shift, $carbon).' – '.ShiftSchedule::endsOn($courseCircle->shift, $carbon),
             'room' => (string) ($courseCircle->room ?: '—'),
             'teacher_names' => $courseCircle->teachers->pluck('display_name')->join('، ') ?: '—',
             'date' => $carbon->toDateString(),

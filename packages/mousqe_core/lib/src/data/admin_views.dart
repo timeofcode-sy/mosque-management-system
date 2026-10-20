@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import '../support/arabic_search.dart';
+import '../models/prayer_zone.dart';
+import '../support/shift_schedule.dart';
 
 /// نماذجُ العرض لسطح الإدارة اليومية — ✅ م.6.5.
 ///
@@ -685,6 +687,11 @@ class ShiftView {
     required this.weekdays,
     required this.isActive,
     this.circlesCount = 0,
+    this.startsAnchor,
+    this.startsOffset = 0,
+    this.endsAnchor,
+    this.endsOffset = 0,
+    this.prayerZone = PrayerZone.damascus,
   });
 
   final String uuid;
@@ -701,7 +708,35 @@ class ShiftView {
   final bool isActive;
   final int circlesCount;
 
-  String get timeLabel => '${_hhmm(startsAt)} – ${_hhmm(endsAt)}';
+  /// صلاةُ البداية أو `null` لساعةٍ ثابتة — والنهايةُ صلاةٌ أو `duration` أو `null`.
+  final String? startsAnchor;
+  final int startsOffset;
+  final String? endsAnchor;
+  final int endsOffset;
+  final PrayerZone prayerZone;
+
+  ShiftRule get rule => ShiftRule(
+        startsAt: startsAt,
+        endsAt: endsAt,
+        startsAnchor: startsAnchor,
+        startsOffset: startsOffset,
+        endsAnchor: endsAnchor,
+        endsOffset: endsOffset,
+      );
+
+  /// «08:00 – 11:00»، أو للدوام المربوط بالصلاة قاعدتُه ووقتُ اليوم: «العصر ← المغرب · اليوم 16:12 – 18:05».
+  String get timeLabel {
+    final rule = this.rule;
+
+    if (!rule.followsPrayer) {
+      return '${_hhmm(startsAt)} – ${_hhmm(endsAt)}';
+    }
+
+    final today = DateTime.now();
+
+    return '${ShiftSchedule.describe(rule)} · اليوم '
+        '${ShiftSchedule.startsOn(rule, today, prayerZone)} – ${ShiftSchedule.endsOn(rule, today, prayerZone)}';
+  }
 
   String get weekdaysLabel => weekdays.isEmpty
       ? 'بلا أيام'
