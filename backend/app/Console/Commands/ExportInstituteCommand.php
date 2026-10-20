@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Institute;
 use App\Queries\InstituteWorkbookQuery;
-use App\Support\XlsxWriter;
+use App\Support\InstituteWorkbookLayout;
 use Illuminate\Console\Command;
 
 /**
@@ -30,7 +30,9 @@ class ExportInstituteCommand extends Command
         }
 
         $sheets = $query->sheets($institute);
-        XlsxWriter::write((string) $this->argument('file'), $sheets);
+        // ورقةٌ لكل حلقةٍ بطلابها — المصنّفُ نفسُه الذي يُملأ ويُستورد.
+        $sheets = InstituteWorkbookLayout::perCircle($sheets);
+        InstituteWorkbookLayout::write((string) $this->argument('file'), $sheets);
 
         foreach ($sheets as $name => $rows) {
             $this->line(str_pad((string) (count($rows) - 1), 5, ' ', STR_PAD_LEFT)."  {$name}");
