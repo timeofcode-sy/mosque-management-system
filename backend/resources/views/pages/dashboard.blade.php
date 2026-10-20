@@ -202,10 +202,11 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
                 <flux:text>لا طلابَ مرتبطون بهذا الحساب.</flux:text>
             @endforelse
         </div>
-    @elseif ($this->audience === 'none')
-        <flux:text>لا بياناتٍ تُعرض لهذا الحساب.</flux:text>
+    {{-- حسابٌ بلا معهد يُخبَر بذلك قبل «لا بيانات»: الربطُ بالمعهد هو ما ينقصه، وهو ما يطلبه من مشرفه --}}
     @elseif ($this->institute === null)
         <x-no-institute />
+    @elseif ($this->audience === 'none')
+        <flux:text>لا بياناتٍ تُعرض لهذا الحساب.</flux:text>
     @else
         @if ($this->currentCourse === null)
             <flux:callout icon="calendar-days" variant="warning">

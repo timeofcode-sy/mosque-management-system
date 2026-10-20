@@ -52,6 +52,7 @@ class StudentRepository {
           uuid: student.uuid,
           fullName: _fullName(student),
           status: student.status,
+          photoPath: student.photoPath,
           registrationNo: student.registrationNo,
           phone: student.phone,
           circleName: circles[student.id],

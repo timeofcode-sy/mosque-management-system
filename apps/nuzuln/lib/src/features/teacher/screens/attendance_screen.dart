@@ -236,7 +236,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final computed = status == AttendanceStatus.late
         ? LateMinutes.afterGrace(
             LateMinutes.forSession(
-              shiftStartsAt: widget.circle.shiftStartsAt,
+              // بدايةُ دوام ذلك اليوم: ساعةٌ ثابتة أو صلاةٌ بإزاحة.
+              shiftStartsAt: widget.circle.shiftStartsOn(session.date),
               sessionDate: session.date,
               recordedAt: now,
             ),
@@ -729,6 +730,7 @@ class _StudentTile extends StatelessWidget {
                   child: Row(
                     spacing: 6,
                     children: [
+                      StudentAvatar(photoPath: entry.photoPath, size: 36),
                       Flexible(
                         child: Text(entry.fullName, style: theme.textTheme.titleSmall),
                       ),

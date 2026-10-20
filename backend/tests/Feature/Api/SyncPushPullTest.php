@@ -249,7 +249,7 @@ class SyncPushPullTest extends TestCase
         $log = MemorizationLog::query()->where('student_id', $student->id)->sole();
         $award = StudentPoint::query()->where('student_id', $student->id)->sole();
 
-        $this->assertEqualsWithDelta(31.0, (float) $log->new_lines, 0.01);
+        $this->assertEqualsWithDelta(35.0, (float) $log->new_lines, 0.01);
         $this->assertEqualsWithDelta(-2.0, (float) $award->points, 0.01);
 
         $this->assertSame(1, ChangeLog::query()->where('table_name', 'memorization_logs')->count());
@@ -329,7 +329,7 @@ class SyncPushPullTest extends TestCase
         $this->assertEqualsWithDelta(-5.0, (float) $point->points, 0.01);
 
         // ولا تُحسب الأسطر مكرّرةً لنفسها حين يُصحَّح السجلّ نفسه.
-        $this->assertEqualsWithDelta(12.4, (float) $log->new_lines, 0.01);
+        $this->assertEqualsWithDelta(14.0, (float) $log->new_lines, 0.01);
 
         $push([
             [

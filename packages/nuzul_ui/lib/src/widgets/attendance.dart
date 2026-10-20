@@ -33,7 +33,7 @@ class NzAttendanceBadge extends StatelessWidget {
 
   final NzAttendance status;
 
-  /// Replaces the default word, e.g. «متأخر 10 د».
+  /// Replaces the default word, e.g. «متأخر 10 دقائق».
   final String? text;
 
   @override

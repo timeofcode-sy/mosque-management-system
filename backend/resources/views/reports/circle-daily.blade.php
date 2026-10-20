@@ -6,7 +6,7 @@
     :title="'تقرير '.$v['circle_name'].' — '.$v['date']"
     :institute="$courseCircle->course->institute"
     heading="تقرير التفقّد اليومي"
-    :subheading="$v['circle_name'].' · '.$v['shift_name']"
+    :subheading="$v['circle_name'].' · '.$v['shift_name'].' · '.$v['shift_time']"
     :meta="[
         'اليوم' => $v['weekday'],
         'التاريخ' => $v['date'],
@@ -46,9 +46,9 @@
                     <tr class="bg-sunken text-start">
                         <th class="border border-line p-2 text-start">#</th>
                         <th class="border border-line p-2 text-start">الطالب</th>
-                        <th class="border border-line p-2 text-start">رقم المعرف</th>
                         <th class="border border-line p-2 text-start">الحالة</th>
-                        <th class="border border-line p-2 text-start">التأخّر</th>
+                        <th class="border border-line p-2 text-start">التسميعات</th>
+                        <th class="border border-line p-2 text-start">النقاط</th>
                         <th class="border border-line p-2 text-start">ملاحظة</th>
                     </tr>
                 </thead>
@@ -57,7 +57,6 @@
                         <tr>
                             <td class="latin-numerals border border-line p-2">{{ $i + 1 }}</td>
                             <td class="border border-line p-2">{{ $attendance->student->full_name }}</td>
-                            <td class="latin-numerals border border-line p-2">{{ $attendance->student->registration_no ?: '—' }}</td>
                             <td class="border border-line p-2">
                                 <span class="{{ match ($attendance->status) {
  App\Enums\AttendanceStatus::Present => 'text-present',
@@ -66,8 +65,20 @@
                                     App\Enums\AttendanceStatus::Excused => 'text-excused',
                                 } }} font-medium">{{ $attendance->status->label() }}</span>
                             </td>
-                            <td class="latin-numerals border border-line p-2">{{ $attendance->late_minutes ? $attendance->late_minutes.' د' : '—' }}</td>
-                            <td class="border border-line p-2">{{ $attendance->note ?: '—' }}</td>
+                            <td class="latin-numerals border border-line p-2 text-xs">
+                                @forelse ($recitations[$attendance->student_id] ?? [] as $recitation)
+                                    <p>{{ $recitation }}</p>
+                                @empty
+                                    —
+                                @endforelse
+                            </td>
+                            {{-- bdi: النقاطُ السالبة تُقرأ «-8» لا «8-» داخل السطر العربي --}}
+                            <td class="latin-numerals border border-line p-2"><bdi dir="ltr">{{ ($points[$attendance->student_id] ?? 0) != 0 ? rtrim(rtrim(number_format((float) $points[$attendance->student_id], 2, '.', ''), '0'), '.') : '—' }}</bdi></td>
+                            {{-- دقائقُ التأخّر في الملاحظة لا في عمودٍ مستقلّ --}}
+                            <td class="latin-numerals border border-line p-2">{{ collect([
+                                $attendance->late_minutes ? 'تأخّر '.$attendance->late_minutes.' دقيقة' : null,
+                                $attendance->note,
+                            ])->filter()->implode(' · ') ?: '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\CurriculumType;
+use App\Enums\MemorizationType;
 use App\Enums\RecitationGrade;
 use App\Models\CurriculumItem;
 use App\Models\Institute;
@@ -22,7 +23,8 @@ class PointsSettings
      * @var array<string, mixed>
      */
     public const DEFAULTS = [
-        'quran_per_15_lines' => 10,
+        'quran_hifz_per_page' => 10,
+        'quran_tilawah_per_page' => 5,
         'hadith_per_item' => 5,
         'mutun_per_bayt' => 1,
         'attendance' => ['present' => 2, 'late' => 1, 'excused' => 0, 'absent' => 0],
@@ -47,9 +49,28 @@ class PointsSettings
         return new self($values);
     }
 
-    public function quranPer15Lines(): float
+    /**
+     * نقاط صفحة الحفظ (خمسة عشر سطراً). ومعهدٌ ضبط القيمةَ الواحدةَ القديمة (`quran_per_15_lines`)
+     * قبل فصل النوعين تبقى قيمتُه للحفظ حتى يحفظ إعداداته من جديد.
+     */
+    public function quranHifzPerPage(): float
     {
-        return (float) $this->value('quran_per_15_lines');
+        return (float) (data_get($this->values, 'quran_hifz_per_page')
+            ?? data_get($this->values, 'quran_per_15_lines')
+            ?? self::DEFAULTS['quran_hifz_per_page']);
+    }
+
+    /**
+     * نقاط صفحة التلاوة (خمسة عشر سطراً).
+     */
+    public function quranTilawahPerPage(): float
+    {
+        return (float) $this->value('quran_tilawah_per_page');
+    }
+
+    public function quranPerPage(MemorizationType $type): float
+    {
+        return $type === MemorizationType::Tilawah ? $this->quranTilawahPerPage() : $this->quranHifzPerPage();
     }
 
     public function hadithPerItem(): float
@@ -80,11 +101,12 @@ class PointsSettings
     }
 
     /**
-     * نقاط مدى قرآني من أسطره الجديدة — الصيغة الوحيدة في النظام.
+     * نقاط مدى قرآني من أسطره الجديدة — الصيغة الوحيدة في النظام: الصفحةُ خمسة عشر سطراً،
+     * ونقاطُها بنوع التسميع (حفظ أو تلاوة)، ثم يضربها معامل التقدير.
      */
-    public function quranPoints(float $newLines, ?RecitationGrade $grade): float
+    public function quranPoints(float $newLines, ?RecitationGrade $grade, MemorizationType $type = MemorizationType::Hifz): float
     {
-        return round($newLines / 15 * $this->quranPer15Lines() * $this->gradeMultiplier($grade), 2);
+        return round($newLines / 15 * $this->quranPerPage($type) * $this->gradeMultiplier($grade), 2);
     }
 
     /**
@@ -114,7 +136,8 @@ class PointsSettings
     public function toArray(): array
     {
         return [
-            'quran_per_15_lines' => $this->quranPer15Lines(),
+            'quran_hifz_per_page' => $this->quranHifzPerPage(),
+            'quran_tilawah_per_page' => $this->quranTilawahPerPage(),
             'hadith_per_item' => $this->hadithPerItem(),
             'mutun_per_bayt' => $this->mutunPerBayt(),
             'attendance' => collect(AttendanceStatus::cases())

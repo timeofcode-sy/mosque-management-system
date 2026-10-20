@@ -64,6 +64,7 @@ class HomeScreen extends StatelessWidget {
               name: snapshot?.userName ?? 'حسابي',
               institute: snapshot?.institute.name,
               circle: data.standing.circleName,
+              photoPath: data.standing.photoPath,
             ),
             _Stats(data: data, onOpenTab: onOpenTab),
             if (data.latest case final Announcement latest) _Latest(announcement: latest),
@@ -88,9 +89,10 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _Greeting extends StatelessWidget {
-  const _Greeting({required this.name, this.institute, this.circle});
+  const _Greeting({required this.name, this.institute, this.circle, this.photoPath});
 
   final String name;
+  final String? photoPath;
   final String? institute;
   final String? circle;
 
@@ -114,6 +116,7 @@ class _Greeting extends StatelessWidget {
       child: Row(
         spacing: 16,
         children: [
+          StudentAvatar(photoPath: photoPath, size: 56),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

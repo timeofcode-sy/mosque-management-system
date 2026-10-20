@@ -6,6 +6,7 @@ use App\Actions\OpenAttendanceSession;
 use App\Actions\TakeAttendance;
 use App\Actions\TakeTeacherAttendance;
 use App\Enums\AttendanceStatus;
+use App\Enums\PrayerAnchor;
 use App\Enums\TeacherRole;
 use App\Models\Attendance;
 use App\Models\CourseCircle;
@@ -14,6 +15,7 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Support\LateMinutes;
+use App\Support\PrayerTimes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Concerns\BuildsInstitute;
@@ -89,6 +91,23 @@ class LateMinutesTest extends TestCase
         Carbon::setTestNow();
 
         $this->assertSame(0, $attendance->late_minutes);
+    }
+
+    /**
+     * دوامٌ «بعد العشاء بربع ساعة»: مرجعُ التأخير عشاءُ ذلك اليوم لا ساعةٌ ثابتة.
+     */
+    public function test_a_prayer_anchored_shift_measures_lateness_from_that_days_prayer(): void
+    {
+        $this->courseCircle->shift->update(['starts_anchor' => PrayerAnchor::Isha, 'starts_offset' => 15]);
+        $start = PrayerTimes::for(null)->minutesOf(PrayerAnchor::Isha, '2027-08-25') + 15;
+        $arrival = $start + 12;
+
+        $attendance = $this->take(
+            sessionDate: '2027-08-25',
+            recordedAt: sprintf('2027-08-25 %02d:%02d:00', intdiv($arrival, 60), $arrival % 60),
+        );
+
+        $this->assertSame(12, $attendance->late_minutes);
     }
 
     public function test_a_status_other_than_late_never_carries_minutes(): void

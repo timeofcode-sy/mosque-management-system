@@ -7,12 +7,13 @@ import 'attendance.dart';
 import 'juz_progress.dart';
 
 /// A student at a glance: name, halaqa, today's attendance, memorisation and the next recitation.
-/// The avatar is the brand hexagon; the app shows no student photos.
+/// The avatar is the brand hexagon, holding the student's photo when [photoUrl] is given.
 class NzStudentCard extends StatelessWidget {
   const NzStudentCard({
     super.key,
     required this.name,
     required this.memorized,
+    this.photoUrl,
     this.halaqa,
     this.lastSeen,
     this.status,
@@ -23,6 +24,7 @@ class NzStudentCard extends StatelessWidget {
 
   final String name;
   final Set<int> memorized;
+  final String? photoUrl;
   final String? halaqa;
   final String? lastSeen;
   final NzAttendance? status;
@@ -42,7 +44,7 @@ class NzStudentCard extends StatelessWidget {
           padding: const EdgeInsets.all(NzSpace.s4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              const NzHexAvatar(),
+              NzHexAvatar(imageUrl: photoUrl),
               const SizedBox(width: NzSpace.s3),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -71,24 +73,40 @@ class NzStudentCard extends StatelessWidget {
   }
 }
 
-/// The brand hexagon used in place of a photo.
+/// The brand hexagon: a student's photo when [imageUrl] loads, otherwise the default [icon].
 class NzHexAvatar extends StatelessWidget {
-  const NzHexAvatar({super.key, this.size = 44, this.icon = NzIcons.students});
+  const NzHexAvatar({super.key, this.size = 44, this.icon = NzIcons.students, this.imageUrl});
 
   final double size;
   final String icon;
 
+  /// Absolute URL of the photo. A missing or unreachable photo (offline, deleted) shows the icon instead.
+  final String? imageUrl;
+
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
+    final height = size * 50 / 44;
+    final placeholder = NzIcon(icon, size: size / 2, color: c.inkMuted);
+    final url = imageUrl;
     return ClipPath(
       clipper: const _HexClipper(),
       child: Container(
         width: size,
-        height: size * 50 / 44,
+        height: height,
         color: c.surfaceSunken,
         alignment: Alignment.center,
-        child: NzIcon(icon, size: size / 2, color: c.inkMuted),
+        child: url == null || url.isEmpty
+            ? placeholder
+            : Image.network(
+                url,
+                width: size,
+                height: height,
+                fit: BoxFit.cover,
+                // The default icon shows while the photo loads and whenever it cannot (offline, removed file).
+                loadingBuilder: (context, child, progress) => progress == null ? child : placeholder,
+                errorBuilder: (context, error, stackTrace) => placeholder,
+              ),
       ),
     );
   }

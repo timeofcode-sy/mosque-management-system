@@ -25,9 +25,9 @@ class QuranLinesTest extends TestCase
 
     public function test_a_partial_range_takes_its_share_of_the_surah_lines(): void
     {
-        // الملك ثلاثون آية في 31 سطراً؛ الآيات 13–30 ثمانيَ عشرة آية.
-        $this->assertEqualsWithDelta(31.0, Quran::linesForRange(67, 1, 67, 30), 0.01);
-        $this->assertEqualsWithDelta(18 / 30 * 31, Quran::linesForRange(67, 13, 67, 30), 0.01);
+        // الملك ثلاثون آية في 35 سطراً؛ الآيات 13–30 ثمانيَ عشرة آية.
+        $this->assertEqualsWithDelta(35.0, Quran::linesForRange(67, 1, 67, 30), 0.01);
+        $this->assertEqualsWithDelta(18 / 30 * 35, Quran::linesForRange(67, 13, 67, 30), 0.01);
     }
 
     public function test_a_range_across_two_surahs_sums_both_shares(): void

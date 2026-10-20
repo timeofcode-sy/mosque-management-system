@@ -83,8 +83,14 @@ class StudentSelfController extends Controller
 
     public function standing(Request $request, StudentStandingQuery $query): JsonResponse
     {
+        $student = $this->student($request);
+
         return response()->json([
-            'data' => new StandingResource($query->for($this->student($request))),
+            // صورتُه مع موقعه: هي الشاشةُ التي يُرحَّب به فيها، ولا طلبَ ثانياً لأجلها.
+            'data' => [
+                ...(new StandingResource($query->for($student)))->resolve($request),
+                'photo_path' => $student->photo_path,
+            ],
         ]);
     }
 

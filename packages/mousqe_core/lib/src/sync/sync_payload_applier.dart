@@ -85,6 +85,10 @@ class SyncPayloadApplier {
           name: payload['name'] as String,
           startsAt: payload['starts_at'] as String,
           endsAt: payload['ends_at'] as String,
+          startsAnchor: Value(payload['starts_anchor'] as String?),
+          startsOffset: Value(_int(payload['starts_offset']) ?? 0),
+          endsAnchor: Value(payload['ends_anchor'] as String?),
+          endsOffset: Value(_int(payload['ends_offset']) ?? 0),
           sortOrder: Value(_int(payload['sort_order']) ?? 0),
           isActive: Value(_bool(payload['is_active'], orElse: true)),
         ));

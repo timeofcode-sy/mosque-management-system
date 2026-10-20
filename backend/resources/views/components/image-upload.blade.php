@@ -4,12 +4,15 @@
     'existingUrl' => null,
     'shape' => 'square',
     'size' => 'h-24 w-24',
+    'fit' => 'cover',
     'hint' => null,
 ])
 
 @php
     $inputId = 'image-upload-'.preg_replace('/[^a-z0-9]+/i', '-', $model);
     $radius = $shape === 'circle' ? 'rounded-full' : 'rounded-xl';
+    // شعارٌ عريض يُقتطع بـ cover فلا يرى صاحبُه ما رفعه؛ الصور الشخصية وحدها تُملأ بها الدائرة.
+    $objectFit = $fit === 'contain' ? 'object-contain' : 'object-cover';
 @endphp
 
 <flux:field>
@@ -31,11 +34,11 @@
     >
         <div class="{{ $size }} {{ $radius }} shrink-0 overflow-hidden border border-dashed border-line bg-surface">
             <template x-if="previewUrl">
-                <img :src="previewUrl" alt="" class="h-full w-full object-cover" />
+                <img :src="previewUrl" alt="" class="h-full w-full {{ $objectFit }}" />
             </template>
 
             <template x-if="! previewUrl && existingUrl">
-                <img :src="existingUrl" alt="" class="h-full w-full object-cover" />
+                <img :src="existingUrl" alt="" class="h-full w-full {{ $objectFit }}" />
             </template>
 
             <template x-if="! previewUrl && ! existingUrl">

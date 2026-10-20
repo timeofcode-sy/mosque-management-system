@@ -189,7 +189,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final computed = status == AttendanceStatus.late
         ? LateMinutes.afterGrace(
             LateMinutes.forSession(
-              shiftStartsAt: widget.circle.shiftStartsAt,
+              // بدايةُ دوام ذلك اليوم: ساعةٌ ثابتة أو صلاةٌ بإزاحة.
+              shiftStartsAt: widget.circle.shiftStartsOn(_date),
               sessionDate: _date,
               recordedAt: now,
             ),
@@ -791,7 +792,7 @@ class _StudentRow extends StatelessWidget {
     final lateButton = entry.status == AttendanceStatus.late
         ? TextButton(
             onPressed: editable ? onLate : null,
-            child: Text('${entry.lateMinutes ?? 0} د'),
+            child: Text('${entry.lateMinutes ?? 0} دقيقة'),
           )
         : const SizedBox.shrink();
     final absent = entry.status.isAbsence;
@@ -821,6 +822,7 @@ class _StudentRow extends StatelessWidget {
                     child: Row(
                       spacing: 8,
                       children: [
+                        StudentAvatar(photoPath: entry.photoPath, size: 32),
                         Expanded(
                           child: Text(
                             entry.fullName,

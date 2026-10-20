@@ -694,6 +694,7 @@ class _StudentTable extends StatelessWidget {
         name: Row(
           spacing: 8,
           children: [
+            StudentAvatar(photoPath: student.photoPath, size: 32),
             Flexible(child: Text(student.fullName)),
             // وسمُ «لم تصل بعد» — وإلا ظنّ المشرف أن حفظَه ضاع فأعاده.
             if (student.pending)
@@ -742,7 +743,9 @@ class _CompactRow extends StatelessWidget {
     final c = context.nz;
 
     return Row(
+      spacing: 10,
       children: [
+        StudentAvatar(photoPath: student.photoPath, size: 40),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

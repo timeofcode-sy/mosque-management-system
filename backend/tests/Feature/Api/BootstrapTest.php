@@ -66,7 +66,11 @@ class BootstrapTest extends TestCase
         // وما لم يضبطه المعهد يعود بافتراضيّ PointsSettings::DEFAULTS لا بصفر:
         // القيمةُ الغائبة «لم تُعدَّل» لا «أُلغيت».
         $response->assertJsonPath('institute.points.attendance.absent', 0);
-        $response->assertJsonPath('institute.points.quran_per_15_lines', 10);
+        $response->assertJsonPath('institute.points.quran_hifz_per_page', 10);
+        $response->assertJsonPath('institute.points.quran_tilawah_per_page', 5);
+        // ومنطقةُ المواقيت ليحسب الجهازُ دوامَ الصلاة بلا شبكة.
+        $response->assertJsonPath('institute.prayer_zone.latitude', 33.5138);
+        $response->assertJsonPath('institute.prayer_zone.adjustments.maghrib', 2.4);
     }
 
     public function test_bootstrap_returns_no_circles_for_a_non_teacher_account(): void
