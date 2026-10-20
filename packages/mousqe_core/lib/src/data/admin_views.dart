@@ -16,6 +16,7 @@ class StudentListEntry {
     required this.uuid,
     required this.fullName,
     required this.status,
+    this.photoPath,
     this.registrationNo,
     this.phone,
     this.circleName,
@@ -39,6 +40,9 @@ class StudentListEntry {
 
   /// `active` \| `graduated` \| `suspended` \| `left` — كما في `students.status`.
   final String status;
+
+  /// مسارُ صورته على الخادم — `null` فتظهر الأيقونةُ الافتراضية.
+  final String? photoPath;
 
   final String? registrationNo;
   final String? phone;

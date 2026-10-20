@@ -50,18 +50,19 @@
         </div>
     </div>
 
-    {{-- الورق الرسمي (letterhead-a4 في الهوية): شعار النظام أعلى اليمين، ثم خطّ نحاسي، ثم المحتوى. --}}
+    {{-- الورق الرسمي (letterhead-a4 في الهوية): شعار النظام أعلى اليمين وشعار المعهد أعلى اليسار بالارتفاع نفسه، ثم خطّ نحاسي، ثم المحتوى.
+         مقاسا الشعارين style لا أداةَ Tailwind: بناءُ CSS قديمٌ يُسقط الأداةَ فيظهر الشعارُ بمقاسه الأصلي ويملأ الورقة. --}}
     <div class="sheet mx-auto my-6 max-w-[210mm] bg-raised p-8 pb-24 shadow-card">
         <header class="avoid-break">
-            <div class="flex items-start justify-between gap-6">
-                <img src="/brand/logos/nuzuln-lockup-horizontal-night.svg" alt="نزلاً · نظام إدارة الحلقات في المساجد والمعاهد" class="h-14 w-auto">
+            <div class="flex items-center justify-between gap-6">
+                <img src="/brand/logos/nuzuln-lockup-horizontal-night.svg" alt="نزلاً · نظام إدارة الحلقات في المساجد والمعاهد" class="w-auto" style="height: 4.5rem">
 
-                <div class="text-end text-xs text-muted">
-                    <p>التاريخ: <bdi dir="ltr" class="latin-numerals">{{ now()->toDateString() }}</bdi></p>
-                    @if ($hijri = App\Support\HijriDate::long(now()))
-                        <p class="latin-numerals">{{ $hijri }}</p>
-                    @endif
-                </div>
+                {{-- شعار المعهد يحمل اسمه، فلا يُكرَّر نصاً بجانبه؛ ومعهدٌ بلا شعارٍ يظهر باسمه --}}
+                @if ($institute?->logo_path)
+                    <img src="{{ Storage::url($institute->logo_path) }}" alt="{{ $institute->name }}" class="w-auto object-contain" style="height: 4.5rem; max-width: 45%" data-test="report-institute-logo">
+                @else
+                    <p class="text-base font-semibold">{{ $institute?->name ?? config('app.name') }}</p>
+                @endif
             </div>
 
             <div class="mt-4 border-t-2 border-bronze"></div>
@@ -74,16 +75,11 @@
                     @endif
                 </div>
 
-                <div class="flex items-center gap-3 text-end">
-                    @if ($institute?->logo_path)
-                        <img src="{{ Storage::url($institute->logo_path) }}" alt="" class="h-12 w-auto object-contain">
+                <div class="text-end text-xs text-muted">
+                    <p>التاريخ: <bdi dir="ltr" class="latin-numerals">{{ now()->toDateString() }}</bdi></p>
+                    @if ($hijri = App\Support\HijriDate::long(now()))
+                        <p class="latin-numerals">{{ $hijri }}</p>
                     @endif
-                    <div>
-                        <p class="text-base font-semibold">{{ $institute?->name ?? config('app.name') }}</p>
-                        @if ($institute?->phone)
-                            <p class="latin-numerals text-xs text-muted" dir="ltr">{{ $institute->phone }}</p>
-                        @endif
-                    </div>
                 </div>
             </div>
         </header>
@@ -106,7 +102,12 @@
 
     <footer class="sheet-footer px-8 py-3 text-xs text-muted">
         <div class="mx-auto flex max-w-[210mm] items-center justify-between gap-4">
-            <span>{{ $institute?->name ?? config('app.name') }}</span>
+            <span class="flex items-center gap-3">
+                <span>{{ $institute?->name ?? config('app.name') }}</span>
+                @if ($institute?->phone)
+                    <span class="latin-numerals" dir="ltr">{{ $institute->phone }}</span>
+                @endif
+            </span>
             <span class="flex items-center gap-2">
                 <span>نزلاً · نظام إدارة الحلقات</span>
                 <span dir="ltr">{{ config('nuzuln.domain') }}</span>

@@ -18,7 +18,8 @@ use RuntimeException;
  * تسجيل تسميع طالب داخل جلسة.
  *
  * الأسطر والنقاط تُحسب هنا وتُجمَّد في السجلّ: النقاط للأسطر الجديدة وحدها دون المكرّر
- * (قرار المستخدم)، ومعامل التقدير يضربها. تغيير إعدادات النقاط لاحقاً لا يمسّ ما مضى.
+ * (قرار المستخدم) — والمكرّرُ داخل النوع نفسه، فلكلٍّ من الحفظ والتلاوة نقاطُ صفحته — ومعامل
+ * التقدير يضربها. تغيير إعدادات النقاط لاحقاً لا يمسّ ما مضى.
  */
 class SaveRecitation
 {
@@ -60,20 +61,21 @@ class SaveRecitation
         $this->guardRange($fromSurah, $fromAyah, $toSurah, $toAyah);
 
         $grade = RecitationGrade::tryFrom((string) ($data['grade'] ?? ''));
+        $type = MemorizationType::fromInput($data['type'] ?? null);
         $institute = $session->courseCircle->circle->institute;
 
         $lines = Quran::linesForRange($fromSurah, $fromAyah, $toSurah, $toAyah);
-        $newLines = $this->newLines($student, $fromSurah, $fromAyah, $toSurah, $toAyah, $editingId);
-        $points = PointsSettings::for($institute)->quranPoints($newLines, $grade);
+        $newLines = $this->newLines($student, $type, $fromSurah, $fromAyah, $toSurah, $toAyah, $editingId);
+        $points = PointsSettings::for($institute)->quranPoints($newLines, $grade, $type);
 
-        return DB::transaction(function () use ($log, $student, $session, $data, $recordedAt, $fromSurah, $fromAyah, $toSurah, $toAyah, $grade, $lines, $newLines, $points, $actor): MemorizationLog {
+        return DB::transaction(function () use ($log, $student, $session, $data, $recordedAt, $type, $fromSurah, $fromAyah, $toSurah, $toAyah, $grade, $lines, $newLines, $points, $actor): MemorizationLog {
             $log->fill([
                 'student_id' => $student->id,
                 'course_circle_id' => $session->course_circle_id,
                 'attendance_session_id' => $session->id,
                 'curriculum_item_id' => $data['curriculum_item_id'] ?? null,
                 'date' => $recordedAt ?? $session->session_date,
-                'type' => MemorizationType::tryFrom((string) ($data['type'] ?? '')) ?? MemorizationType::Hifz,
+                'type' => $type,
                 'grade' => $grade,
                 'from_surah' => $fromSurah,
                 'from_ayah' => $fromAyah,
@@ -152,11 +154,11 @@ class SaveRecitation
     }
 
     /**
-     * الأسطر الجديدة وحدها: ما لم يسبق للطالب تسميعه، محسوباً بالآية ثم محوّلاً أسطراً.
+     * الأسطر الجديدة وحدها: ما لم يسبق للطالب تسميعه **بالنوع نفسه**، محسوباً بالآية ثم محوّلاً أسطراً.
      */
-    private function newLines(Student $student, int $fromSurah, int $fromAyah, int $toSurah, int $toAyah, ?int $editingId): float
+    private function newLines(Student $student, MemorizationType $type, int $fromSurah, int $fromAyah, int $toSurah, int $toAyah, ?int $editingId): float
     {
-        $map = $this->coverageMap->handle($student, $editingId);
+        $map = $this->coverageMap->handle($student, $editingId, $type);
         $newAyahs = BuildStudentCoverageMap::newAyahsIn($map, $fromSurah, $fromAyah, $toSurah, $toAyah);
 
         $lines = 0.0;

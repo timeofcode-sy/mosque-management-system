@@ -31,7 +31,13 @@ class StudentProfileScreen extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(profile?.fullName ?? 'ملف الطالب'),
+            title: Row(
+              spacing: 10,
+              children: [
+                if (profile != null) StudentAvatar(photoPath: profile.photoPath, size: 36),
+                Flexible(child: Text(profile?.fullName ?? 'ملف الطالب')),
+              ],
+            ),
             actions: const [PhoneSyncAction()],
           ),
           body: profile == null
@@ -129,7 +135,7 @@ class _Body extends StatelessWidget {
                         '${row.grade == null ? '' : ' · ${recitationGradeLabelOf(row.grade!)}'}',
                       ),
                       // الأسطر والنقاط محسوبةٌ على الخادم ومجمَّدة — تُعرض كما وصلت.
-                      trailing: Text('${row.points.toStringAsFixed(1)} ن'),
+                      trailing: Text('${row.points.toStringAsFixed(1)} نقطة'),
                     ),
                 ],
               ),
@@ -150,7 +156,7 @@ class _Body extends StatelessWidget {
                           subtitle: Text(
                             DateFormat('yyyy-MM-dd').format(row.awardedOn),
                           ),
-                          trailing: Text('${row.points.toStringAsFixed(1)} ن'),
+                          trailing: Text('${row.points.toStringAsFixed(1)} نقطة'),
                         ),
                     ],
                   ),
@@ -173,7 +179,7 @@ class _Body extends StatelessWidget {
                             spacing: 8,
                             children: [
                               if (entry.lateMinutes != null)
-                                Text('${entry.lateMinutes} د'),
+                                Text('${entry.lateMinutes} دقيقة'),
                               AttendanceStatusBadge(
                                 status: badgeOf(entry.status),
                               ),

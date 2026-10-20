@@ -3,6 +3,7 @@
 namespace Tests\Feature\Livewire;
 
 use App\Enums\EnrollmentStatus;
+use App\Enums\MemorizationType;
 use App\Enums\NotePolarity;
 use App\Enums\RecitationGrade;
 use App\Models\AttendanceSession;
@@ -171,10 +172,11 @@ class SessionRecitationTest extends TestCase
         $log = MemorizationLog::query()->where('student_id', $this->student->id)->sole();
 
         $this->assertSame(RecitationGrade::Excellent, $log->grade);
-        $this->assertEqualsWithDelta(31.0, (float) $log->lines, 0.01);
-        $this->assertEqualsWithDelta(31.0, (float) $log->new_lines, 0.01);
-        // 31 سطراً ÷ 15 × 10 نقاط × معامل ممتاز (100%)
-        $this->assertEqualsWithDelta(20.67, (float) $log->points, 0.01);
+        $this->assertSame(MemorizationType::Hifz, $log->type);
+        $this->assertEqualsWithDelta(35.0, (float) $log->lines, 0.01);
+        $this->assertEqualsWithDelta(35.0, (float) $log->new_lines, 0.01);
+        // 35 سطراً ÷ 15 × 10 نقاط لصفحة الحفظ × معامل ممتاز (100%)
+        $this->assertEqualsWithDelta(23.33, (float) $log->points, 0.01);
     }
 
     public function test_a_repeated_stretch_earns_nothing_new(): void
@@ -194,9 +196,41 @@ class SessionRecitationTest extends TestCase
 
         $second = MemorizationLog::query()->where('student_id', $this->student->id)->latest('id')->firstOrFail();
 
-        // الملك ثلاثون آية في 31 سطراً؛ الجديد 18 آية فقط.
-        $this->assertEqualsWithDelta(31.0, (float) $second->lines, 0.01);
-        $this->assertEqualsWithDelta(18.6, (float) $second->new_lines, 0.01);
+        // الملك ثلاثون آية في 35 سطراً؛ الجديد 18 آية فقط.
+        $this->assertEqualsWithDelta(35.0, (float) $second->lines, 0.01);
+        $this->assertEqualsWithDelta(21.0, (float) $second->new_lines, 0.01);
+    }
+
+    /**
+     * التلاوةُ بنقاط صفحتها، والمكرّرُ داخل النوع: حفظُ ما سبقت تلاوتُه جديدٌ في الحفظ.
+     */
+    public function test_tilawah_earns_its_own_page_points_and_repeats_count_within_the_type(): void
+    {
+        $save = fn (string $type) => $this->recitations()
+            ->call('openRecitation')
+            ->set('type', $type)
+            ->set('juz', 29)
+            ->set('fromSurah', 67)
+            ->set('toSurah', 67)
+            ->set('fromAyah', 1)
+            ->set('toAyah', 30)
+            ->set('grade', RecitationGrade::Excellent->value)
+            ->call('saveRecitation')
+            ->assertHasNoErrors();
+
+        $save(MemorizationType::Tilawah->value);
+        $save(MemorizationType::Hifz->value);
+        $save(MemorizationType::Tilawah->value);
+
+        [$tilawah, $hifz, $repeated] = MemorizationLog::query()->where('student_id', $this->student->id)->orderBy('id')->get()->all();
+
+        $this->assertSame(MemorizationType::Tilawah, $tilawah->type);
+        // 35 سطراً ÷ 15 × 5 نقاط لصفحة التلاوة (الافتراضي).
+        $this->assertEqualsWithDelta(11.67, (float) $tilawah->points, 0.01);
+        // الحفظُ بعد التلاوة جديدٌ كلُّه: 35 ÷ 15 × 10.
+        $this->assertEqualsWithDelta(23.33, (float) $hifz->points, 0.01);
+        // وتلاوةٌ ثانية للمدى نفسه مكرّرة فلا نقاط.
+        $this->assertEqualsWithDelta(0.0, (float) $repeated->points, 0.01);
     }
 
     public function test_the_grade_multiplier_lowers_the_points(): void
@@ -213,8 +247,8 @@ class SessionRecitationTest extends TestCase
 
         $log = MemorizationLog::query()->where('student_id', $this->student->id)->sole();
 
-        // معامل «جيد» 60% من 20.67
-        $this->assertEqualsWithDelta(12.4, (float) $log->points, 0.01);
+        // معامل «جيد» 60% من 23.33
+        $this->assertEqualsWithDelta(14.0, (float) $log->points, 0.01);
     }
 
     public function test_discretionary_points_accept_a_negative_value(): void
@@ -268,8 +302,8 @@ class SessionRecitationTest extends TestCase
         $log->refresh();
 
         // لو حُسبت الخريطة بالسجلّ نفسه لصار الجديد صفراً والنقاط معه.
-        $this->assertEqualsWithDelta(31.0, (float) $log->new_lines, 0.01);
-        $this->assertEqualsWithDelta(20.67, (float) $log->points, 0.01);
+        $this->assertEqualsWithDelta(35.0, (float) $log->new_lines, 0.01);
+        $this->assertEqualsWithDelta(23.33, (float) $log->points, 0.01);
     }
 
     public function test_a_recitation_of_another_student_is_refused(): void

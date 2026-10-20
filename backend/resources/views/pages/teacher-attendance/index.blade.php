@@ -216,7 +216,7 @@ new #[Title('تفقّد الأساتذة')] class extends Component {
                                     AttendanceStatus::Late => 'amber',
                                     default => 'red',
                                 }">
-                                    {{ $entry['status']->label() }}{{ $entry['late_minutes'] ? ' · '.$entry['late_minutes'].' د' : '' }}
+                                    {{ $entry['status']->label() }}{{ $entry['late_minutes'] ? ' · '.$entry['late_minutes'].' دقيقة' : '' }}
                                 </flux:badge>
                             @endif
                             @if ($entry['note'])

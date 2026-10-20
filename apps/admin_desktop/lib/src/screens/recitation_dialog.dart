@@ -129,11 +129,7 @@ class _RecitationDialogState extends State<_RecitationDialog> {
                     ButtonSegment(
                       value: RecitationType.hifz,
                       label: Text('حفظ'),
-                    ),
-                    ButtonSegment(
-                      value: RecitationType.murajaa,
-                      label: Text('مراجعة'),
-                    ),
+                    ),
                     ButtonSegment(
                       value: RecitationType.tilawah,
                       label: Text('تلاوة'),

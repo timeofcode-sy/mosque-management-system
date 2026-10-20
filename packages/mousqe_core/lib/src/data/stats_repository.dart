@@ -142,6 +142,18 @@ class StatsRepository {
       to: day,
     );
 
+    // الترتيبُ التراكميّ كاليوميّ: داخلَ الدوام، ومن أوّل الدورة إلى هذا اليوم.
+    final overall = _rank(
+      await _standings(
+        peers,
+        await _records(courseCircleIds: [for (final peer in peers) peer.id], to: day),
+      ),
+    ).where((row) => row.courseCircleId == courseCircleId);
+
+    final course = await (_db.select(_db.courses)
+          ..where((t) => t.id.equals(circle.courseId)))
+        .getSingleOrNull();
+
     final status = await _sessionStatus(courseCircleId, day);
     final names = <AttendanceStatus, List<String>>{
       for (final status in AttendanceStatus.values) status: [],
@@ -181,6 +193,8 @@ class StatsRepository {
       rank: mine.isEmpty ? null : mine.first.rank,
       cumulativeRate: _rateOf(_breakdownOf(cumulative)),
       sessionsCount: _sessionsIn(cumulative),
+      courseName: course?.name,
+      overallRank: overall.isEmpty ? null : overall.first.rank,
     );
   }
 

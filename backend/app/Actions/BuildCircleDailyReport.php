@@ -10,7 +10,10 @@ use App\Models\AttendanceSession;
 use App\Models\CircleCumulativeStat;
 use App\Models\CircleDailyStat;
 use App\Models\CourseCircle;
+use App\Models\MemorizationLog;
+use App\Queries\StudentPointsQuery;
 use App\Support\HijriDate;
+use App\Support\Quran;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -22,13 +25,19 @@ use Illuminate\Support\Collection;
  */
 class BuildCircleDailyReport
 {
+    public function __construct(private readonly StudentPointsQuery $points) {}
+
     /**
+     * `recitations` و`points` مفهرسان بمعرّف الطالب: ما سُمِّع في الجلسة، ومجموع نقاط يومه.
+     *
      * @return array{
      *     courseCircle: CourseCircle,
      *     session: AttendanceSession|null,
      *     daily: CircleDailyStat|null,
      *     cumulative: CircleCumulativeStat|null,
      *     lists: array<string, array<int, string>>,
+     *     recitations: array<int, array<int, string>>,
+     *     points: array<int, float>,
      *     variables: array<string, string>
      * }
      */
@@ -60,8 +69,58 @@ class BuildCircleDailyReport
             'daily' => $daily,
             'cumulative' => $cumulative,
             'lists' => $lists,
+            'recitations' => $this->recitations($session),
+            'points' => $this->pointsOf($courseCircle, $session, $date),
             'variables' => $this->variables($courseCircle, $date, $daily, $cumulative, $lists),
         ];
+    }
+
+    /**
+     * سطرٌ لكل تسميع: نوعه ومداه — «حفظ: النبأ 1–40».
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function recitations(?AttendanceSession $session): array
+    {
+        if ($session === null) {
+            return [];
+        }
+
+        return MemorizationLog::query()
+            ->where('attendance_session_id', $session->id)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('student_id')
+            ->map(fn (Collection $logs) => $logs->map(fn (MemorizationLog $log) => $log->type->label().': '.$this->range($log))->all())
+            ->all();
+    }
+
+    private function range(MemorizationLog $log): string
+    {
+        if ($log->from_surah === null) {
+            return '—';
+        }
+
+        return $log->from_surah === $log->to_surah
+            ? Quran::name($log->from_surah).' '.$log->from_ayah.'–'.$log->to_ayah
+            : Quran::name($log->from_surah).' '.$log->from_ayah.' – '.Quran::name((int) $log->to_surah).' '.$log->to_ayah;
+    }
+
+    /**
+     * مجموع نقاط كل طالبٍ في يوم الجلسة — بقاعدة تقرير النقاط نفسها فلا يختلف رقمٌ بين التقريرين.
+     *
+     * @return array<int, float>
+     */
+    private function pointsOf(CourseCircle $courseCircle, ?AttendanceSession $session, string $date): array
+    {
+        if ($session === null) {
+            return [];
+        }
+
+        return $this->points
+            ->forStudents($session->attendances->pluck('student_id')->unique()->values()->all(), $date, $date, $courseCircle->course->institute)
+            ->map(fn (array $row) => $row['total'])
+            ->all();
     }
 
     /**

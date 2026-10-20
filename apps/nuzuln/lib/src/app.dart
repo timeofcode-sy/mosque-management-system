@@ -99,7 +99,8 @@ class _NuzulAppState extends State<NuzulApp> {
       contact: institute == null
           ? null
           : InstituteContact(name: institute.name, phone: institute.phone, email: institute.email),
-      child: app,
+      // صورُ الطلاب تُخدَم من أصل الخادم الذي يعمل عليه الجهاز، فيُحلّ رابطُها من العنوان الحالي.
+      child: MediaScope(resolve: deps.endpoint.mediaUrl, child: app),
     );
 
     return NuzulScope(

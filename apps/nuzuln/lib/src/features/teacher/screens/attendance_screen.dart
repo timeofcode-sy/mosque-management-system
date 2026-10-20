@@ -729,6 +729,7 @@ class _StudentTile extends StatelessWidget {
                   child: Row(
                     spacing: 6,
                     children: [
+                      StudentAvatar(photoPath: entry.photoPath, size: 36),
                       Flexible(
                         child: Text(entry.fullName, style: theme.textTheme.titleSmall),
                       ),

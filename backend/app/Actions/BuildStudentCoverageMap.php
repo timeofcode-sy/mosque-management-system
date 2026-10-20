@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\MemorizationType;
 use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Support\Quran;
@@ -18,15 +19,18 @@ class BuildStudentCoverageMap
     /**
      * @param  int|null  $excludeLogId  سجلّ يُستثنى من الخريطة — يستعمله التعديل كي لا
      *                                  يحسب السجلّ نفسه مكرّراً لنفسه
+     * @param  MemorizationType|null  $type  نوعُ التسميع وحده: المكرّرُ يُحسب داخل النوع — حفظُ ما سبقت تلاوتُه
+     *                                       جديدٌ في الحفظ (قرار المستخدم). و`null` يجمع النوعين
      * @return array<int, array<int, array{int, int}>> [رقم السورة => مدَيات [من، إلى] مرتّبة ومدمَجة]
      */
-    public function handle(Student $student, ?int $excludeLogId = null): array
+    public function handle(Student $student, ?int $excludeLogId = null, ?MemorizationType $type = null): array
     {
         $logs = MemorizationLog::query()
             ->where('student_id', $student->id)
             ->whereNotNull('from_surah')
             ->whereNotNull('to_surah')
             ->when($excludeLogId !== null, fn ($query) => $query->whereKeyNot($excludeLogId))
+            ->when($type !== null, fn ($query) => $query->where('type', $type))
             ->get(['from_surah', 'from_ayah', 'to_surah', 'to_ayah']);
 
         $bySurah = [];

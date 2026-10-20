@@ -286,6 +286,7 @@ class CircleRepository {
             studentId: student.id,
             studentUuid: student.uuid,
             fullName: _fullName(student),
+            photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
             status: _status(draft.status),
@@ -314,6 +315,7 @@ class CircleRepository {
             studentId: student.id,
             studentUuid: student.uuid,
             fullName: _fullName(student),
+            photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
             status: _status(confirmed.status),
@@ -334,6 +336,7 @@ class CircleRepository {
           studentId: student.id,
           studentUuid: student.uuid,
           fullName: _fullName(student),
+          photoPath: student.photoPath,
           recitations: recitations[student.id] ?? const [],
           points: points[student.id] ?? const [],
           status: excused.contains(student.id)
@@ -1142,6 +1145,7 @@ class CircleRepository {
       studentId: student.id,
       uuid: student.uuid,
       fullName: _fullName(student),
+      photoPath: student.photoPath,
       registrationNo: student.registrationNo,
       attendance: [
         for (final row in attendances)
@@ -1443,8 +1447,10 @@ class CircleRepository {
     _ => null,
   };
 
-  static RecitationType _recitationType(String value) =>
-      RecitationType.values.firstWhere(
+  /// 🔄 «المراجعة» لم تعد نوعاً: صفٌّ قديمٌ بها في مخزن الجهاز يُقرأ تلاوةً، كما رحّلها الخادم.
+  static RecitationType _recitationType(String value) => value == 'murajaa'
+      ? RecitationType.tilawah
+      : RecitationType.values.firstWhere(
         (type) => type.name == value,
         orElse: () => RecitationType.hifz,
       );

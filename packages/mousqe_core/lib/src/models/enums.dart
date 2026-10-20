@@ -95,8 +95,6 @@ enum ProgressStatus {
 enum RecitationType {
   @JsonValue('hifz')
   hifz,
-  @JsonValue('murajaa')
-  murajaa,
   @JsonValue('tilawah')
   tilawah,
 }

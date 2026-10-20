@@ -123,7 +123,7 @@ class _AttendanceRow extends StatelessWidget {
           if (row.lateMinutes != null && row.lateMinutes! > 0)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
-              child: Text('${row.lateMinutes} د'),
+              child: Text('${row.lateMinutes} دقيقة'),
             ),
           AttendanceStatusBadge(
             status: BadgeStatus.fromValue(row.status.value),
