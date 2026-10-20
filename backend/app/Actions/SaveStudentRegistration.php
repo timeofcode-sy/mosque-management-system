@@ -92,6 +92,11 @@ class SaveStudentRegistration
                 'phone' => $data['phone'] ?? null,
             ];
 
+            // «الأب متوفى» / «الأم متوفاة» من الاستمارة — ويغيب المفتاحُ فيبقى ما سُجّل (تطبيقٌ أقدم لا يرسله).
+            if (array_key_exists('is_alive', $data) && $data['is_alive'] !== null) {
+                $details['is_alive'] = (bool) $data['is_alive'];
+            }
+
             $current = $student->guardians()->wherePivot('relation', $relation)->first();
 
             $sibling = isset($siblingGuardianIds[$relation])

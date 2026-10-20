@@ -532,7 +532,7 @@ class StudentRepository {
         guardian.fullName,
         occupation: guardian.occupation,
         phone: guardian.phone,
-      );
+      ).copyWith(isAlive: guardian.isAlive);
     }
 
     return GuardianDraft(
@@ -540,6 +540,7 @@ class StudentRepository {
       familyName: guardian.familyName,
       occupation: guardian.occupation,
       phone: guardian.phone,
+      isAlive: guardian.isAlive,
     );
   }
 

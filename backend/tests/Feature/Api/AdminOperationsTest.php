@@ -69,7 +69,7 @@ class AdminOperationsTest extends TestCase
                     'guardians' => [
                         // نسخةٌ أقدم من التطبيق ترسل الاسم كاملاً، فيُقسم على أول فراغ.
                         'father' => ['full_name' => 'خالد المصري', 'phone' => '0900000000'],
-                        'mother' => ['full_name' => 'هنادي الشيخ حسن'],
+                        'mother' => ['full_name' => 'هنادي الشيخ حسن', 'is_alive' => false],
                     ],
                 ],
                 [
@@ -90,6 +90,9 @@ class AdminOperationsTest extends TestCase
         $this->assertSame('محمد', $student->first_name);
         $this->assertSame('خالد المصري', $student->father()?->full_name);
         $this->assertSame(['هنادي', 'الشيخ حسن'], [$student->mother()?->first_name, $student->mother()?->family_name]);
+        // «الأم متوفاة» من استمارة التطبيق، والأبُ بلا المفتاح يبقى على حاله (حيّاً).
+        $this->assertFalse($student->mother()->is_alive);
+        $this->assertTrue($student->father()->is_alive);
 
         $this->assertDatabaseHas('enrollments', [
             'student_id' => $student->id,
