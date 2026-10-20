@@ -21,6 +21,7 @@ use App\Models\Institute;
 use App\Models\MemorizationLog;
 use App\Models\Shift;
 use App\Models\Teacher;
+use App\Support\InstituteWorkbookLayout;
 use App\Support\Quran;
 use App\Support\SyncRecorder;
 use Database\Seeders\CurriculumSeeder;
@@ -89,7 +90,8 @@ class ImportInstitute
         $this->errors = [];
         $this->warnings = [];
 
-        $plan = $this->parse($sheets);
+        // مصنّفُ الحلقات (ورقةٌ لكل حلقة) يُترجَم إلى الترتيب الذي تقرؤه القواعدُ أدناه؛ والترتيبُ القديم يمرّ كما هو.
+        $plan = $this->parse(InstituteWorkbookLayout::canonical($sheets));
 
         if ($this->errors !== []) {
             return $this->result([], null);
@@ -576,9 +578,17 @@ class ImportInstitute
 
                 $siblingIds[$relation] = $known['id'];
 
-                if ($known['details'] !== $planned[$relation]) {
+                // يُقارَن ما كُتب في هذا السطر وحده: الأخُ الثاني يترك بيانات الوليّ فارغةً (تكفي في سطر أول إخوته)،
+                // والفارغُ ليس خلافاً — الخلافُ قيمةٌ مكتوبةٌ تخالف المسجَّل (جوالٌ آخر مثلاً).
+                $given = array_filter($planned[$relation], fn ($value) => filled($value));
+
+                if (array_diff_assoc(array_map('strval', $given), array_map('strval', array_intersect_key($known['details'], $given))) !== []) {
                     $this->warnings[] = "{$planned['where']}: بيانات صاحب الرمز {$code} تخالف ما سُجّل مع أخيه — أُبقي ما لم يُترك فارغاً.";
                 }
+
+                // الرمزُ وحده يكفي: ما تُرك فارغاً يُملأ من سجلّ الأخ، فلا يُسقَط الوليُّ (الأمُّ بلا اسمٍ في هذا السطر
+                // كانت تُترك) ويُربط الأخُ بسجلّ أخيه نفسِه.
+                $planned[$relation] = [...$known['details'], ...$given];
             }
 
             $guardians = [GuardianRelation::Mother->value => $planned['mother']];

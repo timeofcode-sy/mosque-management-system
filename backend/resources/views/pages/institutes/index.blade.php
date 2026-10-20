@@ -1,18 +1,34 @@
 <?php
 
+use App\Actions\ImportInstitute;
 use App\Models\Institute;
 use App\Queries\InstituteAdminQuery;
 use App\Support\PanelScope;
+use App\Support\XlsxReader;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 new #[Title('المعاهد')] class extends Component {
-    use WithPagination;
+    use WithFileUploads, WithPagination;
+
+    /** مصنّف الاستيراد (xlsx) — بنيتُه في docs/IMPORT.md، وهو ما يكتبه «تصدير Excel» نفسُه. */
+    public $workbook;
+
+    /** الحساباتُ بأسماء دخولها وبلا كلمات حتى تُصدَر من «بيانات الدخول» — كخيار --without-passwords. */
+    public bool $withoutPasswords = true;
+
+    /**
+     * نتيجةُ آخر فحصٍ أو استيراد: الأخطاءُ والتنبيهات والأعداد.
+     *
+     * @var array{checked: bool, imported: ?string, errors: list<string>, warnings: list<string>, counts: array<string, int>}|null
+     */
+    public ?array $importReport = null;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -51,6 +67,63 @@ new #[Title('المعاهد')] class extends Component {
         $this->redirect(route('dashboard'), navigate: false);
     }
 
+    public function openImport(): void
+    {
+        $this->reset('workbook', 'importReport');
+        $this->withoutPasswords = true;
+        $this->resetValidation();
+
+        Flux::modal('import-institute')->show();
+    }
+
+    /**
+     * فحصٌ بلا حفظ: يكتب المعهدَ كاملاً ثم يتراجع — أصدقُ تحقّقٍ لأنه يمرّ بالقيود كلِّها.
+     */
+    public function checkWorkbook(): void
+    {
+        $this->runImport(dryRun: true);
+    }
+
+    /**
+     * الاستيراد: كلُّه أو لا شيء — خطأٌ واحد يُلغي المعهدَ كاملاً ويُسرد مع غيره بمواضعها.
+     */
+    public function importWorkbook(): void
+    {
+        $this->runImport(dryRun: false);
+    }
+
+    private function runImport(bool $dryRun): void
+    {
+        $this->validate(
+            ['workbook' => ['required', 'file', 'mimes:xlsx', 'max:20480']],
+            attributes: ['workbook' => 'مصنّف الاستيراد'],
+        );
+
+        try {
+            $result = app(ImportInstitute::class)->handle(
+                XlsxReader::read($this->workbook->getRealPath()),
+                $dryRun,
+                $this->withoutPasswords,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+            $result = ['errors' => ['تعذّرت قراءة المصنّف: '.$exception->getMessage()], 'warnings' => [], 'counts' => [], 'institute' => null];
+        }
+
+        $this->importReport = [
+            'checked' => $dryRun,
+            'imported' => $result['institute']?->name,
+            'errors' => array_values($result['errors']),
+            'warnings' => array_values(array_unique($result['warnings'])),
+            'counts' => $result['counts'],
+        ];
+
+        if ($result['institute'] !== null) {
+            unset($this->institutes);
+            Flux::toast(variant: 'success', text: "استُورد «{$result['institute']->name}».");
+        }
+    }
+
     public function toggleActive(Institute $institute): void
     {
         $institute->update(['is_active' => ! $institute->is_active]);
@@ -82,6 +155,7 @@ new #[Title('المعاهد')] class extends Component {
     <x-page-header heading="المعاهد" subheading="إنشاء المعاهد وتحريرها والتنقّل بينها">
         <x-slot name="actions">
             <flux:button :href="route('institutes.overview')" wire:navigate variant="ghost" icon="chart-bar">لوحة المقارنة</flux:button>
+            <flux:button wire:click="openImport" variant="ghost" icon="arrow-up-tray" data-test="import-institute">استيراد من Excel</flux:button>
             <flux:button :href="route('institutes.create')" wire:navigate variant="primary" icon="plus" data-test="new-institute">معهد جديد</flux:button>
         </x-slot>
     </x-page-header>
@@ -138,6 +212,7 @@ new #[Title('المعاهد')] class extends Component {
                                     <flux:menu>
                                         <flux:menu.item wire:click="enter('{{ $institute->uuid }}')" icon="arrow-left-end-on-rectangle">دخول كـ</flux:menu.item>
                                         <flux:menu.item :href="route('institutes.edit', $institute)" wire:navigate icon="pencil">تعديل</flux:menu.item>
+                                        <flux:menu.item :href="route('institutes.export', $institute)" icon="arrow-down-tray" data-test="export-institute">تصدير Excel</flux:menu.item>
                                         <flux:menu.item wire:click="toggleActive('{{ $institute->uuid }}')" :icon="$institute->is_active ? 'pause' : 'play'">
                                             {{ $institute->is_active ? 'تعطيل' : 'تفعيل' }}
                                         </flux:menu.item>
@@ -152,4 +227,82 @@ new #[Title('المعاهد')] class extends Component {
             </flux:table>
         @endif
     </div>
+    <flux:modal name="import-institute" class="w-full max-w-2xl">
+        <div class="space-y-6">
+            <div>
+                <flux:heading size="lg">استيراد معهد من Excel</flux:heading>
+                <flux:text class="mt-1">
+                    ينشئ معهداً جديداً كاملاً: الدورة والدوامات والأساتذة والحلقات والطلاب بأوليائهم ومحفوظاتهم. لا يدمج في معهدٍ قائم.
+                    والمصنّفُ بأوراق «تصدير Excel» وأعمدتها نفسِها.
+                </flux:text>
+            </div>
+
+            <flux:callout icon="document-arrow-down" variant="secondary">
+                <flux:callout.text>
+                    أرسل إلى المعهد نموذجاً فارغاً يملؤه: فيه التعليمات، وورقةٌ للمعهد ودواماته، وأخرى للأساتذة، وورقةٌ لكل حلقةٍ بطلابها.
+                </flux:callout.text>
+                <x-slot name="actions">
+                    <flux:button :href="route('institutes.template')" size="sm" icon="arrow-down-tray" data-test="download-template">تحميل النموذج الفارغ</flux:button>
+                </x-slot>
+            </flux:callout>
+
+            <flux:input type="file" wire:model="workbook" accept=".xlsx" label="مصنّف الاستيراد (xlsx)" data-test="import-workbook" />
+
+            <flux:switch wire:model="withoutPasswords" label="الحسابات بلا كلمات مرور حتى تُصدَر من «بيانات الدخول»" />
+
+            @if ($importReport)
+                @if ($importReport['errors'] !== [])
+                    <flux:callout variant="danger" icon="x-circle" data-test="import-errors">
+                        <flux:callout.heading>لم يُستورد شيء — صحّح المصنّف ثم أعد ({{ count($importReport['errors']) }})</flux:callout.heading>
+                        <flux:callout.text>
+                            <ul class="mt-2 max-h-64 list-disc space-y-1 overflow-y-auto ps-5">
+                                @foreach ($importReport['errors'] as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </flux:callout.text>
+                    </flux:callout>
+                @else
+                    <flux:callout :variant="$importReport['checked'] ? 'secondary' : 'success'" icon="check-circle" data-test="import-ok">
+                        <flux:callout.heading>
+                            {{ $importReport['checked'] ? 'المصنّف سليم — لم يُحفظ شيء بعد.' : 'استُورد «'.$importReport['imported'].'».' }}
+                        </flux:callout.heading>
+                        <flux:callout.text>
+                            <span class="latin-numerals">
+                                {{ collect($importReport['counts'])->map(fn ($count, $label) => $label.': '.$count)->implode(' · ') }}
+                            </span>
+                            @unless ($importReport['checked'])
+                                <br>بقي: إسنادُ مشرف المعهد (المستخدمون)، ورفعُ الشعار (بيانات المعهد)، وتوزيعُ بيانات الدخول.
+                            @endunless
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+
+                @if ($importReport['warnings'] !== [])
+                    <flux:callout variant="warning" icon="exclamation-triangle">
+                        <flux:callout.heading>تنبيهات ({{ count($importReport['warnings']) }})</flux:callout.heading>
+                        <flux:callout.text>
+                            <ul class="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto ps-5">
+                                @foreach ($importReport['warnings'] as $warning)
+                                    <li>{{ $warning }}</li>
+                                @endforeach
+                            </ul>
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+            @endif
+
+            <div class="flex flex-wrap gap-2">
+                <flux:button wire:click="checkWorkbook" variant="filled" icon="magnifying-glass" data-test="check-workbook">فحص بلا حفظ</flux:button>
+                <flux:button
+                    wire:click="importWorkbook"
+                    wire:confirm="يُنشأ المعهد بكامل بياناته الآن. متابعة؟"
+                    variant="primary"
+                    icon="arrow-up-tray"
+                    data-test="run-import"
+                >استيراد</flux:button>
+                <flux:modal.close><flux:button variant="ghost">إغلاق</flux:button></flux:modal.close>
+            </div>
+        </div>
+    </flux:modal>
 </div>
