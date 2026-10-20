@@ -70,8 +70,10 @@ class CircleQuery
      */
     public function assignments(CourseCircle $courseCircle): Collection
     {
+        // إسنادٌ لأستاذٍ محذوف لا يُعرض: لا اسمَ له يُكتب (وحذفُ الأستاذ يُنهي إسناداته — TeacherObserver).
         return $courseCircle->courseCircleTeachers()
             ->with('teacher')
+            ->whereHas('teacher')
             ->whereNull('left_on')
             ->get();
     }

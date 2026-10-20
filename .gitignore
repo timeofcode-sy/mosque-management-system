@@ -59,3 +59,7 @@ temp data/
 
 # The marketing campaigns (renders, videos, screenshots) are large and regenerated from marketing/campaign-*/_source.
 /marketing/
+
+# Institute workbooks dropped in the repo root to be imported carry personal data: never tracked.
+# The shareable fill-in template lives in docs/templates/.
+/*.xlsx

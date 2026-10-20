@@ -4,6 +4,7 @@ namespace Tests\Feature\Livewire;
 
 use App\Enums\CourseStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\TeacherRole;
 use App\Enums\TeacherStatus;
 use App\Models\Circle;
 use App\Models\Course;
@@ -310,6 +311,25 @@ class AdminPanelTest extends TestCase
             ->assertHasErrors('runCapacity');
 
         $this->assertSame(10, $courseCircle->refresh()->capacity);
+    }
+
+    /**
+     * حذفُ أستاذٍ يُنهي إسناداته، وصفحةُ الحلقة لا تسقط على إسنادٍ قديمٍ بقي لأستاذٍ محذوف.
+     */
+    public function test_a_deleted_teacher_leaves_the_circle_and_does_not_break_its_page(): void
+    {
+        $courseCircle = $this->makeCourseCircle('الإمام مسلم');
+        $teacher = Teacher::factory()->create(['institute_id' => $this->institute->id, 'display_name' => 'أحمد شولح']);
+        $assignment = CourseCircleTeacher::create(['course_circle_id' => $courseCircle->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main]);
+
+        $teacher->delete();
+
+        $this->assertNotNull($assignment->refresh()->left_on);
+
+        // إسنادٌ عالقٌ من قبل الإصلاح: يُعاد فتحُه ثم تُفتح الصفحة.
+        $assignment->update(['left_on' => null]);
+
+        $this->get(route('circles.show', $courseCircle))->assertOk()->assertDontSee('أحمد شولح');
     }
 
     /**
