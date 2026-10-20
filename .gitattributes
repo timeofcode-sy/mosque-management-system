@@ -1,0 +1,4 @@
+# Flutter regenerates these on every `flutter pub get`, always with LF. With core.autocrlf=true they
+# would otherwise show as modified forever (content identical, line endings differ), so pin them to LF.
+apps/*/windows/flutter/generated_* text eol=lf
+apps/*/linux/flutter/generated_* text eol=lf

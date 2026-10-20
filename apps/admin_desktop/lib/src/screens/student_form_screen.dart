@@ -347,6 +347,29 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                         : int.tryParse(value),
                   ),
                 ),
+                // من بيانات العائلة الأساسية لا من الواصفات — تُحفظ في سجلّ الوليّ فيشترك فيها الإخوة.
+                SizedBox(
+                  width: 220,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('الأب متوفى'),
+                    value: !_form.father.isAlive,
+                    onChanged: (value) => setState(
+                      () => _form = _form.copyWith(father: _form.father.copyWith(isAlive: !value)),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 220,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('الأم متوفاة'),
+                    value: !_form.mother.isAlive,
+                    onChanged: (value) => setState(
+                      () => _form = _form.copyWith(mother: _form.mother.copyWith(isAlive: !value)),
+                    ),
+                  ),
+                ),
               ],
             ),
             FormSection(

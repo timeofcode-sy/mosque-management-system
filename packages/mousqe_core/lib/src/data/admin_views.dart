@@ -240,6 +240,7 @@ class GuardianDraft {
     this.familyName,
     this.occupation,
     this.phone,
+    this.isAlive = true,
   });
 
   /// صفٌّ لم يحفظ قسمَي اسمه (وصل قبل أن يُقسَم الاسم): الكلمةُ الأولى اسم
@@ -265,6 +266,9 @@ class GuardianDraft {
   final String? occupation;
   final String? phone;
 
+  /// «الأب متوفى» / «الأم متوفاة» في الاستمارة — في سجلّ الوليّ، فيشترك فيه الإخوة.
+  final bool isAlive;
+
   String get fullName => [firstName, familyName]
       .map((part) => _normalize(part ?? ''))
       .where((part) => part.isNotEmpty)
@@ -277,12 +281,14 @@ class GuardianDraft {
     Object? familyName = _keep,
     Object? occupation = _keep,
     Object? phone = _keep,
+    bool? isAlive,
   }) {
     return GuardianDraft(
       firstName: StudentForm._or(firstName, this.firstName),
       familyName: StudentForm._or(familyName, this.familyName),
       occupation: StudentForm._or(occupation, this.occupation),
       phone: StudentForm._or(phone, this.phone),
+      isAlive: isAlive ?? this.isAlive,
     );
   }
 
@@ -291,6 +297,7 @@ class GuardianDraft {
     'family_name': familyName,
     'occupation': occupation,
     'phone': phone,
+    'is_alive': isAlive,
   };
 
   static const Object _keep = StudentForm._keep;
