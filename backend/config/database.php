@@ -38,9 +38,11 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
+            // على الخادم: DB_JOURNAL_MODE=wal وDB_BUSY_TIMEOUT=5000 وDB_SYNCHRONOUS=normal، فلا يُقفل قارئٌ كاتباً ولا
+            // يسقط طلبٌ بـ«database is locked» حين تتزامن الأجهزة معاً (DEPLOYMENT.md §ب).
+            'busy_timeout' => env('DB_BUSY_TIMEOUT'),
+            'journal_mode' => env('DB_JOURNAL_MODE'),
+            'synchronous' => env('DB_SYNCHRONOUS'),
             'transaction_mode' => 'DEFERRED',
         ],
 
