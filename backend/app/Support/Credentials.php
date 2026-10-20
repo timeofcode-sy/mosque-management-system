@@ -50,10 +50,12 @@ class Credentials
     private static function lastSequence(string $prefix): int
     {
         $offset = mb_strlen($prefix) + 1;
+        // ‏MySQL لا يعرف `CAST(… AS INTEGER)` ويرفضه خطأً نحوياً؛ وSQLite يعرفه.
+        $integer = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'UNSIGNED' : 'INTEGER';
 
         return (int) DB::table('users')
             ->where('username', 'like', $prefix.'%')
-            ->max(DB::raw("CAST(SUBSTR(username, {$offset}) AS INTEGER)"));
+            ->max(DB::raw("CAST(SUBSTR(username, {$offset}) AS {$integer})"));
     }
 
     private static function taken(string $username): bool
