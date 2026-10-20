@@ -92,49 +92,155 @@ php artisan queue:listen          # نافذة ثانية: الطابور (datab
 
 ## ب. الخادم الرئيسي على Hostinger Cloud
 
-> أسماء القوائم في hPanel تتغيّر بين الخطط والإصدارات؛ الخطوات أدناه على نمط Hostinger عموماً ولم أجرّبها على حسابك. تحقّق منها في لوحتك.
+> أسماء القوائم في hPanel تتغيّر بين الخطط والإصدارات؛ الخطوات أدناه على نمط Hostinger عموماً ولم تُجرَّب على حسابك. تحقّق منها في لوحتك.
+
+### ب.0 القرار باختصار
+
+| السؤال | الجواب |
+|---|---|
+| ماذا يوضع على السيرفر؟ | **مجلّد `backend/` وحده.** التطبيقات (`apps/` و`packages/`) تُبنى على جهازك وتوزَّع ملفّاتٍ (APK وويندوز)، ولا مكان لها على السيرفر، ولا لـ`dist/` و`design/` و«temp data». |
+| كيف يرتبط بـ git؟ | **استنساخٌ جزئي (sparse checkout) عبر SSH:** المستودع كلّه في git، لكنّ السيرفر يسحب مجلّد `backend/` وحده، ويحدَّث بعدها بـ`git pull`. |
+| خيار «Deploy from Git» في معالج Hostinger؟ | **لا تستعمله.** ينسخ المستودع كاملاً إلى `public_html`، فيصير كلّ ملفٍّ فيه على الويب، ويكون جذرُ الموقع جذرَ المستودع لا `backend/public`. اختر **Set up manually** (أو موقعاً فارغاً بلا منشئ مواقع) ثم اتبع الخطوات أدناه. |
+| أيّ قاعدة بيانات؟ | **SQLite عند الإطلاق** وهي ملفّ واحد: المحرّكُ نفسه الذي تمرّ عليه اختبارات النظام كلّها، وتنتقل به بياناتك الحالية كما هي (المعهد والطلاب والحسابات وكلمات السرّ المولّدة). وبإعدادات WAL في ب.6 يحتمل معهداً أو بضعة معاهد. أمّا MySQL فلاحقاً، بعد تجربة النظام عليه (ب.11). |
+
+الشكل النهائي على السيرفر:
+
+```text
+~/nuzuln/                       ← المستودع (استنساخ جزئي)
+└── backend/                    ← تطبيق Laravel
+    ├── .env                    ← يُكتب على السيرفر، ليس في git
+    ├── database/database.sqlite
+    ├── storage/app/public/     ← الشعارات وصور الطلاب
+    └── public/                 ← وحدَه يراه الويب
+~/domains/nuzuln.com/public_html → ~/nuzuln/backend/public   (رابط رمزي)
+```
 
 ### ب.1 ما يلزم في الخطة
 
-PHP 8.3 أو 8.4 (من hPanel: Websites ← Advanced ← PHP Configuration)، ووصول SSH، وقاعدة MySQL، وCron Jobs، وشهادة SSL للنطاق `nuzuln.com`، وإضافات PHP الافتراضية (`pdo_mysql` و`mbstring` و`openssl` و`curl` و`fileinfo` و`intl`).
+- **PHP 8.4** (أو 8.3)، من hPanel: Websites ← Advanced ← PHP Configuration، مع إضافات `pdo_sqlite` و`sqlite3` و`mbstring` و`openssl` و`curl` و`fileinfo` و`intl` و`zip`.
+- **وصول SSH:** من Advanced ← SSH Access فعّله، وسجّل الأمر الذي تعرضه اللوحة، وهو عادةً `ssh -p 65002 u123456789@<IP>`.
+- **Cron Jobs** وشهادة **SSL** للنطاق `nuzuln.com`.
 
-### ب.2 التجهيز على جهازك
+ادخل السيرفر من PowerShell على جهازك بأمر SSH الذي سجّلته، ثم تحقّق من الأدوات:
 
-```powershell
-cd backend
-composer install --no-dev --optimize-autoloader
-npm ci
-npm run build                      # public/build غير مُتتبَّع في git: يُرفع يدوياً
+```bash
+php -v          # يجب أن يكون 8.3 أو أحدث
+composer -V
+git --version   # 2.25 أو أحدث للاستنساخ الجزئي
 ```
 
-### ب.3 قاعدة البيانات
+إن ظهرت نسخة PHP أقدم في السطر مع أنّ اللوحة على 8.4، فاسأل دعم Hostinger عن مسار php 8.4 في SSH.
 
-أنشئ قاعدة MySQL ومستخدماً لها من hPanel (Databases ← MySQL) وسجّل: الاسم والمستخدم وكلمة المرور والمضيف (غالباً `localhost`).
+### ب.2 ربط السيرفر بالمستودع (مرّة واحدة)
 
-### ب.4 الرفع وبنية المجلدات
+المستودع خاصّ، فيحتاج السيرفر مفتاحاً يقرأ به المستودع وحده، ولا يستطيع الكتابة فيه (Deploy key):
 
-1. ارفع محتوى `backend/` (من غير `node_modules` ولا `.env` ولا `database/*.sqlite`) إلى مجلد **خارج** المجلد العام، مثل `~/nuzuln/`، عبر Git على السيرفر (SSH) أو SFTP أو ضغط وفكّ.
-2. ارفع `public/build` أيضاً (مبنياً من الخطوة ب.2).
-3. اجعل **الجذر العام (document root) للنطاق = `~/nuzuln/public`**. إن لم تتح خطتك تغيير الجذر، فاترك المشروع خارج `public_html` وأنشئ رابطاً رمزياً: احذف محتوى `public_html` وأنشئ `ln -s ~/nuzuln/public ~/public_html` (أو انسخ محتوى `public` إليه وعدّل مسارات `index.php` إلى `../nuzuln/...`).
-4. الصلاحيات: `storage` و`bootstrap/cache` قابلان للكتابة (`chmod -R 775`).
+```bash
+ssh-keygen -t ed25519 -C "nuzuln-server" -f ~/.ssh/nuzuln_deploy -N ""
+cat ~/.ssh/nuzuln_deploy.pub        # انسخ السطر كاملاً
+```
 
-### ب.5 ملف البيئة `.env` على السيرفر
+في GitHub: المستودع ← **Settings ← Deploy keys ← Add deploy key**، والصق السطر، **واترك «Allow write access» مطفأً**.
+
+ثم عرّف المفتاح لـ git على السيرفر، واستنسخ مجلّد `backend` وحده:
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github.com
+  IdentityFile ~/.ssh/nuzuln_deploy
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+
+cd ~
+git clone --filter=blob:none --sparse git@github.com:timeofcode-sy/mosque-management-system.git nuzuln
+cd nuzuln
+git sparse-checkout set backend
+ls backend/artisan                  # إن ظهر الملف فالاستنساخ سليم
+```
+
+### ب.3 تثبيت المكتبات
+
+```bash
+cd ~/nuzuln/backend
+composer install --no-dev --optimize-autoloader
+```
+
+### ب.4 ما لا يأتي من git: ابنِه وانقله من جهازك
+
+ثلاثة أشياء ليست في المستودع عمداً:
+- **ملفّات الواجهة المبنية** (`public/build`)؛
+- **البيانات:** القاعدة وصور الطلاب وشعار المعهد؛
+- **مفتاح التطبيق** `APP_KEY`.
+
+**1) أوقف العمل محلياً أولاً.** أغلق `php artisan serve` و`queue:listen`. وإن كانت أجهزةٌ مرتبطةً بالخادم المحلّي فزامنها قبل ذلك: تبديلُ الخادم في التطبيق يمسح ما لم يُزامَن (§أ.4).
+
+**2) على جهازك، داخل `backend` في PowerShell:**
+
+```powershell
+npm ci
+npm run build
+php artisan mousqe:backup --path=..\dist\to-server     # لقطةٌ متّسقة: database.sqlite + uploads/ في zip واحد
+Compress-Archive -Path public\build -DestinationPath ..\dist\to-server\build.zip -Force
+```
+
+لا تنسخ `database.sqlite` نسخاً مباشراً: أمرُ النسخ الاحتياطي يأخذ لقطةً سليمة ولو كانت القاعدة تُكتب لحظتها، ثم يتحقّق من سلامتها.
+
+**3) ارفع الملفّين** إلى السيرفر بـ`scp` (موجودٌ في ويندوز)، أو من File Manager في hPanel:
+
+```powershell
+scp -P 65002 ..\dist\to-server\*.zip u123456789@<IP>:~/
+```
+
+**4) على السيرفر:**
+
+```bash
+cd ~/nuzuln/backend
+unzip -o ~/build.zip -d public/                   # يُنشئ public/build
+mkdir -p ~/restore && unzip -o ~/mousqe-*.zip -d ~/restore
+cp ~/restore/database.sqlite database/database.sqlite
+mkdir -p storage/app/public && cp -r ~/restore/uploads/. storage/app/public/
+rm -rf ~/restore ~/mousqe-*.zip ~/build.zip
+```
+
+`dist/` غير متتبَّع في git، فلا يدخل المستودعَ شيءٌ من هذه الملفّات.
+
+### ب.5 جذر الموقع
+
+جذرُ الويب يجب أن يكون `backend/public` وحده. هكذا لا يُطلب من المتصفّح `.env` ولا القاعدة.
+
+```bash
+cd ~/domains/nuzuln.com
+mv public_html public_html.old                    # احتفظ بالقديم حتى تتأكّد
+ln -s ~/nuzuln/backend/public public_html
+```
+
+إن كان مسار النطاق عندك غير `~/domains/nuzuln.com`، فهو المجلّد الذي فيه `public_html` في File Manager.
+
+### ب.6 ملفّ البيئة `.env` على السيرفر
+
+```bash
+cd ~/nuzuln/backend
+cp .env.example .env
+nano .env
+```
+
+عدّل الأسطر التالية. **انسخ `APP_KEY` من `backend/.env` على جهازك حرفاً بحرف، ولا تشغّل `key:generate`**: كلماتُ السرّ المولّدة (صفحة بيانات الدخول) مشفّرةٌ بهذا المفتاح، والمفتاحُ الجديد يجعلها غير مقروءة.
 
 ```ini
 APP_NAME=نزلاً
 APP_ENV=production
+APP_KEY=base64:…                      # من جهازك
 APP_DEBUG=false
 APP_URL=https://nuzuln.com
 APP_TIMEZONE=Asia/Damascus
 APP_LOCALE=ar
 APP_FALLBACK_LOCALE=ar
 
-DB_CONNECTION=mysql
-DB_HOST=localhost
-DB_PORT=3306
-DB_DATABASE=<اسم القاعدة>
-DB_USERNAME=<المستخدم>
-DB_PASSWORD=<كلمة المرور>
+DB_CONNECTION=sqlite                  # ولا تكتب DB_DATABASE: المسار الافتراضي database/database.sqlite
+DB_JOURNAL_MODE=wal                   # القارئ لا يوقف الكاتب
+DB_BUSY_TIMEOUT=5000                  # ينتظر 5 ثوانٍ بدل أن يسقط بـ«database is locked»
+DB_SYNCHRONOUS=normal
 
 SESSION_DRIVER=database
 CACHE_STORE=database
@@ -162,59 +268,64 @@ NUZULN_PHONE=
 NUZULN_EMAIL=
 ```
 
-### ب.6 أول تشغيل (عبر SSH داخل `~/nuzuln`)
+### ب.7 أول تشغيل
 
 ```bash
-php artisan key:generate --force
-php artisan migrate --force
-php artisan db:seed --class=RolesAndPermissionsSeeder --force   # الأدوار والصلاحيات
-php artisan db:seed --class=CurriculumSeeder --force            # المناهج العامة: الأجزاء والحديث والمتون
-php artisan db:seed --class=PersonalTraitSeeder --force         # الصفات الشخصية العامة
+cd ~/nuzuln/backend
+chmod -R 775 storage bootstrap/cache database   # SQLite يكتب ملفّاتٍ بجانب القاعدة (-wal و-shm)
+php artisan migrate --force                     # يطبّق ما استجدّ على القاعدة المنقولة ولا يمسح شيئاً
 php artisan storage:link
-php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan optimize                            # config وroute وview مخزَّنة سلفاً
 ```
 
-**لا تُشغّل `db:seed` كاملاً في الإنتاج**: يضيف المعهد التجريبي وحسابات كلمة مرورها `password`.
+**لا تشغّل `db:seed` ولا `key:generate`.** القاعدة المنقولة فيها الأدوار والمناهج والصفات والمعهد. والبذرُ الكامل يضيف معهداً تجريبياً وحساباتٍ بكلمة السرّ `password`.
 
-أنشئ أول مشرف أعلى بكلمة مرور قوية (من `php artisan tinker`):
+**تحقّق** من أنّ النقل سليم:
+1. افتح `https://nuzuln.com` وسجّل الدخول.
+2. افتح صفحة حلقة: يجب أن تظهر صور الطلاب.
+3. افتح **بيانات الدخول**: تظهر كلمات السرّ المولّدة إن كان `APP_KEY` صحيحاً.
 
-```php
-$u = App\Models\User::create([
-    'username' => 'sadmin', 'first_name' => 'المشرف', 'last_name' => 'الأعلى',
-    'email' => 'you@nuzuln.com', 'password' => Hash::make('<كلمة مرور قوية>'),
-]);
-$u->email_verified_at = now(); $u->save();
-$u->assignGlobalRole('super_admin');
-```
+ثم احذف `public_html.old`.
 
-ثم من اللوحة أنشئ المعهد (**المعاهد ← إضافة**) والدورة والحلقات والحسابات — أو **استورده كاملاً** ببياناته القديمة
-(`php artisan institute:import`) كما في [IMPORT.md](IMPORT.md).
+**بدّل كلمتَي السرّ الافتراضيتين فوراً:** في القاعدة حسابان كلمةُ سرّهما `password`، هما `sadmin1000` و`dev1000`. ادخل بكلٍّ منهما وغيّرها من **الإعدادات الشخصية**، أو احذف ما لا تحتاجه منهما من **المستخدمون**.
 
-### ب.7 المهام المجدولة والطابور (إلزامية)
+### ب.8 المهام المجدولة والطابور (إلزامية)
 
 لارافيل لا يوقظ نفسه. من hPanel ← Advanced ← **Cron Jobs** أضف مهمتين:
 
 | التكرار | الأمر |
 |---|---|
-| كل دقيقة | `cd ~/nuzuln && php artisan schedule:run >> /dev/null 2>&1` |
-| كل دقيقة | `cd ~/nuzuln && php artisan queue:work --stop-when-empty --max-time=55 >> /dev/null 2>&1` |
+| كل دقيقة | `cd ~/nuzuln/backend && php artisan schedule:run >> /dev/null 2>&1` |
+| كل دقيقة | `cd ~/nuzuln/backend && php artisan queue:work --stop-when-empty --max-time=55 >> /dev/null 2>&1` |
 
-الأولى تشغّل **النسخ الاحتياطي الليلي** (الثانية صباحاً): بدونها لا يُكتب نسخ ولا يُرفع خطأ. والثانية تعالج الطابور بدل عامل دائم (غير متاح عادةً في هذه الخطط).
+المهمة الأولى تشغّل **النسخ الاحتياطي الليلي** في الثانية صباحاً، وبدونها لا تُكتب نسخ ولا يظهر خطأ. والثانية تعالج الطابور بدل عاملٍ دائم، وهو غير متاحٍ عادةً في هذه الخطط.
 
-### ب.8 التحديث لاحقاً
+### ب.9 التحديث لاحقاً
 
 ```bash
-# جهازك: npm run build ثم ارفع public/build
+# جهازك: ادفع إلى main. وإن تغيّر CSS أو JS: npm run build، ثم ارفع build.zip وفكّه كما في ب.4.
 # السيرفر:
-git pull   # أو ارفع الملفات
+cd ~/nuzuln/backend
+php artisan mousqe:backup          # نسخةٌ قبل أيّ ترحيل
+git pull
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
-php artisan config:cache && php artisan route:cache && php artisan view:cache
+php artisan optimize
 ```
 
-### ب.9 التطبيقات
+لا يُرفع إلى السيرفر بعد ذلك إلّا ما يأتي به `git pull`، و`build.zip` حين تتغيّر الواجهة. **لا تنقل القاعدة مرّةً ثانية**: صار السيرفر مصدرَ البيانات، والقاعدة المحلية للتجربة فقط.
+
+### ب.10 التطبيقات
 
 لا إعداد إضافي: العنوان الافتراضي المبني فيها هو `https://nuzuln.com/api/v1`. ولتجربة النسخة الجديدة على خادم آخر من دون إعادة بناء، استعمل ثلاث نقرات على الشعار (§أ.4).
+
+### ب.11 الانتقال إلى MySQL لاحقاً
+
+لم يُجرَّب النظام على MySQL بعد، فلا تنتقل إليه يوم الإطلاق. وحين تنتقل:
+1. جرّبه أولاً على قاعدةٍ تجريبية: `DB_CONNECTION=mysql` وبيانات القاعدة من hPanel ← Databases، ثم `php artisan migrate --force` والاختبارات.
+2. ثم انقل البيانات من SQLite.
+
+تولّد الحسابات أرقامَها بعبارة SQL كُتبت لتعمل على المحرّكين.
 
 ---
 
