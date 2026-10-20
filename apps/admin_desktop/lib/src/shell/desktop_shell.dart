@@ -540,7 +540,8 @@ class _InitialBadge extends StatelessWidget {
   }
 }
 
-/// شعارُ نزلاً في أسفل القائمة: العلامةُ واسمُ النظام في الموسّعة، والعلامةُ وحدها في المطويّة.
+/// شعارُ نزلاً في أسفل القائمة — كما في الموقع: في الموسّعة العلامةُ بحجمٍ يُقرأ (48) وبجانبها وصفُ النظام على سطرين،
+/// وفي المطويّة العلامةُ وحدها. والعلامةُ هي الكلمة نفسها فلا يُكتب «نزلاً» بجانبها.
 class _NuzulnBrand extends StatelessWidget {
   const _NuzulnBrand({required this.rail});
 
@@ -557,14 +558,25 @@ class _NuzulnBrand extends StatelessWidget {
         child: rail
             ? const Center(child: BrandMark(size: 32))
             : Row(
-                spacing: NzSpace.s2,
+                spacing: NzSpace.s3,
                 children: [
-                  const BrandMark(size: 32),
+                  const BrandMark(size: 48),
                   Expanded(
-                    child: Text(
-                      'نزلاً · نظام إدارة الحلقات',
-                      style: NzType.caption.copyWith(color: c.inkMuted, fontWeight: FontWeight.w600),
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'نظام إدارة الحلقات',
+                          style: NzType.body.copyWith(color: c.ink, fontWeight: FontWeight.w700),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          'في المساجد والمعاهد',
+                          style: NzType.caption.copyWith(color: c.inkMuted),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
                 ],
