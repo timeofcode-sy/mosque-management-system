@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CredentialExportController;
+use App\Http\Controllers\InstituteWorkbookController;
 use App\Http\Controllers\ReportPrintController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('institutes', 'pages::institutes.index')->name('institutes.index');
         Route::livewire('institutes/create', 'pages::institutes.form')->name('institutes.create');
         Route::livewire('institutes/{institute}/edit', 'pages::institutes.form')->name('institutes.edit');
+        Route::get('institutes/template', [InstituteWorkbookController::class, 'template'])->name('institutes.template');
+        Route::get('institutes/{institute}/export', [InstituteWorkbookController::class, 'export'])->name('institutes.export');
     });
 
     Route::middleware('permission:users.manage')->group(function () {

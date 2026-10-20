@@ -312,6 +312,27 @@ class AdminPanelTest extends TestCase
         $this->assertSame(10, $courseCircle->refresh()->capacity);
     }
 
+    /**
+     * التسجيلُ ببحثٍ لا بقائمةٍ منسدلة: «احمد» بلا همزة يجد «أحمد»، ويُستبعد من لا يطابق.
+     */
+    public function test_the_enroll_window_finds_the_student_by_a_tolerant_search(): void
+    {
+        $courseCircle = $this->makeCourseCircle('الحلقة الأولى');
+        $ahmad = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'أحمد', 'family_name' => 'الحلبي']);
+        $other = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'زيد', 'family_name' => 'الشامي']);
+
+        Livewire::test('pages::circles.show', ['courseCircle' => $courseCircle])
+            ->call('openEnroll')
+            ->set('enrollSearch', 'احمد')
+            ->assertSee('data-test="enroll-candidate-'.$ahmad->id.'"', false)
+            ->assertDontSee('data-test="enroll-candidate-'.$other->id.'"', false)
+            ->call('chooseEnrollStudent', $ahmad->id)
+            ->call('enroll')
+            ->assertHasNoErrors();
+
+        $this->assertTrue($courseCircle->activeEnrollments()->where('student_id', $ahmad->id)->exists());
+    }
+
     public function test_a_student_is_enrolled_and_then_transferred_from_the_circle_screen(): void
     {
         $from = $this->makeCourseCircle('الحلقة الأولى');
