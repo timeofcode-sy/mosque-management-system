@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Actions\RefreshJuzProgress;
 use App\Enums\ProgressStatus;
+use App\Models\AbsenceExcuse;
+use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\CircleCumulativeStat;
@@ -23,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * يمحو نشاطَ التجربة قبل الإطلاق: جلساتُ التفقّد وحضورُها وملاحظاتُها، وتفقّدُ الأساتذة، والتسميعُ
- * والنقاطُ والسبر، وصفاتُ الطلاب — ويُبقي الطلابَ والحلقاتِ والمحفوظاتِ المستوردة.
+ * والنقاطُ والسبر، وأعذارُ الغياب، والإعلانات، وصفاتُ الطلاب — ويُبقي الطلابَ والحلقاتِ والمحفوظاتِ المستوردة.
  *
  * الحذفُ نهائي (forceDelete) **عبر Eloquent لا استعلامٍ واحد**: كلُّ صفٍّ يُكتب حذفُه في change_log،
  * فتمحوه الأجهزةُ من مخازنها في مزامنتها التالية بدل أن تُبقي نشاطاً لم يعد في الخادم.
@@ -35,7 +37,7 @@ class PurgeActivityCommand extends Command
         {--institute= : معرّف المعهد (uuid)، وإلا فكل المعاهد}
         {--force : بلا سؤال تأكيد}';
 
-    protected $description = 'محو نشاط التجربة: الجلسات والتفقّد والتسميع والنقاط والملاحظات والصفات والسبر';
+    protected $description = 'محو نشاط التجربة: الجلسات والتفقّد والتسميع والنقاط والملاحظات وأعذار الغياب والإعلانات والصفات والسبر';
 
     public function handle(RefreshJuzProgress $refresh): int
     {
@@ -53,6 +55,8 @@ class PurgeActivityCommand extends Command
             'نقاط الطلاب' => StudentPoint::withTrashed()->whereIn('student_id', $studentIds),
             'التسميع' => MemorizationLog::withTrashed()->whereIn('student_id', $studentIds),
             'السبر' => JuzExam::withTrashed()->whereIn('student_id', $studentIds),
+            'الإعلانات' => Announcement::withTrashed()->when($institute, fn (Builder $query) => $query->where('institute_id', $institute->id)),
+            'أعذار الغياب' => AbsenceExcuse::withTrashed()->whereIn('student_id', $studentIds),
             'تفقّد الطلاب وملاحظاته' => Attendance::withTrashed()->whereIn('attendance_session_id', $sessionIds),
             'تفقّد الأساتذة' => TeacherAttendance::withTrashed()->whereIn('attendance_session_id', $sessionIds),
             'جلسات التفقّد' => AttendanceSession::withTrashed()->whereIn('id', $sessionIds),

@@ -23,6 +23,8 @@
         model="logo"
         label="الشعار"
         :existing-url="$logoUrl"
+        size="h-24 w-48"
+        fit="contain"
         hint="PNG أو JPG، حتى 2 ميغابايت"
     />
 
@@ -53,17 +55,27 @@
     <flux:separator text="النقاط" />
 
     <flux:text size="sm" class="text-muted">
-        نقاط القرآن تُحتسب للأسطر الجديدة دون المكرّر، ثم يضربها معامل التقدير.
+        نقاط القرآن للصفحة (خمسة عشر سطراً) بحسب نوع التسميع، وتُحتسب للأسطر الجديدة في كل نوعٍ دون المكرّر، ثم يضربها معامل التقدير.
     </flux:text>
 
-    <div class="grid gap-6 sm:grid-cols-3">
+    <div class="grid gap-6 sm:grid-cols-2">
         <flux:input
-            wire:model="points.quran_per_15_lines"
+            wire:model="points.quran_hifz_per_page"
             type="number" step="0.5" min="0"
-            label="القرآن · لكل 15 سطراً"
+            label="القرآن · نقاط صفحة الحفظ"
             class="latin-numerals"
-            data-test="points-quran"
+            data-test="points-quran-hifz"
         />
+        <flux:input
+            wire:model="points.quran_tilawah_per_page"
+            type="number" step="0.5" min="0"
+            label="القرآن · نقاط صفحة التلاوة"
+            class="latin-numerals"
+            data-test="points-quran-tilawah"
+        />
+    </div>
+
+    <div class="grid gap-6 sm:grid-cols-2">
         <flux:input
             wire:model="points.hadith_per_item"
             type="number" step="0.5" min="0"

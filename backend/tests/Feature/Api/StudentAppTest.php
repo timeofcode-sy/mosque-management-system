@@ -112,6 +112,15 @@ class StudentAppTest extends TestCase
             ->assertJsonPath('data.rate', null);
     }
 
+    public function test_the_standing_carries_the_students_own_photo(): void
+    {
+        $this->student->update(['photo_path' => 'students/me.jpg']);
+
+        $this->getJson('/api/v1/student/me/standing')
+            ->assertOk()
+            ->assertJsonPath('data.photo_path', 'students/me.jpg');
+    }
+
     public function test_a_student_with_no_active_enrolment_is_unranked_not_an_error(): void
     {
         $this->getJson('/api/v1/student/me/standing')

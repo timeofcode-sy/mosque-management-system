@@ -3,6 +3,8 @@ import '../models/student_behavior.dart';
 import '../db/database.dart';
 import '../support/attendance_rate.dart';
 import '../support/quran.dart';
+import '../models/prayer_zone.dart';
+import '../support/shift_schedule.dart';
 
 /// أستاذٌ مسنَدٌ إلى حلقةٍ في الدورة الجارية — يُعرَض في كشف الحلقات، وهو صفٌّ في
 /// كشف **تفقّد الأساتذة** الذي يملكه الديسكتوب وحده (م.6.4).
@@ -38,6 +40,8 @@ class CircleView {
     required this.status,
     required this.studentsCount,
     this.teachers = const [],
+    this.shiftRule,
+    this.prayerZone = PrayerZone.damascus,
   });
 
   final int id;
@@ -45,8 +49,30 @@ class CircleView {
   final String circleName;
   final String shiftName;
 
-  /// `HH:MM:SS` — مرجعُ حساب دقائق التأخير، لا زمنُ فتح الجلسة (§0 البند 1).
+  /// `HH:MM:SS` — عمودُ البداية كما في الصفّ. للدوام المربوط بالصلاة وقتُ يوم الحفظ؛ والمرجعُ الصحيح لكل يوم
+  /// [shiftStartsOn].
   final String shiftStartsAt;
+
+  /// قاعدةُ الدوام — `null` في عرضٍ بُني بلا صفّ الدوام، فيبقى [shiftStartsAt] ثابتاً.
+  final ShiftRule? shiftRule;
+
+  final PrayerZone prayerZone;
+
+  /// بدايةُ الدوام **ذلك اليوم** `HH:MM` — مرجعُ دقائق التأخير لا زمنُ فتح الجلسة (§0 البند 1).
+  String shiftStartsOn(DateTime day) {
+    final rule = shiftRule;
+
+    return rule == null ? shiftStartsAt.split(':').take(2).join(':') : ShiftSchedule.startsOn(rule, day, prayerZone);
+  }
+
+  /// وقتا الدوام ذلك اليوم: «19:27 – 20:27».
+  String shiftTimesOn(DateTime day) {
+    final rule = shiftRule;
+
+    return rule == null
+        ? shiftStartsOn(day)
+        : '${ShiftSchedule.startsOn(rule, day, prayerZone)} – ${ShiftSchedule.endsOn(rule, day, prayerZone)}';
+  }
 
   final String? room;
   final int? capacity;
@@ -56,8 +82,8 @@ class CircleView {
   /// أساتذةُ الحلقة — فارغةٌ في كشف الأستاذ (يعرف نفسَه)، ومملوءةٌ في كشف المشرف.
   final List<TeacherView> teachers;
 
-  /// `08:00:00` ⇒ `08:00` — ما يُعرَض لا ما يُحسب به.
-  String get shiftStartsAtLabel => shiftStartsAt.split(':').take(2).join(':');
+  /// بدايةُ دوام **اليوم** `HH:MM` — تتبدّل مع المواقيت في الدوام المربوط بالصلاة.
+  String get shiftStartsAtLabel => shiftStartsOn(DateTime.now());
 
   String get teachersLabel =>
       teachers.map((teacher) => teacher.fullName).join(' · ');
@@ -141,6 +167,7 @@ class RosterEntry {
     required this.studentId,
     required this.studentUuid,
     required this.fullName,
+    this.photoPath,
     required this.status,
     required this.origin,
     required this.lateMinutes,
@@ -155,6 +182,9 @@ class RosterEntry {
   final int studentId;
   final String studentUuid;
   final String fullName;
+
+  /// مسارُ صورة الطالب على الخادم — `null` فتظهر الأيقونةُ الافتراضية.
+  final String? photoPath;
   final AttendanceStatus status;
   final AttendanceOrigin origin;
 
@@ -206,6 +236,7 @@ class RosterEntry {
       studentId: studentId,
       studentUuid: studentUuid,
       fullName: fullName,
+      photoPath: photoPath,
       status: status ?? this.status,
       origin: origin ?? this.origin,
       lateMinutes: clearLateMinutes ? null : (lateMinutes ?? this.lateMinutes),
@@ -458,6 +489,7 @@ class StudentProfile {
     required this.studentId,
     required this.uuid,
     required this.fullName,
+    this.photoPath,
     required this.registrationNo,
     required this.attendance,
     required this.recitations,
@@ -469,6 +501,7 @@ class StudentProfile {
   final int studentId;
   final String uuid;
   final String fullName;
+  final String? photoPath;
   final String? registrationNo;
   final List<StudentAttendanceEntry> attendance;
   final List<RecitationRow> recitations;

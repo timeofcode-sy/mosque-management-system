@@ -182,6 +182,18 @@ class AdminSurfaceTest extends TestCase
         $this->assertDatabaseHas('circles', ['uuid' => $circleUuid, 'institute_id' => $this->institute->id]);
         $this->assertDatabaseHas('courses', ['uuid' => $courseUuid, 'institute_id' => $this->institute->id]);
 
+        // ودوامٌ مربوطٌ بالصلاة يُنشأ من التطبيق بالقواعد نفسِها، ويعود بقاعدته.
+        $this->postJson('/api/v1/admin/shifts', [
+            'course_uuid' => $courseUuid,
+            'name' => 'من العصر إلى المغرب',
+            'starts_anchor' => 'asr',
+            'ends_anchor' => 'maghrib',
+            'weekdays' => [5],
+        ])->assertCreated()
+            ->assertJsonPath('data.starts_anchor', 'asr')
+            ->assertJsonPath('data.ends_anchor', 'maghrib')
+            ->assertJsonPath('data.starts_offset', 0);
+
         // وما شُغّل يُعدَّل بعده: الدوامُ والقاعةُ والطاقة.
         $eveningUuid = $this->postJson('/api/v1/admin/shifts', [
             'course_uuid' => $courseUuid,

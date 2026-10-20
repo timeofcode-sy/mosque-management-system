@@ -30,7 +30,13 @@ class StudentProfileScreen extends StatelessWidget {
           length: 3,
           child: Scaffold(
             appBar: AppBar(
-              title: Text(profile?.fullName ?? 'ملف الطالب'),
+              title: Row(
+                spacing: 10,
+                children: [
+                  if (profile != null) StudentAvatar(photoPath: profile.photoPath, size: 36),
+                  Flexible(child: Text(profile?.fullName ?? 'ملف الطالب')),
+                ],
+              ),
               bottom: const TabBar(
                 tabs: [
                   Tab(text: 'عنه', icon: NzIcon(NzIcons.user)),
@@ -404,7 +410,7 @@ class _Record extends StatelessWidget {
                 '${recitationTypeLabelOf(row.type)}${row.grade == null ? '' : ' · ${recitationGradeLabelOf(row.grade!)}'}',
               ),
               // الأسطر والنقاط محسوبةٌ على الخادم ومجمَّدة — تُعرض كما وصلت.
-              trailing: Text('${row.points.toStringAsFixed(1)} ن'),
+              trailing: Text('${row.points.toStringAsFixed(1)} نقطة'),
             ),
         const SizedBox(height: 8),
         const _Section(title: 'النقاط اليدوية'),
@@ -416,7 +422,7 @@ class _Record extends StatelessWidget {
               dense: true,
               title: Text(pointsReasonLabelOf(row.reason)),
               subtitle: Text(DateFormat('yyyy-MM-dd').format(row.awardedOn)),
-              trailing: Text('${row.points.toStringAsFixed(1)} ن'),
+              trailing: Text('${row.points.toStringAsFixed(1)} نقطة'),
             ),
         const SizedBox(height: 8),
         const _Section(title: 'سجل الحضور'),
@@ -432,7 +438,7 @@ class _Record extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (entry.lateMinutes != null)
-                    Text('${entry.lateMinutes} د  '),
+                    Text('${entry.lateMinutes} دقيقة  '),
                   AttendanceStatusBadge(status: _badge(entry.status)),
                 ],
               ),

@@ -53,6 +53,30 @@ class ServerEndpoint extends ChangeNotifier {
 
   bool get usesPrimary => baseUrl == primaryBaseUrl;
 
+  /// رابطُ ملفٍّ مرفوعٍ إلى الخادم (صورةُ طالب) من مساره المخزَّن (`students/abc.jpg`).
+  ///
+  /// الملفاتُ تُخدَم من أصل الخادم تحت `/storage/` لا تحت `/api/v1`؛ و`null` لمسارٍ فارغ
+  /// فتعرض الشاشةُ الأيقونةَ الافتراضية. ومساراتٌ كاملة (`https://…`) تمرّ كما هي.
+  String? mediaUrl(String? path) => mediaUrlOf(baseUrl, path);
+
+  static String? mediaUrlOf(String apiBaseUrl, String? path) {
+    final trimmed = path?.trim() ?? '';
+
+    if (trimmed.isEmpty) {
+      return null;
+    }
+
+    if (trimmed.contains('://')) {
+      return trimmed;
+    }
+
+    final origin = apiBaseUrl.endsWith(_apiPath)
+        ? apiBaseUrl.substring(0, apiBaseUrl.length - _apiPath.length)
+        : apiBaseUrl;
+
+    return '$origin/storage/${trimmed.replaceFirst(RegExp(r'^/+'), '')}';
+  }
+
   /// العنوانُ المحلّي كما يكتبه الإنسان (`192.168.1.10:8000`) — ما حُفظ، وإلا ما
   /// بُني عليه التطبيقُ إن لم يكن هو الرئيسي، وإلا فارغ.
   String get localAddress {

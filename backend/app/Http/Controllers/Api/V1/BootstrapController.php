@@ -12,6 +12,7 @@ use App\Support\ApiScope;
 use App\Support\AttendanceSettings;
 use App\Support\InstituteTheme;
 use App\Support\PointsSettings;
+use App\Support\PrayerTimes;
 use App\Support\SabrSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -69,6 +70,9 @@ class BootstrapController extends Controller
                 'points' => PointsSettings::for($institute)->toArray(),
                 // علامة النجاح في سبر الأجزاء — ليحكم العميل على درجة السبر المزامَنة.
                 'sabr' => SabrSettings::for($institute)->toArray(),
+                // منطقةُ المواقيت: الدوامُ المربوط بالصلاة يتبدّل كل يوم، والجهازُ بلا شبكة يحسب بدايتَه
+                // (ومنها دقائقُ التأخير) بمعادلة PrayerTimes نفسِها — فتصله قيمُها لا جدولُ مواقيت.
+                'prayer_zone' => PrayerTimes::zone($institute),
             ],
             'course' => $course === null ? null : [
                 'uuid' => $course->uuid,

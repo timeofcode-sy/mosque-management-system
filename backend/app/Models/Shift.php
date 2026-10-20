@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
+use App\Enums\PrayerAnchor;
 use App\Enums\Weekday;
 use App\Support\SyncScope;
 use Database\Factories\ShiftFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['course_id', 'name', 'starts_at', 'ends_at', 'sort_order', 'is_active'])]
+#[Fillable(['course_id', 'name', 'starts_at', 'ends_at', 'starts_anchor', 'starts_offset', 'ends_anchor', 'ends_offset', 'sort_order', 'is_active'])]
 class Shift extends Model implements Syncable
 {
     /** @use HasFactory<ShiftFactory> */
@@ -29,6 +30,9 @@ class Shift extends Model implements Syncable
         return [
             'sort_order' => 'integer',
             'is_active' => 'boolean',
+            'starts_anchor' => PrayerAnchor::class,
+            'starts_offset' => 'integer',
+            'ends_offset' => 'integer',
         ];
     }
 

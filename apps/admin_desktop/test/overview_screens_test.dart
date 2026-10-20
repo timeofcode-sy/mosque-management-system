@@ -322,10 +322,24 @@ void main() {
         date: DateTime.now(),
       );
 
+      // الدورةُ والترتيبُ الكلي في ترويسة الورقة كما في اللوحة.
+      expect(report!.courseName, isNotNull);
+
       final document = await ReportDocuments.daily(
-        report: report!,
+        report: report,
         fonts: fonts,
         instituteName: 'معهد النور',
+        institutePhone: '0123456789',
+        rows: const [
+          DailySheetRow(
+            name: 'أنس محمد الحلبي',
+            status: AttendanceStatus.late,
+            recitations: ['حفظ: النبأ 1–40'],
+            points: 14.67,
+            note: 'تأخّر  12 دقيقة · نسي دفتره',
+          ),
+          DailySheetRow(name: 'جابر علي سكر', status: AttendanceStatus.present),
+        ],
       );
 
       final bytes = await document.save();
@@ -340,7 +354,7 @@ void main() {
       await boot(
         SeededRoles.supervisor,
         points: const {
-          'quran_per_15_lines': 10,
+          'quran_hifz_per_page': 10,
           'hadith_per_item': 5,
           'mutun_per_bayt': 1,
           'attendance': {'present': 7, 'late': 3, 'excused': 0, 'absent': 0},

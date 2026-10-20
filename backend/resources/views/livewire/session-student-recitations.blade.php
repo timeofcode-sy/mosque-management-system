@@ -5,6 +5,7 @@ use App\Actions\BuildStudentCoverageMap;
 use App\Actions\DeleteRecitation;
 use App\Actions\DeleteStudentPoints;
 use App\Actions\SaveRecitation;
+use App\Enums\MemorizationType;
 use App\Enums\PointReason;
 use App\Enums\RecitationGrade;
 use App\Models\AttendanceSession;
@@ -52,6 +53,9 @@ new class extends Component
 
     public string $grade = '';
 
+    /** نوعُ التسميع: حفظ أو تلاوة — ولكلٍّ نقاطُ صفحته، والمكرّرُ يُحسب داخله. */
+    public string $type = 'hifz';
+
     public string $pointReason = '';
 
     public string $pointValue = '';
@@ -91,7 +95,7 @@ new class extends Component
     }
 
     /**
-     * ما سمّعه الطالب سابقاً — منه يُقترح المقطع غير المكتمل، وبه تُطرح الآيات المكرّرة.
+     * ما سمّعه الطالب سابقاً **بالنوع المختار** — منه يُقترح المقطع غير المكتمل، وبه تُطرح الآيات المكرّرة.
      *
      * السجلّ قيد التصحيح يُستثنى منها، وإلا حُسب مكرّراً لنفسه فصارت نقاطه صفراً.
      *
@@ -100,7 +104,7 @@ new class extends Component
     #[Computed]
     public function coverage(): array
     {
-        return app(BuildStudentCoverageMap::class)->handle($this->student, $this->editingRecitationId);
+        return app(BuildStudentCoverageMap::class)->handle($this->student, $this->editingRecitationId, MemorizationType::fromInput($this->type));
     }
 
     /**
@@ -151,7 +155,7 @@ new class extends Component
         return [
             'lines' => $lines,
             'new_lines' => round($newLines, 2),
-            'points' => $settings->quranPoints(round($newLines, 2), RecitationGrade::tryFrom($this->grade)),
+            'points' => $settings->quranPoints(round($newLines, 2), RecitationGrade::tryFrom($this->grade), MemorizationType::fromInput($this->type)),
         ];
     }
 
@@ -162,6 +166,7 @@ new class extends Component
 
         $this->juz = $this->lastJuz();
         $this->grade = RecitationGrade::Excellent->value;
+        $this->type = MemorizationType::Hifz->value;
         $this->resetValidation();
 
         $this->selectFirstSurahOfJuz();
@@ -196,9 +201,23 @@ new class extends Component
         $this->fromAyah = $log->from_ayah;
         $this->toAyah = $log->to_ayah;
         $this->grade = $log->grade?->value ?? RecitationGrade::Excellent->value;
+        $this->type = $log->type->value;
+        unset($this->coverage);
         $this->resetValidation();
 
         Flux::modal($this->recitationModal())->show();
+    }
+
+    /**
+     * تبديلُ النوع يبدّل ما يُعدّ مكرّراً — فيُعاد اقتراحُ المقطع في التسميع الجديد، ويُترك المدى كما هو في التصحيح.
+     */
+    public function updatedType(): void
+    {
+        unset($this->coverage);
+
+        if ($this->editingRecitationId === null) {
+            $this->suggestRange();
+        }
     }
 
     public function updatedJuz(): void
@@ -243,9 +262,10 @@ new class extends Component
                 $this->fromSurah === $this->toSurah ? 'gte:fromAyah' : null,
             ]),
             'grade' => ['required', Illuminate\Validation\Rule::enum(RecitationGrade::class)],
+            'type' => ['required', Illuminate\Validation\Rule::enum(MemorizationType::class)],
         ], attributes: [
             'fromSurah' => 'من سورة', 'toSurah' => 'إلى سورة',
-            'fromAyah' => 'من آية', 'toAyah' => 'إلى آية', 'grade' => 'التقدير',
+            'fromAyah' => 'من آية', 'toAyah' => 'إلى آية', 'grade' => 'التقدير', 'type' => 'نوع التسميع',
         ]);
 
         try {
@@ -258,6 +278,7 @@ new class extends Component
                     'to_surah' => $this->toSurah,
                     'to_ayah' => $this->toAyah,
                     'grade' => $this->grade,
+                    'type' => $this->type,
                     'juz' => $this->juz,
                 ],
                 auth()->user(),
@@ -469,6 +490,7 @@ new class extends Component
     {{-- القلم يفتح المسجَّل على نموذجه، فالخطأ في التقدير أو المدى يُصحَّح ولا يُمحى ويُعاد --}}
     @foreach ($this->recitations as $log)
         <flux:badge wire:key="recitation-{{ $log->id }}" size="sm" :color="$log->grade?->color() ?? 'zinc'" class="latin-numerals">
+            {{ $log->type->label() }}:
             @if ($log->from_surah === $log->to_surah)
                 {{ Quran::name($log->from_surah) }} {{ $log->from_ayah }}–{{ $log->to_ayah }}
             @else
@@ -504,7 +526,29 @@ new class extends Component
         <form wire:submit="saveRecitation" class="space-y-6">
             <flux:heading size="lg">{{ $editingRecitationId ? 'تعديل تسميع' : 'تسميع' }} {{ $student->full_name }}</flux:heading>
 
-            {{-- الجزء أولاً: هو ما يقيّد القائمتين تحته --}}
+            {{-- النوعُ أولاً: نقاطُ صفحته من إعدادات المعهد، وما يُعدّ مكرّراً يُحسب داخله --}}
+            <flux:field>
+                <flux:label>نوع التسميع</flux:label>
+
+                <div class="inline-flex rounded-lg shadow-xs" role="radiogroup">
+                    @foreach (MemorizationType::cases() as $case)
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked="{{ $type === $case->value ? 'true' : 'false' }}"
+                            wire:click="$set('type', '{{ $case->value }}')"
+                            data-test="recitation-type-{{ $student->id }}-{{ $case->value }}"
+                            @class([
+                                'border px-3 py-1.5 text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
+                                'bg-primary text-white border-primary' => $type === $case->value,
+                                'border-line text-ink hover:bg-sunken' => $type !== $case->value,
+                            ])
+                        >{{ $case->label() }}</button>
+                    @endforeach
+                </div>
+            </flux:field>
+
+            {{-- الجزء: هو ما يقيّد القائمتين تحته --}}
             <flux:select wire:model.live="juz" label="الجزء" class="latin-numerals" :data-test="'recitation-juz-'.$student->id">
                 @for ($number = 1; $number <= 30; $number++)
                     <flux:select.option :value="$number">{{ $number }}</flux:select.option>

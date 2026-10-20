@@ -13,6 +13,36 @@ const _mist = PdfColor.fromInt(0xFFF3F5F2);
 const _sunken = PdfColor.fromInt(0xFFE6ECE7);
 const _line = PdfColor.fromInt(0xFFC9D3CC);
 
+// ألوانُ الحالات (success/danger/warning/info في الهوية v3) — كما تصبغها صفحةُ الطباعة في اللوحة.
+const _present = PdfColor.fromInt(0xFF1F6B4F);
+const _absent = PdfColor.fromInt(0xFFA33A2A);
+const _late = PdfColor.fromInt(0xFF8A5A12);
+const _excused = PdfColor.fromInt(0xFF25597F);
+const _primary = PdfColor.fromInt(0xFF134236);
+
+/// صفُّ طالبٍ في كشف الحضور المطبوع: ما تعرضه اللوحةُ في الجدول نفسِه.
+class DailySheetRow {
+  const DailySheetRow({
+    required this.name,
+    required this.status,
+    this.recitations = const [],
+    this.points = 0,
+    this.note,
+  });
+
+  final String name;
+  final AttendanceStatus status;
+
+  /// سطرٌ لكل تسميع: «حفظ: النبأ 1–40».
+  final List<String> recitations;
+
+  /// مجموعُ نقاط الطالب في اليوم — صفرٌ يُكتب شرطة.
+  final double points;
+
+  /// الملاحظة، ودقائقُ التأخّر داخلَها («تأخّر 12 دقيقة · …»).
+  final String? note;
+}
+
 /// بناءُ مستندَي التقرير — ✅ م.6.6، **من الجهاز لا من الخادم**.
 ///
 /// ### 🔑 لماذا يُبنى المستندُ هنا لا تُطلب صفحةُ طباعةٍ من الخادم؟
@@ -26,62 +56,77 @@ const _line = PdfColor.fromInt(0xFFC9D3CC);
 /// `PointsSettings` — لا لأن الشاشةَ حرصت، بل لأن المعادلةَ والقيمَ في موضعٍ
 /// واحدٍ لكل سطح ([CHECKPOINT-PHASE-6.6.MD §3](../../../../../docs/checkpoints/CHECKPOINT-PHASE-6.6.MD)).
 ///
+/// **وشكلُه شكلُ صفحة الطباعة في اللوحة:** الترويسةُ (شعارا نزلاً والمعهد بمستوى واحد، والتاريخ تحت الخطّ النحاسي)
+/// والجدولُ والتذييلُ — فما يخرج من الهاتف هو ما يخرج من الموقع.
+///
 /// **ولا ويدجت فلاتر واحدة هنا:** `pw` عالمٌ آخر — فالبناءُ دالّةٌ صرفٌ تأخذ
 /// نموذجاً وتعيد بايتات، تُختبَر بلا شجرةٍ ولا نافذة.
 class ReportDocuments {
   const ReportDocuments._();
 
-  /// تقريرُ يومٍ واحد لحلقة — نظير `pages/reports/circle-daily` في اللوحة.
+  /// تقريرُ يومٍ واحد لحلقة — نظير `reports/circle-daily` في اللوحة بترتيبه وأعمدته: ترويسةٌ بشعاري النظام والمعهد
+  /// بمستوى واحد، ثم العنوانُ والتاريخ، فبياناتُ اليوم، فبطاقاتُ الأعداد، فكشفُ الحضور، فالقوائم والتوقيعان.
   static Future<pw.Document> daily({
     required CircleDailyReport report,
     required ReportFonts fonts,
     required String instituteName,
+    List<DailySheetRow> rows = const [],
+    pw.ImageProvider? instituteLogo,
+    String? institutePhone,
+    DateTime? generatedOn,
+    String? shiftTime,
   }) async {
     final document = pw.Document(theme: fonts.theme);
+    final now = generatedOn ?? DateTime.now();
 
     document.addPage(
-      pw.Page(
+      // `MultiPage`: كشفُ حلقةٍ بأربعين طالباً لا يسع صفحةً، والتذييلُ يتكرّر في كل صفحة كما في الطباعة من اللوحة.
+      pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         // 🔑 الاتجاهُ يُعلَن مرّةً على الصفحة: `pdf` يعيد تشكيل العربية ويعكس
         // ترتيبَ الأسطر بناءً عليه. وبدونه يخرج النصُّ **مقلوباً حرفاً حرفاً**
         // — وهو خطأٌ يُقرأ ولا يُرمى، فلا يكشفه إلا من ينظر في الورقة.
         textDirection: pw.TextDirection.rtl,
-        build: (context) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            _header(
-              display: fonts.display,
-              instituteName: instituteName,
-              title: 'تقريرُ التفقّد اليومي',
-              subtitle: '${report.circleName} · ${report.shiftName}'
-                  '${report.room == null ? '' : ' · ${report.room}'}',
-              date: _date(report.date),
-            ),
-            pw.SizedBox(height: 12),
-            _facts({
-              'الأساتذة': report.teachersLabel,
-              'حالةُ الجلسة': _sessionLabel(report.sessionStatus),
-              'النسبة': _percent(report.rate),
-              'الترتيبُ في الدوام': report.rank?.toString() ?? '—',
-              'النسبةُ التراكمية': _percent(report.cumulativeRate),
-              'جلساتٌ قِيست': '${report.sessionsCount}',
-            }),
-            pw.SizedBox(height: 16),
-            if (!report.exists)
-              pw.Text(
-                'لم تُفتح جلسةُ هذا اليوم لهذه الحلقة.',
-                style: const pw.TextStyle(fontSize: 12),
-              )
-            else ...[
-              _countsTable(report.breakdown),
-              pw.SizedBox(height: 16),
-              for (final status in AttendanceStatus.values)
-                _namesBlock(status, report.names[status] ?? const []),
-            ],
-            pw.Spacer(),
-            _footer(),
+        margin: const pw.EdgeInsets.fromLTRB(34, 34, 34, 20),
+        footer: (context) => _footer(instituteName: instituteName, institutePhone: institutePhone),
+        build: (context) => [
+          _header(
+            instituteName: instituteName,
+            instituteLogo: instituteLogo,
+            title: 'تقريرُ التفقّد اليومي',
+            // وقتُ الدوام ذلك اليوم — يتبدّل مع المواقيت في الدوام المربوط بالصلاة.
+            subtitle: [report.circleName, report.shiftName, ?shiftTime].join(' · '),
+            generatedOn: now,
+          ),
+          pw.SizedBox(height: 10),
+          _meta({
+            'اليوم': _weekday(report.date),
+            'التاريخ': _date(report.date),
+            'الهجري': HijriDate.long(report.date),
+            'الدورة': report.courseName,
+            'الأستاذ': report.teachersLabel,
+            'القاعة': report.room,
+            'الترتيب اليومي': report.rank?.toString(),
+            'الترتيب الكلي': report.overallRank?.toString(),
+          }),
+          pw.SizedBox(height: 14),
+          _statCards(report),
+          pw.SizedBox(height: 16),
+          if (!report.exists)
+            pw.Text(
+              'لم تُفتح جلسةُ تفقّدٍ لهذه الحلقة في هذا التاريخ.',
+              style: const pw.TextStyle(fontSize: 11, color: _inkMuted),
+            )
+          else ...[
+            pw.Text('كشف الحضور', style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: _ink)),
+            pw.SizedBox(height: 6),
+            _attendanceTable(rows),
+            pw.SizedBox(height: 14),
+            _namesBoxes(report),
+            pw.SizedBox(height: 28),
+            _signatures(),
           ],
-        ),
+        ],
       ),
     );
 
@@ -93,6 +138,9 @@ class ReportDocuments {
     required PointsReport report,
     required ReportFonts fonts,
     required String instituteName,
+    pw.ImageProvider? instituteLogo,
+    String? institutePhone,
+    DateTime? generatedOn,
   }) async {
     final document = pw.Document(theme: fonts.theme);
 
@@ -102,18 +150,21 @@ class ReportDocuments {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         textDirection: pw.TextDirection.rtl,
+        margin: const pw.EdgeInsets.fromLTRB(34, 34, 34, 20),
+        footer: (context) => _footer(instituteName: instituteName, institutePhone: institutePhone),
         build: (context) => [
           _header(
-            display: fonts.display,
             instituteName: instituteName,
+            instituteLogo: instituteLogo,
             title: 'تقريرُ النقاط',
-            subtitle: '${report.circleName} · ${report.shiftName}',
-            date: '${_date(report.from)} ← ${_date(report.to)}',
+            subtitle: '${report.circleName} · ${report.shiftName} · '
+                '${_date(report.from)} ← ${_date(report.to)}',
+            generatedOn: generatedOn ?? DateTime.now(),
           ),
           pw.SizedBox(height: 12),
           pw.TableHelper.fromTextArray(
             headerDecoration: const pw.BoxDecoration(color: _sunken),
-      border: pw.TableBorder.all(color: _line, width: 0.5),
+            border: pw.TableBorder.all(color: _line, width: 0.5),
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10, color: _inkMuted),
             cellStyle: const pw.TextStyle(fontSize: 10),
             cellAlignment: pw.Alignment.center,
@@ -154,8 +205,6 @@ class ReportDocuments {
             'المعهد. وتسميعٌ لم يصل الخادمَ بعد لا نقاطَ له حتى تكتمل المزامنة.',
             style: const pw.TextStyle(fontSize: 8, color: _inkMuted),
           ),
-          pw.SizedBox(height: 12),
-          _footer(),
         ],
       ),
     );
@@ -165,15 +214,20 @@ class ReportDocuments {
 
   // ------------------------------------------------------------ القطع
 
-  /// الورق الرسمي (`letterhead-a4` في الهوية): العلامةُ يمينَ الرأس واسمُ المعهد والتاريخ، ثم خطٌّ نحاسيّ،
-  /// ثم عنوانُ التقرير بالكوفي (Reem Kufi للعناوين فقط).
+  /// الورق الرسمي (`letterhead-a4` في الهوية): شعارُ نزلاً يمينَ الرأس وشعارُ المعهد يسارَه بالارتفاع نفسه، ثم خطٌّ
+  /// نحاسيّ، ثم العنوانُ بالكوفي (Reem Kufi للعناوين فقط) وتاريخُ الإصدار في الجهة المقابلة — كما في صفحة الطباعة.
+  ///
+  /// شعارُ المعهد يحمل اسمَه فلا يُكرَّر نصّاً بجانبه؛ ومعهدٌ بلا شعارٍ (أو بلا شبكةٍ تجلبه) يظهر باسمه.
   static pw.Widget _header({
-    required pw.Font display,
     required String instituteName,
     required String title,
     required String subtitle,
-    required String date,
+    required DateTime generatedOn,
+    pw.ImageProvider? instituteLogo,
   }) {
+    const logoHeight = 54.0;
+    final hijri = HijriDate.long(generatedOn);
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
@@ -181,89 +235,263 @@ class ReportDocuments {
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
-            pw.Row(
-              children: [
-                pw.SvgImage(svg: reportMarkSvg, height: 44),
-                pw.SizedBox(width: 10),
-                pw.Text(
-                  instituteName,
-                  style: pw.TextStyle(
-                    fontSize: 14,
-                    fontWeight: pw.FontWeight.bold,
-                    color: _ink,
-                  ),
-                ),
-              ],
-            ),
-            pw.Text(date, style: const pw.TextStyle(fontSize: 11, color: _inkMuted)),
+            pw.SvgImage(svg: reportLockupSvg, height: logoHeight),
+            if (instituteLogo != null)
+              pw.Image(instituteLogo, height: logoHeight, fit: pw.BoxFit.contain)
+            else
+              pw.Text(
+                instituteName,
+                style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _ink),
+              ),
           ],
         ),
         pw.SizedBox(height: 8),
         pw.Container(height: 1.5, color: _bronze),
         pw.SizedBox(height: 10),
-        pw.Text(title, style: pw.TextStyle(font: display, fontSize: 20, color: _ink)),
-        pw.Text(subtitle, style: const pw.TextStyle(fontSize: 11, color: _inkMuted)),
-        pw.SizedBox(height: 6),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(title, style: pw.TextStyle(fontSize: 21, fontWeight: pw.FontWeight.bold, color: _ink)),
+                pw.SizedBox(height: 2),
+                pw.Text(subtitle, style: const pw.TextStyle(fontSize: 11, color: _inkMuted)),
+              ],
+            ),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                // الأرقامُ اللاتينية تُكتب يساراً-ليميناً داخل السطر العربي، وإلا انقلب `2026-10-20` إلى `20-10-2026`.
+                pw.Row(
+                  mainAxisSize: pw.MainAxisSize.min,
+                  children: [
+                    pw.Text('التاريخ:', style: const pw.TextStyle(fontSize: 9, color: _inkMuted)),
+                    pw.SizedBox(width: 3),
+                    pw.Text(
+                      _date(generatedOn),
+                      style: const pw.TextStyle(fontSize: 9, color: _inkMuted),
+                      textDirection: pw.TextDirection.ltr,
+                    ),
+                  ],
+                ),
+                if (hijri != null) pw.Text(hijri, style: const pw.TextStyle(fontSize: 9, color: _inkMuted)),
+              ],
+            ),
+          ],
+        ),
       ],
     );
   }
 
-  static pw.Widget _facts(Map<String, String> facts) {
-    return pw.Wrap(
-      spacing: 24,
-      runSpacing: 6,
-      children: [
-        for (final entry in facts.entries)
-          pw.Text(
-            '${entry.key}: ${entry.value}',
-            style: const pw.TextStyle(fontSize: 10),
-          ),
-      ],
-    );
-  }
+  /// بياناتُ اليوم: أربعةُ أعمدةٍ في صفّين، والفارغُ شرطة.
+  static pw.Widget _meta(Map<String, String?> facts) {
+    final entries = facts.entries.toList();
 
-  static pw.Widget _countsTable(StatusBreakdown breakdown) {
-    return pw.TableHelper.fromTextArray(
-      headerDecoration: const pw.BoxDecoration(color: _sunken),
-      border: pw.TableBorder.all(color: _line, width: 0.5),
-      headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10, color: _inkMuted),
-      cellStyle: const pw.TextStyle(fontSize: 10),
-      cellAlignment: pw.Alignment.center,
-      headers: const ['حاضر', 'متأخّر', 'غائب', 'غائب بعذر', 'المجموع'],
-      data: [
-        [
-          '${breakdown.present}',
-          '${breakdown.late}',
-          '${breakdown.absent}',
-          '${breakdown.excused}',
-          '${breakdown.total}',
-        ],
-      ],
-    );
-  }
-
-  static pw.Widget _namesBlock(AttendanceStatus status, List<String> names) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 8),
+    pw.Widget cell(MapEntry<String, String?> entry) => pw.Expanded(
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
+          pw.Text(entry.key, style: const pw.TextStyle(fontSize: 8, color: _inkMuted)),
           pw.Text(
-            '${statusLabels[status]} (${names.length})',
-            style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
-          ),
-          pw.Text(
-            // الفراغُ يُقال لا يُترك: قائمةٌ خاليةٌ بلا شرطة تبدو قصّاً في الطباعة.
-            names.isEmpty ? '—' : names.join('، '),
-            style: const pw.TextStyle(fontSize: 10),
+            (entry.value == null || entry.value!.isEmpty) ? '—' : entry.value!,
+            style: pw.TextStyle(fontSize: 10.5, fontWeight: pw.FontWeight.bold, color: _ink),
           ),
         ],
       ),
     );
+
+    return pw.Column(
+      children: [
+        for (var start = 0; start < entries.length; start += 4)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 6),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [for (final entry in entries.skip(start).take(4)) cell(entry)],
+            ),
+          ),
+      ],
+    );
   }
 
-  /// تذييلُ الورق: شريطٌ بلون الضباب تحت خطٍّ نحاسيّ، باسم النظام ونطاقه.
-  static pw.Widget _footer() => pw.Container(
+  /// خمسُ بطاقات: حاضر · غائب · متأخّر · غائب بعذر · النسبة.
+  static pw.Widget _statCards(CircleDailyReport report) {
+    final breakdown = report.breakdown;
+
+    pw.Widget card(String label, String value, PdfColor tone) => pw.Expanded(
+      child: pw.Container(
+        margin: const pw.EdgeInsets.symmetric(horizontal: 3),
+        padding: const pw.EdgeInsets.symmetric(vertical: 8),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: _line, width: 0.6),
+          borderRadius: pw.BorderRadius.circular(5),
+        ),
+        child: pw.Column(
+          children: [
+            pw.Text(label, style: const pw.TextStyle(fontSize: 8.5, color: _inkMuted)),
+            pw.SizedBox(height: 3),
+            pw.Text(value, style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: tone)),
+          ],
+        ),
+      ),
+    );
+
+    return pw.Row(
+      children: [
+        card('حاضر', '${breakdown.present}', _present),
+        card('غائب', '${breakdown.absent}', _absent),
+        card('متأخّر', '${breakdown.late}', _late),
+        card('غائب بعذر', '${breakdown.excused}', _excused),
+        card('النسبة', _percent(report.rate), _primary),
+      ],
+    );
+  }
+
+  /// كشفُ الحضور: الطالب · الحالة · التسميعات · النقاط · الملاحظة — بالأعمدة نفسِها التي في اللوحة.
+  static pw.Widget _attendanceTable(List<DailySheetRow> rows) {
+    const bodyStyle = pw.TextStyle(fontSize: 9, color: _ink);
+
+    pw.Widget cell(pw.Widget child) => pw.Container(
+      alignment: pw.Alignment.centerLeft,
+      padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      child: child,
+    );
+
+    pw.Widget head(String text) => cell(
+      pw.Text(text, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink)),
+    );
+
+    PdfColor toneOf(AttendanceStatus status) => switch (status) {
+      AttendanceStatus.present => _present,
+      AttendanceStatus.absent => _absent,
+      AttendanceStatus.late => _late,
+      AttendanceStatus.excused => _excused,
+    };
+
+    final sorted = [...rows]..sort((a, b) => a.name.compareTo(b.name));
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: _line, width: 0.5),
+      columnWidths: const {
+        0: pw.FixedColumnWidth(22),
+        1: pw.FlexColumnWidth(3),
+        2: pw.FixedColumnWidth(52),
+        3: pw.FlexColumnWidth(3),
+        4: pw.FixedColumnWidth(36),
+        5: pw.FlexColumnWidth(2.6),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _sunken),
+          children: [
+            head('#'),
+            head('الطالب'),
+            head('الحالة'),
+            head('التسميعات'),
+            head('النقاط'),
+            head('ملاحظة'),
+          ],
+        ),
+        for (var i = 0; i < sorted.length; i++)
+          pw.TableRow(
+            verticalAlignment: pw.TableCellVerticalAlignment.middle,
+            children: [
+              cell(pw.Text('${i + 1}', style: bodyStyle)),
+              cell(pw.Text(sorted[i].name, style: bodyStyle)),
+              cell(
+                pw.Text(
+                  _statusWord[sorted[i].status]!,
+                  style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: toneOf(sorted[i].status)),
+                ),
+              ),
+              cell(
+                sorted[i].recitations.isEmpty
+                    ? pw.Text('—', style: bodyStyle)
+                    : pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          for (final line in sorted[i].recitations)
+                            pw.Text(line, style: const pw.TextStyle(fontSize: 8.5, color: _ink)),
+                        ],
+                      ),
+              ),
+              // يساراً-ليميناً: النقاطُ السالبة «-8» لا «8-».
+              cell(
+                pw.Text(
+                  sorted[i].points == 0 ? '—' : _number(sorted[i].points),
+                  style: bodyStyle,
+                  textDirection: pw.TextDirection.ltr,
+                ),
+              ),
+              cell(pw.Text((sorted[i].note ?? '').isEmpty ? '—' : sorted[i].note!, style: bodyStyle)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  /// أسماءُ الغائبين والمتأخّرين والغائبين بعذر في صناديق — الصندوقُ الخالي لا يُرسم، كما في اللوحة.
+  static pw.Widget _namesBoxes(CircleDailyReport report) {
+    final boxes = [
+      for (final status in [AttendanceStatus.absent, AttendanceStatus.late, AttendanceStatus.excused])
+        if ((report.names[status] ?? const []).isNotEmpty) (status, report.names[status]!),
+    ];
+
+    if (boxes.isEmpty) {
+      return pw.SizedBox();
+    }
+
+    pw.Widget box((AttendanceStatus, List<String>) entry) => pw.Container(
+      padding: const pw.EdgeInsets.all(8),
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(color: _line, width: 0.6),
+        borderRadius: pw.BorderRadius.circular(5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            '${statusLabels[entry.$1]} (${entry.$2.length})',
+            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _ink),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(entry.$2.join('، '), style: const pw.TextStyle(fontSize: 9, color: _inkMuted)),
+        ],
+      ),
+    );
+
+    return pw.Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        for (final entry in boxes) pw.SizedBox(width: 244, child: box(entry)),
+      ],
+    );
+  }
+
+  static pw.Widget _signatures() {
+    pw.Widget line(String label) => pw.Expanded(
+      child: pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 14),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(label, style: const pw.TextStyle(fontSize: 10, color: _inkMuted)),
+            pw.SizedBox(height: 26),
+            pw.Container(height: 0.6, color: _ink),
+          ],
+        ),
+      ),
+    );
+
+    return pw.Row(children: [line('توقيع الأستاذ'), line('توقيع المشرف')]);
+  }
+
+  /// تذييلُ الورق: شريطٌ بلون الضباب تحت خطٍّ نحاسيّ — اسمُ المعهد وهاتفُه يميناً، واسمُ النظام ونطاقُه يساراً.
+  static pw.Widget _footer({required String instituteName, String? institutePhone}) => pw.Container(
+    margin: const pw.EdgeInsets.only(top: 8),
     padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     decoration: const pw.BoxDecoration(
       color: _mist,
@@ -272,34 +500,62 @@ class ReportDocuments {
     child: pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: [
-        pw.Text('نزلاً · نظام إدارة الحلقات في المساجد والمعاهد', style: const pw.TextStyle(fontSize: 8, color: _inkMuted)),
-        pw.Text('nuzuln.com', style: const pw.TextStyle(fontSize: 8, color: _inkMuted), textDirection: pw.TextDirection.ltr),
+        pw.Row(
+          children: [
+            pw.Text(instituteName, style: const pw.TextStyle(fontSize: 8, color: _inkMuted)),
+            if (institutePhone != null && institutePhone.isNotEmpty) ...[
+              pw.SizedBox(width: 10),
+              pw.Text(
+                institutePhone,
+                style: const pw.TextStyle(fontSize: 8, color: _inkMuted),
+                textDirection: pw.TextDirection.ltr,
+              ),
+            ],
+          ],
+        ),
+        pw.Row(
+          children: [
+            pw.Text('نزلاً · نظام إدارة الحلقات', style: const pw.TextStyle(fontSize: 8, color: _inkMuted)),
+            pw.SizedBox(width: 8),
+            pw.Text(
+              'nuzuln.com',
+              style: const pw.TextStyle(fontSize: 8, color: _inkMuted),
+              textDirection: pw.TextDirection.ltr,
+            ),
+          ],
+        ),
       ],
     ),
   );
 
-  static String _sessionLabel(String? status) => switch (status) {
-    'draft' => 'مسوّدة',
-    'completed' => 'مكتملة',
-    'locked' => 'مقفلة',
-    _ => 'لم تُفتح',
-  };
-
-  static String _percent(double? value) =>
-      value == null ? '—' : '${value.toStringAsFixed(1)}%';
+  static String _percent(double? value) => value == null ? '—' : '${value.toStringAsFixed(1)}%';
 
   static String _number(double value) =>
       value == value.roundToDouble() ? '${value.round()}' : value.toStringAsFixed(2);
 
+  /// `2026-10-20` — كما تطبعه اللوحة (ISO بأرقامٍ لاتينية).
   static String _date(DateTime value) =>
-      '${value.year}/${value.month.toString().padLeft(2, '0')}/'
+      '${value.year}-${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+
+  static const _weekdays = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+
+  /// `DateTime.weekday` يبدأ بالاثنين = 1.
+  static String _weekday(DateTime value) => _weekdays[value.weekday - 1];
 }
 
-/// تسمياتُ الحالات في الورقة — نظير `AttendanceStatusBadge` بلا ويدجت.
+/// تسمياتُ الحالات جمعاً — في صناديق الأسماء.
 const Map<AttendanceStatus, String> statusLabels = {
   AttendanceStatus.present: 'الحاضرون',
   AttendanceStatus.late: 'المتأخّرون',
   AttendanceStatus.absent: 'الغائبون',
   AttendanceStatus.excused: 'الغائبون بعذر',
+};
+
+/// حالةُ الطالب كلمةً مفردة — في خلية الجدول.
+const Map<AttendanceStatus, String> _statusWord = {
+  AttendanceStatus.present: 'حاضر',
+  AttendanceStatus.late: 'متأخّر',
+  AttendanceStatus.absent: 'غائب',
+  AttendanceStatus.excused: 'غائب بعذر',
 };

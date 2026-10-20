@@ -23,7 +23,6 @@ const Map<RecitationGrade, String> recitationGradeLabels = {
 
 const Map<RecitationType, String> recitationTypeLabels = {
   RecitationType.hifz: 'حفظ',
-  RecitationType.murajaa: 'مراجعة',
   RecitationType.tilawah: 'تلاوة',
 };
 
@@ -34,8 +33,8 @@ const Map<RecitationType, String> recitationTypeLabels = {
 /// الثلاثةُ مكتوبةً **داخل شاشة الأستاذ**، فلمّا احتاجها ملفُّ الطالب على
 /// الديسكتوب رُفعت هنا بدل أن تُنسخ — وإلا افترقت التسميتان عند أوّل تصحيح.
 String recitationTypeLabelOf(String value) => switch (value) {
-  'murajaa' => 'مراجعة',
-  'tilawah' => 'تلاوة',
+  // المراجعةُ القديمة صارت تلاوة (ترحيل الخادم 2026_10_20).
+  'murajaa' || 'tilawah' => 'تلاوة',
   _ => 'حفظ',
 };
 

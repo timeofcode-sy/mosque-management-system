@@ -91,6 +91,29 @@ class CredentialsScreenTest extends TestCase
             ->assertDontSee('غيّرها صاحبها');
     }
 
+    /**
+     * زرُّ التوليد يصدر الكلمةَ لمن لا كلمةَ له وحده، ولا يمسّ كلمةً صدرت من قبل.
+     */
+    public function test_issuing_missing_passwords_leaves_existing_ones_alone(): void
+    {
+        $existing = (string) $this->student->fresh()->user->generated_password;
+
+        $born = GenerateAccount::withoutPasswords(fn () => Student::factory()->create([
+            'institute_id' => $this->institute->id,
+            'first_name' => 'جابر',
+        ]));
+
+        $this->assertNull($born->fresh()->user->generated_password);
+
+        Livewire::test('pages::credentials.index')
+            ->assertSet('pendingCount', 1)
+            ->call('issueMissingPasswords')
+            ->assertSet('pendingCount', 0);
+
+        $this->assertNotNull($born->fresh()->user->generated_password);
+        $this->assertSame($existing, (string) $this->student->fresh()->user->generated_password);
+    }
+
     public function test_a_long_list_is_paged_and_filters_return_to_the_first_page(): void
     {
         Student::factory()->count(29)->create(['institute_id' => $this->institute->id]);

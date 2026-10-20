@@ -261,6 +261,7 @@ class _Unassigned extends StatelessWidget {
         final student = students[index];
 
         return ListTile(
+          leading: StudentAvatar(photoPath: student.photoPath, size: 40),
           title: Text(student.fullName),
           subtitle: Text(student.registrationNo ?? 'بلا رقم بطاقة'),
           trailing: !canEnroll
@@ -349,6 +350,7 @@ class _Roster extends StatelessWidget {
                   itemCount: roster.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) => ListTile(
+                    leading: StudentAvatar(photoPath: roster[index].photoPath, size: 40),
                     title: Text(roster[index].fullName),
                     subtitle: Text(roster[index].registrationNo ?? '—'),
                     trailing: canTransfer

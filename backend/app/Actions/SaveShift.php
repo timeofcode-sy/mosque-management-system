@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\Course;
 use App\Models\Shift;
 use App\Models\ShiftDay;
+use App\Support\ShiftSchedule;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 class SaveShift
 {
     /**
-     * @param  array<string, mixed>  $attributes  name · starts_at · ends_at · sort_order? · is_active?
+     * @param  array<string, mixed>  $attributes  name · starts_at · ends_at · starts_anchor? · starts_offset? · ends_anchor? · ends_offset? · sort_order? · is_active?
      * @param  array<int, int>  $weekdays  0..6
      */
     public function handle(Course $course, array $attributes, array $weekdays, ?Shift $shift = null): Shift
@@ -27,7 +28,15 @@ class SaveShift
         return DB::transaction(function () use ($course, $attributes, $weekdays, $shift): Shift {
             $shift ??= new Shift;
 
-            $shift->fill([...$attributes, 'course_id' => $course->id])->save();
+            $shift->fill([...$attributes, 'course_id' => $course->id])->setRelation('course', $course);
+
+            // الدوامُ المربوط بالصلاة يحمل في عمودَي الساعة وقتَ يوم الحفظ: تقريبٌ لتطبيقٍ لم يُحدَّث بعد،
+            // والعمودان غيرُ فارغين. والوقتُ الصحيح لكل يوم يُحسب من القاعدة.
+            if (ShiftSchedule::followsPrayer($shift)) {
+                ShiftSchedule::stampTimes($shift);
+            }
+
+            $shift->save();
 
             $shift->days()->delete();
 

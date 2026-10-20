@@ -19,7 +19,8 @@ import 'enums.dart';
 /// لا يبعث الحقل يبقى عاملاً بها لا بأصفار.
 class PointsSettings {
   const PointsSettings({
-    this.quranPer15Lines = 10,
+    this.quranHifzPerPage = 10,
+    this.quranTilawahPerPage = 5,
     this.hadithPerItem = 5,
     this.mutunPerBayt = 1,
     this.presentPoints = 2,
@@ -28,7 +29,9 @@ class PointsSettings {
     this.absentPoints = 0,
   });
 
-  final double quranPer15Lines;
+  /// نقاطُ صفحة الحفظ (خمسة عشر سطراً) — ونظيرتُها للتلاوة: لكلّ نوعٍ قيمتُه في بيانات المعهد.
+  final double quranHifzPerPage;
+  final double quranTilawahPerPage;
   final double hadithPerItem;
   final double mutunPerBayt;
 
@@ -54,8 +57,13 @@ class PointsSettings {
         value is num ? value.toDouble() : orElse;
 
     return PointsSettings(
-      quranPer15Lines:
-          read(json['quran_per_15_lines'], fallback.quranPer15Lines),
+      // خادمٌ أقدم يبعث القيمةَ الواحدة القديمة — وهي للحفظ.
+      quranHifzPerPage: read(
+        json['quran_hifz_per_page'] ?? json['quran_per_15_lines'],
+        fallback.quranHifzPerPage,
+      ),
+      quranTilawahPerPage:
+          read(json['quran_tilawah_per_page'], fallback.quranTilawahPerPage),
       hadithPerItem: read(json['hadith_per_item'], fallback.hadithPerItem),
       mutunPerBayt: read(json['mutun_per_bayt'], fallback.mutunPerBayt),
       presentPoints:
@@ -67,7 +75,8 @@ class PointsSettings {
   }
 
   Map<String, dynamic> toJson() => {
-        'quran_per_15_lines': quranPer15Lines,
+        'quran_hifz_per_page': quranHifzPerPage,
+        'quran_tilawah_per_page': quranTilawahPerPage,
         'hadith_per_item': hadithPerItem,
         'mutun_per_bayt': mutunPerBayt,
         'attendance': {

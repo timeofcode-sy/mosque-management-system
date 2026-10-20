@@ -3,9 +3,12 @@
 use App\Actions\ReorderRecords;
 use App\Actions\SaveShift;
 use App\Concerns\InteractsWithInstitute;
+use App\Enums\PrayerAnchor;
 use App\Enums\Weekday;
 use App\Models\Shift;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\ShiftForm;
+use App\Support\ShiftSchedule;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -22,6 +25,17 @@ new #[Title('أوقات الدوام')] class extends Component {
     public string $starts_at = '16:00';
 
     public string $ends_at = '18:00';
+
+    /** صلاةُ البداية — فارغةٌ لساعةٍ ثابتة في [$starts_at]. */
+    public string $starts_anchor = '';
+
+    /** دقائقُ بعد صلاة البداية (وسالبةٌ قبلها) — «بعد إقامة العشاء» = العشاء + ربع ساعة مثلاً. */
+    public string $starts_offset = '0';
+
+    /** طريقةُ النهاية: فارغةٌ لساعةٍ ثابتة، أو صلاة، أو `duration` (مدّةٌ بعد البداية في [$ends_offset]). */
+    public string $ends_anchor = '';
+
+    public string $ends_offset = '0';
 
     public bool $is_active = true;
 
@@ -48,7 +62,7 @@ new #[Title('أوقات الدوام')] class extends Component {
 
     public function create(): void
     {
-        $this->reset('editingId', 'name', 'starts_at', 'ends_at', 'weekdays');
+        $this->reset('editingId', 'name', 'starts_at', 'ends_at', 'starts_anchor', 'starts_offset', 'ends_anchor', 'ends_offset', 'weekdays');
         $this->is_active = true;
         $this->resetValidation();
 
@@ -61,6 +75,10 @@ new #[Title('أوقات الدوام')] class extends Component {
         $this->name = $shift->name;
         $this->starts_at = substr((string) $shift->starts_at, 0, 5);
         $this->ends_at = substr((string) $shift->ends_at, 0, 5);
+        $this->starts_anchor = (string) $shift->starts_anchor?->value;
+        $this->starts_offset = (string) $shift->starts_offset;
+        $this->ends_anchor = (string) $shift->ends_anchor;
+        $this->ends_offset = (string) $shift->ends_offset;
         $this->is_active = $shift->is_active;
         $this->weekdays = $shift->days->pluck('weekday')->map(fn (int $day) => (string) $day)->all();
         $this->resetValidation();
@@ -71,15 +89,13 @@ new #[Title('أوقات الدوام')] class extends Component {
     public function save(): void
     {
         $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'starts_at' => ['required', 'date_format:H:i'],
-            'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],
-            'is_active' => ['boolean'],
+            ...ShiftForm::rules(),
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['integer', 'between:0,6'],
-        ], attributes: ['weekdays' => 'أيام الدوام']);
+        ], attributes: ShiftForm::attributes());
 
-        $attributes = collect($validated)->except('weekdays')->all();
+        $attributes = ShiftForm::attributesFor($validated);
+        ShiftForm::assertEndsAfterStart($attributes, $this->currentCourse);
 
         app(SaveShift::class)->handle(
             $this->currentCourse,
@@ -142,9 +158,13 @@ new #[Title('أوقات الدوام')] class extends Component {
                         <x-sort-handle :cell="false" class="mt-1.5" />
                         <div class="flex-1">
                             <flux:heading size="lg">{{ $shift->name }}</flux:heading>
-                            <flux:text class="latin-numerals mt-1">
-                                {{ substr((string) $shift->starts_at, 0, 5) }} – {{ substr((string) $shift->ends_at, 0, 5) }}
-                            </flux:text>
+                            <flux:text class="latin-numerals mt-1" data-test="shift-rule">{{ ShiftSchedule::describe($shift) }}</flux:text>
+                            @if (ShiftSchedule::followsPrayer($shift))
+                                {{-- المواقيتُ تتبدّل كل يوم، فيُعرض وقتُ اليوم بجانب القاعدة --}}
+                                <flux:text size="sm" class="latin-numerals mt-0.5 text-muted" data-test="shift-today">
+                                    اليوم: {{ ShiftSchedule::startsOn($shift, today()) }} – {{ ShiftSchedule::endsOn($shift, today()) }}
+                                </flux:text>
+                            @endif
                         </div>
 
                         <flux:dropdown position="bottom" align="end">
@@ -178,9 +198,45 @@ new #[Title('أوقات الدوام')] class extends Component {
 
             <flux:input wire:model="name" label="اسم الدوام" placeholder="صباحي / مسائي" required />
 
+            {{-- البداية: ساعةٌ ثابتة، أو صلاةٌ ذلك اليوم مع إزاحة (المواقيت محسوبةٌ على مواقيت وزارة الأوقاف) --}}
             <div class="grid gap-6 sm:grid-cols-2">
-                <flux:input wire:model="starts_at" type="time" label="يبدأ" required />
-                <flux:input wire:model="ends_at" type="time" label="ينتهي" required />
+                <flux:select wire:model.live="starts_anchor" label="يبدأ" data-test="shift-starts-anchor">
+                    <flux:select.option value="">ساعة ثابتة</flux:select.option>
+                    @foreach (PrayerAnchor::options() as $value => $label)
+                        <flux:select.option :value="$value">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($starts_anchor === '')
+                    <flux:input wire:model="starts_at" type="time" label="الساعة" data-test="shift-starts-at" />
+                @else
+                    <flux:input
+                        wire:model="starts_offset"
+                        type="number" min="-180" max="240"
+                        label="بعد الأذان بـ (دقيقة)"
+                        description="سالبةٌ قبل الأذان — وبعد الإقامة: أضف مدّتها"
+                        class="latin-numerals"
+                        data-test="shift-starts-offset"
+                    />
+                @endif
+            </div>
+
+            <div class="grid gap-6 sm:grid-cols-2">
+                <flux:select wire:model.live="ends_anchor" label="ينتهي" data-test="shift-ends-anchor">
+                    <flux:select.option value="">ساعة ثابتة</flux:select.option>
+                    <flux:select.option value="{{ ShiftSchedule::DURATION }}">بعد مدّةٍ من البداية</flux:select.option>
+                    @foreach (PrayerAnchor::options() as $value => $label)
+                        <flux:select.option :value="$value">{{ $label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($ends_anchor === '')
+                    <flux:input wire:model="ends_at" type="time" label="الساعة" data-test="shift-ends-at" />
+                @elseif ($ends_anchor === ShiftSchedule::DURATION)
+                    <flux:input wire:model="ends_offset" type="number" min="5" max="600" label="المدة (دقيقة)" class="latin-numerals" data-test="shift-ends-offset" />
+                @else
+                    <flux:input wire:model="ends_offset" type="number" min="-180" max="240" label="بعد الأذان بـ (دقيقة)" class="latin-numerals" data-test="shift-ends-offset" />
+                @endif
             </div>
 
             <flux:checkbox.group wire:model="weekdays" label="أيام الدوام الأسبوعية">
