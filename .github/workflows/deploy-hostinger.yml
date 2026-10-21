@@ -193,3 +193,12 @@ jobs:
         run: |
           $RSH "$REMOTE" "DEPLOY_DOMAIN='$REMOTE_DOMAIN' bash '$REMOTE_DOMAIN/releases/$RELEASE/deploy/hostinger/rollback.sh'"
           echo "::warning::أُعيد الموقع إلى النسخة السابقة. الترحيلاتُ التي جرت تبقى، والنسخةُ الاحتياطية قبلها في BACKUP_PATH."
+
+      - name: Explain a failure
+        if: failure() && env.REMOTE != ''
+        run: |
+          # سببُ الفشل على السيرفر يُرفع إلى ملخّص التشغيل بدل أن يبقى في سجلّه.
+          log="$($RSH -o BatchMode=yes "$REMOTE" "tail -n 40 '$REMOTE_DOMAIN/shared/logs/deploy.log'" 2>/dev/null || true)"
+          printf '%s\n' "$log"
+          reason="$(printf '%s\n' "$log" | grep -E 'FAIL|ERROR|Error|Exception|SQLSTATE|rsync' | tail -n 3 | tr '\n' ' ')"
+          if [ -n "$reason" ]; then echo "::error::على السيرفر: $reason"; fi
