@@ -191,7 +191,7 @@ class BuildCircleDailyReport
             'absent_list' => $lists['absent'] === [] ? '—' : implode('، ', $lists['absent']),
             'late_list' => $lists['late'] === [] ? '—' : implode('، ', $lists['late']),
             'excused_list' => $lists['excused'] === [] ? '—' : implode('، ', $lists['excused']),
-            'session_status' => ($courseCircle->attendanceSessions()->whereDate('session_date', $date)->value('status') ?: SessionStatus::Draft->value),
+            'session_status' => $courseCircle->attendanceSessions()->whereDate('session_date', $date)->first(['status'])?->status?->value ?? SessionStatus::Draft->value,
         ];
     }
 }
