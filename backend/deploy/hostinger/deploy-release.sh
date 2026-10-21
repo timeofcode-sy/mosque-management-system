@@ -18,7 +18,13 @@ APP_LINK="$DOMAIN/nuzuln"
 NEW="$RELEASES/$RELEASE_NAME"
 mkdir -p "$SHARED/logs" "$RELEASES"
 
-exec > >(tee -a "$SHARED/logs/deploy.log") 2>&1
+# المخرجاتُ إلى السجلّ وإلى Actions معاً. لا `exec > >(tee …)`: يحتاج /dev/fd، وبيئةُ Hostinger
+# المعزولة (CageFS) بلا /dev/fd فيسقط السكربت في سطره هذا. فيعيد السكربتُ تشغيلَ نفسه في أنبوبٍ عادي.
+if [ -z "${DEPLOY_LOGGING:-}" ]; then
+    set +e
+    DEPLOY_LOGGING=1 bash "$0" "$@" 2>&1 | tee -a "$SHARED/logs/deploy.log"
+    exit "${PIPESTATUS[0]}"
+fi
 echo "=== deploy $RELEASE_NAME $(date '+%F %T') ==="
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -59,7 +65,9 @@ echo "الآن: $(readlink "$APP_LINK")"
 
 # التنظيف: الأحدثُ أولاً بوقت التفعيل (touch أعلاه)، ولا تُمسّ الحاليةُ ولا السابقةُ أبداً.
 PREVIOUS="$(basename "$(cat "$SHARED/previous-release" 2>/dev/null || echo none)")"
-mapfile -t ALL < <(cd "$RELEASES" && ls -1dt -- */ 2>/dev/null | sed 's|/$||')
+# بلا `< <(…)` لِما سبق (/dev/fd)؛ والأسماءُ منقّاةٌ في Actions (A-Za-z0-9._-) فلا مسافاتَ تُقسَم عليها.
+# shellcheck disable=SC2207
+ALL=($(cd "$RELEASES" && ls -1dt -- */ 2>/dev/null | sed 's|/$||'))
 for old in "${ALL[@]:$KEEP}"; do
     if [ "$old" = "$RELEASE_NAME" ] || [ "$old" = "$PREVIOUS" ]; then
         continue
