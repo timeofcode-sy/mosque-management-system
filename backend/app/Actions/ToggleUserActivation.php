@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\User;
+use App\Support\Demo;
 use RuntimeException;
 
 /**
@@ -31,6 +32,10 @@ class ToggleUserActivation
         }
 
         AssignUserRole::assertReaches($actor, $user);
+
+        if (Demo::protects($user)) {
+            throw new RuntimeException(Demo::LOCKED);
+        }
 
         $user->forceFill(['is_active' => $active])->save();
     }

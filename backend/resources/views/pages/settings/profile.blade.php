@@ -33,6 +33,12 @@ new #[Title('Profile settings')] class extends Component {
     {
         $user = Auth::user();
 
+        if (\App\Support\Demo::protects($user)) {
+            Flux::toast(variant: 'danger', text: \App\Support\Demo::LOCKED);
+
+            return;
+        }
+
         $validated = $this->validate($this->profileRules($user->id));
 
         $user->fill($validated);

@@ -6,6 +6,7 @@ use App\Contracts\PushNotifier;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
+use App\Support\Demo;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -80,8 +81,9 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // نسخةُ العرض وحدها تمسح قاعدتها في الإنتاج (demo:reset كلَّ ليلة).
         DB::prohibitDestructiveCommands(
-            app()->isProduction(),
+            app()->isProduction() && ! Demo::enabled(),
         );
 
         Password::defaults(fn (): ?Password => app()->isProduction()

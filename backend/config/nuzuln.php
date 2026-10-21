@@ -9,4 +9,14 @@ return [
     'phone' => env('NUZULN_PHONE'),
     'email' => env('NUZULN_EMAIL'),
     'place' => env('NUZULN_PLACE', 'دمشق، الجمهورية العربية السورية'),
+
+    /*
+     * نسخةُ العرض (demo.nuzuln.com): تثبيتٌ مستقلٌّ بقاعدته، تُعرض فيه اللوحةُ على المساجد والمعاهد
+     * ببياناتٍ وهمية كاملة. `demo:reset` لا يعمل إلا هنا، ويُعاد كلَّ ليلة فيمحو ما عبث به الزائرون.
+     * 🔴 لا تُضبط على خادم المعاهد الحقيقي: التفعيلُ يبيح مسحَ القاعدة كلِّها.
+     */
+    'demo' => [
+        'enabled' => (bool) env('NUZULN_DEMO', false),
+        'password' => env('NUZULN_DEMO_PASSWORD', 'demo1234'),
+    ],
 ];
