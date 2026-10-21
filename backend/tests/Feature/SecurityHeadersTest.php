@@ -45,6 +45,22 @@ class SecurityHeadersTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create(), ['*']);
 
-        $this->getJson('/api/v1/auth/me')->assertOk()->assertHeader('X-RateLimit-Limit', '600');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertHeader('X-RateLimit-Limit', '120');
+    }
+
+    public function test_the_121st_request_in_a_minute_is_refused_in_arabic(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user, ['*']);
+
+        for ($i = 0; $i < 120; $i++) {
+            $this->getJson('/api/v1/auth/me')->assertOk();
+        }
+
+        $this->getJson('/api/v1/auth/me')->assertStatus(429)->assertJsonPath('message', 'حاولتَ مراراً. أمهِل قليلاً ثم أعد المحاولة.');
+
+        // حسابٌ آخر لا يدفع ثمنَ الأوّل، ولو كانا خلف عنوان المسجد نفسه.
+        Sanctum::actingAs(User::factory()->create(), ['*']);
+        $this->getJson('/api/v1/auth/me')->assertOk();
     }
 }
