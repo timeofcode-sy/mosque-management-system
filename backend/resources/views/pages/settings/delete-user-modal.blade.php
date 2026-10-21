@@ -15,6 +15,8 @@ new class extends Component {
      */
     public function deleteUser(Logout $logout): void
     {
+        abort_if(\App\Support\Demo::protects(Auth::user()), 403, \App\Support\Demo::LOCKED);
+
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);

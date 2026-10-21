@@ -38,6 +38,10 @@ fi
 echo "public_html -> $(readlink "$DOMAIN/public_html")"
 
 "$PHP" artisan migrate --force --no-interaction && echo "migrate: ok" || echo "FAIL: migrate"
+# نسخةُ العرض (demo.nuzuln.com) تُملأ ببياناتها الوهمية؛ والأمرُ يرفض العمل على غيرها.
+if grep -q '^NUZULN_DEMO=true' .env 2>/dev/null; then
+    "$PHP" artisan demo:reset --no-interaction && echo "demo: ok" || echo "FAIL: demo"
+fi
 [ -e public/storage ] || "$PHP" artisan storage:link --no-interaction
 "$PHP" artisan optimize --no-interaction && echo "optimize: ok" || echo "FAIL: optimize"
 "$PHP" artisan about --only=environment,drivers 2>&1 | head -30

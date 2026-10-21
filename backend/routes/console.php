@@ -1,12 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Support\Demo;
 use Illuminate\Support\Facades\Schedule;
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 /**
  * النسخُ الاحتياطي الليلي — ✅ م.9.2.
@@ -29,3 +24,9 @@ Schedule::command('mousqe:backup')
 
 /** رموزُ التطبيقات المنتهية (config/sanctum.php: سنة) لا تبقى في القاعدة. */
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:00');
+
+/** نسخةُ العرض تعود كلَّ ليلة إلى بياناتها الوهمية الأولى — وعلى خادم المعاهد لا تجري أصلاً. */
+Schedule::command('demo:reset')
+    ->dailyAt('04:00')
+    ->when(fn (): bool => Demo::enabled())
+    ->withoutOverlapping();

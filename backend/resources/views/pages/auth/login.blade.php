@@ -53,5 +53,30 @@
         <flux:text size="sm" class="text-center">
             الحسابات تُنشئها إدارة المعهد — راجع مشرفك إن لم تصلك بيانات دخولك.
         </flux:text>
+
+        {{-- نسخةُ العرض وحدها: دخولٌ بنقرةٍ بأيّ دور، فيُعرض النظامُ من كل زاوية بلا كتابة أسماء. --}}
+        @if (\App\Support\Demo::enabled())
+            <div class="flex flex-col gap-3 border-t border-line pt-5" data-test="demo-accounts">
+                <flux:heading size="sm">نسخة تجريبية — ادخل بأيّ دور</flux:heading>
+
+                <div class="grid grid-cols-1 gap-2">
+                    @foreach (\App\Support\Demo::ACCOUNTS as $username => $label)
+                        <form method="POST" action="{{ route('login.store') }}">
+                            @csrf
+                            <input type="hidden" name="username" value="{{ $username }}">
+                            <input type="hidden" name="password" value="{{ \App\Support\Demo::password() }}">
+                            <button type="submit" class="flex w-full items-center justify-between gap-3 rounded-lg border border-line bg-raised px-3 py-2 text-start text-sm hover:bg-sunken">
+                                <span>{{ $label }}</span>
+                                <span class="latin-numerals text-xs text-muted" dir="ltr">{{ $username }}</span>
+                            </button>
+                        </form>
+                    @endforeach
+                </div>
+
+                <flux:text size="sm" class="text-center">
+                    كلمة المرور لكل الحسابات: <span class="latin-numerals font-semibold" dir="ltr">{{ \App\Support\Demo::password() }}</span>
+                </flux:text>
+            </div>
+        @endif
     </div>
 </x-layouts::auth>

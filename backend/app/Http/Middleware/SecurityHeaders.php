@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Demo;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +43,11 @@ class SecurityHeaders
         // خلف CDN الاستضافة يصل الطلبُ بـ http، فعنوانُ التطبيق هو الحَكَم كما في URL::forceScheme.
         if ($request->isSecure() || str_starts_with((string) config('app.url'), 'https://')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
+        // نسخةُ العرض لا تُفهرَس: أسماؤها وهمية، ولا يصلها أحدٌ إلا برابطٍ يُعطى له.
+        if (Demo::enabled()) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 
         // نسخةُ PHP لا تعني الزائرَ وتدلّ المهاجمَ على ثغراتها.
