@@ -63,3 +63,7 @@ temp data/
 # Institute workbooks dropped in the repo root to be imported carry personal data: never tracked.
 # The shareable fill-in template lives in docs/templates/.
 /*.xlsx
+
+# Load-test runs (loadtest/run.ps1): raw k6 summaries and machine samples. The report goes to docs/load-test/.
+/loadtest/results/
+/loadtest/__pycache__/

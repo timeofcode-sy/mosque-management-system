@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\PushNotifier;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Kreait\Firebase\Contract\Messaging;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -63,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // آخرُ استعمالٍ للرمز مرّةً كلَّ عشر دقائق لا مع كل طلب (PersonalAccessToken).
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
         $this->configureDefaults();
         $this->configureGlobalRoles();
         $this->configureRateLimits();
