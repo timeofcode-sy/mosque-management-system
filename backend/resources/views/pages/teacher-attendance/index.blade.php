@@ -6,6 +6,7 @@ use App\Models\Teacher;
 use App\Queries\AttendanceBoardQuery;
 use App\Queries\TeacherAttendanceQuery;
 use App\Support\DateRange;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -86,7 +87,7 @@ new #[Title('تفقّد الأساتذة')] class extends Component {
     #[Computed]
     public function logTeacher(): ?Teacher
     {
-        return $this->logTeacherId === null ? null : Teacher::find($this->logTeacherId);
+        return $this->logTeacherId === null ? null : $this->findOwned(Teacher::class, $this->logTeacherId);
     }
 
     /**

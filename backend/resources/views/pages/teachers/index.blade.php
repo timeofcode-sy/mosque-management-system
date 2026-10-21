@@ -6,6 +6,7 @@ use App\Concerns\InteractsWithInstitute;
 use App\Enums\TeacherStatus;
 use App\Models\Teacher;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
@@ -81,6 +82,8 @@ new #[Title('الأساتذة')] class extends Component {
 
     public function edit(Teacher $teacher): void
     {
+        PanelScope::ensureOwns($teacher);
+
         $this->editingId = $teacher->id;
         $this->display_name = $teacher->display_name;
         $this->phone = (string) $teacher->phone;
@@ -105,7 +108,7 @@ new #[Title('الأساتذة')] class extends Component {
         app(SaveTeacher::class)->handle(
             $this->institute,
             $validated,
-            $this->editingId === null ? null : Teacher::findOrFail($this->editingId),
+            $this->editingId === null ? null : $this->findOwned(Teacher::class, $this->editingId),
         );
 
         unset($this->teachers);
@@ -115,6 +118,8 @@ new #[Title('الأساتذة')] class extends Component {
 
     public function delete(Teacher $teacher): void
     {
+        PanelScope::ensureOwns($teacher);
+
         $teacher->delete();
 
         unset($this->teachers);
@@ -129,6 +134,8 @@ new #[Title('الأساتذة')] class extends Component {
      */
     public function generateAccount(Teacher $teacher): void
     {
+        PanelScope::ensureOwns($teacher);
+
         $result = app(GenerateAccount::class)->handle($teacher);
 
         if ($result === null) {

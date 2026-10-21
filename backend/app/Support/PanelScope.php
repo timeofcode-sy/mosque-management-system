@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Contracts\Syncable;
 use App\Models\Institute;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -59,6 +60,31 @@ class PanelScope
     public static function canAccess(User $user, Institute $institute): bool
     {
         return $user->canAccessInstitute($institute);
+    }
+
+    /**
+     * 🔴 حدُّ المعهد على كل سجلٍّ يصل إلى اللوحة بمعرّفه — من الرابط أو من خاصيّة Livewire.
+     *
+     * فحصُ الصلاحية على الطريق يقول «يملك reports.view **في معهده**» لا «هذا الطالبُ من معهده»:
+     * تغييرُ الرقم في الرابط كان يفتح تقريرَ طالبٍ في معهدٍ آخر، وتغييرُ خاصيّةٍ في المتصفّح كان
+     * يعدّل سجلَّه. فالسجلُّ من غير المعهد العامل 404 — كأنه غير موجود، فلا يُستدلّ حتى على وجوده.
+     *
+     * ويسري على حامل الدور العابر أيضاً: صلاحياتُه تُقرأ في المعهد العامل، ومبدّلُ المعاهد طريقُه.
+     *
+     * و`$shared` لما يُبذر عامّاً لكل المعاهد بلا معهد (المناهج وبنودها): يُقرأ من كل معهد،
+     * وحراسةُ تحريره في شاشته («منهج القرآن ثابت»، «العامُّ لا يُحرَّر من معهد»).
+     */
+    public static function ensureOwns(Syncable $model, bool $shared = false): void
+    {
+        $owner = $model->syncInstituteId();
+
+        if ($shared && $owner === null) {
+            return;
+        }
+
+        $institute = self::resolve();
+
+        abort_if($institute === null || $owner !== $institute->id, 404);
     }
 
     /**

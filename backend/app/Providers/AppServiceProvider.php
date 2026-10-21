@@ -124,6 +124,15 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimits(): void
     {
         RateLimiter::for('api-login', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+
+        /**
+         * السقفُ العامّ على الـ API — غايتُه الإغراقُ لا الاستعمال: ستّمئةٌ في الدقيقة لكل حساب
+         * (عشرةٌ في الثانية) تعلو المزامنةَ الأولى لمعهدٍ كبير بصفحاتها المتتابعة، وتمنع حساباً
+         * مسروقاً أو عميلاً معطوباً في حلقةٍ من أن يستنزف الخادمَ عن بقية المعاهد.
+         * وبلا حسابٍ (الدخولُ والتحديثات، ولها سقوفُها الأضيق) فبالعنوان.
+         */
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(600)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
     }
 
     /**

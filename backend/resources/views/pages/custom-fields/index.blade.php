@@ -6,6 +6,7 @@ use App\Concerns\InteractsWithInstitute;
 use App\Enums\CustomFieldType;
 use App\Models\CustomField;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -70,6 +71,8 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
 
     public function edit(CustomField $field): void
     {
+        PanelScope::ensureOwns($field);
+
         $this->editingId = $field->id;
         $this->entity = $field->entity;
         $this->label = $field->label;
@@ -104,7 +107,7 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
                 // الجديدةُ في آخر القائمة؛ ويُعاد ترتيبُها بالسحب.
                 ...($this->editingId === null ? ['sort_order' => $this->fields->count()] : []),
             ],
-            $this->editingId === null ? null : CustomField::findOrFail($this->editingId),
+            $this->editingId === null ? null : $this->findOwned(CustomField::class, $this->editingId),
         );
 
         unset($this->fields);
@@ -122,6 +125,8 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
 
     public function delete(CustomField $field): void
     {
+        PanelScope::ensureOwns($field);
+
         $field->delete();
 
         unset($this->fields);

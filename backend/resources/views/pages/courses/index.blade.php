@@ -7,6 +7,7 @@ use App\Concerns\InteractsWithInstitute;
 use App\Enums\CourseStatus;
 use App\Models\Course;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -58,6 +59,8 @@ new #[Title('الدورات')] class extends Component {
 
     public function edit(Course $course): void
     {
+        PanelScope::ensureOwns($course);
+
         $this->editingId = $course->id;
         $this->name = $course->name;
         $this->starts_on = $course->starts_on->toDateString();
@@ -84,7 +87,7 @@ new #[Title('الدورات')] class extends Component {
         app(SaveCourse::class)->handle(
             $this->institute,
             $validated,
-            $this->editingId === null ? null : Course::find($this->editingId),
+            $this->editingId === null ? null : $this->findOwned(Course::class, $this->editingId),
         );
 
         unset($this->courses);
@@ -94,6 +97,8 @@ new #[Title('الدورات')] class extends Component {
 
     public function activate(Course $course, ActivateCourse $activateCourse): void
     {
+        PanelScope::ensureOwns($course);
+
         $activateCourse->handle($course);
 
         unset($this->courses, $this->currentCourse);
@@ -102,6 +107,8 @@ new #[Title('الدورات')] class extends Component {
 
     public function archive(Course $course): void
     {
+        PanelScope::ensureOwns($course);
+
         $course->update(['status' => CourseStatus::Archived, 'is_current' => false]);
 
         unset($this->courses, $this->currentCourse);
@@ -110,6 +117,8 @@ new #[Title('الدورات')] class extends Component {
 
     public function startClone(Course $course): void
     {
+        PanelScope::ensureOwns($course);
+
         $this->cloningId = $course->id;
         $this->cloneSourceId = $this->courses
             ->where('id', '!=', $course->id)

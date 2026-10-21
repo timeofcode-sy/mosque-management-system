@@ -5,6 +5,7 @@ use App\Concerns\InteractsWithInstitute;
 use App\Models\Announcement;
 use App\Models\CourseCircle;
 use App\Queries\AnnouncementQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -88,6 +89,8 @@ new #[Title('الإعلانات')] class extends Component {
 
     public function edit(Announcement $announcement): void
     {
+        PanelScope::ensureOwns($announcement);
+
         $this->editingId = $announcement->id;
         $this->title = $announcement->title;
         $this->body = $announcement->body;
@@ -132,7 +135,7 @@ new #[Title('الإعلانات')] class extends Component {
                 'published_at' => $this->publishNow ? now() : null,
             ],
             auth()->user(),
-            $this->editingId === null ? null : Announcement::findOrFail($this->editingId),
+            $this->editingId === null ? null : $this->findOwned(Announcement::class, $this->editingId),
         );
 
         unset($this->announcements);
@@ -146,6 +149,8 @@ new #[Title('الإعلانات')] class extends Component {
 
     public function unpublish(Announcement $announcement): void
     {
+        PanelScope::ensureOwns($announcement);
+
         // السحبُ إخفاءٌ لا حذف: الإعلانُ يبقى في السجلّ وتُفرَّغ `published_at`،
         // فمن سحبه بالخطأ يعيده بضغطة.
         $announcement->update(['published_at' => null]);

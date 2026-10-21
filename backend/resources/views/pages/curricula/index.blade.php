@@ -8,6 +8,7 @@ use App\Enums\CurriculumType;
 use App\Models\Curriculum;
 use App\Models\CurriculumItem;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -77,6 +78,8 @@ new #[Title('المناهج')] class extends Component
 
     public function edit(Curriculum $curriculum): void
     {
+        PanelScope::ensureOwns($curriculum, shared: true);
+
         if ($this->rejectFixedQuran($curriculum)) {
             return;
         }
@@ -130,6 +133,8 @@ new #[Title('المناهج')] class extends Component
 
     public function createItem(Curriculum $curriculum): void
     {
+        PanelScope::ensureOwns($curriculum, shared: true);
+
         if ($this->rejectFixedQuran($curriculum)) {
             return;
         }
@@ -144,6 +149,8 @@ new #[Title('المناهج')] class extends Component
 
     public function editItem(CurriculumItem $item): void
     {
+        PanelScope::ensureOwns($item, shared: true);
+
         if ($this->rejectFixedQuran($item->curriculum)) {
             return;
         }
@@ -160,11 +167,18 @@ new #[Title('المناهج')] class extends Component
 
     public function saveItem(): void
     {
-        $curriculum = Curriculum::findOrFail($this->itemCurriculumId);
+        $curriculum = $this->findOwned(Curriculum::class, $this->itemCurriculumId, shared: true);
 
         if ($this->rejectFixedQuran($curriculum)) {
             return;
         }
+
+        // البندُ المحرَّر رقمٌ من المتصفّح: من هذا المنهج نفسِه، وإلا كتب updateOrCreate فوق بند منهجٍ آخر.
+        abort_if(
+            $this->editingItemId !== null
+                && ! $curriculum->items()->whereKey($this->editingItemId)->exists(),
+            404,
+        );
 
         $validated = $this->validate([
             'itemName' => ['required', 'string', 'max:255'],
@@ -220,6 +234,8 @@ new #[Title('المناهج')] class extends Component
 
     public function deleteItem(CurriculumItem $item): void
     {
+        PanelScope::ensureOwns($item, shared: true);
+
         if ($this->rejectFixedQuran($item->curriculum)) {
             return;
         }
@@ -281,6 +297,8 @@ new #[Title('المناهج')] class extends Component
 
     public function delete(Curriculum $curriculum): void
     {
+        PanelScope::ensureOwns($curriculum, shared: true);
+
         if ($curriculum->items()->whereHas('progress')->exists()) {
             Flux::toast(variant: 'danger', text: 'لا يمكن حذف منهج له بنود مرتبطة بسجل محفوظات.');
 
