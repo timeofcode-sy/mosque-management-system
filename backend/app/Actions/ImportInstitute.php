@@ -50,6 +50,12 @@ use Throwable;
  */
 class ImportInstitute
 {
+    /**
+     * ملاحظةُ «التسميع» الذي يحمل حفظَ الطالب قبل التحاقه: صفٌّ من بيانات التسجيل لا نشاطٌ في حلقة،
+     * فلا يمحوه `mousqe:purge-activity --before` مع تسميع التجربة.
+     */
+    public const PRIOR_MEMORIZATION_NOTE = 'حفظٌ سابقٌ للالتحاق — من بيانات التسجيل.';
+
     public const SHEET_INSTITUTE = 'المعهد';
 
     public const SHEET_SHIFTS = 'الدوامات';
@@ -319,8 +325,8 @@ class ImportInstitute
                 'juz' => $juz,
                 'surahs' => $surahs,
                 'others' => $this->list($row['محفوظات أخرى'] ?? null),
-                'custom_fields' => collect($plan['custom_fields'])
-                    ->mapWithKeys(fn (array $field, string $label) => [$label => $row[$label] ?? null])
+                'custom_fields' => collect(array_keys($plan['custom_fields']))
+                    ->mapWithKeys(fn (string $label) => [$label => $row[$label] ?? null])
                     ->filter(fn ($value) => filled($value))
                     ->all(),
             ];
@@ -625,7 +631,7 @@ class ImportInstitute
                     'to_ayah' => Quran::ayahs($surah),
                     'juz' => Quran::juzOfSurah($surah),
                     'points' => 0,
-                    'notes' => 'حفظٌ سابقٌ للالتحاق — من بيانات التسجيل.',
+                    'notes' => self::PRIOR_MEMORIZATION_NOTE,
                 ]);
             }
 
