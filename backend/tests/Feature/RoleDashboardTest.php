@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SessionStatus;
 use App\Enums\TeacherRole;
+use App\Models\AttendanceSession;
 use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Guardian;
@@ -54,6 +56,25 @@ class RoleDashboardTest extends TestCase
             ->assertSee('حلقة الفجر')
             ->assertDontSee('حلقة الزميل')
             ->assertDontSee('الطلاب في المعهد');
+    }
+
+    /**
+     * جلسةُ اليوم المفتوحة كانت تُسقط الصفحة (500): `value('status')` على Eloquent يعيد الحالةَ Enum
+     * لا نصّاً، و`SessionStatus::from()` لا يقبل Enum. كشفه اختبارُ الحمل على نسخة العرض.
+     */
+    public function test_a_teacher_with_a_session_open_today_sees_its_status(): void
+    {
+        $mine = $this->makeCourseCircle('حلقة الفجر');
+        $user = User::factory()->create();
+        $teacher = Teacher::factory()->create(['institute_id' => $this->institute->id, 'user_id' => $user->id]);
+        CourseCircleTeacher::create(['course_circle_id' => $mine->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main, 'joined_on' => now()->subMonth()]);
+        $this->assignRole($user, 'teacher');
+        AttendanceSession::factory()->create(['course_circle_id' => $mine->id, 'session_date' => today(), 'status' => SessionStatus::Draft]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(SessionStatus::Draft->label());
     }
 
     public function test_a_guardian_sees_his_children_and_a_student_himself(): void
