@@ -15,7 +15,7 @@
 | | الحساب المقفل تسقط جلستُه ورموزُه عند أوّل طلب | `EnsureUserIsActive` |
 | | كلمة مرور الإنتاج: 12 حرفاً على الأقل بأحرف كبيرة وصغيرة وأرقام ورموز، وغير مسرّبة | `AppServiceProvider::configureDefaults` |
 | **الدخول** | اللوحة: 5 محاولات في الدقيقة لكل اسم وعنوان (Fortify). الـ API: 60 في الدقيقة لكل عنوان قبل bcrypt، وقفلُ الحساب ربعَ ساعة بعد محاولات فاشلة | `AuthController` · `AuthTest` |
-| **الإغراق** | 600 طلب في الدقيقة لكل حساب على الـ API بعد الدخول | `configureRateLimits` · `SecurityHeadersTest` |
+| **الإغراق** | 120 طلباً في الدقيقة لكل حساب على الـ API بعد الدخول، و300 لسحب المزامنة؛ والتطبيق يستأنف بعدها بلا فقد | `configureRateLimits` · `SecurityHeadersTest` |
 | **الرموز** | رموز التطبيقات تنتهي بعد سنة وتُحذف المنتهية كل ليلة؛ تُحفظ في `FlutterSecureStorage` | `config/sanctum.php` |
 | **المتصفّح** | `nosniff`، منع التضمين في إطار موقع آخر (`frame-ancestors 'self'`)، `Referrer-Policy`، `Permissions-Policy`، HSTS على https، بلا `X-Powered-By` | `SecurityHeaders` · `SecurityHeadersTest` |
 | | كوكي الجلسة `HttpOnly` و`SameSite=Lax`، و`Secure` تلقائياً حين يكون `APP_URL` https | `config/session.php` |
