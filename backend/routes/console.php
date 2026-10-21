@@ -26,3 +26,6 @@ Schedule::command('mousqe:backup')
     ->dailyAt('02:00')
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشلت النسخةُ الاحتياطية الليلية.'));
+
+/** رموزُ التطبيقات المنتهية (config/sanctum.php: سنة) لا تبقى في القاعدة. */
+Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:00');

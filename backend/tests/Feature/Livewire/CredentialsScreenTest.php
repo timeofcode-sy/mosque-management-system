@@ -187,6 +187,17 @@ class CredentialsScreenTest extends TestCase
         $this->assertStringContainsString((string) $user->generated_password, $body);
     }
 
+    public function test_a_name_that_looks_like_a_formula_is_written_as_text(): void
+    {
+        $this->student->update(['first_name' => '=HYPERLINK("http://evil.test")']);
+
+        $body = $this->get(route('credentials.csv'))->streamedContent();
+
+        $this->assertStringContainsString("'=HYPERLINK", $body);
+        $this->assertStringNotContainsString(',=HYPERLINK', $body);
+        $this->assertStringNotContainsString("\n=HYPERLINK", $body);
+    }
+
     public function test_the_print_page_renders_cards(): void
     {
         $this->get(route('credentials.print'))

@@ -7,6 +7,7 @@ use App\Enums\ExcuseStatus;
 use App\Models\AbsenceExcuse;
 use App\Models\Student;
 use App\Queries\AbsenceExcuseQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -107,7 +108,7 @@ new #[Title('أعذار الغياب')] class extends Component {
         ]);
 
         app(SubmitAbsenceExcuse::class)->handle(
-            Student::findOrFail($validated['studentId']),
+            $this->findOwned(Student::class, $validated['studentId']),
             [
                 'from_date' => $validated['from_date'],
                 'to_date' => $validated['to_date'],
@@ -124,6 +125,8 @@ new #[Title('أعذار الغياب')] class extends Component {
 
     public function startReview(AbsenceExcuse $excuse): void
     {
+        PanelScope::ensureOwns($excuse);
+
         $this->reviewingId = $excuse->id;
         $this->reviewNote = (string) $excuse->review_note;
         $this->resetValidation();
@@ -140,7 +143,7 @@ new #[Title('أعذار الغياب')] class extends Component {
         }
 
         app(ReviewAbsenceExcuse::class)->handle(
-            AbsenceExcuse::findOrFail($this->reviewingId),
+            $this->findOwned(AbsenceExcuse::class, $this->reviewingId),
             $status,
             auth()->user(),
             $this->reviewNote ?: null,

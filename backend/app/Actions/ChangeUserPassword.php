@@ -30,6 +30,8 @@ class ChangeUserPassword
             throw new RuntimeException('لا تملك تبديل كلمة مرور هذا الحساب.');
         }
 
+        AssignUserRole::assertReaches($actor, $user);
+
         $password ??= Credentials::password();
 
         $user->forceFill([

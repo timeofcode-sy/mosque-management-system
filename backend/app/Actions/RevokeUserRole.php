@@ -25,6 +25,8 @@ class RevokeUserRole
             throw new RuntimeException('لا يمكنك سحب دورك من نفسك.');
         }
 
+        AssignUserRole::assertReaches($actor, $user);
+
         if ($role->isGlobal()) {
             $user->removeGlobalRole($role->value);
 
@@ -34,6 +36,8 @@ class RevokeUserRole
         if ($institute === null) {
             throw new RuntimeException('الدور المرتبط بمعهد يحتاج تحديد المعهد.');
         }
+
+        AssignUserRole::assertInstitute($actor, $institute);
 
         $registrar = App::make(PermissionRegistrar::class);
         $previous = $registrar->getPermissionsTeamId();

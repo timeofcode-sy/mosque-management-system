@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetApiInstituteScope;
 use App\Http\Middleware\SetPanelInstituteScope;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'institute.scope' => SetApiInstituteScope::class,
         ]);
+
+        /** ترويساتُ الحماية على كل استجابة: الإطار والنوع والمُحيل وHSTS */
+        $middleware->append(SecurityHeaders::class);
+
+        /**
+         * سقفٌ عامّ على الـ API بعد الدخول (AppServiceProvider::configureRateLimits): لكل حسابٍ
+         * لا لكل عنوان، فأجهزةُ المعهد كلُّها خلف عنوان شبكة المسجد الواحد.
+         */
+        $middleware->throttleApi('api');
 
         /** يضبط مفتاح فريق Spatie قبل middleware الصلاحيات على كل طلبات اللوحة */
         $middleware->appendToGroup('web', SetPanelInstituteScope::class);

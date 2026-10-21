@@ -15,6 +15,7 @@ use App\Models\CourseCircle;
 use App\Queries\AttendanceSessionQuery;
 use App\Support\AttendanceSettings;
 use App\Support\LateMinutes;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -43,6 +44,7 @@ new #[Title('تفقّد الحلقة')] class extends Component {
     public function mount(CourseCircle $courseCircle): void
     {
         $this->requireInstitute();
+        PanelScope::ensureOwns($courseCircle);
 
         $this->courseCircle = $courseCircle->load('circle', 'course', 'shift.days', 'teachers');
 

@@ -30,6 +30,8 @@ class ToggleUserActivation
             throw new RuntimeException('لا تملك إقفال هذا الحساب.');
         }
 
+        AssignUserRole::assertReaches($actor, $user);
+
         $user->forceFill(['is_active' => $active])->save();
     }
 }
