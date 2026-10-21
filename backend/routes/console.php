@@ -30,3 +30,11 @@ Schedule::command('demo:reset')
     ->dailyAt('04:00')
     ->when(fn (): bool => Demo::enabled())
     ->withoutOverlapping();
+
+/**
+ * سجلُّ التغييرات إلى أرشيفه كلَّ ليلة، ثم ضغطُه — قبل النسخة الاحتياطية فتحمل القاعدةَ مضغوطة.
+ */
+Schedule::command('mousqe:archive-change-log')
+    ->dailyAt('01:30')
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشلت أرشفةُ سجلّ التغييرات.'));
