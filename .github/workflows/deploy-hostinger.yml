@@ -1,0 +1,112 @@
+name: Deploy Hostinger
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: اسم مجلّد الإصدار على السيرفر (مثل v1.2.3 أو manual-20261021)
+        required: true
+        type: string
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, ctype, curl, xml, sqlite3, pdo_sqlite, zip, intl, fileinfo
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer install
+        working-directory: backend
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Build frontend
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Release name
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            NAME="${{ inputs.release_name }}"
+          else
+            NAME="${{ github.event.release.tag_name }}"
+          fi
+          NAME="$(echo "$NAME" | tr -cd 'A-Za-z0-9._-')"
+          test -n "$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          HOST: ${{ secrets.HOSTINGER_HOST }}
+          PORT: ${{ secrets.HOSTINGER_PORT }}
+          USER: ${{ secrets.HOSTINGER_USER }}
+        run: |
+          test -n "$SSH_KEY" && test -n "$HOST" && test -n "$USER"
+          PORT="${PORT:-65002}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/hostinger
+          chmod 600 ~/.ssh/hostinger
+          ssh-keyscan -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          {
+            echo "HOSTINGER_HOST=$HOST"
+            echo "HOSTINGER_PORT=$PORT"
+            echo "HOSTINGER_USER=$USER"
+            echo "REMOTE_DOMAIN=/home/$USER/domains/nuzuln.com"
+            echo "RELEASE=${{ steps.meta.outputs.name }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload release tree
+        working-directory: backend
+        run: |
+          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          REMOTE_RELEASE="$REMOTE_DOMAIN/releases/$RELEASE"
+          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" "mkdir -p '$REMOTE_RELEASE'"
+          rsync -az --delete \
+            -e "$RSH" \
+            --exclude='.env' \
+            --exclude='.env.*' \
+            --exclude='database/database.sqlite' \
+            --exclude='database/database.sqlite-*' \
+            --exclude='storage/' \
+            --exclude='node_modules/' \
+            --exclude='tests/' \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            ./ "$HOSTINGER_USER@$HOSTINGER_HOST:$REMOTE_RELEASE/"
+
+      - name: Activate release (keep 5)
+        run: |
+          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" \
+            "DEPLOY_DOMAIN='$REMOTE_DOMAIN' DEPLOY_KEEP_RELEASES=5 bash '$REMOTE_DOMAIN/releases/$RELEASE/deploy/hostinger/deploy-release.sh' '$RELEASE'"
+
+      - name: Smoke check
+        run: |
+          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" "readlink '$REMOTE_DOMAIN/nuzuln'; test -f '$REMOTE_DOMAIN/nuzuln/artisan'"
