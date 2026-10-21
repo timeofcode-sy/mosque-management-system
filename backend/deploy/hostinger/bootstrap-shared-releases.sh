@@ -34,7 +34,12 @@ mkdir -p "$SHARED" "$RELEASES" "$SHARED/logs"
 
 echo "نقل البيانات المشتركة…"
 cp -a .env "$SHARED/.env"
+# ما في ملف -wal لم يُدمج بعد في القاعدة: يُدمج أولاً، وإلا نُسخت القاعدةُ ناقصةً آخرَ ما كُتب فيها.
+"$PHP" -r '$db = new PDO("sqlite:database/database.sqlite"); $db->exec("PRAGMA busy_timeout = 10000"); var_dump($db->query("PRAGMA wal_checkpoint(TRUNCATE)")->fetch(PDO::FETCH_NUM));'
 cp -a database/database.sqlite "$SHARED/database.sqlite"
+for side in database/database.sqlite-wal database/database.sqlite-shm; do
+    [ -s "$side" ] && cp -a "$side" "$SHARED/$(basename "$side")"
+done
 cp -a storage "$SHARED/storage"
 
 echo "نقل التطبيق إلى releases/$STAMP…"

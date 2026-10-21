@@ -332,20 +332,50 @@ php artisan mousqe:purge-activity --before=2026-10-20 --sunset --force     # ا�
 
 بلا SSH: ضع الأوامر الثلاثة في مهمّة Cron مؤقّتة كما في أوّل تشغيل، مع `>> storage/logs/deploy.log 2>&1`، واقرأ السجلّ ثم احذف المهمّة.
 
-### ب.9 التحديث لاحقاً
+### ب.9 التحديث لاحقاً: من GitHub
 
-```bash
-# جهازك: ادفع إلى main. وإن تغيّر CSS أو JS: npm run build، ثم ارفع build.zip وفكّه كما في ب.4.
-# السيرفر:
-cd ~/nuzuln/backend
-php artisan mousqe:backup          # نسخةٌ قبل أيّ ترحيل
-git pull
-composer install --no-dev --optimize-autoloader
-php artisan migrate --force
-php artisan optimize
+منذ 2026-10-22 لا يُحدَّث السيرفر يدوياً. الكود في مجلّدات إصدارات، والبيانات في `shared/` لا يمسّها التحديث:
+
+```text
+~/domains/nuzuln.com/
+  public_html  →  nuzuln/public
+  nuzuln       →  releases/<الإصدار الحالي>
+  releases/    آخرُ 5 إصدارات (للرجوع)
+  shared/      .env · database.sqlite · storage/ · logs/deploy.log · previous-release
 ```
 
-لا يُرفع إلى السيرفر بعد ذلك إلّا ما يأتي به `git pull`، و`build.zip` حين تتغيّر الواجهة. **لا تنقل القاعدة مرّةً ثانية**: صار السيرفر مصدرَ البيانات، والقاعدة المحلية للتجربة فقط.
+**النشر:** GitHub ← Actions ← **Deploy Hostinger** ← Run workflow، باسمٍ للإصدار (`v1.0.0-beta.11-web` مثلاً)،
+أو بنشر Release على GitHub فيُؤخذ اسمُه من الوسم. ثم يجري وحده:
+
+1. **الاختبارات وفحص التنسيق.** إن فشل اختبارٌ واحد توقّف كلُّ شيء ولم يُرفع شيء.
+2. **بناء نسخة الإنتاج:** `composer --no-dev` و`npm run build`، ورفعُها إلى `releases/<الاسم>/` (بلا `.env` ولا القاعدة ولا `storage`).
+3. **على السيرفر** (`deploy/hostinger/deploy-release.sh`): ربطُ `shared` ← **نسخةٌ احتياطية** ← الترحيل ← `optimize` ← تبديلُ `nuzuln` إلى الجديد بخطوةٍ واحدة ← حذفُ ما زاد على 5 (لا تُحذف الحاليةُ ولا السابقة أبداً).
+4. **طلبُ الموقع فعلاً** (`/up` و`/login`). إن لم يُجب **عاد إلى النسخة السابقة وحده**.
+
+أيُّ خطأ قبل التبديل يُبقي الموقعَ على نسخته كما هو. والمخرجاتُ في سجلّ Actions وفي `shared/logs/deploy.log`.
+
+**الرجوع يدوياً** إلى النسخة السابقة، أو إلى نسخةٍ بعينها:
+
+```bash
+bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh
+bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
+```
+
+يرجع الكود وحده؛ الترحيلاتُ إضافةٌ لا حذف فتبقى، والقاعدةُ قبلها في النسخة الاحتياطية التي أخذها النشر.
+
+**الأسرار** (GitHub ← Settings ← Secrets and variables ← Actions):
+
+| السرّ | القيمة |
+|---|---|
+| `HOSTINGER_HOST` | عنوان السيرفر من hPanel ← SSH Access |
+| `HOSTINGER_PORT` | منفذ SSH (`65002`) |
+| `HOSTINGER_USER` | اسم مستخدم SSH |
+| `HOSTINGER_SSH_KEY` | المفتاح **الخاص** لمفتاح النشر (لا مفتاحك الشخصي) |
+| `HOSTINGER_KNOWN_HOSTS` | بصمة السيرفر: ناتج `ssh-keyscan -p 65002 <العنوان>` |
+
+**مهامّ Cron** تشير إلى `domains/nuzuln.com/nuzuln/…` (الرابط) لا إلى `releases/…`، فتتبع كلَّ نسخةٍ جديدة وحدها.
+
+لا تنقل القاعدة إلى السيرفر مرّةً ثانية: هو مصدرُ البيانات، والقاعدة المحلية للتجربة فقط.
 
 ### ب.10 التطبيقات
 

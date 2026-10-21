@@ -1,12 +1,18 @@
 name: Deploy Hostinger
 
+# ينشر backend/ على nuzuln.com: عند نشر Release على GitHub، أو يدوياً من Actions ← Run workflow.
+# الخطوات: الاختبارات ← بناء نسخة الإنتاج ← رفعها إلى releases/<الاسم>/ ← نسخة احتياطية وترحيل وتبديل
+# (deploy-release.sh) ← طلب الموقع فعلاً، والرجوع إلى النسخة السابقة تلقائياً إن لم يُجب.
+# الأسرار: HOSTINGER_HOST · HOSTINGER_PORT · HOSTINGER_USER · HOSTINGER_SSH_KEY · HOSTINGER_KNOWN_HOSTS
+# (docs/DEPLOYMENT.md §ب.9).
+
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       release_name:
-        description: اسم مجلّد الإصدار على السيرفر (مثل v1.2.3 أو manual-20261021)
+        description: اسم مجلّد الإصدار على السيرفر (مثل v1.0.0-beta.10-web)
         required: true
         type: string
 
@@ -14,99 +20,150 @@ concurrency:
   group: deploy-hostinger
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
+env:
+  SITE_URL: https://nuzuln.com
+
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, ctype, curl, xml, sqlite3, pdo_sqlite, zip, intl, fileinfo
+          extensions: mbstring, ctype, curl, xml, sqlite3, pdo_sqlite, zip, intl, fileinfo, gd, bcmath
           coverage: none
           tools: composer:v2
 
-      - name: Composer install
-        working-directory: backend
-        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
-      - name: Build frontend
+      - name: Install
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      - name: Tests
+        run: php artisan test --compact
+
+      - name: Code style
+        run: vendor/bin/pint --test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, ctype, curl, xml, sqlite3, pdo_sqlite, zip, intl, fileinfo, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Build for production
         working-directory: backend
         run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
           npm ci
           npm run build
 
       - name: Release name
         id: meta
+        env:
+          INPUT_NAME: ${{ inputs.release_name }}
+          TAG_NAME: ${{ github.event.release.tag_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            NAME="${{ inputs.release_name }}"
-          else
-            NAME="${{ github.event.release.tag_name }}"
-          fi
-          NAME="$(echo "$NAME" | tr -cd 'A-Za-z0-9._-')"
-          test -n "$NAME"
+          NAME="${INPUT_NAME:-$TAG_NAME}"
+          NAME="$(printf '%s' "$NAME" | tr -cd 'A-Za-z0-9._-')"
+          test -n "$NAME" || { echo "::error::اسم الإصدار فارغ بعد التنقية"; exit 1; }
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Prepare SSH
         env:
           SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
           HOST: ${{ secrets.HOSTINGER_HOST }}
           PORT: ${{ secrets.HOSTINGER_PORT }}
           USER: ${{ secrets.HOSTINGER_USER }}
         run: |
-          test -n "$SSH_KEY" && test -n "$HOST" && test -n "$USER"
+          for v in SSH_KEY KNOWN_HOSTS HOST USER; do
+            test -n "${!v}" || { echo "::error::السرّ HOSTINGER_$v غير مضبوط"; exit 1; }
+          done
           PORT="${PORT:-65002}"
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/hostinger
-          chmod 600 ~/.ssh/hostinger
-          ssh-keyscan -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/hostinger && chmod 600 ~/.ssh/hostinger
+          # بصمةُ السيرفر مثبّتةٌ في سرّ: لا يُرسَل المفتاح إلى خادمٍ يدّعي أنه السيرفر.
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
           {
-            echo "HOSTINGER_HOST=$HOST"
-            echo "HOSTINGER_PORT=$PORT"
-            echo "HOSTINGER_USER=$USER"
+            echo "RSH=ssh -i $HOME/.ssh/hostinger -p $PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+            echo "REMOTE=$USER@$HOST"
             echo "REMOTE_DOMAIN=/home/$USER/domains/nuzuln.com"
             echo "RELEASE=${{ steps.meta.outputs.name }}"
           } >> "$GITHUB_ENV"
 
-      - name: Upload release tree
+      - name: Upload release
         working-directory: backend
         run: |
-          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           REMOTE_RELEASE="$REMOTE_DOMAIN/releases/$RELEASE"
-          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" "mkdir -p '$REMOTE_RELEASE'"
-          rsync -az --delete \
-            -e "$RSH" \
-            --exclude='.env' \
-            --exclude='.env.*' \
-            --exclude='database/database.sqlite' \
-            --exclude='database/database.sqlite-*' \
-            --exclude='storage/' \
-            --exclude='node_modules/' \
-            --exclude='tests/' \
-            --exclude='.git/' \
-            --exclude='.github/' \
-            ./ "$HOSTINGER_USER@$HOSTINGER_HOST:$REMOTE_RELEASE/"
+          $RSH "$REMOTE" "mkdir -p '$REMOTE_RELEASE'"
+          # الأنماطُ مثبّتةٌ بالجذر (/): «storage/» بلا شرطةٍ أولى تطابق أيَّ مجلّدٍ بهذا الاسم ولو في vendor.
+          rsync -az --delete -e "$RSH" \
+            --exclude='/.env' \
+            --exclude='/.env.*' \
+            --exclude='/database/database.sqlite' \
+            --exclude='/database/database.sqlite-*' \
+            --exclude='/storage/' \
+            --exclude='/public/storage' \
+            --exclude='/node_modules/' \
+            --exclude='/tests/' \
+            --exclude='/.phpunit.result.cache' \
+            --exclude='/FullProject.php' \
+            ./ "$REMOTE:$REMOTE_RELEASE/"
 
-      - name: Activate release (keep 5)
+      - name: Activate (backup, migrate, switch, keep 5)
         run: |
-          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" \
-            "DEPLOY_DOMAIN='$REMOTE_DOMAIN' DEPLOY_KEEP_RELEASES=5 bash '$REMOTE_DOMAIN/releases/$RELEASE/deploy/hostinger/deploy-release.sh' '$RELEASE'"
+          $RSH "$REMOTE" "DEPLOY_DOMAIN='$REMOTE_DOMAIN' DEPLOY_KEEP_RELEASES=5 bash '$REMOTE_DOMAIN/releases/$RELEASE/deploy/hostinger/deploy-release.sh' '$RELEASE'"
 
-      - name: Smoke check
+      - name: Check the live site
+        id: smoke
         run: |
-          RSH="ssh -i $HOME/.ssh/hostinger -p $HOSTINGER_PORT -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          $RSH "$HOSTINGER_USER@$HOSTINGER_HOST" "readlink '$REMOTE_DOMAIN/nuzuln'; test -f '$REMOTE_DOMAIN/nuzuln/artisan'"
+          # الـ CDN والكاش يحتاجان ثوانيَ: خمسُ محاولات.
+          for attempt in 1 2 3 4 5; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL/up" || true)"
+            login="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$SITE_URL/login" || true)"
+            echo "محاولة $attempt: /up=$code /login=$login"
+            if [ "$code" = "200" ] && [ "$login" = "200" ]; then exit 0; fi
+            sleep 6
+          done
+          echo "::error::الموقع لا يجيب بعد التبديل"
+          exit 1
+
+      - name: Roll back on failure
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: |
+          $RSH "$REMOTE" "DEPLOY_DOMAIN='$REMOTE_DOMAIN' bash '$REMOTE_DOMAIN/releases/$RELEASE/deploy/hostinger/rollback.sh'"
+          echo "::warning::أُعيد الموقع إلى النسخة السابقة. الترحيلاتُ التي جرت تبقى، والنسخةُ الاحتياطية قبلها في BACKUP_PATH."
