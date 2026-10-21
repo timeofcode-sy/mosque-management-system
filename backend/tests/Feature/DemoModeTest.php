@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Actions\ChangeUserPassword;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
 use Tests\Concerns\BuildsInstitute;
@@ -47,6 +50,21 @@ class DemoModeTest extends TestCase
             ->assertOk()
             ->assertSee('data-test="demo-banner"', false)
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function test_the_demo_resets_nightly_and_takes_no_backups(): void
+    {
+        $this->app->make(ConsoleKernel::class)->all();
+        $event = fn (string $command): Event => collect($this->app->make(Schedule::class)->events())
+            ->first(fn (Event $event) => str_contains((string) $event->command, $command));
+
+        $this->assertTrue($event('mousqe:backup')->filtersPass($this->app));
+        $this->assertFalse($event('demo:reset')->filtersPass($this->app));
+
+        config(['nuzuln.demo.enabled' => true]);
+
+        $this->assertFalse($event('mousqe:backup')->filtersPass($this->app));
+        $this->assertTrue($event('demo:reset')->filtersPass($this->app));
     }
 
     public function test_a_showcase_account_keeps_its_password_on_the_demo(): void

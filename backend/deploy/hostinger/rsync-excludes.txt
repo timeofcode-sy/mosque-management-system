@@ -1,0 +1,16 @@
+# ما لا يُرفع إلى releases/<الاسم>/ — يقرؤه deploy-hostinger.yml وsetup-demo.sh بـ --exclude-from.
+# كلُّ نمطٍ مثبّتٌ بالجذر (/): «storage/» بلا شرطة أولى يطابق أيَّ مجلّدٍ بهذا الاسم ولو في vendor.
+# وما يخصّ التثبيت (.env والقاعدة والرفوعات) يعيش في shared/ ويُربط إليه deploy-release.sh.
+/.env
+/.env.*
+/database/database.sqlite
+/database/database.sqlite-*
+/storage
+/public/storage
+/bootstrap/cache/config.php
+/bootstrap/cache/routes-*.php
+/bootstrap/cache/events.php
+/node_modules/
+/tests/
+/.phpunit.result.cache
+/FullProject.php

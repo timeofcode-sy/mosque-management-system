@@ -402,22 +402,34 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 
 ### ج.1 التجهيز على Hostinger (مرّة واحدة)
 
-1. hPanel ← Domains ← **Subdomains**: أنشئ `demo` لـ `nuzuln.com` بمجلّدٍ مستقلّ (`domains/demo.nuzuln.com/public_html`)، وفعّل SSL له.
-2. انسخ المشروع إلى `domains/demo.nuzuln.com/nuzuln` كما في §ب.2 إلى §ب.4 (السحب الجزئي لـ `backend/` نفسه، و`vendor` و`public/build` نفسهما). **لا تنقل قاعدة المعاهد إليها**.
-3. أنشئ `.env` كما في §ب.6 مع هذه الفروق:
+نسخة العرض بجانب الموقع على السيرفر نفسه، بترتيبه نفسه (`shared/` و`releases/`) وقاعدتها ومفتاحها الخاصّين:
 
-   ```ini
-   APP_URL=https://demo.nuzuln.com
-   APP_KEY=                       # مفتاحٌ جديد: php artisan key:generate (لا تنسخ مفتاح الخادم الرئيسي)
-   NUZULN_DEMO=true
-   NUZULN_DEMO_PASSWORD=demo1234  # أو كلمة تختارها لعروضك
-   MAIL_MAILER=log                # لا بريد حقيقي من نسخة العرض
-   FIREBASE_CREDENTIALS=          # ولا إشعارات
-   BACKUP_PATH=                   # ولا نسخ احتياطي: البيانات تُولَّد من جديد
+```text
+~/domains/demo.nuzuln.com/
+  public_html  →  nuzuln/public
+  nuzuln       →  releases/<الإصدار نفسه الذي على الموقع>
+  releases/    آخرُ 3
+  shared/      .env (NUZULN_DEMO=true) · database.sqlite · storage/
+```
+
+1. **hPanel ← Websites ← Add website**، واختر النطاق `demo.nuzuln.com`. لا تنشئه من **Subdomains** داخل `nuzuln.com`،
+   فذاك يضعه في `public_html/demo` الذي صار جزءاً من نسخة الموقع ويُمحى مع أوّل نشر (السكربت يرفضه).
+   ثم فعّل **SSL** للنطاق الجديد، وانتظر حتى يفتح `https://demo.nuzuln.com` صفحةَ Hostinger الافتراضية.
+2. عبر SSH:
+
+   ```bash
+   bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/setup-demo.sh
    ```
 
-4. أول تشغيل: مهمّة Cron مؤقّتة كما في الخادم الرئيسي (`deploy/hostinger/first-run.sh`). يرى السكربت `NUZULN_DEMO=true` فيشغّل `demo:reset` بعد الترحيل، ويستغرق نحو دقيقتين.
-5. مهمّة `schedule:run` كلَّ دقيقة لمجلّد الديمو (§ب.8)، فتعود النسخة كلَّ ليلة.
+   ينشئ `shared/` بمفتاحٍ جديد و`NUZULN_DEMO=true`، وينسخ كود الموقع الحيّ، ويفعّله، ويملؤه بالبيانات الوهمية (نحو دقيقتين)،
+   ويجعل جذر الويب للنطاق رابطاً إليه. ولكلمة مرور غير `demo1234`: `DEMO_PASSWORD=كلمتك bash …/setup-demo.sh`.
+3. **hPanel ← Advanced ← Cron Jobs**، كلَّ دقيقة (تعيد البيانات كلَّ ليلة في الرابعة):
+
+   ```text
+   bash /home/u683697138/domains/demo.nuzuln.com/nuzuln/deploy/hostinger/artisan.sh schedule:run
+   ```
+
+بعدها **يحدّثها كلُّ نشرٍ من GitHub مع الموقع** (§ب.9): الكودُ نفسه، بعد نجاح الموقع، وفشلُها لا يمسّه.
 
 ### ج.2 إعادتها يدوياً
 

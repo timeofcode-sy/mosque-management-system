@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Schedule;
  */
 Schedule::command('mousqe:backup')
     ->dailyAt('02:00')
+    ->skip(Demo::enabled(...)) // بياناتُ نسخة العرض تُولَّد كلَّ ليلة، فلا نسخَ لها
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشلت النسخةُ الاحتياطية الليلية.'));
 
@@ -28,7 +29,7 @@ Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:00');
 /** نسخةُ العرض تعود كلَّ ليلة إلى بياناتها الوهمية الأولى — وعلى خادم المعاهد لا تجري أصلاً. */
 Schedule::command('demo:reset')
     ->dailyAt('04:00')
-    ->when(fn (): bool => Demo::enabled())
+    ->when(Demo::enabled(...))
     ->withoutOverlapping();
 
 /**

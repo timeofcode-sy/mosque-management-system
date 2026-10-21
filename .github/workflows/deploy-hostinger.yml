@@ -25,6 +25,7 @@ permissions:
 
 env:
   SITE_URL: https://nuzuln.com
+  DEMO_URL: https://demo.nuzuln.com
 
 jobs:
   test:
@@ -156,18 +157,8 @@ jobs:
         run: |
           REMOTE_RELEASE="$REMOTE_DOMAIN/releases/$RELEASE"
           $RSH "$REMOTE" "mkdir -p '$REMOTE_RELEASE'"
-          # الأنماطُ مثبّتةٌ بالجذر (/): «storage/» بلا شرطةٍ أولى تطابق أيَّ مجلّدٍ بهذا الاسم ولو في vendor.
-          rsync -az --delete -e "$RSH" \
-            --exclude='/.env' \
-            --exclude='/.env.*' \
-            --exclude='/database/database.sqlite' \
-            --exclude='/database/database.sqlite-*' \
-            --exclude='/storage/' \
-            --exclude='/public/storage' \
-            --exclude='/node_modules/' \
-            --exclude='/tests/' \
-            --exclude='/.phpunit.result.cache' \
-            --exclude='/FullProject.php' \
+          # ما لا يُرفع (.env والقاعدة وstorage …) في ملفٍّ واحد يقرؤه setup-demo.sh أيضاً.
+          rsync -az --delete -e "$RSH" --exclude-from=deploy/hostinger/rsync-excludes.txt \
             ./ "$REMOTE:$REMOTE_RELEASE/"
 
       - name: Activate (backup, migrate, switch, keep 5)
@@ -188,6 +179,24 @@ jobs:
           echo "::error::الموقع لا يجيب بعد التبديل"
           exit 1
 
+      - name: Update the demo (demo.nuzuln.com)
+        id: demo
+        working-directory: backend
+        run: |
+          # نسخةُ العرض بجانب الموقع، بقاعدتها: تُحدَّث بالكود نفسه بعد نجاح الموقع. وفشلُها لا يمسّ الموقع.
+          DEMO="/home/${REMOTE%@*}/domains/demo.nuzuln.com"
+          if ! $RSH "$REMOTE" "test -f '$DEMO/shared/.env'"; then
+            echo "::notice::لا نسخة عرض على السيرفر بعد: تُجهَّز مرّةً بـ setup-demo.sh (docs/DEPLOYMENT.md §ج)."
+            exit 0
+          fi
+          $RSH "$REMOTE" "mkdir -p '$DEMO/releases/$RELEASE'"
+          rsync -az --delete -e "$RSH" --exclude-from=deploy/hostinger/rsync-excludes.txt \
+            ./ "$REMOTE:$DEMO/releases/$RELEASE/"
+          $RSH "$REMOTE" "DEPLOY_DOMAIN='$DEMO' DEPLOY_KEEP_RELEASES=3 bash '$DEMO/releases/$RELEASE/deploy/hostinger/deploy-release.sh' '$RELEASE'"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$DEMO_URL/login" || true)"
+          echo "نسخة العرض: /login=$code"
+          if [ "$code" != "200" ]; then echo "::error::نسخة العرض لا تجيب ($code) — الموقع الرئيسي لم يتأثر."; exit 1; fi
+
       - name: Roll back on failure
         if: failure() && steps.smoke.outcome == 'failure'
         run: |
@@ -198,7 +207,9 @@ jobs:
         if: failure() && env.REMOTE != ''
         run: |
           # سببُ الفشل على السيرفر يُرفع إلى ملخّص التشغيل بدل أن يبقى في سجلّه.
-          log="$($RSH -o BatchMode=yes "$REMOTE" "tail -n 40 '$REMOTE_DOMAIN/shared/logs/deploy.log'" 2>/dev/null || true)"
+          base="$REMOTE_DOMAIN"
+          if [ "${{ steps.demo.outcome }}" = "failure" ]; then base="/home/${REMOTE%@*}/domains/demo.nuzuln.com"; fi
+          log="$($RSH -o BatchMode=yes "$REMOTE" "tail -n 40 '$base/shared/logs/deploy.log'" 2>/dev/null || true)"
           printf '%s\n' "$log"
           reason="$(printf '%s\n' "$log" | grep -E 'FAIL|ERROR|Error|Exception|SQLSTATE|rsync' | tail -n 3 | tr '\n' ' ')"
           if [ -n "$reason" ]; then echo "::error::على السيرفر: $reason"; fi

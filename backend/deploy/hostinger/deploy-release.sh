@@ -49,8 +49,17 @@ chmod -R u+rwX,g+rwX "$SHARED/storage" "$SHARED/database.sqlite" 2>/dev/null || 
 # SQLite يكتب ملفّي -wal و-shm بجانب القاعدة: المجلّدُ نفسُه قابلٌ للكتابة.
 chmod u+rwX "$SHARED"
 
+# 🔴 كاشُ إعداداتٍ جاء مع الكود من تثبيتٍ آخر يحمل مسارَ قاعدته: لو بقي لرحّل artisan قاعدةَ ذلك
+# التثبيت لا هذه (setup-demo.sh ينسخ نسخةَ الموقع إلى نسخة العرض). يُبنى من جديد في optimize أدناه.
+rm -f bootstrap/cache/config.php bootstrap/cache/routes-*.php bootstrap/cache/events.php
+
 # نسخةٌ قبل الترحيل: إن أفسد ترحيلٌ شيئاً فالرجوعُ إلى هذه لا إلى نسخة الليلة الماضية.
-"$PHP" artisan mousqe:backup --no-interaction
+# ونسخةُ العرض بلا نسخ: بياناتُها تُولَّد من جديد كلَّ ليلة.
+if grep -q '^NUZULN_DEMO=true' "$SHARED/.env"; then
+    echo "نسخة العرض: بلا نسخة احتياطية"
+else
+    "$PHP" artisan mousqe:backup --no-interaction
+fi
 
 "$PHP" artisan migrate --force --no-interaction
 "$PHP" artisan storage:link --force --no-interaction
