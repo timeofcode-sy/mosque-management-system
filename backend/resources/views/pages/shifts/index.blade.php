@@ -7,6 +7,7 @@ use App\Enums\PrayerAnchor;
 use App\Enums\Weekday;
 use App\Models\Shift;
 use App\Queries\InstituteCatalogQuery;
+use App\Support\PanelScope;
 use App\Support\ShiftForm;
 use App\Support\ShiftSchedule;
 use Flux\Flux;
@@ -71,6 +72,8 @@ new #[Title('أوقات الدوام')] class extends Component {
 
     public function edit(Shift $shift): void
     {
+        PanelScope::ensureOwns($shift);
+
         $this->editingId = $shift->id;
         $this->name = $shift->name;
         $this->starts_at = substr((string) $shift->starts_at, 0, 5);
@@ -102,7 +105,7 @@ new #[Title('أوقات الدوام')] class extends Component {
             // الجديدُ في آخر القائمة؛ ويُعاد ترتيبُه بالسحب.
             $this->editingId === null ? [...$attributes, 'sort_order' => $this->shifts->count()] : $attributes,
             array_map('intval', $validated['weekdays']),
-            $this->editingId === null ? null : Shift::find($this->editingId),
+            $this->editingId === null ? null : $this->findOwned(Shift::class, $this->editingId),
         );
 
         unset($this->shifts);
@@ -120,6 +123,8 @@ new #[Title('أوقات الدوام')] class extends Component {
 
     public function delete(Shift $shift): void
     {
+        PanelScope::ensureOwns($shift);
+
         if ($shift->courseCircles()->exists()) {
             Flux::toast(variant: 'danger', text: 'لا يمكن حذف دوام تعمل فيه حلقات.');
 

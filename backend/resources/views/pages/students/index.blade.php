@@ -6,6 +6,7 @@ use App\Enums\StudentStatus;
 use App\Models\CourseCircle;
 use App\Models\Student;
 use App\Queries\StudentListQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -282,6 +283,8 @@ new #[Title('الطلاب')] class extends Component {
 
     public function delete(Student $student): void
     {
+        PanelScope::ensureOwns($student);
+
         $student->delete();
 
         unset($this->result);

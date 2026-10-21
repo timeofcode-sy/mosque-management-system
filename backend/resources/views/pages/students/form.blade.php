@@ -14,6 +14,7 @@ use App\Models\Guardian;
 use App\Models\PersonalTrait;
 use App\Models\Student;
 use App\Queries\StudentFormQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -133,6 +134,8 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         if ($student?->exists !== true) {
             return;
         }
+
+        PanelScope::ensureOwns($student);
 
         $this->student = $student->load('guardians', 'personalTraits', 'curriculumProgress', 'customFieldValues');
 

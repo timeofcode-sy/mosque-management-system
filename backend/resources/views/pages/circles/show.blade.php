@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Queries\CircleQuery;
 use App\Queries\JuzProgressQuery;
 use App\Support\ArabicSearch;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -50,6 +51,8 @@ new #[Title('الحلقة')] class extends Component {
 
     public function mount(CourseCircle $courseCircle): void
     {
+        PanelScope::ensureOwns($courseCircle);
+
         $this->courseCircle = $courseCircle->load('circle', 'shift.days', 'course');
     }
 
@@ -162,7 +165,7 @@ new #[Title('الحلقة')] class extends Component {
             attributes: ['enrollStudentId' => 'الطالب'],
         );
 
-        $student = Student::findOrFail($this->enrollStudentId);
+        $student = $this->findOwned(Student::class, $this->enrollStudentId);
 
         try {
             $enrollStudent->handle($student, $this->courseCircle);
@@ -180,6 +183,8 @@ new #[Title('الحلقة')] class extends Component {
 
     public function startTransfer(Student $student): void
     {
+        PanelScope::ensureOwns($student);
+
         $this->transferringStudentId = $student->id;
         $this->transferTargetId = null;
         $this->transferReason = '';
@@ -195,8 +200,8 @@ new #[Title('الحلقة')] class extends Component {
             attributes: ['transferTargetId' => 'الحلقة الجديدة'],
         );
 
-        $student = Student::findOrFail($this->transferringStudentId);
-        $target = CourseCircle::findOrFail($this->transferTargetId);
+        $student = $this->findOwned(Student::class, $this->transferringStudentId);
+        $target = $this->findOwned(CourseCircle::class, $this->transferTargetId);
 
         try {
             $transferStudent->handle($student, $target, $this->transferReason ?: null, auth()->user());
@@ -213,6 +218,8 @@ new #[Title('الحلقة')] class extends Component {
 
     public function withdraw(Enrollment $enrollment): void
     {
+        PanelScope::ensureOwns($enrollment);
+
         $enrollment->update([
             'status' => EnrollmentStatus::Left,
             'left_on' => Carbon::today()->toDateString(),
@@ -270,7 +277,7 @@ new #[Title('الحلقة')] class extends Component {
         try {
             $updateCourseCircle->handle(
                 $this->courseCircle,
-                Shift::findOrFail($validated['runShiftId']),
+                $this->findOwned(Shift::class, $validated['runShiftId']),
                 $validated['runRoom'] ?: null,
                 $validated['runCapacity'] === '' || $validated['runCapacity'] === null ? null : (int) $validated['runCapacity'],
             );

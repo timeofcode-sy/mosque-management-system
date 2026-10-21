@@ -78,6 +78,12 @@ new #[Title('Security settings')] class extends Component {
     {
         abort_unless($this->canManageOwnPassword, 403);
 
+        if (\App\Support\Demo::protects(Auth::user())) {
+            Flux::toast(variant: 'danger', text: \App\Support\Demo::LOCKED);
+
+            return;
+        }
+
         try {
             $validated = $this->validate([
                 'current_password' => $this->currentPasswordRules(),

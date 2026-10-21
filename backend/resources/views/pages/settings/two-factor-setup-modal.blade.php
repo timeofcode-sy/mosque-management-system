@@ -36,6 +36,9 @@ new class extends Component {
     #[On('start-two-factor-setup')]
     public function startTwoFactorSetup(): void
     {
+        // التحقّقُ بخطوتين على حساب عرض يقفله على هاتف زائرٍ واحد.
+        abort_if(\App\Support\Demo::protects(auth()->user()), 403, \App\Support\Demo::LOCKED);
+
         $enableTwoFactorAuthentication = app(EnableTwoFactorAuthentication::class);
         $enableTwoFactorAuthentication(auth()->user());
 

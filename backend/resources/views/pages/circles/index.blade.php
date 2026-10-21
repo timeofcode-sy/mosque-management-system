@@ -9,6 +9,7 @@ use App\Models\Circle;
 use App\Models\CourseCircle;
 use App\Models\Shift;
 use App\Queries\CircleQuery;
+use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -96,6 +97,8 @@ new #[Title('الحلقات')] class extends Component {
 
     public function edit(Circle $circle): void
     {
+        PanelScope::ensureOwns($circle);
+
         $this->editingId = $circle->id;
         $this->name = $circle->name;
         $this->level = (string) $circle->level;
@@ -146,8 +149,8 @@ new #[Title('الحلقات')] class extends Component {
         if ($run !== null && ! $creating) {
             try {
                 app(UpdateCourseCircle::class)->handle(
-                    CourseCircle::findOrFail($this->editingCourseCircleId),
-                    Shift::findOrFail($run['shift_id']),
+                    $this->findOwned(CourseCircle::class, $this->editingCourseCircleId),
+                    $this->findOwned(Shift::class, $run['shift_id']),
                     $run['room'] ?: null,
                     $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
                 );
@@ -162,7 +165,7 @@ new #[Title('الحلقات')] class extends Component {
         $circle = app(SaveCircle::class)->handle(
             $this->institute,
             $creating ? [...$validated, 'sort_order' => $this->circles->count()] : $validated,
-            $creating ? null : Circle::find($this->editingId),
+            $creating ? null : $this->findOwned(Circle::class, $this->editingId),
         );
 
         if ($run !== null && $creating) {
@@ -170,7 +173,7 @@ new #[Title('الحلقات')] class extends Component {
                 app(RunCircleInCourse::class)->handle(
                     $this->currentCourse,
                     $circle,
-                    Shift::findOrFail($run['shift_id']),
+                    $this->findOwned(Shift::class, $run['shift_id']),
                     $run['room'] ?: null,
                     $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
                 );
@@ -194,6 +197,8 @@ new #[Title('الحلقات')] class extends Component {
 
     public function startRunning(Circle $circle): void
     {
+        PanelScope::ensureOwns($circle);
+
         $this->runningCircleId = $circle->id;
         $this->shift_id = null;
         $this->room = '';
@@ -214,8 +219,8 @@ new #[Title('الحلقات')] class extends Component {
         try {
             app(RunCircleInCourse::class)->handle(
                 $this->currentCourse,
-                Circle::findOrFail($this->runningCircleId),
-                Shift::findOrFail($validated['shift_id']),
+                $this->findOwned(Circle::class, $this->runningCircleId),
+                $this->findOwned(Shift::class, $validated['shift_id']),
                 $validated['room'] ?: null,
                 $validated['capacity'] ?: null,
             );

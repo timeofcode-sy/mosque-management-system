@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChangeLogArchiveController;
 use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
 use App\Http\Controllers\ReportPrintController;
@@ -59,6 +60,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:system.debug')->group(function () {
         Route::livewire('system/devices', 'pages::system.devices')->name('system.devices');
         Route::livewire('system/change-log', 'pages::system.change-log')->name('system.change-log');
+        Route::get('system/change-log/archive/{date}', [ChangeLogArchiveController::class, 'download'])
+            ->where('date', '\d{4}-\d{2}-\d{2}')
+            ->name('system.change-log.archive');
         Route::livewire('system/app-releases', 'pages::system.app-releases')->name('system.app-releases');
     });
 

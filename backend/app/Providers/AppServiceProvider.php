@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Contracts\PushNotifier;
+use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
+use App\Support\Demo;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Kreait\Firebase\Contract\Messaging;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -62,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // آخرُ استعمالٍ للرمز مرّةً كلَّ عشر دقائق لا مع كل طلب (PersonalAccessToken).
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
         $this->configureDefaults();
         $this->configureGlobalRoles();
         $this->configureRateLimits();
@@ -80,8 +86,9 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // نسخةُ العرض وحدها تمسح قاعدتها في الإنتاج (demo:reset كلَّ ليلة).
         DB::prohibitDestructiveCommands(
-            app()->isProduction(),
+            app()->isProduction() && ! Demo::enabled(),
         );
 
         Password::defaults(fn (): ?Password => app()->isProduction()
@@ -124,6 +131,21 @@ class AppServiceProvider extends ServiceProvider
     protected function configureRateLimits(): void
     {
         RateLimiter::for('api-login', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+
+        /**
+         * السقفُ العامّ على الـ API بعد الدخول — مئةٌ وعشرون في الدقيقة لكل حساب، وثلاثمئة لسحب المزامنة.
+         *
+         * 🔑 **الاستعمالُ الحقيقيّ دونه بكثير:** شاشةٌ تُفتح بطلبين أو ثلاثة، والمزامنةُ الدورية كلَّ دقيقتين
+         * طلبان. والسقفُ لحسابٍ مسروق أو تطبيقٍ معطوب يدور في حلقة: مئةٌ وعشرون (طلبان في الثانية) لا
+         * تستنزف خادماً يخدم نحو مئةٍ وخمسين طلباً في الثانية (docs/load-test)، وستّمئةٌ كانت تبلغ ذلك
+         * بخمسة حساباتٍ فقط.
+         *
+         * و`sync/pull` وحده أوسع: المزامنةُ الأولى لجهازٍ جديد تسحب صفحاتٍ متتابعةً من خمسمئة تغيير.
+         * وإن بلغ السقفَ توقّف السحبُ عند آخر صفحةٍ حُفظت واستأنف في الدورة التالية، فلا يضيع شيء.
+         * وبلا حسابٍ (الدخولُ والتحديثات، ولها سقوفُها الأضيق) فبالعنوان.
+         */
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute($request->is('api/v1/sync/pull') ? 300 : 120)
+            ->by(($request->is('api/v1/sync/pull') ? 'pull|' : 'api|').($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 
     /**

@@ -38,6 +38,13 @@
     the feat/fix/perf commit subjects since the previous version. From cmd or
     "pwsh -File", separate items with ';'.
 
+.PARAMETER Amend
+    Add apps to the version already recorded last, instead of a new version: the
+    same label and build number, into the same dist/ folder. Its VERSION.md entry
+    keeps its notes and gains the apps, with the commit they were built from.
+    For an app that failed when that version shipped. Needs -Only.
+    Example: -Amend -Only admin_desktop
+
 .PARAMETER DryRun
     Print the next version, build number and notes, then stop: nothing is built
     and docs/VERSION.md is not touched.
@@ -86,6 +93,8 @@ param(
     [string]$Bump = 'minor',
 
     [string[]]$Notes,
+
+    [switch]$Amend,
 
     [switch]$DryRun,
 
@@ -198,6 +207,19 @@ function Get-ReleaseNotes($given, $entries) {
     return @('(no highlights recorded)')
 }
 
+# -Amend: the entry of this version gains the apps built now, with their own commit.
+function Add-AppsToEntry([string]$path, [string]$label, [int]$build, [string[]]$names, [string]$commitLine) {
+    $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
+    $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $lines = [string[]]($text -split '\r?\n')
+    $at = [Array]::FindIndex($lines, [Predicate[string]] { param($l) $l.StartsWith("### $label - build $build - ") })
+    if ($at -lt 0 -or $at + 2 -ge $lines.Count -or -not $lines[$at + 2].StartsWith('Commit ')) {
+        throw "VERSION.md has no entry for $label (build $build)."
+    }
+    $lines[$at + 2] += " - $($names -join ', '): $($commitLine.Substring(0, 1).ToLower())$($commitLine.Substring(1))"
+    [IO.File]::WriteAllText($path, ($lines -join $nl), (New-Object Text.UTF8Encoding($false)))
+}
+
 function Add-VersionEntry([string]$path, [string]$channel, [string[]]$lines) {
     $text = [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)
     $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -220,15 +242,28 @@ function Add-VersionEntry([string]$path, [string]$channel, [string[]]$lines) {
 if (-not (Test-Path $versionFile)) { throw "VERSION.md not found at $versionFile" }
 
 $entries = @(Read-Versions ([IO.File]::ReadAllText($versionFile, [Text.Encoding]::UTF8)))
-$next = Get-NextVersion $entries $Channel $Bump
-$notes = @(Get-ReleaseNotes $Notes $entries)
+if ($Amend) {
+    if (-not $Only) { throw '-Amend adds apps to the last version: name them with -Only.' }
+    $last = @($entries | Sort-Object Build)
+    if (-not $last.Count) { throw '-Amend needs a version in VERSION.md to add to.' }
+    $last = $last[-1]
+    $Channel = if ($null -eq $last.Beta) { 'release' } else { 'beta' }
+    $label = if ($null -eq $last.Beta) { "$($last.Base)" } else { "$($last.Base)-beta.$($last.Beta)" }
+    $next = [pscustomobject]@{ Base = "$($last.Base)"; Label = $label; Build = $last.Build }
+    $notes = @("(amending ${label}: its notes stay as recorded)")
+}
+else {
+    $next = Get-NextVersion $entries $Channel $Bump
+    $notes = @(Get-ReleaseNotes $Notes $entries)
+}
 
 # One folder per version, by channel, so dist/ never piles up loose files.
 $OutDir = Join-Path (Join-Path $OutDir $Channel) $next.Label
 
 # A version names a commit: a release must be exactly one, a beta may say it is not.
 $commit = (git -C $root rev-parse --short HEAD).Trim()
-$dirty = @(git -C $root status --porcelain -- . ':(exclude)docs/VERSION.md')
+# Only what goes into the apps counts: a change in backend/ or docs/ does not make the build differ from the commit.
+$dirty = @(git -C $root status --porcelain -- apps packages pubspec.yaml pubspec.lock)
 $commitLine = "Commit ``$commit``"
 if ($dirty.Count) {
     if ($Channel -eq 'release' -and -not $DryRun) {
@@ -365,6 +400,12 @@ if ($built.Count -gt 0) {
         ''
     ) + @($notes | ForEach-Object { "- $_" })
 
-    Add-VersionEntry $versionFile $Channel $entry
-    Write-Host "docs/VERSION.md: $($next.Label) (build $($next.Build)) added under $Channel - commit it." -ForegroundColor Green
+    if ($Amend) {
+        Add-AppsToEntry $versionFile $next.Label $next.Build @($built | ForEach-Object { $_.App }) $commitLine
+        Write-Host "docs/VERSION.md: $($built.App -join ', ') added to $($next.Label) (build $($next.Build)) - commit it." -ForegroundColor Green
+    }
+    else {
+        Add-VersionEntry $versionFile $Channel $entry
+        Write-Host "docs/VERSION.md: $($next.Label) (build $($next.Build)) added under $Channel - commit it." -ForegroundColor Green
+    }
 }

@@ -2,9 +2,11 @@
 
 namespace App\Concerns;
 
+use App\Contracts\Syncable;
 use App\Models\Course;
 use App\Models\Institute;
 use App\Support\PanelScope;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 
@@ -43,6 +45,26 @@ trait InteractsWithInstitute
     public function currentCourse(): ?Course
     {
         return $this->institute?->courses()->current()->first();
+    }
+
+    /**
+     * سجلٌّ بمعرّفه من المعهد العامل وحده — وإلا 404.
+     *
+     * المعرّفُ في Livewire يأتي من المتصفّح (وسيطُ نداءٍ أو خاصيّةٌ عامّة)، فلا يُجلب
+     * بـ findOrFail مجرّداً: [PanelScope::ensureOwns].
+     *
+     * @template TModel of Model&Syncable
+     *
+     * @param  class-string<TModel>  $class
+     * @return TModel
+     */
+    protected function findOwned(string $class, int|string|null $id, bool $shared = false): Model
+    {
+        $model = $class::query()->findOrFail($id);
+
+        PanelScope::ensureOwns($model, $shared);
+
+        return $model;
     }
 
     /**

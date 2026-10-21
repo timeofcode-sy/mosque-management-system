@@ -105,7 +105,9 @@ class SyncPush
         foreach ($operations as $op) {
             $opUuid = $op['op_uuid'];
 
-            if (ChangeLog::query()->where('op_uuid', $opUuid)->exists()) {
+            // وقيدُها القديم قد يكون خرج من change_log بالضغط، فبقي معرّفُها في sync_applied_operations.
+            if (ChangeLog::query()->where('op_uuid', $opUuid)->exists()
+                || DB::table('sync_applied_operations')->where('op_uuid', $opUuid)->exists()) {
                 $skipped[] = $opUuid;
 
                 continue;

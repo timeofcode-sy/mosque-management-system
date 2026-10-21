@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\User;
+use App\Support\Demo;
 use RuntimeException;
 
 /**
@@ -28,6 +29,12 @@ class ToggleUserActivation
 
         if (! AssignUserRole::outranks($actor, $user)) {
             throw new RuntimeException('لا تملك إقفال هذا الحساب.');
+        }
+
+        AssignUserRole::assertReaches($actor, $user);
+
+        if (Demo::protects($user)) {
+            throw new RuntimeException(Demo::LOCKED);
         }
 
         $user->forceFill(['is_active' => $active])->save();

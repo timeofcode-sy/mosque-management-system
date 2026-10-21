@@ -14,6 +14,7 @@ use App\Models\StudentTransfer;
 use App\Queries\InstituteCatalogQuery;
 use App\Queries\JuzProgressQuery;
 use App\Queries\StudentProfileQuery;
+use App\Support\PanelScope;
 use App\Support\Quran;
 use App\Support\SabrSettings;
 use Flux\Flux;
@@ -44,6 +45,8 @@ new #[Title('ملف الطالب')] class extends Component
 
     public function mount(Student $student): void
     {
+        PanelScope::ensureOwns($student);
+
         $this->student = $student->load('guardians', 'personalTraits', 'institute', 'customFieldValues.customField');
     }
 
@@ -168,6 +171,8 @@ new #[Title('ملف الطالب')] class extends Component
 
     public function editProgress(CurriculumItem $curriculumItem): void
     {
+        PanelScope::ensureOwns($curriculumItem, shared: true);
+
         $existing = $this->progressByItem->get($curriculumItem->id);
 
         $this->progressItemId = $curriculumItem->id;

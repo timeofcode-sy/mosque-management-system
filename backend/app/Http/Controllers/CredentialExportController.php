@@ -33,14 +33,14 @@ class CredentialExportController extends Controller
             fputcsv($handle, ['الاسم', 'الدور', 'اسم المستخدم', 'كلمة المرور', 'الحالة', 'رقم التسجيل']);
 
             foreach ($rows as $row) {
-                fputcsv($handle, [
+                fputcsv($handle, array_map($this->cell(...), [
                     $row['name'],
                     $row['role'],
                     $row['username'],
                     $row['password'] ?? 'مُغيَّرة',
                     $row['is_active'] ? 'نشط' : 'مقفل',
                     $row['detail'],
-                ]);
+                ]));
             }
 
             fclose($handle);
@@ -53,6 +53,18 @@ class CredentialExportController extends Controller
             'institute' => PanelScope::resolve(),
             'rows' => $this->rows($request, $credentials),
         ]);
+    }
+
+    /**
+     * 🔴 خانةٌ تبدأ بـ = أو + أو - أو @ يقرؤها إكسل صيغةً تُنفَّذ عند الفتح (CSV injection):
+     * اسمٌ يكتبه من يملك تسجيل طالب يصير رابطاً أو أمراً على جهاز من يطبع البطاقات. فتُسبق
+     * بفاصلةٍ عليا تجعلها نصّاً، كما توصي OWASP.
+     */
+    private function cell(mixed $value): string
+    {
+        $value = (string) $value;
+
+        return preg_match('/^[=+\-@\t\r]/u', $value) === 1 ? "'".$value : $value;
     }
 
     /**

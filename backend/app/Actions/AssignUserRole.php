@@ -21,6 +21,7 @@ class AssignUserRole
     public function handle(User $actor, User $user, PanelRole $role, ?Institute $institute = null): void
     {
         self::assertAssignable($actor, $role);
+        self::assertReaches($actor, $user, allowUnassigned: true);
 
         if ($role->isGlobal()) {
             $user->assignGlobalRole($role->value);
@@ -31,6 +32,8 @@ class AssignUserRole
         if ($institute === null) {
             throw new RuntimeException('الدور المرتبط بمعهد يحتاج تحديد المعهد.');
         }
+
+        self::assertInstitute($actor, $institute);
 
         $this->withinInstitute($institute, fn () => $user->assignRole($role->value));
     }
@@ -91,6 +94,43 @@ class AssignUserRole
     {
         if (! in_array($role, self::assignableRoles($actor), true)) {
             throw new RuntimeException("لا تملك صلاحية إسناد دور «{$role->label()}».");
+        }
+    }
+
+    /**
+     * 🔴 الرتبةُ وحدها لا تكفي: مشرفٌ في معهدٍ يعلو أستاذَ معهدٍ آخر رتبةً، فكان يبدّل كلمتَه
+     * ويستلمها (اللوحة وPOST /admin/users/{user}/password معاً) فيدخل حسابَه — استيلاءٌ عبر المعاهد.
+     *
+     * فالحسابُ يُبلَغ من المعهد العامل وحده: المعهدُ الذي فُحصت فيه الصلاحيةُ للتوّ (مفتاحُ فريق
+     * Spatie) لا بدّ أن يكون من معاهد الحساب. وحاملُ الدور العابر يبلغ الكلّ كما يرى الكلّ.
+     * والحسابُ الذي لا معهدَ له بعدُ (إداريٌّ أُنشئ ولم يُسنَد) يُبلَغ حين يُسنَد إليه أوّلُ دور.
+     */
+    public static function assertReaches(User $actor, User $target, bool $allowUnassigned = false): void
+    {
+        if ($actor->hasGlobalRole()) {
+            return;
+        }
+
+        $institutes = $target->instituteIds();
+
+        if ($allowUnassigned && $institutes === [] && ! $target->hasGlobalRole()) {
+            return;
+        }
+
+        $teamId = App::make(PermissionRegistrar::class)->getPermissionsTeamId();
+
+        if ($teamId === null || ! in_array((int) $teamId, $institutes, true)) {
+            throw new RuntimeException('هذا الحساب ليس في معهدك.');
+        }
+    }
+
+    /**
+     * الدورُ يُسند ويُسحب في معهدٍ يعمل فيه الفاعل — لا في معهدٍ يختاره برقمه.
+     */
+    public static function assertInstitute(User $actor, Institute $institute): void
+    {
+        if (! $actor->canAccessInstitute($institute)) {
+            throw new RuntimeException('لا تعمل في هذا المعهد.');
         }
     }
 

@@ -77,7 +77,8 @@ class PersonalDashboardQuery
                 return [
                     'courseCircle' => $courseCircle,
                     'students' => (int) $courseCircle->students,
-                    'today' => $sessions->whereDate('session_date', $today)->value('status'),
+                    // value() على Eloquent يعيد الحالةَ Enum: الصفحةُ تقرأ نصَّها (draft · completed …).
+                    'today' => $sessions->whereDate('session_date', $today)->first(['status'])?->status?->value,
                     'rate' => $total === 0 ? null : AttendanceRate::percent(
                         (int) ($counts['present'] ?? 0),
                         (int) ($counts['late'] ?? 0),

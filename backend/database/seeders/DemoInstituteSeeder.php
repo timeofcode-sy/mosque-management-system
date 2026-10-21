@@ -45,14 +45,25 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class DemoInstituteSeeder extends Seeder
 {
-    private const INSTITUTE_NAME = 'معهد عمر الفاروق';
-
     /**
-     * @var array<int, string>
+     * هويةُ المعهد المبذور. الافتراضيةُ معهدُ التطوير المحلّي، ونسخةُ العرض (`demo:reset`) تمرّر
+     * معاهدَ وهميةً بأسمائها — فلا يظهر اسمُ معهدٍ حقيقيٍّ ولا هاتفُه أمام من يُعرض عليه النظام.
+     *
+     * @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int}
      */
-    private const CIRCLE_NAMES = [
-        'أبي بن كعب', 'زيد بن ثابت', 'عبد الله بن مسعود',
-        'أبي موسى الأشعري', 'معاذ بن جبل', 'عثمان بن عفان',
+    private const DEFAULT_IDENTITY = [
+        'name' => 'معهد عمر الفاروق',
+        'address' => 'ريف دمشق - عربين',
+        'town' => 'ريف دمشق - عربين',
+        'phone' => '+963935650325',
+        'admin' => 'admin1000',
+        'region' => 'معاهد عربين',
+        'circles' => [
+            'أبي بن كعب', 'زيد بن ثابت', 'عبد الله بن مسعود',
+            'أبي موسى الأشعري', 'معاذ بن جبل', 'عثمان بن عفان',
+        ],
+        'students' => 13,
+        'days' => 14,
     ];
 
     /**
@@ -77,7 +88,11 @@ class DemoInstituteSeeder extends Seeder
         'negative' => ['كثر الكلام أثناء التسميع.', 'نسي مصحفه.', 'تأخر في الاستعداد للحصة.', 'شغل زملاءه عن الحفظ.'],
     ];
 
-    private const STUDENTS_PER_CIRCLE = 13;
+    /** @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int} */
+    private array $identity = self::DEFAULT_IDENTITY;
+
+    /** آخرُ معهدٍ بُذر — تقرؤه بذرةُ العرض لتكمل عليه. */
+    public ?Institute $institute = null;
 
     /** @var array<int, Teacher> الأستاذ الأساسي لكل حلقة، بمفتاح course_circle_id */
     private array $mainTeachers = [];
@@ -89,43 +104,52 @@ class DemoInstituteSeeder extends Seeder
      * البذرُ يُنشئ حسابات بأسماء مستخدمين ثابتة (admin1000 …)، فتشغيلُه على قاعدةٍ مبذورةٍ يسقط بخرق
      * UNIQUE بعد أن يكون قد كتب نصفَ المعهد. وهو أمرٌ يقع كثيراً: `migrate --seed` مرّتين، أو على قاعدة
      * التجربة القديمة. فيُترك المعهدُ التجريبي كما هو، ومن أراد قاعدةً نظيفة شغّل `migrate:fresh --seed`.
+     *
+     * @param  array<string, mixed>  $identity  ما يُبدَّل من DEFAULT_IDENTITY
      */
-    public function run(): void
+    public function run(array $identity = []): void
     {
-        if (User::where('username', 'admin1000')->exists()) {
+        $this->identity = [...self::DEFAULT_IDENTITY, ...$identity];
+        $this->mainTeachers = [];
+        $this->guardianUsers = [];
+
+        if (User::where('username', $this->identity['admin'])->exists()) {
             $this->command?->warn('المعهد التجريبي مبذور من قبل — لا شيء يُضاف. لقاعدة نظيفة: php artisan migrate:fresh --seed');
 
             return;
         }
 
-        $institute = Institute::factory()->create([
-            'name' => self::INSTITUTE_NAME,
-            'short_name' => self::INSTITUTE_NAME,
-            'phone' => '+963935650325',
+        $institute = $this->institute = Institute::factory()->create([
+            'name' => $this->identity['name'],
+            'short_name' => $this->identity['name'],
+            'phone' => $this->identity['phone'],
             'email' => null,
-            'address' => 'ريف دمشق - عربين',
+            'address' => $this->identity['address'],
         ]);
 
         /** إسناد الأدوار في Spatie مرتبط بمعهد (teams) عبر المفتاح institute_id */
         App::make(PermissionRegistrar::class)->setPermissionsTeamId($institute->id);
 
         $admin = User::factory()->create([
-            'username' => 'admin1000',
+            'username' => $this->identity['admin'],
             'first_name' => 'مشرف',
             'last_name' => 'المعهد',
-            'email' => 'admin@mousqe.test',
+            'email' => $this->identity['admin'] === self::DEFAULT_IDENTITY['admin'] ? 'admin@mousqe.test' : null,
         ]);
         $admin->assignRole('admin');
 
-        // مشرفُ معاهد المنطقة: يُسنَد في كل معهدٍ يشرف عليه، وهنا في المعهد التجريبي وحده.
-        User::factory()->create([
+        // مشرفُ معاهد المنطقة: يُسنَد في كل معهدٍ يشرف عليه — حسابٌ واحد يُسنَد في كل معهدٍ يُبذر.
+        $region = User::where('username', 'rsupervisor1000')->first() ?? User::factory()->create([
             'username' => 'rsupervisor1000',
             'first_name' => 'مشرف',
-            'last_name' => 'معاهد عربين',
+            'last_name' => $this->identity['region'],
             'email' => 'region@mousqe.test',
-        ])->assignRole('region_supervisor');
+        ]);
+        $region->assignRole('region_supervisor');
 
-        $this->seedGlobalAccounts();
+        if (! User::where('username', 'sadmin1000')->exists()) {
+            $this->seedGlobalAccounts();
+        }
 
         $course = Course::factory()->current()->create([
             'institute_id' => $institute->id,
@@ -150,7 +174,7 @@ class DemoInstituteSeeder extends Seeder
         $personalTraits = PersonalTrait::query()->whereNull('institute_id')->get();
         $courseCircles = new Collection;
 
-        foreach (self::CIRCLE_NAMES as $index => $circleName) {
+        foreach ($this->identity['circles'] as $index => $circleName) {
             $circle = Circle::factory()->create([
                 'institute_id' => $institute->id,
                 'name' => "حلقة {$circleName}",
@@ -160,7 +184,7 @@ class DemoInstituteSeeder extends Seeder
             $courseCircle = CourseCircle::factory()->create([
                 'course_id' => $course->id,
                 'circle_id' => $circle->id,
-                'shift_id' => $index < 3 ? $morning->id : $evening->id,
+                'shift_id' => $index < intdiv(count($this->identity['circles']) + 1, 2) ? $morning->id : $evening->id,
                 'room' => 'القاعة '.($index + 1),
             ]);
 
@@ -183,7 +207,7 @@ class DemoInstituteSeeder extends Seeder
         // الانتقالات قبل التفقّد: الطالب المنقول يُتفقَّد في حلقته الجديدة فقط.
         $this->transferStudents($courseCircles, $admin);
         $this->recordAttendance($courseCircles, $admin);
-        $this->seedExcuses($admin);
+        $this->seedExcuses($admin, $courseCircles);
 
         // بعد الحضور لا قبله: لا تسميع لغائب، والوسوم تُشتقّ من الحفظ والحضور المبذورَين.
         $this->callWith(DemoMemorizationSeeder::class, ['institute' => $institute, 'admin' => $admin]);
@@ -221,12 +245,12 @@ class DemoInstituteSeeder extends Seeder
     {
         $courseStart = Carbon::parse($courseCircle->course->starts_on);
 
-        for ($i = 0; $i < self::STUDENTS_PER_CIRCLE; $i++) {
+        for ($i = 0; $i < $this->identity['students']; $i++) {
             $student = Student::factory()->create([
                 'institute_id' => $institute->id,
                 // التسجيل في المعهد سابقٌ لبدء الدورة: الطالب يدخل الدورة وله محفوظٌ من قبلها.
                 'registration_date' => $courseStart->copy()->subDays(fake()->numberBetween(14, 600)),
-                'permanent_address' => 'ريف دمشق - عربين - '.fake()->randomElement(self::QUARTERS),
+                'permanent_address' => $this->identity['town'].' - '.fake()->randomElement(self::QUARTERS),
             ]);
 
             $father = Guardian::factory()->create([
@@ -282,6 +306,10 @@ class DemoInstituteSeeder extends Seeder
         ];
 
         foreach ($transfers as [$from, $to, $reason]) {
+            if (! isset($courseCircles[$from], $courseCircles[$to])) {
+                continue;
+            }
+
             $enrollment = $courseCircles[$from]->enrollments()->where('status', EnrollmentStatus::Active)->inRandomOrder()->first();
             $student = $enrollment === null ? null : Student::find($enrollment->student_id);
 
@@ -304,7 +332,7 @@ class DemoInstituteSeeder extends Seeder
             // الجارية وحدها: المنقول عن الحلقة لا يُتفقَّد فيها بعد انتقاله.
             $enrollments = $courseCircle->enrollments()->where('status', EnrollmentStatus::Active)->get();
 
-            for ($daysAgo = 14; $daysAgo >= 1; $daysAgo--) {
+            for ($daysAgo = $this->identity['days']; $daysAgo >= 1; $daysAgo--) {
                 $date = Carbon::today()->subDays($daysAgo);
 
                 if (! in_array($date->dayOfWeek, $weekdays, true)) {
@@ -400,11 +428,16 @@ class DemoInstituteSeeder extends Seeder
      * - كل «غائب بعذر» له عذرٌ **مقبول** يغطّي يومه، لأن قبول العذر هو ما يحوّل الغياب إلى إذن.
      * - ثلث «الغائبين» قدّم أولياؤهم عذراً لم يُقبل بعد، أو رُفض لعدم كفاية السبب.
      * - وثلاثة أعذار لأيامٍ قادمة تنتظر البتّ — ما يراه المشرف أول ما يفتح لوحته.
+     *
+     * كلُّه في حلقات هذا المعهد وحده: البذرةُ تُستدعى لأكثر من معهد في نسخة العرض.
+     *
+     * @param  Collection<int, CourseCircle>  $courseCircles
      */
-    private function seedExcuses(User $admin): void
+    private function seedExcuses(User $admin, Collection $courseCircles): void
     {
         $attendances = Attendance::query()
             ->whereIn('status', [AttendanceStatus::Excused, AttendanceStatus::Absent])
+            ->whereHas('attendanceSession', fn ($query) => $query->whereIn('course_circle_id', $courseCircles->pluck('id')->all()))
             ->with('attendanceSession')
             ->get();
 
@@ -432,7 +465,7 @@ class DemoInstituteSeeder extends Seeder
             }
         }
 
-        $upcoming = Student::query()->inRandomOrder()->limit(3)->pluck('id');
+        $upcoming = Student::query()->where('institute_id', $this->institute?->id)->inRandomOrder()->limit(3)->pluck('id');
 
         foreach ($upcoming as $studentId) {
             $from = Carbon::today()->addDays(fake()->numberBetween(1, 3));

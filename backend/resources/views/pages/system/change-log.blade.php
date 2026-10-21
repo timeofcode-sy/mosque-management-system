@@ -2,8 +2,11 @@
 
 use App\Enums\SyncOperation;
 use App\Models\ChangeLog;
+use App\Support\ChangeLogArchive;
 use App\Support\ChangeLogPresenter;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -71,6 +74,15 @@ new #[Title('سجل التغييرات')] class extends Component {
     public function described(): array
     {
         return app(ChangeLogPresenter::class)->describe($this->entries->getCollection());
+    }
+
+    /**
+     * @return Collection<int, array{date: string, bytes: int}>
+     */
+    #[Computed]
+    public function archived(): Collection
+    {
+        return ChangeLogArchive::make()->files();
     }
 
     #[Computed]
@@ -156,6 +168,28 @@ new #[Title('سجل التغييرات')] class extends Component {
             </flux:table>
         @endif
     </div>
+
+    <section class="flex flex-col gap-3" data-test="change-log-archive">
+        <div>
+            <flux:heading size="lg">الأرشيف اليومي</flux:heading>
+            <flux:text>
+                كلُّ يومٍ في ملفٍّ مضغوط يُكتب كلَّ ليلة، وفيه كلُّ قيدٍ كما كان. القاعدةُ تُبقي آخرَ حالٍ لكل سجلّ وما جدّ في آخر
+                <span class="latin-numerals">{{ config('nuzuln.change_log.keep_days') }}</span> يوماً، والأرشيفُ يحفظ التاريخَ كلَّه.
+            </flux:text>
+        </div>
+
+        @if ($this->archived->isEmpty())
+            <flux:text class="rounded-xl border border-line bg-raised p-6 text-center">لم يُؤرشف يومٌ بعد — يُكتب أوّلُ ملفٍّ الليلة.</flux:text>
+        @else
+            <div class="flex flex-wrap gap-2">
+                @foreach ($this->archived as $file)
+                    <flux:button size="sm" variant="outline" icon="arrow-down-tray" :href="route('system.change-log.archive', $file['date'])" class="latin-numerals">
+                        {{ $file['date'] }} · {{ Number::fileSize($file['bytes'], precision: 1) }}
+                    </flux:button>
+                @endforeach
+            </div>
+        @endif
+    </section>
 
     <flux:modal name="entry-payload" class="w-full max-w-2xl">
         <div class="space-y-4">

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\User;
 use App\Support\Credentials;
+use App\Support\Demo;
 use RuntimeException;
 
 /**
@@ -28,6 +29,12 @@ class ChangeUserPassword
 
         if (! AssignUserRole::outranks($actor, $user)) {
             throw new RuntimeException('لا تملك تبديل كلمة مرور هذا الحساب.');
+        }
+
+        AssignUserRole::assertReaches($actor, $user);
+
+        if (Demo::protects($user)) {
+            throw new RuntimeException(Demo::LOCKED);
         }
 
         $password ??= Credentials::password();
