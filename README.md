@@ -23,6 +23,7 @@
 | `design/` | رموز الهوية (`design-tokens.json`) وشرح المولِّدات والقرارات — المصدر الكامل في `brand-v3/` (غير مُتتبَّع)؛ انظر [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md) |
 | `design/logo/` | الشعار السابق وشعار معهد عمر الفاروق للأرشيف |
 | `marketing/` | الحملات التسويقية، كلٌّ في مجلد: `campaign-01-launch/` (الإطلاق، ومعها اللقطات الخام) و`campaign-02-murabbi/` («المربّي أولاً»، بريلزٍ بصوت). في كلٍّ عرضٌ تقديمي ومنشوراتٌ وريلز وسكتشات — غير مُتتبَّع في git لحجمه، وأدواتُ التوليد في `_source/` كل حملة |
+| `loadtest/` | اختبار الحمل بـ k6: المستخدمون المتزامنون مستوىً بعد مستوى، والتقرير في [docs/load-test](docs/load-test/index.html) |
 | `docs/` | الوثائق كلُّها وفهرسُها [docs/README.md](docs/README.md): التشغيلُ والإصدارات (`VERSION.md`) والمرجعُ التقني، وخططُ المراحل في `phases/` ونقاطُ تفتيشها في `checkpoints/` |
 
 ## البدء
@@ -60,7 +61,7 @@ vendor/bin/pint --dirty --format agent
 
 ## التشغيل والنشر
 
-محلياً على شبكة مشتركة أو على Hostinger Cloud، وتصدير التطبيقات: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). وضمُّ معهدٍ ببياناته القديمة: [docs/IMPORT.md](docs/IMPORT.md). وهوية الواجهات ونظام التصميم: [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
+محلياً على شبكة مشتركة أو على Hostinger Cloud، ونسخة العرض ببيانات وهمية (`demo.nuzuln.com`)، وتصدير التطبيقات: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). والأمان: [docs/SECURITY.md](docs/SECURITY.md). وضمُّ معهدٍ ببياناته القديمة: [docs/IMPORT.md](docs/IMPORT.md). وهوية الواجهات ونظام التصميم: [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md).
 
 انظر [`docs/PLAN.md`](docs/PLAN.md) للخطة وحالتها، و[`docs/ERD.md`](docs/ERD.md) لنموذج البيانات، وآخر نقطة تفتيش في
 [`docs/checkpoints/`](docs/checkpoints/) لتفاصيل ما نُفِّذ — والفهرسُ كلُّه في [`docs/README.md`](docs/README.md).
