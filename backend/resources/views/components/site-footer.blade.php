@@ -1,5 +1,5 @@
 {{--
-    تذييلُ الموقع العام — الرئيسيةُ وصفحتا «حول نزلاً» و«المطوِّر». بيانات التواصل العامة من config/nuzuln.php
+    تذييلُ الموقع العام — الرئيسيةُ وصفحاتُ «حول نزلاً» و«المطوِّر» والوثيقتين القانونيتين. بيانات التواصل العامة من config/nuzuln.php
     (لا تُعرض ما لم تُضبط)، والملكيةُ من config/developer.php. والأرقامُ لاتينية.
 --}}
 <footer id="contact" class="border-t border-line bg-raised py-8 text-sm text-muted" data-test="site-footer">
@@ -21,6 +21,8 @@
         <nav aria-label="عن الموقع" class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a href="{{ route('about') }}" class="rounded-sm hover:text-ink hover:underline">حول نزلاً</a>
             <a href="{{ route('developer') }}" class="rounded-sm hover:text-ink hover:underline">المطوِّر</a>
+            <a href="{{ route('privacy') }}" class="rounded-sm hover:text-ink hover:underline">سياسة الخصوصية</a>
+            <a href="{{ route('terms') }}" class="rounded-sm hover:text-ink hover:underline">الشروط والأحكام</a>
         </nav>
 
         <span>© <span dir="ltr">{{ now()->year }}</span> نزلاً · تطوير <a href="{{ route('developer') }}" class="rounded-sm hover:text-ink hover:underline" dir="ltr">{{ config('developer.name') }}</a></span>

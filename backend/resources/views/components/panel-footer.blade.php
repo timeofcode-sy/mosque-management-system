@@ -11,6 +11,8 @@
         <span class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a href="{{ route('about') }}" class="rounded-sm hover:text-ink hover:underline">حول نزلاً</a>
             <a href="{{ route('developer') }}" class="rounded-sm hover:text-ink hover:underline">المطوِّر</a>
+            <a href="{{ route('privacy') }}" class="rounded-sm hover:text-ink hover:underline">الخصوصية</a>
+            <a href="{{ route('terms') }}" class="rounded-sm hover:text-ink hover:underline">الشروط</a>
             <a href="https://nuzuln.com" class="rounded-sm hover:text-ink hover:underline" dir="ltr">nuzuln.com</a>
             <span>© <span dir="ltr">{{ now()->year }} {{ config('developer.name') }}</span></span>
         </span>

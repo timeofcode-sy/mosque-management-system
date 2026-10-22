@@ -24,6 +24,12 @@
             <p class="text-center text-xs text-[#A8BBB2]">
                 نزلاً · نظام إدارة الحلقات في المساجد والمعاهد
             </p>
+
+            {{-- من يدخل يقبل الشروط، فتكونان في متناوله قبل الدخول. --}}
+            <nav aria-label="الوثائق" class="-mt-4 flex items-center gap-4 text-xs text-[#A8BBB2]">
+                <a href="{{ route('privacy') }}" class="rounded-sm hover:text-star hover:underline">سياسة الخصوصية</a>
+                <a href="{{ route('terms') }}" class="rounded-sm hover:text-star hover:underline">الشروط والأحكام</a>
+            </nav>
         </div>
 
         @persist('toast')

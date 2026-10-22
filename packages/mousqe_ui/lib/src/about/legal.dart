@@ -42,7 +42,8 @@ const _contact = LegalSection(
   ],
 );
 
-/// الوثيقتان — **نصُّهما الواحد في التطبيقين**.
+/// الوثيقتان — **نصُّهما الواحد في التطبيقين**، ونسختُه على الموقع (/privacy و/terms) في
+/// `backend/config/legal.php`: من يعدّل هنا يعدّل هناك.
 abstract final class Legal {
   static const String updated = 'آخر تحديث: 15 تشرين الأول 2026م';
 

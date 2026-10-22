@@ -8,9 +8,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
-/** صفحتا الموقع العامتان: مفتوحتان للزائر والمستخدم معاً، ويُرجَع إليهما من تذييل اللوحة وقائمة المستخدم. */
+/** صفحات الموقع العامة: مفتوحةٌ للزائر والمستخدم معاً، ويُرجَع إليها من تذييل اللوحة وقائمة المستخدم. */
 Route::view('about', 'site.about')->name('about');
 Route::view('developer', 'site.developer')->name('developer');
+
+/** الوثيقتان القانونيتان من config/legal.php — ورابطُ الخصوصية هو ما يُعطى لمتجر Google Play. */
+Route::view('privacy', 'site.legal', ['key' => 'privacy'])->name('privacy');
+Route::view('terms', 'site.legal', ['key' => 'terms'])->name('terms');
+
+/** كيف يُطلب حذفُ الحساب وبياناته — رابطُ «Delete account URL» في Google Play. */
+Route::view('delete-account', 'site.delete-account')->name('account-deletion');
 
 /**
  * كل مجموعة خلف صلاحيتها. لوحة المعلومات وحدها مفتوحة لكل مستخدم موثَّق لأن محتواها
