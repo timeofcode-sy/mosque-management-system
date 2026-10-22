@@ -185,8 +185,8 @@ jobs:
         run: |
           # نسخةُ العرض بجانب الموقع، بقاعدتها: تُحدَّث بالكود نفسه بعد نجاح الموقع. وفشلُها لا يمسّ الموقع.
           DEMO="/home/${REMOTE%@*}/domains/demo.nuzuln.com"
-          if ! $RSH "$REMOTE" "test -f '$DEMO/shared/.env'"; then
-            echo "::notice::لا نسخة عرض على السيرفر بعد: تُجهَّز مرّةً بـ setup-demo.sh (docs/DEPLOYMENT.md §ج)."
+          if ! $RSH "$REMOTE" "test -f '$DEMO/shared/.setup-complete'"; then
+            echo "::notice::لا نسخة عرض مكتملة على السيرفر: تُجهَّز مرّةً بـ setup-demo.sh (docs/DEPLOYMENT.md §ج)."
             exit 0
           fi
           $RSH "$REMOTE" "mkdir -p '$DEMO/releases/$RELEASE'"
