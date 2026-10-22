@@ -16,7 +16,12 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
-_لا إصدار نهائيّ بعد._ <!-- placeholder -->
+### 1.0.0 - build 11 - 2026-10-22
+
+Commit `2c7ecb3` - apps: mobile_play
+
+- أول إصدار نهائي، وأول نسخة على Google Play: بلا تحديث من داخل التطبيق ولا اختيار خادم، فـPlay يحدّثها
+
 
 ## البيتا (Beta)
 <!-- beta-entries -->
