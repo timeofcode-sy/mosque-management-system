@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- نسخةُ Google Play وحدها (NUZULN_STORE=play في build.gradle.kts): Play يحدّثها، وسياستُه
+         تمنع تطبيقاً يثبّت تحديثَه بنفسه — فيُحذف الإذنُ الذي يدمجه mousqe_installer. -->
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+</manifest>

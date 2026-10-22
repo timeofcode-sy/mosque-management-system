@@ -23,7 +23,7 @@ Future<void> main() async {
     NuzulApp(
       dependencies: dependencies,
       appearance: await _appearance(),
-      updater: await _updater(dependencies),
+      updater: AppConfig.selfUpdates ? await _updater(dependencies) : null,
     ),
   );
 }

@@ -79,8 +79,9 @@ class _NuzulAppState extends State<NuzulApp> {
       home: SplashGate(
         ready: _session.stage != SessionStage.starting,
         caption: AppConfig.label,
-        onServerChoice: (context) =>
-            showServerChoiceDialog(context, _serverChoice),
+        onServerChoice: AppConfig.serverChoice
+            ? (context) => showServerChoiceDialog(context, _serverChoice)
+            : null,
         // التحديثُ يحرس الدخولَ أيضاً: إصدارٌ إلزاميّ لا ينتظر حساباً.
         child: UpdateGate(
           child: switch (_session.stage) {

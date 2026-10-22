@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -17,6 +18,16 @@ val signingProperties = file(
 val releaseSigning = Properties().apply {
     if (signingProperties.exists()) signingProperties.inputStream().use { load(it) }
 }
+
+// The Google Play build (--dart-define=NUZULN_STORE=play, scripts/export-apps.ps1) reaches Gradle
+// too, base64-encoded in the dart-defines property. Play forbids an app that updates itself outside
+// the store, so that build drops the install permission mousqe_installer merges in; the Dart side
+// leaves the updater out with it. See docs/APP-UPDATES.md (Google Play).
+val playStore = (findProperty("dart-defines") as String?).orEmpty()
+    .split(",")
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .contains("NUZULN_STORE=play")
 
 android {
     namespace = "com.timeofcode.nuzuln"
@@ -51,6 +62,10 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+    }
+
+    if (playStore) {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     }
 
     signingConfigs {

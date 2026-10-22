@@ -21,6 +21,18 @@ class AppConfig {
   /// (لا يقرؤه Dart).
   static const String launcherName = 'نزلاً';
 
+  /// المتجرُ الذي يوزّع هذه النسخة (`--dart-define=NUZULN_STORE=play`)، وفارغٌ للنسخة التي
+  /// تُنزَّل من الخادم. نسخةُ Google Play لا تحدّث نفسها: Play يحدّثها، وسياستُه تمنع ما سواه
+  /// ([APP-UPDATES.md §6](../../../../docs/APP-UPDATES.md)).
+  static const String store = String.fromEnvironment('NUZULN_STORE');
+
+  /// التحديثُ من داخل التطبيق — في النسخة التي تُنزَّل من الخادم وحدها.
+  static const bool selfUpdates = store == '';
+
+  /// اختيارُ الخادم (ثلاثُ نقراتٍ على شعار شاشة البدء) — في نسخة الخادم وحدها: نسخةُ المتجر لعامّة
+  /// المستخدمين على الخادم الرئيسي، والخادمُ المحلّي للمعاهد التي توزّع الـAPK بنفسها.
+  static const bool serverChoice = store == '';
+
   /// هدفُ التحديث على الخادم (`App\Enums\AppTarget`) — اسمُ هذا التطبيق في `scripts/export-apps.ps1`.
   static const String updateTarget = 'mobile';
 

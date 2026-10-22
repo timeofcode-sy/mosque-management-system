@@ -6,6 +6,11 @@
     mobile         -> Android APK            (apps/nuzuln: teacher, guardian and student in one app)
     admin_desktop  -> Windows folder + zip   (apps/admin_desktop)
     admin_android  -> Android APK            (apps/admin_desktop, the phone layout)
+    mobile_play    -> Android App Bundle     (apps/nuzuln, for Google Play)
+
+    The Play bundle is built with NUZULN_STORE=play: no in-app updater and no
+    install permission, which Google Play forbids (docs/APP-UPDATES.md, Google
+    Play). It carries the same version and build number as the APKs.
 
     Each app is built on its own: one failure does not stop the others, and the
     summary at the end says what was produced and what was not. The exit code is
@@ -50,8 +55,8 @@
     and docs/VERSION.md is not touched.
 
 .PARAMETER Only
-    Build only these apps (mobile, admin_desktop, admin_android), e.g.
-    -Only mobile,admin_desktop
+    Build only these apps (mobile, admin_desktop, admin_android, mobile_play),
+    e.g. -Only mobile,admin_desktop
 
 .PARAMETER BaseUrl
     Default API address compiled into the apps. Default: https://nuzuln.com/api/v1
@@ -119,7 +124,8 @@ $versionFile = Join-Path $root 'docs/VERSION.md'
 $apps = @(
     @{ Name = 'mobile';        Dir = 'apps/nuzuln';        Kind = 'apk' },
     @{ Name = 'admin_desktop'; Dir = 'apps/admin_desktop'; Kind = 'windows' },
-    @{ Name = 'admin_android'; Dir = 'apps/admin_desktop'; Kind = 'apk' }
+    @{ Name = 'admin_android'; Dir = 'apps/admin_desktop'; Kind = 'apk' },
+    @{ Name = 'mobile_play';   Dir = 'apps/nuzuln';        Kind = 'aab' }
 )
 if ($Only) {
     # "pwsh -File x.ps1 -Only a,b" delivers one string "a,b" - split it ourselves.
@@ -281,13 +287,14 @@ $notes | ForEach-Object { Write-Host "  - $_" }
 
 if ($DryRun) { Write-Host "`nDry run: nothing built, docs/VERSION.md untouched."; exit 0 }
 
-# An APK signed with any other key cannot update the installed app: no release key, no Android export.
+# An APK signed with any other key cannot update the installed app, and Google Play takes a bundle
+# only from its upload key: no release key, no Android export.
 # The key lives outside the repository (docs/APP-UPDATES.md, signing key).
-if (@($apps | Where-Object { $_.Kind -eq 'apk' -and (Test-Path (Join-Path (Join-Path $root $_.Dir) 'pubspec.yaml')) }).Count) {
+if (@($apps | Where-Object { $_.Kind -in 'apk', 'aab' -and (Test-Path (Join-Path (Join-Path $root $_.Dir) 'pubspec.yaml')) }).Count) {
     $signing = $env:NUZULN_SIGNING_PROPERTIES
     if (-not $signing) { $signing = Join-Path $env:USERPROFILE '.nuzuln-signing\key.properties' }
     if (-not (Test-Path $signing)) {
-        throw "No Android release key at $signing. Restore the backup of .nuzuln-signing (or set NUZULN_SIGNING_PROPERTIES) before exporting APKs."
+        throw "No Android release key at $signing. Restore the backup of .nuzuln-signing (or set NUZULN_SIGNING_PROPERTIES) before exporting Android apps."
     }
     Write-Host "Android signing          : $signing"
 }
@@ -326,7 +333,7 @@ foreach ($app in $apps) {
         if ($SkipPubGet) { $pub = @('--no-pub') }
         # Windows version resources take numbers only, so the exe carries X.Y.Z;
         # Android's versionName is free text and carries the beta label.
-        $buildName = if ($app.Kind -eq 'apk') { $next.Label } else { $next.Base }
+        $buildName = if ($app.Kind -in 'apk', 'aab') { $next.Label } else { $next.Base }
         $buildArgs = @(
             '--release',
             "--dart-define=MOUSQE_API_BASE_URL=$BaseUrl",
@@ -348,6 +355,13 @@ foreach ($app in $apps) {
                 Invoke-Native "$name apk build" { flutter build apk @buildArgs --target-platform android-arm,android-arm64 }
                 $built = Join-Path $dir 'build/app/outputs/flutter-apk/app-release.apk'
                 $target = Join-Path $OutDir "$stem.apk"
+                Copy-Item -Force $built $target
+            }
+            elseif ($app.Kind -eq 'aab') {
+                # Every ABI: Play hands each device only its own libraries.
+                Invoke-Native "$name bundle build" { flutter build appbundle @buildArgs --dart-define=NUZULN_STORE=play }
+                $built = Join-Path $dir 'build/app/outputs/bundle/release/app-release.aab'
+                $target = Join-Path $OutDir "$stem.aab"
                 Copy-Item -Force $built $target
             }
             else {
