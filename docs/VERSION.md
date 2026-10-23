@@ -16,6 +16,24 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.1 - build 12 - 2026-10-24
+
+Commit `e664e3a` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- تسميع الحديث والمتون في الجلسة من مناهج المعهد، والمتابعة من آخر موضع
+- صلاحيات فردية لكل أستاذ من بطاقته: إجراء الاختبارات، وتسميع الحديث، وتسميع المتون
+- حذف الحلقة من الموقع وبرنامج الإدارة، ويبقى سجلّها السابق محفوظاً
+- إصلاح: الأستاذ الذي أُنهي إسناده كان يبقى ظاهراً بجانب الحلقة، وتبقى الحلقة في «حلقاتي» عنده
+- نافذة إسناد الأستاذ لا تعرض المسنَدين إلى الحلقة من قبل
+
+English:
+
+- Hadith and Mutun recitation in the session from the institute's curricula, resuming from the last position
+- Individual permissions on each teacher's card: conducting exams, Hadith recitation and Mutun recitation
+- Deleting a circle from the website and the admin app, with its past record kept
+- Fix: a teacher whose assignment ended still showed next to the circle, and the circle stayed in their "My circles"
+- The assign-teacher dialog no longer lists teachers already assigned to the circle
+
 ### 1.0.0 - build 11 - 2026-10-22
 
 Commit `2c7ecb3` - apps: mobile_play

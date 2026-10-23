@@ -47,6 +47,23 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.1 (build 12) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.1:
+• تسميع الحديث والمتون من مناهج المعهد، والمتابعة من آخر موضع.
+• صلاحيات فردية يمنحها المعهد لكل أستاذ: إجراء الاختبارات، وتسميع الحديث، وتسميع المتون.
+• إصلاح: الحلقة كانت تبقى في «حلقاتي» بعد إنهاء إسناد الأستاذ إليها.
+</ar>
+<en-US>
+Update 1.0.1:
+• Recite Hadith and Mutun from your institute's curricula, picking up where you left off.
+• Per-teacher permissions granted by the institute: conducting exams, Hadith recitation and Mutun recitation.
+• Fix: a circle stayed under "My circles" after the teacher was unassigned from it.
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.0 (build 11)، أول نسخة على Play (حدّها 500 محرف لكل لغة)
 
 تُلصق كما هي في Play Console، والوسومُ تحدّد اللغة:
