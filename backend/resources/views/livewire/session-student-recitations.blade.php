@@ -5,16 +5,20 @@ use App\Actions\BuildStudentCoverageMap;
 use App\Actions\DeleteRecitation;
 use App\Actions\DeleteStudentPoints;
 use App\Actions\SaveRecitation;
+use App\Enums\CurriculumType;
 use App\Enums\MemorizationType;
 use App\Enums\PointReason;
 use App\Enums\RecitationGrade;
 use App\Models\AttendanceSession;
+use App\Models\CurriculumItem;
 use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Models\StudentPoint;
+use App\Support\CurriculumRecitation;
 use App\Support\PointsSettings;
 use App\Support\Quran;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Reactive;
@@ -56,6 +60,16 @@ new class extends Component
     /** نوعُ التسميع: حفظ أو تلاوة — ولكلٍّ نقاطُ صفحته، والمكرّرُ يُحسب داخله. */
     public string $type = 'hifz';
 
+    /**
+     * قسمُ التسميع: القرآن (مختارٌ دائماً عند الفتح)، أو الحديث، أو المتون لمن أُذن له.
+     *
+     * والحديثُ والمتون مدى من أرقامٍ داخل بند (CurriculumRecitation): البندُ في
+     * curriculumItemId، والرقمان في fromAyah/toAyah نفسيهما.
+     */
+    public string $category = 'quran';
+
+    public ?int $curriculumItemId = null;
+
     public string $pointReason = '';
 
     public string $pointValue = '';
@@ -77,8 +91,45 @@ new class extends Component
         return MemorizationLog::query()
             ->where('student_id', $this->student->id)
             ->where('attendance_session_id', $this->session->id)
+            ->with('curriculumItem.curriculum')
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * أقسامُ التسميع التي يملكها الحساب — القرآن لكل أحد، والحديثُ والمتون بصلاحيتهما.
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function allowedCategories(): array
+    {
+        return collect(CurriculumType::recitable())
+            ->filter(fn (CurriculumType $type) => (bool) auth()->user()?->mayRecite($type))
+            ->map(fn (CurriculumType $type) => $type->value)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * بنود القسم المختار — مدخل قائمة «البند» في الحديث والمتون.
+     *
+     * @return EloquentCollection<int, CurriculumItem>
+     */
+    #[Computed]
+    public function curriculumItems(): EloquentCollection
+    {
+        $type = $this->categoryType();
+
+        return $type === CurriculumType::Quran
+            ? new EloquentCollection
+            : CurriculumRecitation::items($this->session->courseCircle->circle->institute, $type);
+    }
+
+    #[Computed]
+    public function currentItem(): ?CurriculumItem
+    {
+        return $this->curriculumItems->firstWhere('id', $this->curriculumItemId);
     }
 
     /**
@@ -138,6 +189,10 @@ new class extends Component
     #[Computed]
     public function preview(): array
     {
+        if ($this->categoryType() !== CurriculumType::Quran) {
+            return $this->curriculumPreview();
+        }
+
         if (! $this->hasValidRange()) {
             return ['lines' => 0.0, 'new_lines' => 0.0, 'points' => 0.0];
         }
@@ -159,19 +214,101 @@ new class extends Component
         ];
     }
 
+    /**
+     * الحديث والمتون: المدى بأرقام البند، والجديدُ ما لم يُسمَّع منه، والنقاطُ لوحدته.
+     *
+     * @return array{lines: float, new_lines: float, points: float}
+     */
+    private function curriculumPreview(): array
+    {
+        $item = $this->currentItem;
+        $from = (int) $this->fromAyah;
+        $to = (int) $this->toAyah;
+
+        if ($item === null || $from < 1 || $to > $item->unitCount() || $from > $to) {
+            return ['lines' => 0.0, 'new_lines' => 0.0, 'points' => 0.0];
+        }
+
+        $new = CurriculumRecitation::newUnits(CurriculumRecitation::coverage($this->student, $item->id, $this->editingRecitationId), $from, $to);
+        $settings = PointsSettings::for($this->session->courseCircle->circle->institute);
+
+        return [
+            'lines' => (float) ($to - $from + 1),
+            'new_lines' => (float) $new,
+            'points' => CurriculumRecitation::points($settings, $this->categoryType(), $new, RecitationGrade::tryFrom($this->grade)),
+        ];
+    }
+
     public function openRecitation(): void
     {
         $this->editingRecitationId = null;
         unset($this->coverage);
 
-        $this->juz = $this->lastJuz();
         $this->grade = RecitationGrade::Excellent->value;
         $this->type = MemorizationType::Hifz->value;
+        // القرآن مختارٌ دائماً عند الفتح، أيّاً كان القسمُ الذي سُمِّع آخرَ مرّة.
+        $this->category = CurriculumType::Quran->value;
+        $this->curriculumItemId = null;
         $this->resetValidation();
 
-        $this->selectFirstSurahOfJuz();
+        $this->resumeFromLastRecitation();
 
         Flux::modal($this->recitationModal())->show();
+    }
+
+    /**
+     * تبديلُ القسم يفتحه حيث وقف الطالب فيه — والقسمُ الذي لا يملكه الحساب لا يُختار.
+     */
+    public function updatedCategory(): void
+    {
+        if (! in_array($this->category, $this->allowedCategories, true)) {
+            $this->category = CurriculumType::Quran->value;
+        }
+
+        unset($this->curriculumItems, $this->currentItem, $this->coverage);
+        $this->resetValidation();
+
+        if ($this->categoryType() === CurriculumType::Quran) {
+            $this->type = MemorizationType::Hifz->value;
+            $this->curriculumItemId = null;
+            $this->resumeFromLastRecitation();
+
+            return;
+        }
+
+        $resume = CurriculumRecitation::resume($this->curriculumItems, CurriculumRecitation::lastOf($this->student, $this->categoryType()));
+
+        $this->curriculumItemId = $resume['item'];
+        $this->fromAyah = $resume['from'];
+        $this->toAyah = $resume['to'];
+    }
+
+    /**
+     * بندٌ آخر يُفتح من أوّل رقمٍ لم يُسمَّع منه إلى آخره.
+     */
+    public function updatedCurriculumItemId(): void
+    {
+        unset($this->currentItem);
+
+        $item = $this->currentItem;
+
+        if ($item === null) {
+            return;
+        }
+
+        $count = $item->unitCount();
+        $from = 1;
+
+        foreach (CurriculumRecitation::coverage($this->student, $item->id, $this->editingRecitationId) as [$start, $end]) {
+            if ($start > $from) {
+                break;
+            }
+
+            $from = max($from, $end + 1);
+        }
+
+        $this->fromAyah = $from > $count ? 1 : $from;
+        $this->toAyah = $count;
     }
 
     /**
@@ -183,7 +320,17 @@ new class extends Component
             return;
         }
 
+        $category = $log->curriculumItem?->recitationType();
+
+        if ($category !== null) {
+            $this->editCurriculumRecitation($log, $category);
+
+            return;
+        }
+
         $this->editingRecitationId = $log->id;
+        $this->category = CurriculumType::Quran->value;
+        $this->curriculumItemId = null;
         unset($this->coverage, $this->surahsOfJuz, $this->toSurahsOfJuz);
 
         $from = (int) $log->from_surah;
@@ -250,6 +397,12 @@ new class extends Component
             return;
         }
 
+        if ($this->categoryType() !== CurriculumType::Quran) {
+            $this->saveCurriculumRecitation();
+
+            return;
+        }
+
         $this->validate([
             'juz' => ['required', 'integer', 'between:1,30'],
             'fromSurah' => ['required', 'integer', Illuminate\Validation\Rule::in($this->surahsOfJuz)],
@@ -290,6 +443,51 @@ new class extends Component
             return;
         }
 
+        $this->recitationSaved();
+    }
+
+    /**
+     * تسميعُ حديثٍ أو متن: بندٌ من القسم، ومدى بين رقمين داخله.
+     */
+    private function saveCurriculumRecitation(): void
+    {
+        $count = $this->currentItem?->unitCount() ?? 1;
+
+        $this->validate([
+            'category' => ['required', Illuminate\Validation\Rule::in($this->allowedCategories)],
+            'curriculumItemId' => ['required', 'integer', Illuminate\Validation\Rule::in($this->curriculumItems->modelKeys())],
+            'fromAyah' => ['required', 'integer', 'min:1', 'max:'.$count],
+            'toAyah' => ['required', 'integer', 'min:1', 'max:'.$count, 'gte:fromAyah'],
+            'grade' => ['required', Illuminate\Validation\Rule::enum(RecitationGrade::class)],
+        ], attributes: [
+            'category' => 'القسم', 'curriculumItemId' => 'البند',
+            'fromAyah' => 'من', 'toAyah' => 'إلى', 'grade' => 'التقدير',
+        ]);
+
+        try {
+            app(SaveRecitation::class)->handle(
+                $this->session,
+                $this->student,
+                [
+                    'curriculum_item_id' => $this->curriculumItemId,
+                    'from_ayah' => $this->fromAyah,
+                    'to_ayah' => $this->toAyah,
+                    'grade' => $this->grade,
+                ],
+                auth()->user(),
+                editingId: $this->editingRecitationId,
+            );
+        } catch (RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        $this->recitationSaved();
+    }
+
+    private function recitationSaved(): void
+    {
         $edited = $this->editingRecitationId !== null;
 
         $this->editingRecitationId = null;
@@ -299,6 +497,45 @@ new class extends Component
         Flux::toast(variant: 'success', text: $edited ? 'عُدّل التسميع.' : 'سُجّل التسميع.');
     }
 
+    /**
+     * فتح تسميع حديثٍ أو متنٍ لتصحيحه — ولا يصحّحه إلا من يملك صلاحية قسمه.
+     */
+    private function editCurriculumRecitation(MemorizationLog $log, CurriculumType $category): void
+    {
+        if (! in_array($category->value, $this->allowedCategories, true)) {
+            Flux::toast(variant: 'danger', text: 'لا تملك صلاحية تسميع '.$category->recitationLabel().'.');
+
+            return;
+        }
+
+        $this->editingRecitationId = $log->id;
+        $this->category = $category->value;
+        unset($this->curriculumItems, $this->currentItem);
+        $this->curriculumItemId = $log->curriculum_item_id;
+        $this->fromAyah = $log->from_ayah;
+        $this->toAyah = $log->to_ayah;
+        $this->grade = $log->grade?->value ?? RecitationGrade::Excellent->value;
+        $this->type = MemorizationType::Hifz->value;
+        $this->resetValidation();
+
+        Flux::modal($this->recitationModal())->show();
+    }
+
+    /**
+     * هل يحرّر الحسابُ هذا التسميع؟ تسميعُ الحديث والمتون لمن يملك صلاحية قسمه وحده.
+     */
+    public function canEdit(MemorizationLog $log): bool
+    {
+        $category = $log->curriculumItem?->recitationType();
+
+        return $category === null || in_array($category->value, $this->allowedCategories, true);
+    }
+
+    private function categoryType(): CurriculumType
+    {
+        return CurriculumType::tryFrom($this->category) ?? CurriculumType::Quran;
+    }
+
     public function deleteRecitation(MemorizationLog $log): void
     {
         if (! $this->editable || ! $this->owns($log)) {
@@ -306,7 +543,7 @@ new class extends Component
         }
 
         try {
-            app(DeleteRecitation::class)->handle($log);
+            app(DeleteRecitation::class)->handle($log, auth()->user());
         } catch (RuntimeException $exception) {
             Flux::toast(variant: 'danger', text: $exception->getMessage());
 
@@ -419,15 +656,34 @@ new class extends Component
     }
 
     /**
-     * جزء آخر تسميع للطالب، أو الثلاثون إن لم يسبق له تسميع.
+     * يفتح النموذج حيث وقف الطالب: جزءُ آخر تسميع له وسورتُه، أو السورة التي بعدها إن ختمها.
+     * ولا تسميع سابقاً ⇒ الجزء الثلاثون وأولُ سوره.
      */
-    private function lastJuz(): int
+    private function resumeFromLastRecitation(): void
     {
-        return (int) (MemorizationLog::query()
+        $last = MemorizationLog::query()
             ->where('student_id', $this->student->id)
-            ->whereNotNull('juz')
+            ->whereNotNull('to_surah')
+            ->whereNotNull('to_ayah')
             ->latest('id')
-            ->value('juz') ?? 30);
+            ->first(['juz', 'to_surah', 'to_ayah']);
+
+        if ($last === null) {
+            $this->juz = 30;
+            $this->selectFirstSurahOfJuz();
+
+            return;
+        }
+
+        $resume = Quran::resumeAfter($last->juz, (int) $last->to_surah, (int) $last->to_ayah);
+
+        $this->juz = $resume['juz'];
+        $this->fromSurah = $resume['surah'];
+        $this->toSurah = $resume['surah'];
+
+        unset($this->surahsOfJuz, $this->toSurahsOfJuz);
+
+        $this->suggestRange();
     }
 
     private function selectFirstSurahOfJuz(): void
@@ -490,15 +746,11 @@ new class extends Component
     {{-- القلم يفتح المسجَّل على نموذجه، فالخطأ في التقدير أو المدى يُصحَّح ولا يُمحى ويُعاد --}}
     @foreach ($this->recitations as $log)
         <flux:badge wire:key="recitation-{{ $log->id }}" size="sm" :color="$log->grade?->color() ?? 'zinc'" class="latin-numerals">
-            {{ $log->type->label() }}:
-            @if ($log->from_surah === $log->to_surah)
-                {{ Quran::name($log->from_surah) }} {{ $log->from_ayah }}–{{ $log->to_ayah }}
-            @else
-                {{ Quran::name($log->from_surah) }} {{ $log->from_ayah }} – {{ Quran::name($log->to_surah) }} {{ $log->to_ayah }}
-            @endif
+            {{ $log->curriculumItem?->recitationType()?->recitationLabel() ?? $log->type->label() }}:
+            {{ $log->rangeLabel() }}
             @if ($log->grade) · {{ $log->grade->label() }} @endif
             · {{ rtrim(rtrim(number_format((float) $log->points, 2, '.', ''), '0'), '.') }} نقطة
-            @if ($editable)
+            @if ($editable && $this->canEdit($log))
                 <x-badge-edit
                     wire:click="editRecitation('{{ $log->uuid }}')"
                     :data-test="'edit-recitation-'.$log->id"
@@ -526,11 +778,36 @@ new class extends Component
         <form wire:submit="saveRecitation" class="space-y-6">
             <flux:heading size="lg">{{ $editingRecitationId ? 'تعديل تسميع' : 'تسميع' }} {{ $student->full_name }}</flux:heading>
 
+            {{-- القسمُ أولاً، والقرآن مختارٌ عند كل فتح. والقسمُ الذي لم يُؤذن به للحساب يظهر معطَّلاً --}}
+            <flux:field>
+                <flux:label>القسم</flux:label>
+
+                <div class="flex w-full rounded-lg shadow-xs" role="radiogroup">
+                    @foreach (CurriculumType::recitable() as $case)
+                        @php($allowed = in_array($case->value, $this->allowedCategories, true))
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked="{{ $category === $case->value ? 'true' : 'false' }}"
+                            @if ($allowed) wire:click="$set('category', '{{ $case->value }}')" @else disabled title="لا تملك صلاحية تسميع {{ $case->recitationLabel() }}" @endif
+                            data-test="recitation-category-{{ $student->id }}-{{ $case->value }}"
+                            @class([
+                                'flex-1 border px-3 py-2 text-center text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
+                                'bg-primary text-white border-primary' => $category === $case->value,
+                                'border-line text-ink hover:bg-sunken' => $category !== $case->value && $allowed,
+                                'border-line text-muted cursor-not-allowed opacity-50' => ! $allowed,
+                            ])
+                        >{{ $case->recitationLabel() }}</button>
+                    @endforeach
+                </div>
+            </flux:field>
+
+            @if ($category === CurriculumType::Quran->value)
             {{-- النوعُ أولاً: نقاطُ صفحته من إعدادات المعهد، وما يُعدّ مكرّراً يُحسب داخله --}}
             <flux:field>
                 <flux:label>نوع التسميع</flux:label>
 
-                <div class="inline-flex rounded-lg shadow-xs" role="radiogroup">
+                <div class="flex w-full rounded-lg shadow-xs" role="radiogroup">
                     @foreach (MemorizationType::cases() as $case)
                         <button
                             type="button"
@@ -539,7 +816,7 @@ new class extends Component
                             wire:click="$set('type', '{{ $case->value }}')"
                             data-test="recitation-type-{{ $student->id }}-{{ $case->value }}"
                             @class([
-                                'border px-3 py-1.5 text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
+                                'flex-1 border px-3 py-2 text-center text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
                                 'bg-primary text-white border-primary' => $type === $case->value,
                                 'border-line text-ink hover:bg-sunken' => $type !== $case->value,
                             ])
@@ -586,11 +863,43 @@ new class extends Component
                     :data-test="'recitation-to-'.$student->id"
                 />
             </div>
+            @else
+                @php($unit = CurriculumType::from($category)->unitLabel())
+
+                {{-- البندُ يقيّد المدى: «من» و«إلى» رقما حديثٍ أو بيتٍ داخله --}}
+                <flux:select wire:model.live="curriculumItemId" label="البند" :data-test="'recitation-item-'.$student->id">
+                    @foreach ($this->curriculumItems as $item)
+                        <flux:select.option :value="$item->id">{{ $item->name }} ({{ $item->unitCount() }})</flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                @if ($this->curriculumItems->isEmpty())
+                    <flux:text>لا بنودَ فعّالة في هذا القسم — تُضاف من شاشة المناهج.</flux:text>
+                @endif
+
+                <div class="grid gap-6 sm:grid-cols-2">
+                    <flux:input
+                        wire:model.live="fromAyah"
+                        type="number" min="1" :max="$this->currentItem?->unitCount()"
+                        :label="'من '.$unit"
+                        class="latin-numerals"
+                        :data-test="'recitation-from-'.$student->id"
+                    />
+
+                    <flux:input
+                        wire:model.live="toAyah"
+                        type="number" min="1" :max="$this->currentItem?->unitCount()"
+                        :label="'إلى '.$unit"
+                        class="latin-numerals"
+                        :data-test="'recitation-to-'.$student->id"
+                    />
+                </div>
+            @endif
 
             <flux:field>
                 <flux:label>التقدير</flux:label>
 
-                <div class="inline-flex rounded-lg shadow-xs" role="radiogroup">
+                <div class="flex w-full rounded-lg shadow-xs" role="radiogroup">
                     @foreach (RecitationGrade::cases() as $case)
                         <button
                             type="button"
@@ -599,7 +908,7 @@ new class extends Component
                             wire:click="$set('grade', '{{ $case->value }}')"
                             data-test="recitation-grade-{{ $student->id }}-{{ $case->value }}"
                             @class([
-                                'border px-3 py-1.5 text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
+                                'flex-1 border px-3 py-2 text-center text-sm font-medium transition first:rounded-s-lg last:rounded-e-lg -me-px last:me-0',
                                 'bg-primary text-white border-primary' => $grade === $case->value,
                                 'border-line text-ink hover:bg-sunken' => $grade !== $case->value,
                             ])
@@ -609,7 +918,7 @@ new class extends Component
             </flux:field>
 
             <div class="latin-numerals rounded-lg border border-line bg-surface p-3 text-sm">
-                <span class="text-muted">الأسطر</span>
+                <span class="text-muted">{{ match ($category) { 'hadith' => 'الأحاديث', 'mutun' => 'الأبيات', default => 'الأسطر' } }}</span>
                 {{ $this->preview['lines'] }}
                 <span class="mx-2 text-muted">·</span>
                 <span class="text-muted">الجديد</span>

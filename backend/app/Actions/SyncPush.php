@@ -175,7 +175,7 @@ class SyncPush
             'excuse.submit' => $this->applySubmitExcuse($op, $user, $instituteId),
             'excuse.review' => $this->applyReviewExcuse($op, $user, $instituteId),
             'recitation.save' => $this->applySaveRecitation($op, $user, $instituteId),
-            'recitation.delete' => $this->applyDeleteRecitation($op, $instituteId),
+            'recitation.delete' => $this->applyDeleteRecitation($op, $user, $instituteId),
             'points.award' => $this->applyAwardPoints($op, $user, $instituteId),
             'points.delete' => $this->applyDeletePoints($op, $instituteId),
             'student.save' => $this->applySaveStudent($op, $instituteId),
@@ -346,7 +346,7 @@ class SyncPush
     /**
      * @param  array<string, mixed>  $op
      */
-    private function applyDeleteRecitation(array $op, int $instituteId): ?MemorizationLog
+    private function applyDeleteRecitation(array $op, User $user, int $instituteId): ?MemorizationLog
     {
         $log = $this->deletable(MemorizationLog::query(), $op['recitation_uuid'], $instituteId);
 
@@ -354,7 +354,7 @@ class SyncPush
             return null;
         }
 
-        $this->deleteRecitation->handle($log);
+        $this->deleteRecitation->handle($log, $user);
 
         return $log;
     }

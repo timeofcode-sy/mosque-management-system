@@ -88,8 +88,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
+  /// 9 ⇒ 10: بندُ الحديث أو المتن على مسودّة التسميع (`curriculum_item_id`)، وسورتاها
+  /// اختياريّتان — فتسميعُ الحديث والمتون مدى من أرقامٍ داخل بندٍ لا بين سورتين.
+  /// وصلاحياتُ الأستاذ الفردية الثلاث على `teachers` (`can_conduct_exams` ·
+  /// `can_recite_hadith` · `can_recite_mutun`)، ويُعاد السحبُ من أوّله ليملأها.
+  ///
   /// 7 ⇒ 8: نوعُ ملاحظة التفقّد (`note_polarity`) على المسودّة المحلية — كان
   /// الجدولُ المتزامن يحمله منذ وصل من الخادم، والمسودّةُ وحدها بلا عمودٍ له،
   /// فلم يكن للأستاذ أن يقول إن ملاحظتَه ثناءٌ أو تنبيه.
@@ -213,6 +218,25 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(shifts, shifts.startsOffset);
             await m.addColumn(shifts, shifts.endsAnchor);
             await m.addColumn(shifts, shifts.endsOffset);
+          }
+
+          // تسميعُ الحديث والمتون: بندٌ ومدى من أرقام بلا سورة — فتصير السورتان
+          // اختياريّتين في المسودّة، وهو تغييرُ قيدٍ لا يقع إلا بإعادة بناء الجدول.
+          if (from < 10) {
+            await m.alterTable(
+              TableMigration(
+                localRecitations,
+                newColumns: [localRecitations.curriculumItemId],
+              ),
+            );
+
+            // صلاحياتُ الأستاذ الفردية. وتُملأ بالسحب لا بالهجرة: إذنٌ مُنح من اللوحة
+            // قبل هذا الإصدار وصل الجهازَ وأُسقط لأن لا عمودَ له — فيُصفَّر المؤشّر
+            // ليعيد السحبَ من أوّله، كما في 5 ⇒ 6.
+            await m.addColumn(teachers, teachers.canConductExams);
+            await m.addColumn(teachers, teachers.canReciteHadith);
+            await m.addColumn(teachers, teachers.canReciteMutun);
+            await customStatement('DELETE FROM sync_state');
           }
         },
       );

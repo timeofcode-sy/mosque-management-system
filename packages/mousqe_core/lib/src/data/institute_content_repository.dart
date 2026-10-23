@@ -33,6 +33,9 @@ class InstituteContentRepository {
           displayName: teacher.displayName,
           phone: teacher.phone,
           status: teacher.status,
+          canConductExams: teacher.canConductExams,
+          canReciteHadith: teacher.canReciteHadith,
+          canReciteMutun: teacher.canReciteMutun,
         ),
     ];
   }
@@ -46,11 +49,17 @@ class InstituteContentRepository {
     required String displayName,
     String? phone,
     required String status,
+    bool? canConductExams,
+    bool? canReciteHadith,
+    bool? canReciteMutun,
   }) {
     final body = <String, dynamic>{
       'display_name': displayName,
       'phone': phone,
       'status': status,
+      'can_conduct_exams': ?canConductExams,
+      'can_recite_hadith': ?canReciteHadith,
+      'can_recite_mutun': ?canReciteMutun,
     };
 
     return uuid == null ? _api.storeTeacher(body) : _api.updateTeacher(uuid, body);
@@ -277,6 +286,9 @@ class TeacherEntry {
     required this.displayName,
     required this.status,
     this.phone,
+    this.canConductExams = true,
+    this.canReciteHadith = false,
+    this.canReciteMutun = false,
   });
 
   final String uuid;
@@ -285,6 +297,11 @@ class TeacherEntry {
 
   /// `active` \| `suspended` \| `left` — كما في `TeacherStatus`.
   final String status;
+
+  /// صلاحياتُ الأستاذ الفردية (`Teacher::PERMISSIONS`): الاختبارات، والحديث، والمتون.
+  final bool canConductExams;
+  final bool canReciteHadith;
+  final bool canReciteMutun;
 }
 
 /// إعلانٌ كما تقرؤه الإدارة: منشوراً أو مسودّة.

@@ -147,7 +147,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/announcements', [TeacherController::class, 'announcements']);
             // سجلُّ السبر: يُقرأ ويُكتب بالشبكة (بلا طابورٍ ولا جدولٍ في drift).
             Route::get('/exams', [TeacherController::class, 'exams']);
-            Route::post('/exams', [TeacherController::class, 'storeExam'])->middleware('permission:progress.manage');
+            // وإجراءُ الاختبار إذنٌ من بطاقة الأستاذ (Teacher::PERMISSIONS) فوق صلاحية الإنجاز.
+            Route::post('/exams', [TeacherController::class, 'storeExam'])->middleware(['permission:progress.manage', 'permission:exams.conduct']);
         });
 
         Route::middleware('role:guardian')->prefix('/guardian')->group(function (): void {

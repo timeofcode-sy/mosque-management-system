@@ -61,6 +61,7 @@ export 'src/sync/sync_engine.dart';
 export 'src/sync/sync_payload_applier.dart';
 
 export 'src/support/arabic_search.dart';
+export 'src/support/curriculum_recitation.dart';
 export 'src/support/attendance_rate.dart';
 export 'src/support/hijri_date.dart';
 export 'src/support/preferences_file.dart';

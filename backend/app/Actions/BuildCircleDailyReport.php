@@ -13,7 +13,6 @@ use App\Models\CourseCircle;
 use App\Models\MemorizationLog;
 use App\Queries\StudentPointsQuery;
 use App\Support\HijriDate;
-use App\Support\Quran;
 use App\Support\ShiftSchedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -90,21 +89,19 @@ class BuildCircleDailyReport
         return MemorizationLog::query()
             ->where('attendance_session_id', $session->id)
             ->orderBy('id')
+            ->with('curriculumItem.curriculum')
             ->get()
             ->groupBy('student_id')
-            ->map(fn (Collection $logs) => $logs->map(fn (MemorizationLog $log) => $log->type->label().': '.$this->range($log))->all())
+            ->map(fn (Collection $logs) => $logs->map(fn (MemorizationLog $log) => $this->label($log).': '.$log->rangeLabel())->all())
             ->all();
     }
 
-    private function range(MemorizationLog $log): string
+    /**
+     * عنوانُ السطر: نوعُ التسميع القرآني (حفظ أو تلاوة)، أو قسمُه إن كان حديثاً أو متناً.
+     */
+    private function label(MemorizationLog $log): string
     {
-        if ($log->from_surah === null) {
-            return '—';
-        }
-
-        return $log->from_surah === $log->to_surah
-            ? Quran::name($log->from_surah).' '.$log->from_ayah.'–'.$log->to_ayah
-            : Quran::name($log->from_surah).' '.$log->from_ayah.' – '.Quran::name((int) $log->to_surah).' '.$log->to_ayah;
+        return $log->curriculumItem?->recitationType()?->recitationLabel() ?? $log->type->label();
     }
 
     /**

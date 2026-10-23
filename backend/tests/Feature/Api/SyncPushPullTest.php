@@ -9,10 +9,12 @@ use App\Enums\TeacherRole;
 use App\Models\ChangeLog;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
+use App\Models\CurriculumItem;
 use App\Models\Enrollment;
 use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Models\StudentPoint;
+use Database\Seeders\CurriculumSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -201,6 +203,59 @@ class SyncPushPullTest extends TestCase
 
         $this->assertCount(1, $changes);
         $this->assertGreaterThan($firstSeq, $response->json('server_seq'));
+    }
+
+    public function test_push_records_a_hadith_recitation_only_with_the_teachers_permission(): void
+    {
+        $this->seed(CurriculumSeeder::class);
+        $item = CurriculumItem::query()->where('code', 'arbaeen-1')->sole();
+
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        Enrollment::factory()->create(['course_circle_id' => $this->courseCircle->id, 'student_id' => $student->id]);
+
+        $teacher = $this->actingAsTeacher($this->institute);
+        CourseCircleTeacher::create(['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main]);
+
+        $this->postJson('/api/v1/sync/push', [
+            'operations' => [[
+                'op_uuid' => (string) Str::uuid7(),
+                'type' => 'attendance.session.open',
+                'course_circle_uuid' => $this->courseCircle->uuid,
+                'session_date' => '2026-09-06',
+            ]],
+        ])->assertOk();
+
+        $save = fn () => [
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'recitation.save',
+            'session_uuid' => $this->courseCircle->attendanceSessions()->first()->uuid,
+            'student_uuid' => $student->uuid,
+            'recitation' => [
+                'uuid' => '0199a000-0000-7000-8000-000000000001',
+                'type' => 'hifz',
+                'curriculum_item_uuid' => $item->uuid,
+                'from_ayah' => 1, 'to_ayah' => 4,
+                'grade' => 'excellent',
+            ],
+        ];
+
+        // بلا إذنٍ من بطاقته تُعزل العمليةُ في failed[] ولا يُسجَّل شيء.
+        $this->postJson('/api/v1/sync/push', ['operations' => [$save()]])
+            ->assertOk()
+            ->assertJsonPath('failed.0.message', 'لا تملك صلاحية تسميع الحديث.');
+
+        $this->assertSame(0, MemorizationLog::query()->count());
+
+        auth()->user()->teacher->update(['can_recite_hadith' => true]);
+
+        $this->postJson('/api/v1/sync/push', ['operations' => [$save()]])->assertOk();
+
+        $log = MemorizationLog::query()->sole();
+
+        $this->assertSame($item->id, $log->curriculum_item_id);
+        $this->assertNull($log->from_surah);
+        // أربعةُ أحاديث × خمس نقاط × ممتاز.
+        $this->assertSame(20.0, (float) $log->points);
     }
 
     public function test_push_records_a_recitation_and_discretionary_points(): void

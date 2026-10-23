@@ -18,11 +18,15 @@ class LocalRecitations extends Table {
   DateTimeColumn get sessionDate => dateTime()();
   TextColumn get type => text()();
   TextColumn get grade => text().nullable()();
-  IntColumn get fromSurah => integer()();
+  /// سورتا المدى — فارغتان لتسميع حديثٍ أو متن، فمداه رقمان داخل [curriculumItemId].
+  IntColumn get fromSurah => integer().nullable()();
   IntColumn get fromAyah => integer()();
-  IntColumn get toSurah => integer()();
+  IntColumn get toSurah => integer().nullable()();
   IntColumn get toAyah => integer()();
   IntColumn get juz => integer().nullable()();
+
+  /// بندُ الحديث أو المتن — 🔄 schemaVersion 10. و`null` للقرآن.
+  IntColumn get curriculumItemId => integer().nullable()();
   TextColumn get notes => text().nullable()();
 
   /// شاهدةُ حذف: التسميع زال من الجهاز وينتظر أن يزول من الخادم. بدونها يعود

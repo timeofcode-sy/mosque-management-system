@@ -2,6 +2,7 @@ import '../models/enums.dart';
 import '../models/student_behavior.dart';
 import '../db/database.dart';
 import '../support/attendance_rate.dart';
+import '../support/curriculum_recitation.dart';
 import '../support/quran.dart';
 import '../models/prayer_zone.dart';
 import '../support/shift_schedule.dart';
@@ -120,14 +121,20 @@ class RecitationEntry {
     required this.notes,
     required this.points,
     required this.pending,
+    this.curriculumItemId,
+    this.item,
   });
 
   final String uuid;
   final RecitationType type;
   final RecitationGrade? grade;
-  final int fromSurah;
+
+  /// سورتا المدى القرآني — و`null` لتسميع حديثٍ أو متن، فمداه رقمان داخل [item].
+  final int? fromSurah;
+
+  /// أوّلُ آيةٍ — أو أوّلُ حديثٍ أو بيتٍ في تسميع [item].
   final int fromAyah;
-  final int toSurah;
+  final int? toSurah;
   final int toAyah;
   final int? juz;
   final String? notes;
@@ -138,10 +145,23 @@ class RecitationEntry {
   /// مسودّةٌ في الطابور لم يؤكّدها الخادم.
   final bool pending;
 
-  /// «الملك 1–30» أو «الملك 20 – القلم 5».
-  String get rangeLabel => fromSurah == toSurah
-      ? '${Quran.name(fromSurah)} $fromAyah–$toAyah'
-      : '${Quran.name(fromSurah)} $fromAyah – ${Quran.name(toSurah)} $toAyah';
+  /// بندُ الحديث أو المتن المسمَّع — و`null` للقرآن.
+  final int? curriculumItemId;
+  final RecitationItem? item;
+
+  /// قسمُ التسميع: القرآن ما لم يكن له بندُ حديثٍ أو متن.
+  RecitationCategory get category => item?.category ?? RecitationCategory.quran;
+
+  /// «الملك 1–30» أو «الملك 20 – القلم 5» أو «الأربعون النبوية (1) 5–9».
+  String get rangeLabel {
+    if (fromSurah == null) {
+      return '${item?.name ?? '—'} $fromAyah–$toAyah';
+    }
+
+    return fromSurah == toSurah
+        ? '${Quran.name(fromSurah!)} $fromAyah–$toAyah'
+        : '${Quran.name(fromSurah!)} $fromAyah – ${Quran.name(toSurah ?? fromSurah!)} $toAyah';
+  }
 }
 
 /// منحةُ نقاطٍ في الجلسة كما تُعرض وتُصحَّح — نظير [RecitationEntry].
@@ -495,6 +515,7 @@ class StudentProfile {
     required this.recitations,
     required this.points,
     this.details = const StudentDetails(),
+    this.recitationItems = const {},
     this.behavior = const StudentBehavior(),
   });
 
@@ -505,6 +526,25 @@ class StudentProfile {
   final String? registrationNo;
   final List<StudentAttendanceEntry> attendance;
   final List<RecitationRow> recitations;
+
+  /// بنودُ الحديث والمتون بمفاتيحها — بها يُقرأ تسميعٌ بلا سورة: «الأربعون النبوية (1) 5–9».
+  final Map<int, RecitationItem> recitationItems;
+
+  /// مدى صفٍّ من [recitations] كما يُقرأ — قرآناً أو حديثاً أو متناً، و`null` لصفٍّ بلا مدى.
+  String? rangeOf(RecitationRow row) {
+    final item = recitationItems[row.curriculumItemId];
+
+    if (row.fromSurah == null && item != null) {
+      return '${item.name} ${row.fromAyah ?? ''}–${row.toAyah ?? ''}';
+    }
+
+    if (row.fromSurah == null || row.toSurah == null) {
+      return null;
+    }
+
+    return '${Quran.name(row.fromSurah!)} ${row.fromAyah ?? ''} '
+        '← ${Quran.name(row.toSurah!)} ${row.toAyah ?? ''}';
+  }
   final List<StudentPointRow> points;
 
   /// من هو: عمرُه وصفُّه وأهلُه ووضعُه الصحي ومحفوظاتُه — ليعرفه أستاذه.

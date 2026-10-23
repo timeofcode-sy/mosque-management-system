@@ -56,6 +56,27 @@ class CurriculumItem extends Model implements Syncable
     }
 
     /**
+     * قسمُ التسميع إن كان البند حديثاً أو متناً — و`null` لجزءٍ قرآني أو بندٍ مخصّص،
+     * فهذان لا يُسمَّعان بمدى من أرقام.
+     */
+    public function recitationType(): ?CurriculumType
+    {
+        $type = $this->curriculum?->type;
+
+        return $type === CurriculumType::Hadith || $type === CurriculumType::Mutun ? $type : null;
+    }
+
+    /**
+     * عدد أحاديث البند أو أبياته — حدُّ «إلى» في المدى. والبند بلا عدّاد وحدةٌ واحدة.
+     */
+    public function unitCount(): int
+    {
+        $key = $this->recitationType()?->unitMetaKey();
+
+        return max(1, (int) ($key === null ? 1 : ($this->meta[$key] ?? 1)));
+    }
+
+    /**
      * @see Syncable
      */
     public function syncInstituteId(): ?int

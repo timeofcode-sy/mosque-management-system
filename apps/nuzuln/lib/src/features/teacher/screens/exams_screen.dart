@@ -103,12 +103,20 @@ class _ExamsScreenState extends State<ExamsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (_student case final student?) ...[
-                          _ExamForm(
-                            key: ValueKey('form-${student.uuid}'),
-                            student: student,
-                            repository: _repository,
-                            onSaved: () => setState(() => _generation++),
-                          ),
+                          // إجراءُ الاختبار إذنٌ يمنحه المعهدُ من بطاقة الأستاذ (`exams.conduct`)،
+                          // والسجلُّ يبقى مقروءاً لمن لم يُؤذن له.
+                          if (AppScope.of(context).session.can('exams.conduct'))
+                            _ExamForm(
+                              key: ValueKey('form-${student.uuid}'),
+                              student: student,
+                              repository: _repository,
+                              onSaved: () => setState(() => _generation++),
+                            )
+                          else
+                            Text(
+                              'إجراءُ الاختبارات غيرُ مأذونٍ لك — يمنحه مدير المعهد من بطاقتك.',
+                              style: TextStyle(color: context.nz.inkMuted),
+                            ),
                           const SizedBox(height: 24),
                           Text('اختباراتُ ${student.name} السابقة', style: Theme.of(context).textTheme.titleMedium),
                         ] else

@@ -10,6 +10,7 @@ import '../support/late_minutes.dart';
 import '../models/prayer_zone.dart';
 import '../support/shift_schedule.dart';
 import '../sync/sync_engine.dart';
+import '../support/curriculum_recitation.dart';
 import 'circle_views.dart';
 
 /// كل قراءةٍ وكتابةٍ في عمل الحلقة — تفقّداً وتسميعاً ونقاطاً وسجلّاً — مجموعةً في
@@ -523,6 +524,164 @@ class CircleRepository {
     return {for (final row in rows) row.studentId};
   }
 
+  /// بنودُ القسم التي يُسمَّع منها: الفعّالة من مناهج الحديث أو المتون، بترتيب مناهجها ثم
+  /// ترتيبها داخل المنهج — نظيرُ `CurriculumRecitation::items` في الخادم.
+  ///
+  /// والسحبُ معهدٌ واحد، فما على الجهاز من المناهج هو العامُّ المزروع ومناهجُ المعهد وحدها.
+  Future<List<RecitationItem>> recitationItems(
+    RecitationCategory category,
+  ) async {
+    if (category == RecitationCategory.quran) {
+      return const [];
+    }
+
+    final items = await _recitationItemsById(activeOnly: true);
+
+    return items.values.where((item) => item.category == category).toList();
+  }
+
+  /// كلُّ بنود الحديث والمتون مفهرسةً بمفتاحها، مرتّبةً كما تُعرض. وغيرُ الفعّال منها
+  /// يبقى لعرض ما سُمِّع منه قبل تعطيله.
+  Future<Map<int, RecitationItem>> _recitationItemsById({
+    bool activeOnly = false,
+  }) async {
+    final query =
+        _db.select(_db.curriculumItems).join([
+            innerJoin(
+              _db.curricula,
+              _db.curricula.id.equalsExp(_db.curriculumItems.curriculumId),
+            ),
+          ])
+          ..where(_db.curricula.type.isIn(['hadith', 'mutun']))
+          ..orderBy([
+            OrderingTerm.asc(_db.curricula.sortOrder),
+            OrderingTerm.asc(_db.curricula.id),
+            OrderingTerm.asc(_db.curriculumItems.sortOrder),
+            OrderingTerm.asc(_db.curriculumItems.id),
+          ]);
+
+    if (activeOnly) {
+      query.where(
+        _db.curricula.isActive.equals(true) &
+            _db.curriculumItems.isActive.equals(true),
+      );
+    }
+
+    final items = <int, RecitationItem>{};
+
+    for (final row in await query.get()) {
+      final item = row.readTable(_db.curriculumItems);
+      final category = RecitationCategory.ofCurriculumType(
+        row.readTable(_db.curricula).type,
+      )!;
+
+      items[item.id] = RecitationItem(
+        id: item.id,
+        uuid: item.uuid,
+        name: item.name,
+        category: category,
+        unitCount: _unitCount(item.meta, category),
+      );
+    }
+
+    return items;
+  }
+
+  /// عدّادُ البند من `meta` — والبندُ بلا عدّاد وحدةٌ واحدة، كما في الخادم.
+  static int _unitCount(String? meta, RecitationCategory category) {
+    try {
+      final decoded = meta == null ? null : jsonDecode(meta);
+      final value = decoded is Map ? decoded[category.metaKey] : null;
+      final count = value is num ? value.toInt() : int.tryParse('$value');
+
+      return count == null || count < 1 ? 1 : count;
+    } on FormatException {
+      return 1;
+    }
+  }
+
+  /// آخر تسميعٍ للطالب في القسم — منه يُفتح النموذج حيث وقف ([RecitationDraft.resuming]
+  /// للقرآن، و[CurriculumRecitationDraft.resuming] للحديث والمتون).
+  ///
+  /// يجمع المتزامنَ من الخادم والمسودّاتِ التي لم تصله بعد، فتسميعٌ سُجّل قبل لحظاتٍ
+  /// بلا شبكة يُحتسب آخرَ تسميع. والمسودّةُ تغلب المتزامنَ بالمعرّف نفسه (تصحيحٌ أو
+  /// حذفٌ لم يُدفَع)، وتغلبه عند تساوي اليوم لأنها الأحدثُ على هذا الجهاز.
+  Future<RecitationEntry?> lastRecitationOf(
+    int studentId, {
+    RecitationCategory category = RecitationCategory.quran,
+  }) async {
+    final items = await _recitationItemsById();
+
+    bool belongs(RecitationEntry entry) => category == RecitationCategory.quran
+        ? entry.fromSurah != null && entry.toSurah != null
+        : entry.item?.category == category;
+
+    final synced =
+        await (_db.select(_db.recitations)
+              ..where(
+                (t) => t.studentId.equals(studentId) & t.toAyah.isNotNull(),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.date),
+                (t) => OrderingTerm.desc(t.id),
+              ]))
+            .get();
+
+    final drafts = await (_db.select(
+      _db.localRecitations,
+    )..where((t) => t.studentId.equals(studentId))).get();
+
+    final draftsByUuid = {for (final row in drafts) row.uuid: row};
+
+    // (اليوم، الأسبقية، التسميع): المسودّة أسبقُ من المتزامن في اليوم نفسه.
+    final candidates = <({DateTime day, int rank, RecitationEntry entry})>[];
+
+    for (final row in synced) {
+      if (draftsByUuid.containsKey(row.uuid)) {
+        continue;
+      }
+
+      final entry = _syncedRecitation(row, items);
+
+      if (belongs(entry)) {
+        candidates.add((day: row.date, rank: 0, entry: entry));
+        break;
+      }
+    }
+
+    final latestDraft =
+        (drafts
+                .where(
+                  (row) => !row.deleted && belongs(_draftRecitation(row, items)),
+                )
+                .toList()
+              ..sort(
+                (a, b) => a.sessionDate != b.sessionDate
+                    ? b.sessionDate.compareTo(a.sessionDate)
+                    : b.recordedAt.compareTo(a.recordedAt),
+              ))
+            .firstOrNull;
+
+    if (latestDraft != null) {
+      candidates.add((
+        day: latestDraft.sessionDate,
+        rank: 1,
+        entry: _draftRecitation(latestDraft, items),
+      ));
+    }
+
+    if (candidates.isEmpty) {
+      return null;
+    }
+
+    candidates.sort(
+      (a, b) =>
+          a.day != b.day ? b.day.compareTo(a.day) : b.rank.compareTo(a.rank),
+    );
+
+    return candidates.first.entry;
+  }
+
   /// تسميعات الجلسة مفهرسةً بالطالب: المتزامنُ من الخادم، تعلوه مسودّةُ هذا الجهاز.
   ///
   /// المسودّة تغلب المتزامن بمطابقة [uuid] — وهو معرّفٌ **واحد** على الجانبين لأن
@@ -532,6 +691,7 @@ class CircleRepository {
     DateTime day,
     int? sessionId,
   ) async {
+    final items = await _recitationItemsById();
     final synced = sessionId == null
         ? <RecitationRow>[]
         : await (_db.select(_db.recitations)
@@ -558,36 +718,45 @@ class CircleRepository {
 
       if (draft != null) {
         if (!draft.deleted) {
-          add(draft.studentId, _draftRecitation(draft));
+          add(draft.studentId, _draftRecitation(draft, items));
         }
         continue;
       }
 
-      add(
-        row.studentId,
-        RecitationEntry(
-          uuid: row.uuid,
-          type: _recitationType(row.type),
-          grade: _recitationGrade(row.grade),
-          fromSurah: row.fromSurah ?? 1,
-          fromAyah: row.fromAyah ?? 1,
-          toSurah: row.toSurah ?? row.fromSurah ?? 1,
-          toAyah: row.toAyah ?? row.fromAyah ?? 1,
-          juz: row.juz,
-          notes: row.notes,
-          points: row.points,
-          pending: false,
-        ),
-      );
+      add(row.studentId, _syncedRecitation(row, items));
     }
 
     // ما بقي من المسودّات لم يصل الخادمَ بعد — تسميعاتٌ جديدة، أو حذفٌ لصفٍّ
     // لم يُسحب أصلاً فلا شيء يُعرض له.
     for (final draft in draftsByUuid.values.where((row) => !row.deleted)) {
-      add(draft.studentId, _draftRecitation(draft));
+      add(draft.studentId, _draftRecitation(draft, items));
     }
 
     return byStudent;
+  }
+
+  /// تسميعٌ متزامن كما يُعرض. وتسميعُ الحديث والمتون بلا سورة: بندُه ورقماه.
+  static RecitationEntry _syncedRecitation(
+    RecitationRow row,
+    Map<int, RecitationItem> items,
+  ) {
+    final item = items[row.curriculumItemId];
+
+    return RecitationEntry(
+      uuid: row.uuid,
+      type: _recitationType(row.type),
+      grade: _recitationGrade(row.grade),
+      fromSurah: item != null ? null : (row.fromSurah ?? 1),
+      fromAyah: row.fromAyah ?? 1,
+      toSurah: item != null ? null : (row.toSurah ?? row.fromSurah ?? 1),
+      toAyah: row.toAyah ?? row.fromAyah ?? 1,
+      juz: row.juz,
+      notes: row.notes,
+      points: row.points,
+      pending: false,
+      curriculumItemId: item?.id,
+      item: item,
+    );
   }
 
   /// نقاط الجلسة مفهرسةً بالطالب — نظير [_recitationsOf] وبنفس قاعدة الغلبة.
@@ -656,7 +825,10 @@ class CircleRepository {
     return byStudent;
   }
 
-  static RecitationEntry _draftRecitation(LocalRecitationRow row) {
+  static RecitationEntry _draftRecitation(
+    LocalRecitationRow row,
+    Map<int, RecitationItem> items,
+  ) {
     return RecitationEntry(
       uuid: row.uuid,
       type: _recitationType(row.type),
@@ -670,6 +842,8 @@ class CircleRepository {
       // لا نقاط لمسودّة: الخادم يحسبها ويجمّدها، وعرضُ صفرٍ مكانها كذبٌ لا انتظار.
       points: null,
       pending: true,
+      curriculumItemId: row.curriculumItemId,
+      item: items[row.curriculumItemId],
     );
   }
 
@@ -905,20 +1079,29 @@ class CircleRepository {
   /// و[uuid] فارغاً يعني تسميعاً جديداً يولّد هذا الجهاز معرّفه؛ ومملوءاً يعني
   /// تصحيحَ تسميعٍ قائم بإعادة إرساله بنفس المعرّف. الحالتان عمليةٌ واحدة على
   /// السلك (`recitation.save`)، والخادم يفرّق بينهما بالمعرّف وحده.
+  ///
+  /// وتسميعُ الحديث والمتون يحمل [item] بلا سورتين: [fromAyah] و[toAyah] رقما
+  /// الحديث أو البيت داخله، ويصل الخادمَ بمعرّف البند (`curriculum_item_uuid`).
   Future<void> saveRecitation({
     required SessionView session,
     required int studentId,
     required String studentUuid,
     required RecitationType type,
-    required int fromSurah,
+    int? fromSurah,
     required int fromAyah,
-    required int toSurah,
+    int? toSurah,
     required int toAyah,
     RecitationGrade? grade,
     int? juz,
     String? notes,
     String? uuid,
+    RecitationItem? item,
   }) async {
+    assert(
+      item != null || (fromSurah != null && toSurah != null),
+      'التسميع القرآني يحتاج سورتين، وتسميعُ الحديث والمتون يحتاج بنداً.',
+    );
+
     final rowUuid = uuid ?? _uuid.v4();
     final trimmed = notes?.trim();
 
@@ -930,13 +1113,14 @@ class CircleRepository {
             studentId: studentId,
             courseCircleId: session.circle.id,
             sessionDate: session.date,
-            type: type.name,
+            type: item == null ? type.name : RecitationType.hifz.name,
             grade: grade == null ? null : _gradeValue(grade),
-            fromSurah: fromSurah,
+            fromSurah: item == null ? fromSurah : null,
             fromAyah: fromAyah,
-            toSurah: toSurah,
+            toSurah: item == null ? toSurah : null,
             toAyah: toAyah,
-            juz: juz,
+            juz: item == null ? juz : null,
+            curriculumItemId: item?.id,
             notes: trimmed == null || trimmed.isEmpty ? null : trimmed,
             deleted: false,
             recordedAt: DateTime.now(),
@@ -950,13 +1134,19 @@ class CircleRepository {
       'student_uuid': studentUuid,
       'recitation': {
         'uuid': rowUuid,
-        'type': type.name,
-        'from_surah': fromSurah,
+        if (item == null) ...{
+          'type': type.name,
+          'from_surah': fromSurah,
+          'to_surah': toSurah,
+          'juz': ?juz,
+        } else ...{
+          // الحديثُ والمتون حفظٌ دائماً، ومداه رقمان داخل البند.
+          'type': RecitationType.hifz.name,
+          'curriculum_item_uuid': item.uuid,
+        },
         'from_ayah': fromAyah,
-        'to_surah': toSurah,
         'to_ayah': toAyah,
         if (grade != null) 'grade': _gradeValue(grade),
-        'juz': ?juz,
         if (trimmed != null && trimmed.isNotEmpty) 'notes': trimmed,
       },
       'recorded_at': DateTime.now().toUtc().toIso8601String(),
@@ -989,6 +1179,7 @@ class CircleRepository {
             toSurah: recitation.toSurah,
             toAyah: recitation.toAyah,
             juz: recitation.juz,
+            curriculumItemId: recitation.curriculumItemId,
             notes: recitation.notes,
             deleted: true,
             recordedAt: DateTime.now(),
@@ -1182,6 +1373,7 @@ class CircleRepository {
                 ..where((t) => t.studentId.equals(studentId))
                 ..orderBy([(t) => OrderingTerm.desc(t.date)]))
               .get(),
+      recitationItems: await _recitationItemsById(),
       points:
           await (_db.select(_db.studentPoints)
                 ..where((t) => t.studentId.equals(studentId))

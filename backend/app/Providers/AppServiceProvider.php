@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\PushNotifier;
 use App\Models\PersonalAccessToken;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
@@ -21,6 +22,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Kreait\Firebase\Contract\Messaging;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\PermissionRegistrar;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -70,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureDefaults();
         $this->configureGlobalRoles();
+        $this->configureTeacherPermissions();
         $this->configureRateLimits();
     }
 
@@ -146,6 +149,27 @@ class AppServiceProvider extends ServiceProvider
          */
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute($request->is('api/v1/sync/pull') ? 300 : 120)
             ->by(($request->is('api/v1/sync/pull') ? 'pull|' : 'api|').($request->user()?->getAuthIdentifier() ?? $request->ip())));
+    }
+
+    /**
+     * صلاحياتُ الأستاذ الفردية (Teacher::PERMISSIONS): إجراءُ الاختبارات وتسميعُ الحديث والمتون.
+     * الدورُ يمنحها للمشرف فما فوق، والأستاذُ يُؤذن له بكلٍّ منها من بطاقته.
+     *
+     * فحصُ spatie يسبق هذا ويعيد null لمن لا يملك الصلاحية بدوره، فيصل الفحصُ إلى هنا
+     * فيُقرأ إذنُ الأستاذ من صفّه — في معهده وحده، فالإذنُ إذنُ معهدٍ لا إذنُ حساب.
+     */
+    protected function configureTeacherPermissions(): void
+    {
+        foreach (Teacher::PERMISSIONS as $permission => $column) {
+            Gate::define($permission, function (User $user) use ($column): bool {
+                $teacher = $user->teacher;
+                $institute = app(PermissionRegistrar::class)->getPermissionsTeamId();
+
+                return $teacher !== null
+                    && ($institute === null || (int) $institute === $teacher->institute_id)
+                    && (bool) $teacher->{$column};
+            });
+        }
     }
 
     /**

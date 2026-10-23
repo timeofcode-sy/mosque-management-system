@@ -64,6 +64,69 @@ class SessionRecitationTest extends TestCase
         $this->assertSame(30, $component->get('toAyah'));
     }
 
+    public function test_the_form_opens_on_the_surah_of_the_last_recitation_when_unfinished(): void
+    {
+        MemorizationLog::factory()->create([
+            'student_id' => $this->student->id,
+            'juz' => 29,
+            'from_surah' => 70, 'from_ayah' => 1, 'to_surah' => 70, 'to_ayah' => 10,
+        ]);
+
+        $component = $this->recitations()->call('openRecitation');
+
+        $this->assertSame(29, $component->get('juz'));
+        $this->assertSame(70, $component->get('fromSurah'));
+        $this->assertSame(70, $component->get('toSurah'));
+        $this->assertSame(11, $component->get('fromAyah'));
+    }
+
+    public function test_the_form_moves_to_the_next_surah_when_the_last_one_was_finished(): void
+    {
+        MemorizationLog::factory()->create([
+            'student_id' => $this->student->id,
+            'juz' => 29,
+            'from_surah' => 67, 'from_ayah' => 1, 'to_surah' => 67, 'to_ayah' => 30,
+        ]);
+
+        $component = $this->recitations()->call('openRecitation');
+
+        $this->assertSame(29, $component->get('juz'));
+        $this->assertSame(68, $component->get('fromSurah'));
+        $this->assertSame(68, $component->get('toSurah'));
+        $this->assertSame(1, $component->get('fromAyah'));
+        $this->assertSame(52, $component->get('toAyah'));
+    }
+
+    public function test_in_juz_thirty_the_next_surah_follows_the_circle_order(): void
+    {
+        // الحلقات تحفظ جزء عمّ من الناس صعوداً إلى النبأ، فبعد الناس الفلق.
+        MemorizationLog::factory()->create([
+            'student_id' => $this->student->id,
+            'juz' => 30,
+            'from_surah' => 114, 'from_ayah' => 1, 'to_surah' => 114, 'to_ayah' => 6,
+        ]);
+
+        $component = $this->recitations()->call('openRecitation');
+
+        $this->assertSame(30, $component->get('juz'));
+        $this->assertSame(113, $component->get('fromSurah'));
+    }
+
+    public function test_finishing_the_last_surah_of_a_juz_moves_on_to_the_neighbouring_juz(): void
+    {
+        MemorizationLog::factory()->create([
+            'student_id' => $this->student->id,
+            'juz' => 30,
+            'from_surah' => 78, 'from_ayah' => 1, 'to_surah' => 78, 'to_ayah' => 40,
+        ]);
+
+        $component = $this->recitations()->call('openRecitation');
+
+        // النبأ آخر ما يُحفظ من عمّ، والتالية المرسلات من الجزء 29.
+        $this->assertSame(29, $component->get('juz'));
+        $this->assertSame(77, $component->get('fromSurah'));
+    }
+
     public function test_the_surah_lists_are_bounded_by_the_juz(): void
     {
         $component = $this->recitations()->call('openRecitation')->set('juz', 29);

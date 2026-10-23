@@ -404,7 +404,7 @@ class _Record extends StatelessWidget {
           for (final row in profile.recitations.take(20))
             ListTile(
               dense: true,
-              title: Text(_range(row)),
+              title: Text(profile.rangeOf(row) ?? 'تسميع'),
               subtitle: Text(
                 '${DateFormat('yyyy-MM-dd').format(row.date)} · '
                 '${recitationTypeLabelOf(row.type)}${row.grade == null ? '' : ' · ${recitationGradeLabelOf(row.grade!)}'}',
@@ -445,15 +445,6 @@ class _Record extends StatelessWidget {
             ),
       ],
     );
-  }
-
-  static String _range(RecitationRow row) {
-    if (row.fromSurah == null || row.toSurah == null) {
-      return 'تسميع';
-    }
-
-    return '${Quran.name(row.fromSurah!)} ${row.fromAyah ?? ''} '
-        '← ${Quran.name(row.toSurah!)} ${row.toAyah ?? ''}';
   }
 
   static BadgeStatus _badge(AttendanceStatus status) => switch (status) {

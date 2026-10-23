@@ -206,6 +206,40 @@ class Quran {
     return 30;
   }
 
+  /// أين يستأنف الطالب بعد آخر تسميع له: الجزء والسورة اللذان يُفتح عليهما النموذج.
+  ///
+  /// - السورة لم تُختم ⇒ تبقى هي.
+  /// - السورة خُتمت ⇒ التالية في ترتيب الحفظ: في جزء عمّ من الناس صعوداً إلى النبأ
+  ///   (ترتيب الحلقات)، وفي غيره على ترتيب المصحف. وإن عبرت التاليةُ حدَّ الجزء
+  ///   انتقل الجزء معها.
+  /// - لا سورة بعد الأخيرة ⇒ تبقى هي.
+  ///
+  /// يطابقها `Quran::resumeAfter` في الخادم.
+  static ({int juz, int surah}) resumeAfter({
+    int? juz,
+    required int toSurah,
+    required int toAyah,
+  }) {
+    final current = surahsOfJuz(juz ?? 0).contains(toSurah)
+        ? juz!
+        : juzOfSurah(toSurah);
+
+    if (toAyah < ayahs(toSurah)) {
+      return (juz: current, surah: toSurah);
+    }
+
+    final next = toSurah + (current == 30 ? -1 : 1);
+
+    if (next < 1 || next > 114) {
+      return (juz: current, surah: toSurah);
+    }
+
+    return (
+      juz: surahsOfJuz(current).contains(next) ? current : juzOfSurah(next),
+      surah: next,
+    );
+  }
+
   /// الجزء الذي يسع السورتين معاً — وإلّا فجزءُ السورة الأولى.
   ///
   /// تسميعٌ عابرٌ لحدّ الجزء (سُجّل قبل هذا القيد، أو من عميلٍ آخر) يُفتح على

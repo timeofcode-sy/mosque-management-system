@@ -275,12 +275,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return;
     }
 
+    // التسميع الجديد يُفتح حيث وقف الطالب في آخر تسميعٍ له، لا من أول الجزء.
+    final last = recitation == null
+        ? await AppScope.of(context).repository.lastRecitationOf(entry.studentId)
+        : null;
+
+    if (!mounted) {
+      return;
+    }
+
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => RecitationScreen(
           session: session,
           entry: entry,
           recitation: recitation,
+          last: last,
         ),
       ),
     );
@@ -817,7 +827,8 @@ class _StudentTile extends StatelessWidget {
                       _RecordChip(
                         label: _recitationLabel(recitation),
                         pending: recitation.pending,
-                        editable: editable,
+                        // تسميعُ الحديث والمتون لا يمسّه إلا من أُذن له بقسمه.
+                        editable: editable && _mayTouch(context, recitation),
                         // ما بقي لغائبٍ يُحذف ولا يُصحَّح: الخادمُ يرفض تصحيحَه.
                         correctable: !absent,
                         onTap: () => onRecitation(recitation),
@@ -840,6 +851,12 @@ class _StudentTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static bool _mayTouch(BuildContext context, RecitationEntry recitation) {
+    final permission = recitation.category.permission;
+
+    return permission == null || AppScope.of(context).session.can(permission);
   }
 
   /// «الملك 1–30 · ممتاز · 20.67 نقطة» — والنقاط تُترك لمسودّةٍ لم يحسبها الخادم بعد.

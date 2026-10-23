@@ -44,6 +44,13 @@ new #[Title('الأساتذة')] class extends Component {
 
     public string $notes = '';
 
+    /** صلاحياتُ الأستاذ الفردية (Teacher::PERMISSIONS) — إذنُ المعهد له وحده لا لدوره كلّه. */
+    public bool $can_conduct_exams = true;
+
+    public bool $can_recite_hadith = false;
+
+    public bool $can_recite_mutun = false;
+
     /**
      * بيانات دخول الأستاذ بعد توليدها — تُعرض مرّةً هنا، وتبقى بعدها في شاشة
      * «بيانات الدخول» لمن يملك رؤيتها.
@@ -75,6 +82,9 @@ new #[Title('الأساتذة')] class extends Component {
     {
         $this->reset('editingId', 'display_name', 'phone', 'national_id', 'birth_date', 'specialization', 'qualification', 'address', 'hired_on', 'notes');
         $this->status = TeacherStatus::Active->value;
+        $this->can_conduct_exams = true;
+        $this->can_recite_hadith = false;
+        $this->can_recite_mutun = false;
         $this->resetValidation();
 
         Flux::modal('teacher-form')->show();
@@ -95,6 +105,9 @@ new #[Title('الأساتذة')] class extends Component {
         $this->hired_on = $teacher->hired_on?->toDateString() ?? '';
         $this->status = $teacher->status->value;
         $this->notes = (string) $teacher->notes;
+        $this->can_conduct_exams = (bool) $teacher->can_conduct_exams;
+        $this->can_recite_hadith = (bool) $teacher->can_recite_hadith;
+        $this->can_recite_mutun = (bool) $teacher->can_recite_mutun;
         $this->resetValidation();
 
         Flux::modal('teacher-form')->show();
@@ -233,6 +246,15 @@ new #[Title('الأساتذة')] class extends Component {
             </div>
 
             <flux:textarea wire:model="notes" label="ملاحظات" rows="2" />
+
+            {{-- إذنُ المعهد لهذا الأستاذ وحده، والمشرفُ فما فوق يملكها بدوره --}}
+            <div class="space-y-3 rounded-lg border border-line p-4">
+                <flux:heading size="sm">الصلاحيات</flux:heading>
+
+                @foreach (Teacher::PERMISSION_LABELS as $column => $label)
+                    <flux:switch wire:model="{{ $column }}" :label="$label" data-test="teacher-{{ $column }}" />
+                @endforeach
+            </div>
 
             <div class="flex gap-2">
                 <flux:button type="submit" variant="primary" data-test="save-teacher">حفظ</flux:button>

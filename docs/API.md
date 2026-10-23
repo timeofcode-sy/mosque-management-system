@@ -644,7 +644,7 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 
 | النقطة | الجسم |
 |---|---|
-| `POST · PUT /admin/teachers[/{uuid}]` | `{display_name, status, phone?, national_id?, birth_date?, specialization?, qualification?, address?, hired_on?, notes?}` — **الحقولُ الغائبة لا تُمسح** |
+| `POST · PUT /admin/teachers[/{uuid}]` | `{display_name, status, phone?, national_id?, birth_date?, specialization?, qualification?, address?, hired_on?, notes?, can_conduct_exams?, can_recite_hadith?, can_recite_mutun?}` — **الحقولُ الغائبة لا تُمسح**. والصلاحياتُ الثلاث 🔄 2026-10-23 تعود في الردّ |
 | `POST · PUT /admin/announcements[/{uuid}]` | `{title, body, scope: all\|circle, scope_ids?: [course_circle_id], audience: [students\|guardians\|teachers], publish?: bool}` — `publish: false` مسودّة، والتحريرُ يُبقي تاريخَ النشر الأول |
 | `POST · PUT /admin/custom-fields[/{uuid}]` | `{entity: student\|teacher\|circle, label, type, key?, options?: [..], group?, is_required?, is_active?, sort_order?}` — **المفتاحُ لا يتغيّر بتغيّر العنوان**: القيمُ المحفوظة معلَّقةٌ عليه |
 | `POST · PUT /admin/traits[/{uuid}]` | `{name, polarity: positive\|neutral\|negative, color?, sort_order?, is_active?}` — العامّةُ (بلا معهد) لا تُحرَّر من معهد |
@@ -657,12 +657,17 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 ```jsonc
 { "data": [ {
   "uuid": "…", "date": "2026-10-12",
+  "category": "quran", "category_label": "القرآن",
   "type": "hifz", "type_label": "حفظ",
   "grade": "excellent", "grade_label": "ممتاز",
   "from_surah_name": "الملك", "from_ayah": 1, "to_surah_name": "الملك", "to_ayah": 15,
   "lines": 12, "points": 5, "notes": null
 } ] }
 ```
+
+🔄 2026-10-23: تسميعُ الحديث والمتون (`category`: `hadith`/`mutun`) بلا سورة — فيحمل `from_surah_name`
+و`to_surah_name` **اسمَ البند** و`from_ayah`/`to_ayah` رقمَي الحديث أو البيت، و`type_label` اسمَ القسم.
+فيقرؤه تطبيقٌ لم يُحدَّث «الأربعون النبوية (1) 5 – 9» لا «—».
 
 وابنٌ لا يتبع وليَّ الأمر ⇐ 404 كسائر نقاطه.
 
@@ -756,7 +761,7 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `attendance.session.complete` | `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 | **إكمالٌ لا قفل** ⇐ `CompleteAttendanceSession` — يفعله الأستاذُ كلّ يوم فلا حارس له، وتُعاد الجلسةُ منه بـ`attendance.take` مع `amend` |
 | `attendance.session.lock` ✅ م.6.4 | `session_uuid?` · `course_circle_uuid?` + `session_date?` | **القفلُ النهائي** ⇐ `LockAttendanceSession` — بعده لا تعديل ولا إعادةُ فتح. يتطلّب `attendance.lock`، **ولا يقع إلا على مكتملة**: فليُصفّ `attendance.session.complete` قبله في نفس الدفعة إن كانت مسوّدةً، وإلا عاد معزولاً بـ«لا تُقفل إلا الجلسة المكتملة» |
 | `excuse.submit` | `student_uuid` · `from_date` · `to_date` · `reason` · `attachment_path?` | نظير `POST /guardian/excuses` لعميل يملك `sync.push` |
-| `recitation.save` | `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 · `student_uuid` · `recitation{uuid?, from_surah, from_ayah, to_surah, to_ayah, grade?, juz?, type?, curriculum_item_id?, notes?}` · `recorded_at?` | `grade`: `excellent`/`very_good`/`good` · `type`: `hifz`/`murajaa`/`tilawah`. الأسطر والنقاط تُحسب على الخادم وتُجمَّد. `uuid` معرّفٌ يولّده العميل: معرّفٌ جديد ⇒ تسجيل، ومعرّفٌ قائم ⇒ **تصحيحٌ في مكانه** ✅ م.5.4 (انظر أسفل الجدول) |
+| `recitation.save` | `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 · `student_uuid` · `recitation{uuid?, from_surah, from_ayah, to_surah, to_ayah, grade?, juz?, type?, curriculum_item_id?, notes?}` · `recorded_at?` — **أو للحديث والمتون** 🔄 2026-10-23: `recitation{uuid?, curriculum_item_uuid, from_ayah, to_ayah, grade?, notes?}` بلا سورتين | `grade`: `excellent`/`very_good`/`good` · `type`: `hifz`/`murajaa`/`tilawah`. الأسطر والنقاط تُحسب على الخادم وتُجمَّد. `uuid` معرّفٌ يولّده العميل: معرّفٌ جديد ⇒ تسجيل، ومعرّفٌ قائم ⇒ **تصحيحٌ في مكانه** ✅ م.5.4 (انظر أسفل الجدول). وفي الحديث والمتون `from_ayah`/`to_ayah` رقما الحديث أو البيت داخل البند، والنوعُ حفظٌ دائماً، والنقاطُ للجديد × `hadith_per_item` أو `mutun_per_bayt` × معامل التقدير (`CurriculumRecitation`) |
 | `recitation.delete` | `recitation_uuid` | تسميعٌ لا وجود له ⇒ نجاحٌ صامت لا 404 ✅ م.5.4 |
 | `points.award` | `uuid?` ✅ م.5.4 · `student_uuid` · `points` · `reason` · `note?` · `awarded_on?` · `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 | `reason`: `behavior`/`participation`/`competition`/`reward`/`excellence`/`volunteering`/`other`. و`uuid` كنظيره في `recitation.save` |
 | `points.delete` ✅ م.5.4 | `point_uuid` | منحةٌ لا وجود لها ⇒ نجاحٌ صامت لا 404 |
@@ -796,7 +801,21 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 |---|---|
 | `attendance.take` **بـ`amend: true`** | `attendance.amend` — التصحيحُ الرجعي فعلٌ مقصود، وهو ما يميّز الديسكتوب من تطبيق الأستاذ ([APPS-FEATURES.md §4.2](APPS-FEATURES.md)) |
 | `student.save` · `enrollment.save` · `student.transfer` · `excuse.review` | `students.manage` · `enrollments.manage` · `transfers.manage` · `excuses.review` |
+| `recitation.save` · `recitation.delete` **لبند حديثٍ أو متن** 🔄 2026-10-23 | `recitations.hadith` أو `recitations.mutun` — يحرسها `SaveRecitation`/`DeleteRecitation` نفساهما فتسري على اللوحة أيضاً. يملكها المشرفُ فما فوق بدوره، والأستاذُ بإذنٍ من بطاقته (`Teacher::PERMISSIONS`) |
 | ما عداها | كما كان: `sync.push` على المسار وحدها |
+
+### صلاحياتُ الأستاذ الفردية 🔄 2026-10-23
+
+ثلاثُ صلاحياتٍ لا يمنحها دورُ «أستاذ» كلُّه بل بطاقةُ كلِّ أستاذ (شاشة «الأساتذة» في اللوحة والديسكتوب):
+
+| الصلاحية | عمودُ إذنها في `teachers` | ما تفتحه |
+|---|---|---|
+| `exams.conduct` | `can_conduct_exams` (افتراضيّها `true`) | `POST /teacher/exams` — سجلُّ السبر يبقى مقروءاً بدونها |
+| `recitations.hadith` | `can_recite_hadith` (افتراضيّها `false`) | قسمُ «الحديث» في صفحة التسميع |
+| `recitations.mutun` | `can_recite_mutun` (افتراضيّها `false`) | قسمُ «المتون» في صفحة التسميع |
+
+يملكها المشرفُ فما فوق بأدوارهم. وللأستاذ تُقرأ من صفّه في `Gate::define` (`AppServiceProvider::configureTeacherPermissions`)
+بعد أن يعيد فحصُ spatie `null`، فتظهر في `permissions` من `/bootstrap` كأيّ صلاحية، وبها يبني التطبيقان الشاشة.
 
 **والرفضُ يقع في `failed[]` لا 403 على الدفعة كلِّها**: عمليةٌ واحدة لا يحقّها صاحبُ الجهاز لا
 تُسقط تفقُّدَ يومٍ معها.

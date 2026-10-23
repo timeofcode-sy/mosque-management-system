@@ -32,6 +32,11 @@ class SaveTeacher
             'hired_on' => ['nullable', 'date'],
             'status' => ['required', Rule::enum(TeacherStatus::class)],
             'notes' => ['nullable', 'string'],
+            // صلاحياتُ الأستاذ الفردية (Teacher::PERMISSIONS). و«sometimes» لأن برنامج إدارةٍ
+            // لم يُحدَّث لا يرسلها، وغيابُها لا يعني سحبها.
+            'can_conduct_exams' => ['sometimes', 'boolean'],
+            'can_recite_hadith' => ['sometimes', 'boolean'],
+            'can_recite_mutun' => ['sometimes', 'boolean'],
         ];
     }
 

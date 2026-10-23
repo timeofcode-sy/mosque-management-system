@@ -336,6 +336,9 @@ class InstituteContentController extends Controller
             'display_name' => $teacher->display_name,
             'status' => $teacher->status?->value,
             'has_account' => $teacher->user_id !== null,
+            'can_conduct_exams' => (bool) $teacher->can_conduct_exams,
+            'can_recite_hadith' => (bool) $teacher->can_recite_hadith,
+            'can_recite_mutun' => (bool) $teacher->can_recite_mutun,
         ];
     }
 

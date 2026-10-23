@@ -451,6 +451,38 @@ class Quran
     }
 
     /**
+     * أين يستأنف الطالب بعد آخر تسميع له: الجزء والسورة اللذان يفتح عليهما نموذج التسميع.
+     *
+     * - السورة لم تُختم ⇒ تبقى هي (والنموذج يقترح تتمتها من أول آية غير مسمَّعة).
+     * - السورة خُتمت ⇒ التالية في ترتيب الحفظ. وهو في جزء عمّ من الناس صعوداً إلى النبأ
+     *   (ترتيب الحلقات)، وفي غيره على ترتيب المصحف. وإن عبرت التاليةُ حدَّ الجزء انتقل الجزء معها.
+     * - لا سورة بعد الأخيرة ⇒ تبقى هي.
+     *
+     * يطابقها `Quran.resumeAfter` في `mousqe_core`.
+     *
+     * @return array{juz: int, surah: int}
+     */
+    public static function resumeAfter(?int $juz, int $toSurah, int $toAyah): array
+    {
+        $juz = in_array($toSurah, self::surahsOfJuz((int) $juz), true) ? (int) $juz : self::juzOfSurah($toSurah);
+
+        if ($toAyah < self::ayahs($toSurah)) {
+            return ['juz' => $juz, 'surah' => $toSurah];
+        }
+
+        $next = $toSurah + ($juz === 30 ? -1 : 1);
+
+        if ($next < 1 || $next > 114) {
+            return ['juz' => $juz, 'surah' => $toSurah];
+        }
+
+        return [
+            'juz' => in_array($next, self::surahsOfJuz($juz), true) ? $juz : self::juzOfSurah($next),
+            'surah' => $next,
+        ];
+    }
+
+    /**
      * أسطر مدى جزئي داخل السورة نسبةً وتناسباً: (آيات المدى ÷ آيات السورة) × أسطر السورة.
      *
      * تُبنى فوق coverage() فتصحّ للمدى العابر لعدّة سور، وتعود بمنزلتين عشريتين لتُجمع

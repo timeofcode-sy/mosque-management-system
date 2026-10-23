@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\DateOnly;
+use App\Enums\CurriculumType;
 use App\Enums\PanelRole;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
@@ -86,6 +87,19 @@ class User extends Authenticatable implements PasskeyUser
     protected function name(): Attribute
     {
         return Attribute::get(fn (): string => trim("{$this->first_name} {$this->last_name}"));
+    }
+
+    /**
+     * هل يسمّع هذا الحسابُ القسمَ في المعهد الحالي؟ القرآنُ للجميع، والحديثُ والمتون بصلاحيتهما:
+     * بالدور للمشرف فما فوق، وبإذن البطاقة للأستاذ (AppServiceProvider::configureRecitationPermissions).
+     */
+    public function mayRecite(CurriculumType $type): bool
+    {
+        return match ($type) {
+            CurriculumType::Quran => true,
+            CurriculumType::Hadith, CurriculumType::Mutun => $this->can(Teacher::recitePermission($type)),
+            CurriculumType::Custom => false,
+        };
     }
 
     public function teacher(): HasOne

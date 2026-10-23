@@ -2,24 +2,31 @@
 
 namespace App\Actions;
 
+use App\Enums\CurriculumType;
 use App\Enums\MemorizationType;
 use App\Enums\RecitationGrade;
 use App\Enums\SessionStatus;
 use App\Models\AttendanceSession;
+use App\Models\CurriculumItem;
+use App\Models\Institute;
 use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\CurriculumRecitation;
 use App\Support\PointsSettings;
 use App\Support\Quran;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * تسجيل تسميع طالب داخل جلسة.
+ * تسجيل تسميع طالب داخل جلسة — قرآناً، أو حديثاً، أو متناً.
  *
  * الأسطر والنقاط تُحسب هنا وتُجمَّد في السجلّ: النقاط للأسطر الجديدة وحدها دون المكرّر
  * (قرار المستخدم) — والمكرّرُ داخل النوع نفسه، فلكلٍّ من الحفظ والتلاوة نقاطُ صفحته — ومعامل
  * التقدير يضربها. تغيير إعدادات النقاط لاحقاً لا يمسّ ما مضى.
+ *
+ * والحديثُ والمتون مدى من أرقامٍ داخل بندٍ واحد (CurriculumRecitation): نقاطُه للأحاديث أو
+ * الأبيات الجديدة × نقاط الوحدة × معامل التقدير. ولا يسجّله إلا من يملك صلاحية قسمه.
  */
 class SaveRecitation
 {
@@ -29,7 +36,7 @@ class SaveRecitation
     ) {}
 
     /**
-     * @param  array{uuid?: string|null, from_surah: int|string, from_ayah: int|string, to_surah: int|string, to_ayah: int|string, grade?: string|null, juz?: int|string|null, type?: string|null, curriculum_item_id?: int|null, notes?: string|null}  $data
+     * @param  array{uuid?: string|null, from_surah?: int|string|null, from_ayah: int|string, to_surah?: int|string|null, to_ayah: int|string, grade?: string|null, juz?: int|string|null, type?: string|null, curriculum_item_id?: int|null, curriculum_item_uuid?: string|null, notes?: string|null}  $data
      * @param  string|null  $recordedAt  زمن الحدث كما وقع على الجهاز — يمرّره الدفع أوف-لاين
      * @param  int|null  $editingId  سجلّ تُصحّحه اللوحة بمفتاحه الأساسي
      */
@@ -53,38 +60,30 @@ class SaveRecitation
         $log = $this->resolve($data['uuid'] ?? null, $editingId);
         $editingId = $log->exists ? $log->getKey() : null;
 
-        $fromSurah = (int) $data['from_surah'];
-        $fromAyah = (int) $data['from_ayah'];
-        $toSurah = (int) $data['to_surah'];
-        $toAyah = (int) $data['to_ayah'];
+        $institute = $session->courseCircle->circle->institute;
+        $item = $this->curriculumItem($data, $institute);
 
-        $this->guardRange($fromSurah, $fromAyah, $toSurah, $toAyah);
+        // تصحيحُ تسميع حديثٍ أو متنٍ تعديلٌ عليه — فيُحرس بصلاحية قسمه كالتسجيل نفسه.
+        $this->guardCategory($actor, $item?->recitationType());
+
+        if ($editingId !== null && $log->curriculum_item_id !== null) {
+            $this->guardCategory($actor, $log->curriculumItem?->recitationType());
+        }
 
         $grade = RecitationGrade::tryFrom((string) ($data['grade'] ?? ''));
-        $type = MemorizationType::fromInput($data['type'] ?? null);
-        $institute = $session->courseCircle->circle->institute;
 
-        $lines = Quran::linesForRange($fromSurah, $fromAyah, $toSurah, $toAyah);
-        $newLines = $this->newLines($student, $type, $fromSurah, $fromAyah, $toSurah, $toAyah, $editingId);
-        $points = PointsSettings::for($institute)->quranPoints($newLines, $grade, $type);
+        $attributes = $item?->recitationType() !== null
+            ? $this->curriculumAttributes($student, $item, $data, $grade, $institute, $editingId)
+            : $this->quranAttributes($student, $data, $grade, $institute, $editingId);
 
-        return DB::transaction(function () use ($log, $student, $session, $data, $recordedAt, $type, $fromSurah, $fromAyah, $toSurah, $toAyah, $grade, $lines, $newLines, $points, $actor): MemorizationLog {
+        return DB::transaction(function () use ($log, $student, $session, $data, $recordedAt, $grade, $attributes, $actor): MemorizationLog {
             $log->fill([
                 'student_id' => $student->id,
                 'course_circle_id' => $session->course_circle_id,
                 'attendance_session_id' => $session->id,
-                'curriculum_item_id' => $data['curriculum_item_id'] ?? null,
                 'date' => $recordedAt ?? $session->session_date,
-                'type' => $type,
                 'grade' => $grade,
-                'from_surah' => $fromSurah,
-                'from_ayah' => $fromAyah,
-                'to_surah' => $toSurah,
-                'to_ayah' => $toAyah,
-                'juz' => blank($data['juz'] ?? null) ? null : (int) $data['juz'],
-                'lines' => $lines,
-                'new_lines' => $newLines,
-                'points' => $points,
+                ...$attributes,
                 'teacher_id' => $actor?->teacher?->id,
                 'notes' => blank($data['notes'] ?? null) ? null : $data['notes'],
             ])->save();
@@ -94,6 +93,120 @@ class SaveRecitation
 
             return $log;
         });
+    }
+
+    /**
+     * أعمدةُ التسميع القرآني: مدى بين آيتين، وأسطرُه الجديدة، ونقاطُها.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function quranAttributes(Student $student, array $data, ?RecitationGrade $grade, Institute $institute, ?int $editingId): array
+    {
+        $fromSurah = (int) ($data['from_surah'] ?? 0);
+        $fromAyah = (int) $data['from_ayah'];
+        $toSurah = (int) ($data['to_surah'] ?? 0);
+        $toAyah = (int) $data['to_ayah'];
+
+        $this->guardRange($fromSurah, $fromAyah, $toSurah, $toAyah);
+
+        $type = MemorizationType::fromInput($data['type'] ?? null);
+
+        $lines = Quran::linesForRange($fromSurah, $fromAyah, $toSurah, $toAyah);
+        $newLines = $this->newLines($student, $type, $fromSurah, $fromAyah, $toSurah, $toAyah, $editingId);
+
+        return [
+            'curriculum_item_id' => $data['curriculum_item_id'] ?? null,
+            'type' => $type,
+            'from_surah' => $fromSurah,
+            'from_ayah' => $fromAyah,
+            'to_surah' => $toSurah,
+            'to_ayah' => $toAyah,
+            'juz' => blank($data['juz'] ?? null) ? null : (int) $data['juz'],
+            'lines' => $lines,
+            'new_lines' => $newLines,
+            'points' => PointsSettings::for($institute)->quranPoints($newLines, $grade, $type),
+        ];
+    }
+
+    /**
+     * أعمدةُ تسميع الحديث والمتون: البندُ ورقما المدى في عمودَي الآيتين، والسورتان فارغتان.
+     *
+     * النوعُ حفظٌ دائماً: لا نقاطَ تلاوةٍ في القسمين، والمكرّرُ يُطرح من الحفظ نفسه.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function curriculumAttributes(Student $student, CurriculumItem $item, array $data, ?RecitationGrade $grade, Institute $institute, ?int $editingId): array
+    {
+        $type = $item->recitationType();
+        $from = (int) $data['from_ayah'];
+        $to = (int) $data['to_ayah'];
+        $count = $item->unitCount();
+
+        if ($from < 1 || $to > $count) {
+            throw new RuntimeException($item->name.' فيه '.$count.' '.$type->unitLabel().' — الرقم خارج البند.');
+        }
+
+        if ($from > $to) {
+            throw new RuntimeException('نهاية المدى قبل بدايته.');
+        }
+
+        $newUnits = CurriculumRecitation::newUnits(CurriculumRecitation::coverage($student, $item->id, $editingId), $from, $to);
+
+        return [
+            'curriculum_item_id' => $item->id,
+            'type' => MemorizationType::Hifz,
+            'from_surah' => null,
+            'from_ayah' => $from,
+            'to_surah' => null,
+            'to_ayah' => $to,
+            'juz' => null,
+            'lines' => null,
+            'new_lines' => null,
+            'points' => CurriculumRecitation::points(PointsSettings::for($institute), $type, $newUnits, $grade),
+        ];
+    }
+
+    /**
+     * بند المنهج المقصود: بمفتاحه من اللوحة، أو بمعرّفه من الجهاز — مقيَّداً بما يراه المعهد.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function curriculumItem(array $data, Institute $institute): ?CurriculumItem
+    {
+        $uuid = $data['curriculum_item_uuid'] ?? null;
+        $id = $data['curriculum_item_id'] ?? null;
+
+        if (blank($uuid) && blank($id)) {
+            return null;
+        }
+
+        $item = CurriculumItem::query()
+            ->with('curriculum')
+            ->when(filled($uuid), fn ($query) => $query->where('uuid', $uuid), fn ($query) => $query->whereKey($id))
+            ->first();
+
+        $owner = $item?->curriculum?->institute_id;
+
+        if ($item === null || ($owner !== null && $owner !== $institute->id)) {
+            throw new RuntimeException('بند المنهج غير موجود في هذا المعهد.');
+        }
+
+        return $item;
+    }
+
+    /**
+     * الحديثُ والمتون بإذن: الدورُ يمنحه للمشرف فما فوق، وبطاقةُ الأستاذ تمنحه له.
+     * والفاعلُ الفارغ (البذرة والاستيراد) لا يُسأل.
+     */
+    private function guardCategory(?User $actor, ?CurriculumType $type): void
+    {
+        if ($actor === null || $type === null || $actor->mayRecite($type)) {
+            return;
+        }
+
+        throw new RuntimeException('لا تملك صلاحية تسميع '.$type->recitationLabel().'.');
     }
 
     /**

@@ -493,11 +493,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return;
     }
 
+    // التسميع الجديد يُفتح حيث وقف الطالب في آخر تسميعٍ له، لا من أول الجزء.
+    final last = recitation == null
+        ? await AppScope.of(context).circles.lastRecitationOf(entry.studentId)
+        : null;
+
+    if (!mounted) {
+      return;
+    }
+
     return showRecitationDialog(
       context: context,
       session: session,
       entry: entry,
       recitation: recitation,
+      last: last,
     );
   }
 
@@ -779,6 +789,13 @@ class _StudentRow extends StatelessWidget {
   final VoidCallback onLate;
   final VoidCallback onNote;
 
+  /// تسميعُ الحديث والمتون يمسّه من يملك صلاحية قسمه وحده — والقرآنُ لكل من يسمّع.
+  static bool _mayTouch(BuildContext context, RecitationEntry recitation) {
+    final permission = recitation.category.permission;
+
+    return permission == null || AppScope.of(context).session.can(permission);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -909,14 +926,19 @@ class _StudentRow extends StatelessWidget {
                     InputChip(
                       avatar: const NzIcon(NzIcons.mushaf, size: 16),
                       label: Text(
-                        '${recitationTypeLabels[recitation.type]} · '
+                        '${recitation.category == RecitationCategory.quran ? recitationTypeLabels[recitation.type] : recitation.category.label} · '
                         '${recitation.rangeLabel}'
                         '${recitation.pending ? ' (بانتظار المزامنة)' : ''}',
                       ),
                       visualDensity: VisualDensity.compact,
                       // ما بقي لغائبٍ يُحذف ولا يُصحَّح: الخادمُ يرفض تصحيحَه.
-                      onPressed: absent ? null : () => onRecitation(recitation),
-                      onDeleted: () => onDeleteRecitation(recitation),
+                      // وتسميعُ الحديث والمتون لا يمسّه إلا من يملك صلاحية قسمه.
+                      onPressed: absent || !_mayTouch(context, recitation)
+                          ? null
+                          : () => onRecitation(recitation),
+                      onDeleted: _mayTouch(context, recitation)
+                          ? () => onDeleteRecitation(recitation)
+                          : null,
                     ),
                   for (final award in entry.points)
                     InputChip(

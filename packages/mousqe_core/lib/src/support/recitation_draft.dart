@@ -1,3 +1,4 @@
+import '../data/circle_views.dart';
 import '../models/enums.dart';
 import 'quran.dart';
 
@@ -63,6 +64,35 @@ class RecitationDraft {
       toSurah: toSurah,
       toAyah: toAyah,
       notes: notes,
+    );
+  }
+
+  /// مسوّدةٌ جديدة تُفتح حيث وقف الطالب في آخر تسميعٍ له: جزؤه وسورتُه، أو السورة
+  /// التي بعدها إن ختمها ([Quran.resumeAfter]).
+  ///
+  /// والسورة التي لم تُختم تبدأ من الآية التالية لآخر ما سمّع، فلا يعيد الأستاذ
+  /// كتابة رقمها كل مرة. ولا تسميعَ سابقاً ⇒ [RecitationDraft.new] بافتراضاته (الجزء 30).
+  factory RecitationDraft.resuming(RecitationEntry? last) {
+    final toSurah = last?.toSurah;
+
+    // تسميعُ حديثٍ أو متنٍ بلا سورة لا يدلّ على موضعٍ في المصحف.
+    if (last == null || toSurah == null) {
+      return RecitationDraft();
+    }
+
+    final resume = Quran.resumeAfter(
+      juz: last.juz,
+      toSurah: toSurah,
+      toAyah: last.toAyah,
+    );
+    final continues =
+        resume.surah == toSurah && last.toAyah < Quran.ayahs(toSurah);
+
+    return RecitationDraft(
+      juz: resume.juz,
+      fromSurah: resume.surah,
+      toSurah: resume.surah,
+      fromAyah: continues ? last.toAyah + 1 : 1,
     );
   }
 

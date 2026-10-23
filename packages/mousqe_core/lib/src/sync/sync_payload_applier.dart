@@ -112,6 +112,9 @@ class SyncPayloadApplier {
           phone: Value(payload['phone'] as String?),
           photoPath: Value(payload['photo_path'] as String?),
           status: Value(payload['status'] as String? ?? 'active'),
+          canConductExams: Value(_bool(payload['can_conduct_exams'], orElse: true)),
+          canReciteHadith: Value(_bool(payload['can_recite_hadith'], orElse: false)),
+          canReciteMutun: Value(_bool(payload['can_recite_mutun'], orElse: false)),
         ));
       case 'course_circle_teachers':
         await _put(_db.courseCircleTeachers, CourseCircleTeachersCompanion.insert(

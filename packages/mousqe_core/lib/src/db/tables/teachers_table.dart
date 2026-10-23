@@ -10,4 +10,10 @@ class Teachers extends Table {
   TextColumn get phone => text().nullable()();
   TextColumn get photoPath => text().nullable()();
   TextColumn get status => text().withDefault(const Constant('active'))();
+
+  /// صلاحياتُ الأستاذ الفردية (`Teacher::PERMISSIONS`) — 🔄 schemaVersion 10. تعرضها
+  /// استمارةُ الأستاذ في الديسكتوب مفاتيحَ، فلا بدّ أن تُخزَّن لتُعرض بقيمها.
+  BoolColumn get canConductExams => boolean().withDefault(const Constant(true))();
+  BoolColumn get canReciteHadith => boolean().withDefault(const Constant(false))();
+  BoolColumn get canReciteMutun => boolean().withDefault(const Constant(false))();
 }

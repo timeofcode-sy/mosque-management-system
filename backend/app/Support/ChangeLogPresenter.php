@@ -11,6 +11,7 @@ use App\Models\AttendanceSession;
 use App\Models\ChangeLog;
 use App\Models\Circle;
 use App\Models\CourseCircle;
+use App\Models\CurriculumItem;
 use App\Models\CustomField;
 use App\Models\Guardian;
 use App\Models\Institute;
@@ -134,7 +135,10 @@ class ChangeLogPresenter
             'teacher_attendances' => $this->join($teacher, self::status($p['status'] ?? null), $this->name('sessions', $p['attendance_session_id'] ?? null)),
             'memorization_logs' => $this->join(
                 $student,
-                isset($p['from_surah']) ? Quran::name((int) $p['from_surah']).' ← '.Quran::name((int) ($p['to_surah'] ?? $p['from_surah'])) : null,
+                // تسميعُ الحديث والمتون بلا سورة: بندُه ورقماه (CurriculumRecitation).
+                isset($p['from_surah'])
+                    ? Quran::name((int) $p['from_surah']).' ← '.Quran::name((int) ($p['to_surah'] ?? $p['from_surah']))
+                    : $this->join($this->name('curriculum_items', $p['curriculum_item_id'] ?? null), isset($p['from_ayah']) ? $p['from_ayah'].'–'.($p['to_ayah'] ?? '') : null),
                 RecitationGrade::tryFrom((string) ($p['grade'] ?? ''))?->label(),
             ),
             'student_points' => $this->join($student, isset($p['points']) ? (float) $p['points'].' نقطة' : null, PointReason::tryFrom((string) ($p['reason'] ?? ''))?->label()),
@@ -169,6 +173,7 @@ class ChangeLogPresenter
             'shifts' => Shift::withTrashed()->whereIn('id', $ids('shift_id'))->pluck('name', 'id'),
             'traits' => PersonalTrait::query()->whereIn('id', $ids('trait_id'))->pluck('name', 'id'),
             'fields' => CustomField::withTrashed()->whereIn('id', $ids('custom_field_id'))->pluck('label', 'id'),
+            'curriculum_items' => CurriculumItem::query()->whereIn('id', $ids('curriculum_item_id'))->pluck('name', 'id'),
             'sessions' => $sessions->mapWithKeys(fn (AttendanceSession $s) => [$s->id => $this->join($s->courseCircle?->circle?->name, $s->session_date?->toDateString())]),
         ];
     }

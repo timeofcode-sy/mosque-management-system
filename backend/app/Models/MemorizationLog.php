@@ -8,6 +8,7 @@ use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
 use App\Enums\MemorizationType;
 use App\Enums\RecitationGrade;
+use App\Support\Quran;
 use App\Support\SyncScope;
 use Database\Factories\MemorizationLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -76,6 +77,23 @@ class MemorizationLog extends Model implements Syncable
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(Teacher::class);
+    }
+
+    /**
+     * المدى كما يُقرأ: «النبأ 1–40»، أو «النبأ 30 – النازعات 10»، أو «الأربعون النبوية (1) 5–9»
+     * لتسميع حديثٍ أو متن (CurriculumRecitation).
+     */
+    public function rangeLabel(): string
+    {
+        if ($this->from_surah === null) {
+            $item = $this->curriculumItem?->name;
+
+            return $item === null || $this->from_ayah === null ? ($item ?? '—') : "{$item} {$this->from_ayah}–{$this->to_ayah}";
+        }
+
+        return $this->from_surah === $this->to_surah
+            ? Quran::name($this->from_surah).' '.$this->from_ayah.'–'.$this->to_ayah
+            : Quran::name($this->from_surah).' '.$this->from_ayah.' – '.Quran::name((int) $this->to_surah).' '.$this->to_ayah;
     }
 
     /**

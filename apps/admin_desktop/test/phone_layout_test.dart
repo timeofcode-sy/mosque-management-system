@@ -298,7 +298,9 @@ void main() {
             ),
           );
 
-      for (final weekday in [0, 1, 2, 3, 6]) {
+      // واليومُ نفسُه دائماً: الكشفُ لا يعرض إلا حلقاتِ دوام اليوم، فاختبارٌ يجري
+      // يوم جمعة (5) كان لا يجد حلقةً ينقرها.
+      for (final weekday in {0, 1, 2, 3, 6, day.weekday % 7}) {
         await db
             .into(db.shiftDays)
             .insert(
@@ -689,7 +691,8 @@ void main() {
       await idle(tester);
       await tester.tap(find.text('حلقة الفرقان لتحفيظ القرآن الكريم'));
       await idle(tester);
-      expect(find.text('حفظ التفقّد'), findsOneWidget);
+      // والجمعةُ بلا جلسةٍ مزروعة، فالزرُّ يومها «فتح الجلسة وحفظ التفقّد».
+      expect(find.textContaining('حفظ التفقّد'), findsOneWidget);
       await shot(tester, 'deep-attendance-sheet');
 
       // استمارةُ التسجيل من الزرّ العائم.

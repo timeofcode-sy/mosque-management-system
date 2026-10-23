@@ -128,7 +128,7 @@ class _Body extends StatelessWidget {
                   for (final row in profile.recitations.take(30))
                     ListTile(
                       dense: true,
-                      title: Text(_range(row)),
+                      title: Text(profile.rangeOf(row) ?? 'تسميع'),
                       subtitle: Text(
                         '${DateFormat('yyyy-MM-dd').format(row.date)} · '
                         '${recitationTypeLabelOf(row.type)}'
@@ -200,15 +200,6 @@ class _Body extends StatelessWidget {
   /// عمودٌ يتقاسم العرضَ على الشاشة العريضة، وبطولِه على الهاتف.
   static Widget _expand(BuildContext context, Widget child) =>
       context.isCompact ? child : Expanded(child: child);
-
-  static String _range(RecitationRow row) {
-    if (row.fromSurah == null || row.toSurah == null) {
-      return 'تسميع';
-    }
-
-    return '${Quran.name(row.fromSurah!)} ${row.fromAyah ?? ''} '
-        '← ${Quran.name(row.toSurah!)} ${row.toAyah ?? ''}';
-  }
 }
 
 class _Section extends StatelessWidget {

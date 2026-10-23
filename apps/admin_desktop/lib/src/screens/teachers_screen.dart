@@ -116,6 +116,9 @@ class TeachersScreen extends StatelessWidget {
     final name = TextEditingController(text: teacher?.displayName ?? '');
     final phone = TextEditingController(text: teacher?.phone ?? '');
     var status = teacher?.status ?? 'active';
+    var canConductExams = teacher?.canConductExams ?? true;
+    var canReciteHadith = teacher?.canReciteHadith ?? false;
+    var canReciteMutun = teacher?.canReciteMutun ?? false;
 
     final saved = await showDialog<bool>(
       context: context,
@@ -156,6 +159,29 @@ class TeachersScreen extends StatelessWidget {
                   ],
                   onChanged: (value) => setDialogState(() => status = value ?? status),
                 ),
+                // صلاحياتُ الأستاذ الفردية: إذنُ المعهد له وحده، والمشرفُ فما فوق يملكها بدوره.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('الصلاحيات', style: Theme.of(dialogContext).textTheme.titleSmall),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('إجراء الاختبارات'),
+                  value: canConductExams,
+                  onChanged: (value) => setDialogState(() => canConductExams = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('إضافة وتعديل تسميع الحديث'),
+                  value: canReciteHadith,
+                  onChanged: (value) => setDialogState(() => canReciteHadith = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('إضافة وتعديل تسميع المتون'),
+                  value: canReciteMutun,
+                  onChanged: (value) => setDialogState(() => canReciteMutun = value),
+                ),
                 if (teacher == null)
                   Text(
                     'يُنشأ حسابُ دخوله مع السجلّ، وبقيةُ بياناته تُحرَّر من لوحة الويب.',
@@ -191,6 +217,9 @@ class TeachersScreen extends StatelessWidget {
         displayName: name.text.trim(),
         phone: phone.text.trim().isEmpty ? null : phone.text.trim(),
         status: status,
+        canConductExams: canConductExams,
+        canReciteHadith: canReciteHadith,
+        canReciteMutun: canReciteMutun,
       ),
       success: teacher == null ? 'أُضيف الأستاذ.' : 'حُفظ الأستاذ.',
     );
