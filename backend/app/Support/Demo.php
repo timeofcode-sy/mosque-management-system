@@ -24,6 +24,22 @@ final class Demo
         'student1000' => 'طالب',
     ];
 
+    /**
+     * ما تعرضه صفحةُ الدخول للعامّة: أدوارُ المعهد الثلاثة وحدها. وبقيّةُ ACCOUNTS (المبرمج والمشرفون فوق المعهد،
+     * وولي الأمر والطالب) قائمةٌ ومحميّةٌ كما هي، لكنّ أسماءها لا تُنشر على الصفحة.
+     *
+     * @var array<int, string>
+     */
+    public const PUBLIC = ['admin1000', 'supervisor1000', 'teacher1000'];
+
+    /**
+     * @return array<string, string> اسمُ المستخدم => ما يراه
+     */
+    public static function publicAccounts(): array
+    {
+        return array_intersect_key(self::ACCOUNTS, array_flip(self::PUBLIC));
+    }
+
     public static function enabled(): bool
     {
         return (bool) config('nuzuln.demo.enabled');

@@ -57,10 +57,10 @@
         {{-- نسخةُ العرض وحدها: دخولٌ بنقرةٍ بأيّ دور، فيُعرض النظامُ من كل زاوية بلا كتابة أسماء. --}}
         @if (\App\Support\Demo::enabled())
             <div class="flex flex-col gap-3 border-t border-line pt-5" data-test="demo-accounts">
-                <flux:heading size="sm">نسخة تجريبية — ادخل بأيّ دور</flux:heading>
+                <flux:heading size="sm">نسخة تجريبية — ادخل بدور من أدوار المعهد</flux:heading>
 
                 <div class="grid grid-cols-1 gap-2">
-                    @foreach (\App\Support\Demo::ACCOUNTS as $username => $label)
+                    @foreach (\App\Support\Demo::publicAccounts() as $username => $label)
                         <form method="POST" action="{{ route('login.store') }}">
                             @csrf
                             <input type="hidden" name="username" value="{{ $username }}">
@@ -74,7 +74,7 @@
                 </div>
 
                 <flux:text size="sm" class="text-center">
-                    كلمة المرور لكل الحسابات: <span class="latin-numerals font-semibold" dir="ltr">{{ \App\Support\Demo::password() }}</span>
+                    كلمة المرور: <span class="latin-numerals font-semibold" dir="ltr">{{ \App\Support\Demo::password() }}</span>
                 </flux:text>
             </div>
         @endif

@@ -34,7 +34,13 @@ class DemoModeTest extends TestCase
             ->assertOk()
             ->assertSee('data-test="demo-accounts"', false)
             ->assertSee('admin1000')
-            ->assertSee('demo1234');
+            ->assertSee('supervisor1000')
+            ->assertSee('teacher1000')
+            ->assertSee('demo1234')
+            ->assertDontSee('dev1000')
+            ->assertDontSee('sadmin1000')
+            ->assertDontSee('guardian1000')
+            ->assertDontSee('student1000');
     }
 
     public function test_the_demo_announces_itself_and_stays_out_of_search_engines(): void
