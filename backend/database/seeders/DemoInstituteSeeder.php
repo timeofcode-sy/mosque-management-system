@@ -10,6 +10,7 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
 use App\Enums\GuardianRelation;
 use App\Enums\NotePolarity;
+use App\Enums\PanelRole;
 use App\Enums\SessionStatus;
 use App\Enums\TeacherRole;
 use App\Models\AbsenceExcuse;
@@ -31,6 +32,7 @@ use App\Models\StudentTrait;
 use App\Models\Teacher;
 use App\Models\TeacherAttendance;
 use App\Models\User;
+use App\Support\Credentials;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -49,7 +51,10 @@ class DemoInstituteSeeder extends Seeder
      * هويةُ المعهد المبذور. الافتراضيةُ معهدُ التطوير المحلّي، ونسخةُ العرض (`demo:reset`) تمرّر
      * معاهدَ وهميةً بأسمائها — فلا يظهر اسمُ معهدٍ حقيقيٍّ ولا هاتفُه أمام من يُعرض عليه النظام.
      *
-     * @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int}
+     * و`trial`: معهدٌ تجريبيٌّ يُضاف إلى قاعدةٍ حقيقية (TrialInstituteSeeder) — لا حساباتِ عرضٍ فيه ولا حساباتٍ
+     * عابرةً للمعاهد، ومديرُه باسمٍ متسلسلٍ وكلمةٍ مولّدة كأيّ حسابٍ في المعهد، لا `password` المصانع.
+     *
+     * @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int, trial?: bool}
      */
     private const DEFAULT_IDENTITY = [
         'name' => 'معهد عمر الفاروق',
@@ -88,8 +93,15 @@ class DemoInstituteSeeder extends Seeder
         'negative' => ['كثر الكلام أثناء التسميع.', 'نسي مصحفه.', 'تأخر في الاستعداد للحصة.', 'شغل زملاءه عن الحفظ.'],
     ];
 
-    /** @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int} */
+    /** @var array{name: string, address: string, town: string, phone: string|null, admin: string, region: string, circles: array<int, string>, students: int, days: int, trial?: bool} */
     private array $identity = self::DEFAULT_IDENTITY;
+
+    /**
+     * دخولُ مدير المعهد التجريبي — لا يُعرف إلا بعد البذر، فتقرؤه TrialInstituteSeeder وتطبعه.
+     *
+     * @var array{username: string, password: string}|null
+     */
+    public ?array $adminCredentials = null;
 
     /** آخرُ معهدٍ بُذر — تقرؤه بذرةُ العرض لتكمل عليه. */
     public ?Institute $institute = null;
@@ -113,7 +125,16 @@ class DemoInstituteSeeder extends Seeder
         $this->mainTeachers = [];
         $this->guardianUsers = [];
 
-        if (User::where('username', $this->identity['admin'])->exists()) {
+        $trial = (bool) ($this->identity['trial'] ?? false);
+        $this->adminCredentials = null;
+
+        if ($trial && Institute::where('name', $this->identity['name'])->exists()) {
+            $this->command?->warn("«{$this->identity['name']}» موجودٌ من قبل — لا شيء يُضاف.");
+
+            return;
+        }
+
+        if (! $trial && User::where('username', $this->identity['admin'])->exists()) {
             $this->command?->warn('المعهد التجريبي مبذور من قبل — لا شيء يُضاف. لقاعدة نظيفة: php artisan migrate:fresh --seed');
 
             return;
@@ -130,7 +151,7 @@ class DemoInstituteSeeder extends Seeder
         /** إسناد الأدوار في Spatie مرتبط بمعهد (teams) عبر المفتاح institute_id */
         App::make(PermissionRegistrar::class)->setPermissionsTeamId($institute->id);
 
-        $admin = User::factory()->create([
+        $admin = $trial ? $this->trialAdmin() : User::factory()->create([
             'username' => $this->identity['admin'],
             'first_name' => 'مشرف',
             'last_name' => 'المعهد',
@@ -139,16 +160,19 @@ class DemoInstituteSeeder extends Seeder
         $admin->assignRole('admin');
 
         // مشرفُ معاهد المنطقة: يُسنَد في كل معهدٍ يشرف عليه — حسابٌ واحد يُسنَد في كل معهدٍ يُبذر.
-        $region = User::where('username', 'rsupervisor1000')->first() ?? User::factory()->create([
-            'username' => 'rsupervisor1000',
-            'first_name' => 'مشرف',
-            'last_name' => $this->identity['region'],
-            'email' => 'region@mousqe.test',
-        ]);
-        $region->assignRole('region_supervisor');
+        // والمعهدُ التجريبي في قاعدةٍ حقيقية لا يمسّه: هناك هذه الأسماءُ حساباتُ أصحابها.
+        if (! $trial) {
+            $region = User::where('username', 'rsupervisor1000')->first() ?? User::factory()->create([
+                'username' => 'rsupervisor1000',
+                'first_name' => 'مشرف',
+                'last_name' => $this->identity['region'],
+                'email' => 'region@mousqe.test',
+            ]);
+            $region->assignRole('region_supervisor');
 
-        if (! User::where('username', 'sadmin1000')->exists()) {
-            $this->seedGlobalAccounts();
+            if (! User::where('username', 'sadmin1000')->exists()) {
+                $this->seedGlobalAccounts();
+            }
         }
 
         $course = Course::factory()->current()->create([
@@ -215,6 +239,28 @@ class DemoInstituteSeeder extends Seeder
 
         // الإحصاء يُحسب عادةً لحظة إغلاق كل جلسة؛ البذور تكتب الجلسات مباشرةً فتحتاج تشغيله مرّة.
         app(RecalculateCircleStats::class)->forCourse($course->id);
+    }
+
+    /**
+     * مديرُ المعهد التجريبي: اسمٌ متسلسل (admin…) وكلمةٌ مولّدة تظهر في «بيانات الدخول» — كما يولَّد أيُّ حساب.
+     */
+    private function trialAdmin(): User
+    {
+        $username = Credentials::username(PanelRole::Admin);
+        $password = Credentials::password();
+
+        $admin = User::factory()->create([
+            'username' => $username,
+            'first_name' => 'مدير',
+            'last_name' => $this->identity['name'],
+            'email' => null,
+            'password' => $password,
+        ]);
+        $admin->forceFill(['generated_password' => $password])->save();
+
+        $this->adminCredentials = ['username' => $username, 'password' => $password];
+
+        return $admin;
     }
 
     /**
