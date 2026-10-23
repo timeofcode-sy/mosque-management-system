@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\TeacherRole;
+use App\Models\Circle;
 use App\Models\Course;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
@@ -75,6 +76,8 @@ class CloneCourseCircles
         $sourceCircles = $source->courseCircles()
             ->with('courseCircleTeachers')
             ->whereNotIn('circle_id', $alreadyRunning)
+            // حلقةٌ حُذفت بعد الدورة المصدر لا تُبعث في الجديدة (DeleteCircle).
+            ->whereIn('circle_id', Circle::query()->select('id'))
             ->get();
 
         foreach ($sourceCircles as $courseCircle) {

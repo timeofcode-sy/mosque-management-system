@@ -455,6 +455,12 @@ class _CirclesTab extends StatelessWidget {
                     label: 'تحرير الحلقة',
                     onPressed: () => _edit(context, circle),
                   ),
+                  RowAction(
+                    icon: NzIcons.trash,
+                    label: 'حذف',
+                    destructive: true,
+                    onPressed: () => _delete(context, circle),
+                  ),
                 ],
               )
             : Row(
@@ -470,9 +476,36 @@ class _CirclesTab extends StatelessWidget {
                     icon: const NzIcon(NzIcons.edit, size: 18),
                     onPressed: () => _edit(context, circle),
                   ),
+                  IconButton(
+                    tooltip: 'حذف',
+                    icon: NzIcon(NzIcons.trash, size: 18, color: context.nz.danger),
+                    onPressed: () => _delete(context, circle),
+                  ),
                 ],
               ),
       ),
+    );
+  }
+
+  /// حلقةٌ فيها طلابٌ مسجَّلون يرفضها الخادمُ برسالته (انقلهم أولاً)، فلا فحصَ هنا.
+  Future<void> _delete(BuildContext context, CircleDefinitionView circle) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'حذف الحلقة',
+      message: 'ستُحذف حلقة «${circle.name}» من الدورة الجارية.\n'
+          'ويبقى سجلُّ حضورها وتسميعها السابق محفوظاً.',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    await runConnected(
+      context,
+      () => AppScope.of(context).catalog.deleteCircle(circle.uuid),
+      success: 'حُذفت الحلقة.',
     );
   }
 

@@ -268,6 +268,10 @@ class CatalogRepository {
     }
   }
 
+  /// حذفُ الحلقة: تختفي من الدورة الجارية ويبقى سجلُّها — وحلقةٌ فيها طلابٌ
+  /// مسجَّلون يرفضها الخادمُ برسالته.
+  Future<void> deleteCircle(String uuid) => _api.deleteCircle(uuid);
+
   /// تشغيلُ حلقةٍ في دورةٍ ودوام — الصفُّ الذي تُعلَّق عليه الجلساتُ والتسجيلات.
   Future<void> runCircle({
     required String circleUuid,

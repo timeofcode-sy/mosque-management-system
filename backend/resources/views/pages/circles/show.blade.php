@@ -146,7 +146,7 @@ new #[Title('الحلقة')] class extends Component {
     #[Computed]
     public function assignableTeachers(): Collection
     {
-        return $this->query()->assignableTeachers($this->courseCircle->course->institute);
+        return $this->query()->assignableTeachers($this->courseCircle);
     }
 
     /**
@@ -242,7 +242,7 @@ new #[Title('الحلقة')] class extends Component {
         );
 
         $this->reset('teacherId');
-        unset($this->assignments);
+        unset($this->assignments, $this->assignableTeachers);
         Flux::modal('assign-teacher')->close();
         Flux::toast(variant: 'success', text: 'أُسند الأستاذ إلى الحلقة.');
     }
@@ -296,7 +296,7 @@ new #[Title('الحلقة')] class extends Component {
     {
         $assignment->update(['left_on' => Carbon::today()->toDateString()]);
 
-        unset($this->assignments);
+        unset($this->assignments, $this->assignableTeachers);
         Flux::toast(variant: 'success', text: 'أُنهي إسناد الأستاذ.');
     }
 }; ?>

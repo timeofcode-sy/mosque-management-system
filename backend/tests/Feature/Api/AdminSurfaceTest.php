@@ -139,6 +139,22 @@ class AdminSurfaceTest extends TestCase
         $this->assertDatabaseHas('courses', ['institute_id' => $institute->id, 'status' => CourseStatus::Draft->value]);
     }
 
+    public function test_an_admin_deletes_a_circle_over_the_api_unless_students_are_enrolled(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $busy = $this->makeCourseCircle();
+        Enrollment::factory()->create(['course_circle_id' => $busy->id]);
+        $empty = $this->makeCourseCircle();
+
+        $this->deleteJson("/api/v1/admin/circles/{$busy->circle->uuid}")->assertStatus(422);
+        $this->deleteJson("/api/v1/admin/circles/{$empty->circle->uuid}")->assertOk();
+
+        $this->assertNotSoftDeleted($busy->circle);
+        $this->assertSoftDeleted($empty->circle);
+        $this->assertSoftDeleted($empty);
+    }
+
     public function test_an_admin_builds_the_course_structure_over_the_api(): void
     {
         $this->actingAsAdministrator($this->institute, 'admin');

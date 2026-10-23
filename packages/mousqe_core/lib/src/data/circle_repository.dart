@@ -98,6 +98,8 @@ class CircleRepository {
         teacherUuid == null
             ? _db.courses.isCurrent.equals(true)
             : _db.teachers.uuid.equals(teacherUuid) &
+                  // إسنادٌ أُنهي لا يُبقي الحلقةَ في «حلقاتي».
+                  _db.courseCircleTeachers.leftOn.isNull() &
                   _db.courses.isCurrent.equals(true),
       )
       ..orderBy([
@@ -153,7 +155,9 @@ class CircleRepository {
             ),
           ])
           ..where(
-            _db.courseCircleTeachers.courseCircleId.equals(courseCircleId),
+            _db.courseCircleTeachers.courseCircleId.equals(courseCircleId) &
+                // الإسناداتُ القائمة وحدها: مَن أُنهي إسنادُه لا يبقى اسمُه على الحلقة.
+                _db.courseCircleTeachers.leftOn.isNull(),
           )
           ..orderBy([OrderingTerm.asc(_db.teachers.displayName)]);
 

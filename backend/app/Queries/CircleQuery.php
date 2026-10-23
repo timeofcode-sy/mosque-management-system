@@ -34,7 +34,11 @@ class CircleQuery
         $courseId = $course?->id;
 
         return $institute->circles()
-            ->with(['courseCircles' => fn ($query) => $query->where('course_id', $courseId)->with('shift', 'teachers')])
+            ->with(['courseCircles' => fn ($query) => $query->where('course_id', $courseId)->with([
+                'shift',
+                // الإسناداتُ القائمة وحدها: مَن أُنهي إسنادُه لا يبقى اسمُه بجانب الحلقة.
+                'teachers' => fn ($teachers) => $teachers->whereNull('course_circle_teachers.left_on'),
+            ])])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get();
@@ -109,16 +113,17 @@ class CircleQuery
     }
 
     /**
+     * أساتذةُ المعهد الذين يمكن إسنادُهم إلى الحلقة — بلا المسنَدين إليها الآن.
+     *
      * @return Collection<int, Teacher>
      */
-    public function assignableTeachers(?Institute $institute): Collection
+    public function assignableTeachers(CourseCircle $courseCircle): Collection
     {
-        if ($institute === null) {
-            return new Collection;
-        }
-
         return Teacher::query()
-            ->where('institute_id', $institute->id)
+            ->where('institute_id', $courseCircle->course->institute_id)
+            ->whereDoesntHave('courseCircles', fn ($query) => $query
+                ->whereKey($courseCircle->id)
+                ->whereNull('course_circle_teachers.left_on'))
             ->orderBy('display_name')
             ->get();
     }

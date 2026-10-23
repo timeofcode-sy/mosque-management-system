@@ -243,6 +243,10 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// حذفُ الحلقة — وحلقةٌ فيها طلابٌ مسجَّلون تُرفض بـ422 ورسالتِها.
+  @DELETE('/admin/circles/{uuid}')
+  Future<HttpResponse<dynamic>> deleteCircle(@Path('uuid') String uuid);
+
   @POST('/admin/circles/{uuid}/run')
   Future<HttpResponse<dynamic>> runCircleInCourse(
     @Path('uuid') String uuid,

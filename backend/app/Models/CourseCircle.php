@@ -40,9 +40,10 @@ class CourseCircle extends Model implements Syncable
         return $this->belongsTo(Course::class);
     }
 
+    /** بالمحذوفة: تشغيلُ دورةٍ مؤرشفة يبقى سجلّاً باسم حلقته وإن حُذفت بعده (DeleteCircle). */
     public function circle(): BelongsTo
     {
-        return $this->belongsTo(Circle::class);
+        return $this->belongsTo(Circle::class)->withTrashed();
     }
 
     public function shift(): BelongsTo

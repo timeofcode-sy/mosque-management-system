@@ -24,7 +24,7 @@ class TeacherCircleQuery
 
         return CourseCircle::query()
             ->where('course_id', $course->id)
-            ->whereHas('teachers', fn ($query) => $query->where('teachers.id', $teacher->id))
+            ->whereHas('teachers', fn ($query) => $query->where('teachers.id', $teacher->id)->whereNull('course_circle_teachers.left_on'))
             ->with(['circle', 'shift.days'])
             ->withCount('activeEnrollments')
             ->get();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\ActivateCourse;
+use App\Actions\DeleteCircle;
 use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircle;
 use App\Actions\SaveCourse;
@@ -115,6 +116,22 @@ class CatalogController extends Controller
         $circle = $saveCircle->handle($institute, $this->circleAttributes($request), $circle);
 
         return response()->json(['data' => self::circlePayload($circle)]);
+    }
+
+    /**
+     * حذفُ الحلقة — وحلقةٌ فيها طلابٌ مسجَّلون تُرفض برسالتها (DeleteCircle).
+     */
+    public function destroyCircle(Request $request, string $uuid, DeleteCircle $deleteCircle): JsonResponse
+    {
+        $circle = Circle::query()->where('uuid', $uuid)->where('institute_id', $this->institute($request)->id)->firstOrFail();
+
+        try {
+            $deleteCircle->handle($circle);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json(['deleted' => true]);
     }
 
     /**

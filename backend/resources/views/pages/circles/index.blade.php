@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\DeleteCircle;
 use App\Actions\ReorderRecords;
 use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircle;
@@ -195,6 +196,22 @@ new #[Title('الحلقات')] class extends Component {
         unset($this->circles);
     }
 
+    public function delete(Circle $circle): void
+    {
+        PanelScope::ensureOwns($circle);
+
+        try {
+            app(DeleteCircle::class)->handle($circle);
+        } catch (RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->circles);
+        Flux::toast(variant: 'success', text: 'حُذفت الحلقة.');
+    }
+
     public function startRunning(Circle $circle): void
     {
         PanelScope::ensureOwns($circle);
@@ -299,6 +316,15 @@ new #[Title('الحلقات')] class extends Component {
                                         @elseif ($this->currentCourse && $this->shifts->isNotEmpty())
                                             <flux:menu.item wire:click="startRunning('{{ $circle->uuid }}')" icon="play">شغّلها في الدورة الجارية</flux:menu.item>
                                         @endif
+
+                                        <flux:menu.separator />
+                                        <flux:menu.item
+                                            wire:click="delete('{{ $circle->uuid }}')"
+                                            wire:confirm="حذف حلقة «{{ $circle->name }}»؟ يبقى سجلُّ حضورها وتسميعها السابق محفوظاً."
+                                            icon="trash"
+                                            variant="danger"
+                                            data-test="delete-circle"
+                                        >حذف</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>

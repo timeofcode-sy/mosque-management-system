@@ -35,9 +35,10 @@ class AttendanceSession extends Model implements Syncable
         ];
     }
 
+    /** بالمحذوف: تاريخُ حلقةٍ حُذفت يبقى يُقرأ (DeleteCircle). */
     public function courseCircle(): BelongsTo
     {
-        return $this->belongsTo(CourseCircle::class);
+        return $this->belongsTo(CourseCircle::class)->withTrashed();
     }
 
     public function attendances(): HasMany

@@ -100,6 +100,7 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:circles.manage')->group(function (): void {
                 Route::post('/circles', [CatalogController::class, 'storeCircle']);
                 Route::put('/circles/{uuid}', [CatalogController::class, 'updateCircle']);
+                Route::delete('/circles/{uuid}', [CatalogController::class, 'destroyCircle']);
                 Route::post('/circles/{uuid}/run', [CatalogController::class, 'runCircle']);
                 Route::put('/circles/{uuid}/run', [CatalogController::class, 'updateRun']);
             });
