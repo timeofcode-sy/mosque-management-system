@@ -50,6 +50,25 @@
     For an app that failed when that version shipped. Needs -Only.
     Example: -Amend -Only admin_desktop
 
+.PARAMETER Version
+    Rebuild a version already recorded, exactly: its label (1.0.1, 1.1.0-beta.2),
+    with -BuildNumber. Nothing is computed, docs/VERSION.md is not touched and no
+    tag is made. This is how the release-apps workflow builds from a tag.
+
+.PARAMETER BuildNumber
+    The build number of -Version.
+
+.PARAMETER NoTag
+    Do not tag the commit. By default a successful export from a clean commit tags
+    it apps-v<version> (annotated: version, build number and highlights), so the
+    code of any version can be checked out again. Tags start with apps- to stay
+    apart from the website releases (v1.0.0-beta.10-web).
+
+.PARAMETER PushTag
+    Push the new tag to origin. That publishes the version: the release-apps
+    workflow builds it on GitHub, attaches the apps to a GitHub Release and sends
+    the Play bundle to the internal-testing track (docs/APP-UPDATES.md).
+
 .PARAMETER DryRun
     Print the next version, build number and notes, then stop: nothing is built
     and docs/VERSION.md is not touched.
@@ -100,6 +119,14 @@ param(
     [string[]]$Notes,
 
     [switch]$Amend,
+
+    [string]$Version,
+
+    [int]$BuildNumber,
+
+    [switch]$NoTag,
+
+    [switch]$PushTag,
 
     [switch]$DryRun,
 
@@ -245,10 +272,36 @@ function Add-VersionEntry([string]$path, [string]$channel, [string[]]$lines) {
     [IO.File]::WriteAllText($path, ($all -join $nl), (New-Object Text.UTF8Encoding($false)))
 }
 
+# apps-v<label> on the commit built: an annotated tag whose message is the version, its build number
+# and its highlights - the release-apps workflow reads the build number and the notes from it.
+function New-VersionTag([string]$label, [int]$build, [string]$at, [string[]]$items) {
+    $tag = "apps-v$label"
+    if (git -C $root tag --list $tag) {
+        Write-Host "Tag: $tag exists already - left where it is." -ForegroundColor Yellow
+        return $null
+    }
+    $message = @("Nuzuln $label (build $build)", '') + @($items | ForEach-Object { "- $_" })
+    $file = New-TemporaryFile
+    try {
+        [IO.File]::WriteAllText($file.FullName, ($message -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
+        Invoke-Native "git tag $tag" { git -C $root tag -a $tag $at -F $file.FullName }
+    }
+    finally { Remove-Item -Force $file.FullName }
+    return $tag
+}
+
 if (-not (Test-Path $versionFile)) { throw "VERSION.md not found at $versionFile" }
 
 $entries = @(Read-Versions ([IO.File]::ReadAllText($versionFile, [Text.Encoding]::UTF8)))
-if ($Amend) {
+if ($Version) {
+    if ($Amend) { throw '-Version rebuilds a recorded version; it does not go with -Amend.' }
+    if ($BuildNumber -le 0) { throw '-Version needs its -BuildNumber.' }
+    if ($Version -notmatch '^(\d+\.\d+\.\d+)(-beta\.\d+)?$') { throw "Not a version label: $Version (1.0.1 or 1.1.0-beta.2)." }
+    $Channel = if ($Matches[2]) { 'beta' } else { 'release' }
+    $next = [pscustomobject]@{ Base = $Matches[1]; Label = $Version; Build = $BuildNumber }
+    $notes = @("(rebuild of ${Version}: its notes stay as recorded)")
+}
+elseif ($Amend) {
     if (-not $Only) { throw '-Amend adds apps to the last version: name them with -Only.' }
     $last = @($entries | Sort-Object Build)
     if (-not $last.Count) { throw '-Amend needs a version in VERSION.md to add to.' }
@@ -292,7 +345,8 @@ if ($DryRun) { Write-Host "`nDry run: nothing built, docs/VERSION.md untouched."
 # The key lives outside the repository (docs/APP-UPDATES.md, signing key).
 if (@($apps | Where-Object { $_.Kind -in 'apk', 'aab' -and (Test-Path (Join-Path (Join-Path $root $_.Dir) 'pubspec.yaml')) }).Count) {
     $signing = $env:NUZULN_SIGNING_PROPERTIES
-    if (-not $signing) { $signing = Join-Path $env:USERPROFILE '.nuzuln-signing\key.properties' }
+    # The home folder by .NET, not $env:USERPROFILE: the release-apps workflow runs this on Linux too.
+    if (-not $signing) { $signing = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuzuln-signing/key.properties' }
     if (-not (Test-Path $signing)) {
         throw "No Android release key at $signing. Restore the backup of .nuzuln-signing (or set NUZULN_SIGNING_PROPERTIES) before exporting Android apps."
     }
@@ -309,6 +363,16 @@ if (-not $SkipPubGet) {
     Write-Step 'flutter pub get (workspace root)'
     Push-Location $root
     try { Invoke-Native 'flutter pub get' { flutter pub get } } finally { Pop-Location }
+}
+
+# Crash reports (Sentry) are on only in a build given the project's address; without it the apps send nothing.
+$sentry = @()
+if ($env:NUZULN_SENTRY_DSN) {
+    $sentry = @("--dart-define=SENTRY_DSN=$($env:NUZULN_SENTRY_DSN)")
+    Write-Host 'Crash reports            : on (NUZULN_SENTRY_DSN)'
+}
+else {
+    Write-Host 'Crash reports            : off - set NUZULN_SENTRY_DSN to turn them on' -ForegroundColor Yellow
 }
 
 $results = @()
@@ -338,8 +402,9 @@ foreach ($app in $apps) {
             '--release',
             "--dart-define=MOUSQE_API_BASE_URL=$BaseUrl",
             "--build-name=$buildName",
-            "--build-number=$($next.Build)"
-        ) + $pub
+            "--build-number=$($next.Build)",
+            "--dart-define=SENTRY_ENVIRONMENT=$Channel"
+        ) + $sentry + $pub
 
         Push-Location $dir
         try {
@@ -407,6 +472,11 @@ if ($built.Count -gt 0) {
     # What each program needs to run travels with the files.
     Copy-Item -Force (Join-Path $root 'docs/REQUIREMENTS.md') (Join-Path $OutDir 'REQUIREMENTS.md')
 
+    if ($Version) {
+        Write-Host "Rebuilt $($next.Label) (build $($next.Build)): docs/VERSION.md and the tags are untouched." -ForegroundColor Green
+        exit 0
+    }
+
     $entry = @(
         "### $($next.Label) - build $($next.Build) - $(Get-Date -Format 'yyyy-MM-dd')",
         '',
@@ -421,5 +491,23 @@ if ($built.Count -gt 0) {
     else {
         Add-VersionEntry $versionFile $Channel $entry
         Write-Host "docs/VERSION.md: $($next.Label) (build $($next.Build)) added under $Channel - commit it." -ForegroundColor Green
+
+        # The tag names the commit the apps were built from, so that code can be checked out again.
+        if ($NoTag) {
+            Write-Host 'Tag: skipped (-NoTag).' -ForegroundColor Yellow
+        }
+        elseif ($dirty.Count) {
+            Write-Host 'Tag: skipped - the build had uncommitted changes, so it is not exactly any commit.' -ForegroundColor Yellow
+        }
+        else {
+            $tag = New-VersionTag $next.Label $next.Build $commit $notes
+            if ($tag -and $PushTag) {
+                Invoke-Native "git push $tag" { git -C $root push origin $tag }
+                Write-Host "Tag $tag pushed: the release-apps workflow builds and publishes it." -ForegroundColor Green
+            }
+            elseif ($tag) {
+                Write-Host "Tag $tag created. Publish it with: git push origin $tag" -ForegroundColor Green
+            }
+        }
     }
 }
