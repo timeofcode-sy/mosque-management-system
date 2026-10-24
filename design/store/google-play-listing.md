@@ -47,6 +47,21 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.2 (build 13) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.2:
+• صور الطلاب تُحفظ على الجهاز بعد عرضها أول مرة، فتظهر في التفقّد وصفحات الأبناء دون اتصال.
+• صور الطلاب والأساتذة وشعار المعهد صارت تُضاف وتُعدَّل وتُحذف من برنامج الإدارة، فتصل التطبيق مع المزامنة.
+</ar>
+<en-US>
+Update 1.0.2:
+• Student photos are kept on the device once seen, so they show in attendance and children's pages offline.
+• Student and teacher photos and the institute logo can now be added, changed and removed from the admin app, and reach this app with sync.
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.1 (build 12) (حدّها 500 محرف لكل لغة)
 
 ```text

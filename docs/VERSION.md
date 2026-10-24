@@ -16,6 +16,22 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.2 - build 13 - 2026-10-24
+
+Commit `6babf17` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- رفع صور الطلاب والأساتذة من برنامج الإدارة على الهاتف وويندوز: بالكاميرا أو من المعرض، وتعديلها وحذفها
+- إضافة شعار المعهد وحذفه من «بيانات المعهد»، فيظهر في رأس البرنامج والتقارير المطبوعة
+- الصور والشعار تُحفظ وتُحذف دون اتصال، وتُرفع تلقائياً مع المزامنة حين تعود الشبكة
+- الصور تُحفظ على الجهاز بعد عرضها أول مرة، فتظهر في التطبيقين والتقارير دون اتصال
+
+English:
+
+- Student and teacher photos from the admin app on phone and Windows: taken with the camera or picked from the gallery, then changed or removed
+- Adding and removing the institute logo in "Institute details", shown in the app header and on printed reports
+- Photos and the logo are saved and removed offline, and upload automatically with sync when the network returns
+- Photos are kept on the device once seen, so they show in both apps and in reports offline
+
 ### 1.0.1 - build 12 - 2026-10-24
 
 Commit `e664e3a` - apps: mobile, admin_desktop, admin_android, mobile_play
