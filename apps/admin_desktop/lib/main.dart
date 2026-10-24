@@ -9,7 +9,10 @@ import 'src/config.dart';
 import 'src/di/app_scope.dart';
 import 'src/window/desktop_window.dart';
 
-Future<void> main() async {
+/// داخل تقارير الأعطال: ما يسقط في البرنامج يصل Sentry بنسخته — [CrashReports].
+Future<void> main() => CrashReports.run(_start);
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // المخزن والتوكن ومعرّف الجهاز تُقرأ قبل أول إطار، فتفتح الشاشةُ الأولى على

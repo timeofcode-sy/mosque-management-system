@@ -10,7 +10,10 @@ import 'src/app.dart';
 import 'src/config.dart';
 import 'src/di/app_scope.dart';
 
-Future<void> main() async {
+/// داخل تقارير الأعطال: ما يسقط في التطبيق يصل Sentry بنسخته — [CrashReports].
+Future<void> main() => CrashReports.run(_start);
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await _initialiseFirebase();
