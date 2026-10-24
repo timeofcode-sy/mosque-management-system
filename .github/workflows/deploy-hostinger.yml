@@ -29,6 +29,8 @@ env:
 
 jobs:
   test:
+    # إصدارُ التطبيقات (وسمُ apps-v، release-apps.yml) لا ينشر الموقع — والنشرُ يحتاج هذه المهمّة فيُتخطّى معها.
+    if: github.event_name != 'release' || !startsWith(github.event.release.tag_name, 'apps-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:

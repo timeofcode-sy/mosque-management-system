@@ -1,0 +1,295 @@
+name: Release apps
+
+# يبني تطبيقات نزلاً من وسم apps-v<الإصدار> ويُصدرها — والوسمُ يصنعه scripts/export-apps.ps1 بعد كل تصديرٍ ناجح
+# من commit نظيف، ويرفعه بـ -PushTag (أو: git push origin apps-v1.0.1).
+#
+# الخطوات: قراءةُ الإصدار ورقمِ البناء والملاحظات من رسالة الوسم ← بناءُ أندرويد (الهاتف والإدارة وحزمة Play)
+# مع الاختبارات على لينكس، وبرنامجِ ويندوز على ويندوز — كلاهما بالسكربت نفسه (-Version) فالأعلامُ أعلامُ
+# التصدير المحلي ← GitHub Release بالملفات الأربعة ← حزمةُ Play إلى مسار الاختبار الداخلي مسودّةً.
+#
+# الأسرار (docs/APP-UPDATES.md، «الإصدار الآلي»):
+#   NUZULN_KEYSTORE_BASE64 · NUZULN_KEYSTORE_PASSWORD · NUZULN_KEY_ALIAS · NUZULN_KEY_PASSWORD — مفتاحُ توقيع أندرويد
+#   SENTRY_DSN — تقاريرُ الأعطال (اختياري: بدونه تُبنى التطبيقات بلا تقارير)
+#   PLAY_SERVICE_ACCOUNT_JSON — حسابُ خدمة Play Console (اختياري: بدونه لا يُرفع شيءٌ إلى Play)
+#
+# والـ Release الذي يُنشئه هذا المسار بـ GITHUB_TOKEN لا يُطلق deploy-hostinger.yml (GitHub لا يُطلق مساراً
+# من حدثٍ صنعه GITHUB_TOKEN)، وذاك يتجاهل وسوم apps-v على كل حال.
+
+on:
+  push:
+    tags: ['apps-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: الوسم الذي يُبنى ويُصدَر (مثل apps-v1.0.1)
+        required: true
+        type: string
+
+concurrency:
+  group: release-apps-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  # نسخةُ فلاتر التي تُبنى بها التطبيقات محلياً — تتغيّر معها.
+  FLUTTER_VERSION: '3.47.0'
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      label: ${{ steps.read.outputs.label }}
+      build: ${{ steps.read.outputs.build }}
+      prerelease: ${{ steps.read.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: Version from the tag
+        id: read
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [ "$(git cat-file -t "$TAG")" != tag ]; then
+            echo "::error::$TAG is not an annotated tag. export-apps.ps1 makes one with the build number in it."
+            exit 1
+          fi
+
+          subject=$(git tag -l --format='%(contents:subject)' "$TAG")
+          pattern='^Nuzuln ([0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?) \(build ([0-9]+)\)$'
+          if ! [[ "$subject" =~ $pattern ]] || [ "apps-v${BASH_REMATCH[1]}" != "$TAG" ]; then
+            echo "::error::The message of $TAG must start with 'Nuzuln <version> (build <n>)' for that same version; it starts with: $subject"
+            exit 1
+          fi
+
+          label=${BASH_REMATCH[1]}
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "build=${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([[ $label == *-beta.* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+          git tag -l --format='%(contents:body)' "$TAG" > notes.md
+          echo "Nuzuln $label (build ${BASH_REMATCH[3]})" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: notes
+          path: notes.md
+
+  android:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # المفتاحُ نفسُه الذي يوقَّع به محلياً: APK بمفتاحٍ آخر لا يُحدِّث المثبَّت، وPlay لا يقبل إلا مفتاح الرفع.
+      - name: Android signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NUZULN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.NUZULN_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NUZULN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NUZULN_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::The Android signing secrets are missing (NUZULN_KEYSTORE_BASE64, NUZULN_KEYSTORE_PASSWORD, NUZULN_KEY_ALIAS, NUZULN_KEY_PASSWORD)."
+            exit 1
+          fi
+          dir="$RUNNER_TEMP/signing"
+          mkdir -p "$dir"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$dir/release.jks"
+          {
+            echo "storeFile=$dir/release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$dir/key.properties"
+          echo "NUZULN_SIGNING_PROPERTIES=$dir/key.properties" >> "$GITHUB_ENV"
+
+      # ملفّاتُ freezed وdrift وretrofit لا تُتتبَّع في git: تُولَّد قبل البناء.
+      - name: Dependencies and generated code
+        run: |
+          flutter pub get
+          cd packages/mousqe_core
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Test and build
+        shell: pwsh
+        env:
+          NUZULN_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: >
+          ./scripts/export-apps.ps1
+          -Version '${{ needs.version.outputs.label }}'
+          -BuildNumber ${{ needs.version.outputs.build }}
+          -Only mobile,admin_android,mobile_play
+          -OutDir "$env:RUNNER_TEMP/dist"
+          -SkipPubGet
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: android
+          path: |
+            ${{ runner.temp }}/dist/**/*.apk
+            ${{ runner.temp }}/dist/**/*.aab
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Dependencies and generated code
+        shell: pwsh
+        run: |
+          flutter pub get
+          Push-Location packages/mousqe_core
+          dart run build_runner build --delete-conflicting-outputs
+          Pop-Location
+
+      # الاختباراتُ نفسُها جرت في مهمّة أندرويد على الكود نفسه.
+      - name: Build
+        shell: pwsh
+        env:
+          NUZULN_SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: >
+          ./scripts/export-apps.ps1
+          -Version '${{ needs.version.outputs.label }}'
+          -BuildNumber ${{ needs.version.outputs.build }}
+          -Only admin_desktop
+          -OutDir "$env:RUNNER_TEMP/dist"
+          -SkipPubGet
+          -SkipTests
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: windows
+          path: ${{ runner.temp }}/dist/**/*.zip
+          if-no-files-found: error
+
+  github-release:
+    needs: [version, android, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      # تُعاد كتابةُ الملفات إن أُعيد التشغيل لنفس الوسم، ولا يُنشأ إصدارٌ ثانٍ.
+      - name: Release with the apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ needs.version.outputs.label }}
+          BUILD: ${{ needs.version.outputs.build }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          mapfile -t files < <(find artifacts -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' \) | sort)
+          printf '%s\n' "${files[@]}"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            flags=()
+            [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "نزلاً $LABEL (build $BUILD)" --notes-file artifacts/notes.md "${flags[@]}"
+          fi
+
+  play:
+    needs: [version, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Play access
+        id: access
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then
+            echo "::notice::No PLAY_SERVICE_ACCOUNT_JSON secret: the bundle is on the GitHub Release, upload it to Play Console by hand."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ملاحظاتُ «ما الجديد» من بطاقة Play على main: تُكتب هناك بعد التصدير، والوسمُ على commit البناء قبلها.
+      - uses: actions/checkout@v5
+        if: steps.access.outputs.ready == 'true'
+        with:
+          ref: main
+          sparse-checkout: design/store
+          path: listing
+
+      - name: What's new
+        id: notes
+        if: steps.access.outputs.ready == 'true'
+        env:
+          LABEL: ${{ needs.version.outputs.label }}
+          BUILD: ${{ needs.version.outputs.build }}
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib
+          label, build = os.environ['LABEL'], os.environ['BUILD']
+          text = pathlib.Path('listing/design/store/google-play-listing.md').read_text(encoding='utf-8')
+          section = re.search(r'^## [^\n]*— ' + re.escape(label) + r' \(build ' + build + r'\)[^\n]*\n(.*?)(?=^## |\Z)', text, re.S | re.M)
+          out = pathlib.Path('whatsnew')
+          found = []
+          if section:
+              for tag, locale in (('ar', 'ar'), ('en-US', 'en-US')):
+                  m = re.search(r'<' + tag + r'>\n?(.*?)\n?</' + tag + r'>', section.group(1), re.S)
+                  if m:
+                      out.mkdir(exist_ok=True)
+                      (out / f'whatsnew-{locale}').write_text(m.group(1).strip() + '\n', encoding='utf-8')
+                      found.append(locale)
+          print('whatsnew:', found or 'none (no section for this version in google-play-listing.md)')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as fh:
+              fh.write(f"dir={'whatsnew' if found else ''}\n")
+          PY
+
+      - uses: actions/download-artifact@v5
+        if: steps.access.outputs.ready == 'true'
+        with:
+          name: android
+          path: android
+
+      # مسودّةٌ في مسار الاختبار الداخلي: النشرُ للمختبِرين — ثم للعموم — قرارٌ يُتّخذ في Play Console.
+      - uses: r0adkll/upload-google-play@v1
+        if: steps.access.outputs.ready == 'true'
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.timeofcode.nuzuln
+          releaseFiles: android/**/nuzuln-mobile-play-*.aab
+          releaseName: ${{ needs.version.outputs.label }} (build ${{ needs.version.outputs.build }})
+          track: internal
+          status: draft
+          whatsNewDirectory: ${{ steps.notes.outputs.dir }}
