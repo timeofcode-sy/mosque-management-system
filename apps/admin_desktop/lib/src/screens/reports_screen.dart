@@ -280,10 +280,8 @@ class _Preview extends StatelessWidget {
             fonts: fonts,
             instituteName: institute,
             institutePhone: snapshot?.institute.phone,
-            // الشعارُ من الخادم ولا يُنتظر بلا نهاية: يغيب فيظهر الاسمُ نصّاً والطباعةُ تمضي.
-            instituteLogo: await ReportLogo.load(
-              deps.endpoint.mediaUrl(snapshot?.institute.logoPath),
-            ),
+            // الشعارُ من مخزن الصور ولا يُنتظر بلا نهاية: يغيب فيظهر الاسمُ نصّاً والطباعةُ تمضي.
+            instituteLogo: await ReportLogo.of(deps.media, snapshot?.institute),
             rows: report.exists ? await _sheetRows(deps) : const [],
             shiftTime: (await deps.circles.loadCircles())
                 .where((circle) => circle.id == courseCircleId)
@@ -310,9 +308,7 @@ class _Preview extends StatelessWidget {
           fonts: fonts,
           instituteName: institute,
           institutePhone: snapshot?.institute.phone,
-          instituteLogo: await ReportLogo.load(
-            deps.endpoint.mediaUrl(snapshot?.institute.logoPath),
-          ),
+          instituteLogo: await ReportLogo.of(deps.media, snapshot?.institute),
         );
 
         return document.save();

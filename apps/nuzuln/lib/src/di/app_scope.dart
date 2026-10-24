@@ -15,6 +15,7 @@ import '../features/teacher/di/app_scope.dart' as teacher_surface;
 class NuzulDependencies {
   NuzulDependencies({
     required this.endpoint,
+    required this.media,
     required this.session,
     required this.teacher,
     required this.guardian,
@@ -23,6 +24,10 @@ class NuzulDependencies {
 
   /// الخادمُ الذي يكلّمه هذا التثبيت — يُبدَّل من شاشة البدء ([ServerEndpoint]).
   final ServerEndpoint endpoint;
+
+  /// نسخُ صور الطلاب على الجهاز — صورةٌ رُئيت مرّةً تظهر بعدها والشبكةُ مقطوعة: في تفقّد الأستاذ
+  /// وأبناءِ وليّ الأمر وصفحةِ الطالب. والتطبيقُ لا يرفع صوراً؛ الرفعُ من برنامج الإدارة.
+  final MediaStore media;
 
   /// السطحُ العامل فيها: [SessionController.app].
   final SessionController session;
@@ -88,6 +93,7 @@ class NuzulDependencies {
 
     return NuzulDependencies(
       endpoint: server,
+      media: MediaStore.inSupportDirectory(urlOf: server.mediaUrl),
       session: session,
       teacher: teacher_surface.AppDependencies(
         db: db,

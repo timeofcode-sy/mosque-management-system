@@ -40,6 +40,7 @@ export 'src/data/conflict_repository.dart';
 export 'src/data/guardian_repository.dart';
 export 'src/data/institute_content_repository.dart';
 export 'src/data/labels.dart';
+export 'src/data/media_repository.dart';
 export 'src/data/stats_repository.dart';
 export 'src/data/stats_views.dart';
 export 'src/data/snapshot_store.dart';
@@ -59,6 +60,10 @@ export 'src/state/sync_controller.dart';
 
 export 'src/sync/sync_engine.dart';
 export 'src/sync/sync_payload_applier.dart';
+
+export 'src/media/image_preparation.dart';
+export 'src/media/media_operations.dart';
+export 'src/media/media_store.dart';
 
 export 'src/support/arabic_search.dart';
 export 'src/support/curriculum_recitation.dart';

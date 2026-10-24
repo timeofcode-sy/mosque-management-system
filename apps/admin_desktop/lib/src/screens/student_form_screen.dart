@@ -3,8 +3,10 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 
 import '../di/app_scope.dart';
+import '../media/image_picking.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/form_section.dart';
+import '../widgets/photo_field.dart';
 import '../widgets/sync_bar.dart';
 
 /// استمارةُ تسجيل الطالب كاملةً — ✅ م.6.5.
@@ -20,6 +22,9 @@ import '../widgets/sync_bar.dart';
 ///    ثوابتَ في الشيفرة.
 /// 3. **الأعمدةُ الفارغة تُرسَل فارغة** — لا تُحذف. حفظُ استمارةٍ مُسحت منها
 ///    الملاحظاتُ يجب أن يمحوها فعلاً، وحذفُ المفتاح كان يبقيها.
+/// 4. **الصورةُ تُكتب مع «حفظ» لا لحظةَ اختيارها** — وبعد `student.save` في
+///    الطابور، فتُرفع صورةُ طالبٍ جديد بعد أن يُنشئه الخادم ([MediaRepository]).
+///    وإلغاءُ الاستمارة يُسقطها كما يُسقط بقيّةَ ما كُتب فيها.
 class StudentFormScreen extends StatefulWidget {
   const StudentFormScreen({super.key, this.uuid});
 
@@ -43,6 +48,12 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   bool _loading = true;
   bool _saving = false;
   String? _error;
+
+  /// الصورةُ كما هي على الجهاز الآن (خادميّةٌ أو محلّيةٌ لم تُرفع)، وما اختير بدلها في هذه الاستمارة.
+  String? _currentPhoto;
+  PreparedImage? _photo;
+  bool _photoRemoved = false;
+  bool _pickingPhoto = false;
 
   @override
   void initState() {
@@ -69,12 +80,16 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     final fields = await deps.students.loadStudentCustomFields();
     final curricula = await deps.catalog.loadCurricula();
     final circles = await deps.circles.loadCircles();
+    final photo = widget.uuid == null
+        ? null
+        : await deps.media.currentImage(MediaTarget.student, widget.uuid!);
 
     if (!mounted) {
       return;
     }
 
     setState(() {
+      _currentPhoto = photo;
       _form = form ?? const StudentForm();
       _traits = traits;
       _fields = fields;
@@ -141,6 +156,23 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _ErrorBanner(message: _error!),
               ),
+            FormSection(
+              title: 'الصورة الشخصية',
+              child: PhotoField(
+                target: MediaTarget.student,
+                image: _photo != null
+                    ? MemoryImage(_photo!.bytes)
+                    : _photoRemoved
+                    ? null
+                    : MediaScope.imageOf(context, _currentPhoto),
+                busy: _pickingPhoto,
+                onPick: _pickPhoto,
+                onRemove: () => setState(() {
+                  _photo = null;
+                  _photoRemoved = _currentPhoto != null;
+                }),
+              ),
+            ),
             FormSection(
               title: 'بيانات التسجيل',
               children: [
@@ -627,6 +659,31 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
     _form = _form.copyWith(customFields: next);
   }
 
+  // ------------------------------------------------------------- الصورة
+
+  Future<void> _pickPhoto() async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _pickingPhoto = true);
+
+    try {
+      final image = await pickImage(context, MediaTarget.student);
+
+      if (image != null && mounted) {
+        setState(() {
+          _photo = image;
+          _photoRemoved = false;
+        });
+      }
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(imageErrorMessage(error))));
+    } finally {
+      if (mounted) {
+        setState(() => _pickingPhoto = false);
+      }
+    }
+  }
+
   // ------------------------------------------------------------- الحفظ
 
   Future<void> _save() async {
@@ -639,7 +696,8 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       _error = null;
     });
 
-    final students = AppScope.of(context).students;
+    final deps = AppScope.of(context);
+    final students = deps.students;
 
     try {
       final sibling = await _askAboutSiblings(students);
@@ -653,7 +711,14 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         return;
       }
 
-      await students.saveStudent(_form, sibling: sibling.family);
+      final uuid = await students.saveStudent(_form, sibling: sibling.family);
+
+      // بعد `student.save` في الطابور لا قبله: صورةُ طالبٍ جديد تُرفع بعد أن يُنشئه الخادم.
+      if (_photo != null) {
+        await deps.media.setImage(MediaTarget.student, uuid, _photo!);
+      } else if (_photoRemoved) {
+        await deps.media.removeImage(MediaTarget.student, uuid);
+      }
     } on Object catch (error) {
       if (!mounted) {
         return;

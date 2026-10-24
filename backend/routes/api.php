@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Admin\CatalogController;
 use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
+use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AppUpdateController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -62,8 +63,18 @@ Route::prefix('v1')->group(function (): void {
          * البطاقاتِ وكلماتِ المرور ولا يبلغ الحساباتِ ولا بنيةَ الدورة.
          */
         Route::prefix('/admin')->group(function (): void {
-            Route::middleware('permission:settings.manage')
-                ->put('/institute', [InstituteAdminController::class, 'updateCurrent']);
+            Route::middleware('permission:settings.manage')->group(function (): void {
+                Route::put('/institute', [InstituteAdminController::class, 'updateCurrent']);
+                Route::post('/institute/logo', [MediaController::class, 'storeLogo']);
+                Route::delete('/institute/logo', [MediaController::class, 'destroyLogo']);
+            });
+
+            // الصور: multipart لا أنواعَ عملياتٍ في الطابور — الملفُّ لا يُحمل في دفعة JSON،
+            // فيصفّها الجهازُ ويرسل كلَّ صورةٍ في طلبها بعد الدفعة (MediaController).
+            Route::middleware('permission:students.manage')->group(function (): void {
+                Route::post('/students/{uuid}/photo', [MediaController::class, 'storeStudentPhoto']);
+                Route::delete('/students/{uuid}/photo', [MediaController::class, 'destroyStudentPhoto']);
+            });
 
             Route::middleware('permission:institutes.manage')->group(function (): void {
                 Route::post('/institutes', [InstituteAdminController::class, 'store']);
@@ -112,6 +123,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::put('/teachers/{uuid}', [InstituteContentController::class, 'updateTeacher']);
                 Route::delete('/teachers/{uuid}', [InstituteContentController::class, 'destroyTeacher']);
                 Route::post('/teachers/{uuid}/account', [InstituteContentController::class, 'teacherAccount']);
+                Route::post('/teachers/{uuid}/photo', [MediaController::class, 'storeTeacherPhoto']);
+                Route::delete('/teachers/{uuid}/photo', [MediaController::class, 'destroyTeacherPhoto']);
             });
 
             Route::middleware('permission:announcements.manage')->group(function (): void {

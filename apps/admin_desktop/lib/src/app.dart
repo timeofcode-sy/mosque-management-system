@@ -92,8 +92,13 @@ class _AdminDesktopAppState extends State<AdminDesktopApp> {
       contact: institute == null
           ? null
           : InstituteContact(name: institute.name, phone: institute.phone, email: institute.email),
-      // صورُ الطلاب تُخدَم من أصل الخادم الذي يعمل عليه الجهاز، فيُحلّ رابطُها من العنوان الحالي.
-      child: MediaScope(resolve: widget.dependencies.endpoint.mediaUrl, child: app),
+      // صورُ الطلاب تُخدَم من أصل الخادم الذي يعمل عليه الجهاز، فيُحلّ رابطُها من العنوان الحالي —
+      // وتُقرأ من مخزن الجهاز أولاً: ما التُقط ولم يُرفع، ونسخةُ ما رُئي، يظهران بلا شبكة.
+      child: MediaScope(
+        resolve: widget.dependencies.endpoint.mediaUrl,
+        load: widget.dependencies.media.store.read,
+        child: app,
+      ),
     );
 
     return AppScope(

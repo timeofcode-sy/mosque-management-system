@@ -109,8 +109,11 @@ class InstituteMenu extends StatelessWidget {
   }
 }
 
-/// شعارُ المعهد العامل من الخادم (`institutes.logo_path`)، على لوحةٍ بيضاء في السمة الليلية لأن حروفه عنّابية — و[fallback]
-/// حين لا شعارَ له أو لا شبكة.
+/// شعارُ المعهد العامل (`institutes.logo_path`)، على لوحةٍ بيضاء في السمة الليلية لأن حروفه عنّابية — و[fallback]
+/// حين لا شعارَ له أو تعذّر تحميلُه.
+///
+/// يُقرأ من صفّ drift لا من لقطة `/bootstrap` وحدها: شعارٌ اختير على هذا الجهاز يظهر قبل أن يُرفع،
+/// ونسختُه المحفوظة تظهر والشبكةُ مقطوعة ([MediaScope]).
 class InstituteLogo extends StatelessWidget {
   const InstituteLogo({
     super.key,
@@ -125,10 +128,22 @@ class InstituteLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final snapshot = AppScope.of(context).session.snapshot;
-    final url = MediaScope.urlOf(context, snapshot?.institute.logoPath);
+    final deps = AppScope.of(context);
+    final institute = deps.session.snapshot?.institute;
 
-    if (url == null) {
+    if (institute == null) {
+      return fallback;
+    }
+
+    return StreamBuilder<String?>(
+      stream: deps.media.watchImage(MediaTarget.institute, institute.uuid, fallback: institute.logoPath),
+      initialData: institute.logoPath,
+      builder: (context, logo) => _framed(context, MediaScope.imageOf(context, logo.data), institute.name),
+    );
+  }
+
+  Widget _framed(BuildContext context, ImageProvider? image, String name) {
+    if (image == null) {
       return fallback;
     }
 
@@ -140,12 +155,12 @@ class InstituteLogo extends StatelessWidget {
       decoration: dark
           ? BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(NzRadius.sm))
           : null,
-      child: Image.network(
-        url,
+      child: Image(
+        image: image,
         height: height,
         fit: BoxFit.contain,
         alignment: AlignmentDirectional.centerStart,
-        semanticLabel: snapshot?.institute.name,
+        semanticLabel: name,
         errorBuilder: (context, error, stackTrace) => fallback,
       ),
     );

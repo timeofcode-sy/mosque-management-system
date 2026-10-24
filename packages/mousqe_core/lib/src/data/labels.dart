@@ -50,3 +50,19 @@ String pointsReasonLabelOf(String value) =>
           orElse: () => PointsReason.other,
         )] ??
     'أخرى';
+
+/// اسمُ نوع العملية في قائمة المعزولات بشريط المزامنة — لعمليات الصور اسمٌ عربيّ لأن نوعَها لا يقول
+/// صاحبَها، وسائرُ الأنواع تُعرض كما هي.
+String operationLabelOf(String type, String payload) {
+  if (type != 'media.upload' && type != 'media.remove') {
+    return type;
+  }
+
+  final owner = payload.contains('"target":"institute"')
+      ? 'شعار المعهد'
+      : payload.contains('"target":"teacher"')
+      ? 'صورة أستاذ'
+      : 'صورة طالب';
+
+  return type == 'media.upload' ? 'رفع $owner' : 'حذف $owner';
+}

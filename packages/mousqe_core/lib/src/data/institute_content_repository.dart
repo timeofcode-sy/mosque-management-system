@@ -32,6 +32,7 @@ class InstituteContentRepository {
           uuid: teacher.uuid,
           displayName: teacher.displayName,
           phone: teacher.phone,
+          photoPath: teacher.photoPath,
           status: teacher.status,
           canConductExams: teacher.canConductExams,
           canReciteHadith: teacher.canReciteHadith,
@@ -286,6 +287,7 @@ class TeacherEntry {
     required this.displayName,
     required this.status,
     this.phone,
+    this.photoPath,
     this.canConductExams = true,
     this.canReciteHadith = false,
     this.canReciteMutun = false,
@@ -294,6 +296,9 @@ class TeacherEntry {
   final String uuid;
   final String displayName;
   final String? phone;
+
+  /// صورتُه كما تُعرض: مسارٌ خادميّ، أو محلّيٌّ (`local:…`) لصورةٍ لم تُرفع بعد.
+  final String? photoPath;
 
   /// `active` \| `suspended` \| `left` — كما في `TeacherStatus`.
   final String status;

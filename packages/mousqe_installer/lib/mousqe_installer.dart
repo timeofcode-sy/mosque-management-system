@@ -70,3 +70,24 @@ class FileSharer {
         false;
   }
 }
+
+/// مصدرُ الصورة على أندرويد.
+enum DeviceImageSource { camera, gallery }
+
+/// يلتقط صورةً بالكاميرا أو يختارها من المعرض على أندرويد — عبر مزوّد ملفات الحزمة نفسه، فلا تطلب
+/// الحزمةُ إذنَ كاميرا ولا إذنَ صور: المعرضُ منتقي الصور في النظام، والكاميرا تطبيقُها يكتب في
+/// مجلّد `picked/` الذي يشاركه المزوّد.
+class DeviceImagePicker {
+  const DeviceImagePicker();
+
+  static bool get supported => !kIsWeb && Platform.isAndroid;
+
+  /// مسارُ نسخةٍ من الصورة في ذاكرة التطبيق المؤقتة، أو `null` إن ألغى صاحبُ الجهاز.
+  Future<String?> pick(DeviceImageSource source) async {
+    if (!supported) {
+      throw UnsupportedError('التقاطُ الصورة بهذه الحزمة على أندرويد وحده.');
+    }
+
+    return ApkInstaller.channel.invokeMethod<String>('pickImage', {'source': source.name});
+  }
+}

@@ -6,6 +6,7 @@ import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/connected_action.dart';
 import '../widgets/credentials_dialog.dart';
+import '../widgets/photo_field.dart';
 import '../widgets/sync_bar.dart';
 
 /// الأساتذة — كانوا في لوحة الويب وحدها، خلف `teachers.manage`.
@@ -13,6 +14,9 @@ import '../widgets/sync_bar.dart';
 /// القراءةُ من drift والكتابةُ REST كـ«الدورات وأوقات الدوام». والاستمارةُ هنا
 /// للأعمدة التي تصل الجهاز (الاسمُ والهاتفُ والحالة)؛ وما سواها من سجلّ الأستاذ
 /// يبقى كما حُرِّر في اللوحة، فالخادمُ يحدّث الحقولَ المرسَلة وحدها.
+///
+/// **والصورةُ وحدها تُكتب أوف-لاين**: تمرّ بالطابور لا بـREST ([editImage])، فتُغيَّر
+/// والشبكةُ مقطوعة وتُرفع حين تعود — وسائرُ الاستمارة كتابةٌ متّصلة كما كانت.
 class TeachersScreen extends StatelessWidget {
   const TeachersScreen({super.key});
 
@@ -65,6 +69,11 @@ class TeachersScreen extends StatelessWidget {
   Widget _row(BuildContext context, TeacherEntry teacher) {
     final actions = [
       RowAction(
+        icon: NzIcons.image,
+        label: 'الصورة',
+        onPressed: () => _photo(context, teacher),
+      ),
+      RowAction(
         icon: NzIcons.key,
         label: 'إنشاء حساب دخول',
         onPressed: () => _account(context, teacher),
@@ -83,8 +92,11 @@ class TeachersScreen extends StatelessWidget {
     ];
 
     return ListTile(
-      // لا صورةَ شخصية في التطبيق: أيقونةُ شخصٍ لا أوّلُ حرفٍ من الاسم.
-      leading: const CircleAvatar(child: NzIcon(NzIcons.user, size: 20)),
+      leading: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => _photo(context, teacher),
+        child: StudentAvatar(photoPath: teacher.photoPath, size: 40, icon: NzIcons.user),
+      ),
       title: Text(teacher.displayName),
       subtitle: Text(
         [
@@ -222,6 +234,15 @@ class TeachersScreen extends StatelessWidget {
         canReciteMutun: canReciteMutun,
       ),
       success: teacher == null ? 'أُضيف الأستاذ.' : 'حُفظ الأستاذ.',
+    );
+  }
+
+  Future<void> _photo(BuildContext context, TeacherEntry teacher) {
+    return editImage(
+      context,
+      target: MediaTarget.teacher,
+      uuid: teacher.uuid,
+      title: 'صورة ${teacher.displayName}',
     );
   }
 

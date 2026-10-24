@@ -164,6 +164,41 @@ abstract class ApiClient {
   @POST('/admin/institutes')
   Future<HttpResponse<dynamic>> createInstitute(@Body() Map<String, dynamic> body);
 
+  // ── الصور — multipart، يرسلها [SyncEngine] بعد الدفعة لا الشاشات ([SYNC-PROTOCOL.md §3.4]) ──
+  // و`upload_uuid` اسمُ الملفّ على الخادم: إعادةُ الرفع بعد استجابةٍ ضائعة لا تُنشئ ملفّاً ثانياً.
+
+  @POST('/admin/institute/logo')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> uploadInstituteLogo(
+    @Part(name: 'image') MultipartFile image,
+    @Part(name: 'upload_uuid') String uploadUuid,
+  );
+
+  @DELETE('/admin/institute/logo')
+  Future<HttpResponse<dynamic>> deleteInstituteLogo();
+
+  @POST('/admin/students/{uuid}/photo')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> uploadStudentPhoto(
+    @Path('uuid') String uuid,
+    @Part(name: 'image') MultipartFile image,
+    @Part(name: 'upload_uuid') String uploadUuid,
+  );
+
+  @DELETE('/admin/students/{uuid}/photo')
+  Future<HttpResponse<dynamic>> deleteStudentPhoto(@Path('uuid') String uuid);
+
+  @POST('/admin/teachers/{uuid}/photo')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> uploadTeacherPhoto(
+    @Path('uuid') String uuid,
+    @Part(name: 'image') MultipartFile image,
+    @Part(name: 'upload_uuid') String uploadUuid,
+  );
+
+  @DELETE('/admin/teachers/{uuid}/photo')
+  Future<HttpResponse<dynamic>> deleteTeacherPhoto(@Path('uuid') String uuid);
+
   @PUT('/admin/institutes/{uuid}')
   Future<HttpResponse<dynamic>> updateInstituteByUuid(
     @Path('uuid') String uuid,

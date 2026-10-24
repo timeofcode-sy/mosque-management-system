@@ -75,7 +75,7 @@ class NzStudentCard extends StatelessWidget {
 
 /// The brand hexagon: a student's photo when [imageUrl] loads, otherwise the default [icon].
 class NzHexAvatar extends StatelessWidget {
-  const NzHexAvatar({super.key, this.size = 44, this.icon = NzIcons.students, this.imageUrl});
+  const NzHexAvatar({super.key, this.size = 44, this.icon = NzIcons.students, this.imageUrl, this.image});
 
   final double size;
   final String icon;
@@ -83,12 +83,16 @@ class NzHexAvatar extends StatelessWidget {
   /// Absolute URL of the photo. A missing or unreachable photo (offline, deleted) shows the icon instead.
   final String? imageUrl;
 
+  /// The photo from any source (a file on the device, a cached copy); takes precedence over [imageUrl].
+  final ImageProvider? image;
+
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
     final height = size * 50 / 44;
     final placeholder = NzIcon(icon, size: size / 2, color: c.inkMuted);
     final url = imageUrl;
+    final provider = image ?? (url == null || url.isEmpty ? null : NetworkImage(url));
     return ClipPath(
       clipper: const _HexClipper(),
       child: Container(
@@ -96,10 +100,10 @@ class NzHexAvatar extends StatelessWidget {
         height: height,
         color: c.surfaceSunken,
         alignment: Alignment.center,
-        child: url == null || url.isEmpty
+        child: provider == null
             ? placeholder
-            : Image.network(
-                url,
+            : Image(
+                image: provider,
                 width: size,
                 height: height,
                 fit: BoxFit.cover,

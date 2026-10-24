@@ -80,6 +80,7 @@ void main() {
       content: InstituteContentRepository(db: db, apiClient: api),
       stats: StatsRepository(db: db),
       conflicts: ConflictRepository(apiClient: api),
+      media: testMedia(db, engine),
     );
 
     await session.restore();

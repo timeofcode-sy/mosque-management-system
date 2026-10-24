@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:mousqe_core/mousqe_core.dart';
 
@@ -98,3 +99,13 @@ BootstrapSnapshot snapshotOf(List<String> permissions) =>
 
 String encodedSnapshot(List<String> permissions) =>
     jsonEncode(bootstrapBody(permissions: permissions));
+
+/// صورُ الاختبار: مخزنٌ في مجلّدٍ مؤقّت ولا خادمَ يُجلب منه — فالسداسيّاتُ تعرض أيقونتَها.
+MediaRepository testMedia(AppDatabase db, SyncEngine engine) => MediaRepository(
+      db: db,
+      syncEngine: engine,
+      store: MediaStore(
+        root: () async => Directory.systemTemp.createTemp('nuzuln_media_'),
+        urlOf: (_) => null,
+      ),
+    );

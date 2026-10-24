@@ -113,6 +113,10 @@
 | `POST` | `/admin/announcements/{uuid}/unpublish` | سحبُ النشر — إخفاءٌ لا حذف | `permission:announcements.manage` |
 | `POST` · `PUT` · `DELETE` | `/admin/custom-fields` · `/admin/custom-fields/{uuid}` | الواصفاتُ الإضافية (`SaveCustomField`) | `permission:settings.manage` |
 | `POST` · `PUT` · `DELETE` | `/admin/traits` · `/admin/traits/{uuid}` | الصفاتُ الشخصية (`SavePersonalTrait`) — المُسندةُ لا تُحذف 422 | `permission:settings.manage` |
+| **الصور ✅ 1.0.2** — multipart، §3.10.7 | | | |
+| `POST` · `DELETE` | `/admin/students/{uuid}/photo` | صورةُ الطالب: رفعٌ واستبدالٌ وحذف | `permission:students.manage` |
+| `POST` · `DELETE` | `/admin/teachers/{uuid}/photo` | صورةُ الأستاذ | `permission:teachers.manage` |
+| `POST` · `DELETE` | `/admin/institute/logo` | شعارُ المعهد العامل | `permission:settings.manage` |
 | **المناهج ✅ م.6.5** — §3.10.5 | | | |
 | `POST` | `/admin/curricula` | إنشاءُ منهج | `permission:curricula.manage` |
 | `PUT` | `/admin/curricula/{uuid}` | تحريرُ منهج — والعامُّ يُرفض 422 | `permission:curricula.manage` |
@@ -649,6 +653,40 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 | `POST · PUT /admin/custom-fields[/{uuid}]` | `{entity: student\|teacher\|circle, label, type, key?, options?: [..], group?, is_required?, is_active?, sort_order?}` — **المفتاحُ لا يتغيّر بتغيّر العنوان**: القيمُ المحفوظة معلَّقةٌ عليه |
 | `POST · PUT /admin/traits[/{uuid}]` | `{name, polarity: positive\|neutral\|negative, color?, sort_order?, is_active?}` — العامّةُ (بلا معهد) لا تُحرَّر من معهد |
 
+#### 3.10.7 الصور — صورةُ الطالب والأستاذ وشعارُ المعهد ✅ 1.0.2
+
+العقدُ الذي بقي مغلقاً منذ م.6.2 (§8): **رفعُ ملفّ**. ثلاثةُ أزواجٍ بشكلٍ واحد، والحارسُ حارسُ استمارة
+كلٍّ منها — فالمشرفُ يضع صورةَ الطالب ولا يضع شعارَ المعهد.
+
+```jsonc
+// POST /admin/students/{uuid}/photo   ·   POST /admin/teachers/{uuid}/photo   ·   POST /admin/institute/logo
+// Content-Type: multipart/form-data
+//   image       = <JPEG · PNG · WebP — حتى 2048 KB>      (مطلوب)
+//   upload_uuid = 0199…                                   (اختياري — اسمُ الملفّ على الخادم)
+// ⇒ 200
+{ "data": { "photo_path": "students/0199….jpg" } }     // و"logo_path" للشعار
+
+// DELETE /admin/students/{uuid}/photo   ·   DELETE /admin/teachers/{uuid}/photo   ·   DELETE /admin/institute/logo
+// ⇒ 200
+{ "data": { "photo_path": null } }
+```
+
+| القاعدة | السلوك |
+|---|---|
+| **التكرارُ بلا أثر** | الملفُّ يُخزَّن باسم `upload_uuid` (`students/{upload_uuid}.jpg`). رفعٌ ثانٍ بنفس المعرّف يجد العمودَ يحمل مسارَه فيعود 200 **بلا كتابة**: لا صفَّ في `change_log` ولا ملفَّ ثانٍ. وهو ما يحتاجه جهازٌ أعاد الرفعَ بعد استجابةٍ ضائعة |
+| **الحذفُ نتيجة** | حذفُ صورةٍ محذوفة 200 لا 404 — كـ`recitation.delete` ([SYNC-PROTOCOL.md §3.3](SYNC-PROTOCOL.md)) |
+| **الملفُّ القديم يُحذف** | الاستبدالُ والحذفُ يمحوان الملفَّ السابق من القرص العام — لا صفَّ يشير إليه بعدها |
+| **الأثرُ في التيّار** | الجداولُ الثلاثة تُزامَن، فالمسارُ الجديد يصل كلَّ جهازٍ في `sync/pull`، والشعارُ يعود في `/bootstrap` أيضاً |
+| **معهدٌ آخر** | طالبٌ أو أستاذٌ من معهدٍ آخر 404 — المعهدُ العامل وحده (§4) |
+| **الرفض** | ملفٌّ ليس صورة أو أكبرُ من 2 MB ⇒ 422 على `image` |
+
+**لماذا REST لا نوعُ عمليةٍ في `sync/push`؟** الملفُّ لا يُحمل في دفعة JSON: صورٌ عدّة في دفعةٍ واحدة
+تتجاوز سقفَ الطلب، وترميزُها base64 يزيدها الثلث. **لكنّ الكتابةَ تبقى أوف-لاين**: برنامجُ الإدارة
+يصفّ الصورةَ في طابوره كأيّ عملية، ثم يرسلها بهذه النقاط بعد الدفعة — [SYNC-PROTOCOL.md §3.4](SYNC-PROTOCOL.md).
+فهي الاستثناءُ من قاعدة §3.10.1: **قناتُها REST وصنفُها أوف-لاين**.
+
+والفعلُ واحد للثلاثة: `App\Actions\ReplaceStoredImage`، والمتحكّمُ `Admin\MediaController`.
+
 ### 3.11 سجلُّ التسميع ✅ beta.7
 
 `GET /student/me/recitations` و`GET /guardian/children/{uuid}/recitations` (`RecitationLogQuery`):
@@ -923,7 +961,7 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 | **`POST /auth/login` بلا أي حدّ معدّل (throttle)** | `throttleApi()` غير مستدعى في `bootstrap/app.php`؛ الحدّ 5/دقيقة موجود لِلوحة وحدها عبر Fortify. وكلمات المرور مولَّدة قصيرة 🔄 م.4.7 ⇒ التخمين مفتوح. يُسدّ قبل النشر (م.9) |
 | ~~**`/bootstrap` لا يخدم إلا الأستاذ**~~ (§3.4) | 🔄 **سُدّت نصفاً في م.6.1** (صارت تخدم من يملك `circles.view` — أي الديسكتوب)، و✅ **حُسم شقُّ ولي الأمر في م.7.1 قراراً لا كوداً: لا توسيع.** شاشتُه الأولى أبناؤه لا الحلقات، ويكفيه من اللقطة ما تعيده لكل الأدوار — الهويّةُ والمعهدُ وثيمُه؛ والأبناءُ لهم نقطتُهم (§3.6). ويبقى الطالبُ على `circles: []` حتى م.8 |
 | ~~**`/student/me/progress` بلا Resource**~~ (§3.7) | ✅ **سُدّت في م.7.1** — `ProgressResource` بُني قبل موعده (كان «قبل م.8») لأن نقطةَ تقدُّمٍ ثانيةً فُتحت لولي الأمر، فلا يُضاعَف شكلٌ غيرُ مثبَّت |
-| ⚠️ **رفعُ الشعار خارج الـ API** 🔄 م.6.2 · **بقي بعد م.6.5** (§3.10.2) | `logo_path` يُقرأ ولا يُكتب: الرفعُ عقدٌ آخر (`multipart/form-data`) لم يُفتح بعد. وقد بُنيت شاشةُ «بيانات المعهد» في م.6.5 **بلا بابِ شعار**، وفيها بطاقةٌ تقول إنه يُرفع من اللوحة — فصار **استثناءً موثَّقاً معروضاً لصاحبه** لا فجوةً صامتة. يُفتح إن طُلب رفعُ ملفٍّ آخر (صورةُ طالب مثلاً) |
+| ~~**رفعُ الشعار خارج الـ API**~~ 🔄 م.6.2 | ✅ **سُدّت في 1.0.2** — وجاء معه ما قيل إنه يفتحه: صورةُ الطالب وصورةُ الأستاذ. ثلاثةُ أزواجٍ multipart (§3.10.7) يرسلها برنامجُ الإدارة من طابوره، فتُرفع الصورةُ والشعارُ أوف-لاين |
 | ~~**المناهجُ بلا نقطة**~~ | ✅ **سُدّت في م.6.5** — خمسُ نقاطٍ خلف `curricula.manage` (§3.10.5)، ومعها `SaveCurriculum` أُخرج من شاشة اللوحة |
 | **`sync/pull` بلا مؤشّر «بقيّة»** | الصفحة 500 صفّاً و`server_seq` = آخر صفّ في الصفحة؛ العميل يكرّر السحب حتى تعود `changes` فارغة — [SYNC-PROTOCOL.md §4](SYNC-PROTOCOL.md) |
 | ⚠️ **صفحةُ السحب الأولى صارت أثقل** 🔄 م.5.1 | كتاباتُ اللوحة صارت تدخل `change_log` (وهو المقصود)، فالمعهدُ العامل منذ شهور يعطي جهازاً جديداً آلافَ الصفوف من `since=0`. مقبولٌ بالحجم المتوقَّع، ويستدعي «لقطة أولية بدل تيّار من الصفر» قبل م.9 — [SYNC-PROTOCOL.md §10](SYNC-PROTOCOL.md) البند 7 |

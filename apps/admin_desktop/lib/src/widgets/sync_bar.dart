@@ -99,7 +99,7 @@ class SyncSource extends StatelessWidget {
                   for (final row in failed.data ?? const <PendingOperation>[])
                     ui.SyncFailureView(
                       opUuid: row.opUuid,
-                      type: row.type,
+                      type: operationLabelOf(row.type, row.payload),
                       reason: row.failedReason ?? '',
                     ),
                 ],

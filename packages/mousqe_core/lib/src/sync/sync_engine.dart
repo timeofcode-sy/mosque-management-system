@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../db/database.dart';
+import '../media/media_operations.dart';
+import '../media/media_store.dart';
 import 'sync_payload_applier.dart';
 
 /// محرّك المزامنة أوف-لاين — العشرة بنود من
@@ -18,17 +20,22 @@ class SyncEngine {
     required String app,
     required String deviceUuid,
     SyncPayloadApplier? applier,
+    MediaStore? media,
   })  : _db = db,
         _apiClient = apiClient,
         _app = app,
         _deviceUuid = deviceUuid,
-        _applier = applier ?? SyncPayloadApplier(db);
+        _applier = applier ?? SyncPayloadApplier(db),
+        _media = media;
 
   final AppDatabase _db;
   final ApiClient _apiClient;
   final String _app;
   final String _deviceUuid;
   final SyncPayloadApplier _applier;
+
+  /// مخزنُ الصور — لبرنامج الإدارة وحده، فهو وحده يصفّ صوراً ([MediaOperations]).
+  final MediaStore? _media;
 
   static const _uuid = Uuid();
 
@@ -65,16 +72,33 @@ class SyncEngine {
   /// فيعيد إرسالها كلَّ دورة بلا أن يعرف بها صاحبُ الجهاز. صارت تُوسَم برسالتها
   /// وتخرج من الإرسال، فلا هي كتابةٌ ضائعة ولا ضجيجٌ لن ينجح
   /// ([SYNC-PROTOCOL.md §3] البند 4).
+  ///
+  /// 🔄 **والصورُ بعد الدفعة** ([SYNC-PROTOCOL.md §3.4]): عملياتُ [MediaOperations] تبقى في الطابور
+  /// بترتيبها ولا تدخل JSON الدفعة — يُرسَل كلٌّ منها في طلبه multipart بعدها، فتصل صورةُ طالبٍ
+  /// سُجّل أوف-لاين بعد أن يُنشئه `student.save`. وانقطاعُ الشبكة في الدفعة يؤجّلها كلَّها.
   Future<void> push() async {
     final pending = await (_db.select(_db.pendingOperations)
           ..where((t) => t.failedReason.isNull())
           ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
         .get();
 
-    if (pending.isEmpty) {
+    final batch = [
+      for (final row in pending)
+        if (!MediaOperations.isMedia(row.type)) row,
+    ];
+
+    if (batch.isNotEmpty && !await _pushBatch(batch)) {
       return;
     }
 
+    await _pushMedia([
+      for (final row in pending)
+        if (MediaOperations.isMedia(row.type)) row.opUuid,
+    ]);
+  }
+
+  /// يدفع [pending] دفعةً واحدة — و`false` لاستجابةٍ مفقودة، فلا يُرسَل بعدها شيء.
+  Future<bool> _pushBatch(List<PendingOperation> pending) async {
     final operations = [
       for (final row in pending)
         {
@@ -98,7 +122,7 @@ class SyncEngine {
         rethrow;
       }
       // استجابةٌ مفقودة (انقطاع شبكة) — حالة مجهولة لا فشل، فلا حذف بلا تأكيد.
-      return;
+      return false;
     }
 
     final applied = (body['applied'] as List<dynamic>? ?? []).cast<String>();
@@ -125,6 +149,168 @@ class SyncEngine {
         );
       }
     });
+
+    return true;
+  }
+
+  /// يرسل عملياتِ الصور واحدةً واحدة بترتيبها — كلٌّ في طلبه.
+  ///
+  /// | الحال | الأثر |
+  /// |---|---|
+  /// | قبِلها الخادم | تُحذف من الطابور، ويُكتب مسارُها الخادميّ في صفّ drift، ويصير ملفُّها المحلّي نسختَه |
+  /// | رفضها (404 · 422 · 403 · 5xx) | تُعزَل برسالتها كأيّ مرفوضة — طالبٌ لم يُنشئه `student.save` لأنه عُزل، أو صورةٌ لا تُقبل |
+  /// | انقطعت الشبكة | يتوقّف ويُبقي الباقي لدورةٍ تالية — `upload_uuid` يجعل إعادةَ ما وصل بلا أثر |
+  /// | دخولٌ منتهٍ أو حسابٌ مقفل | يُرمى كما في الدفعة، فيُخرج [SyncController] صاحبَه |
+  Future<void> _pushMedia(List<String> opUuids) async {
+    final media = _media;
+
+    if (media == null) {
+      return;
+    }
+
+    for (final opUuid in opUuids) {
+      // تُقرأ ثانيةً لا تؤخذ من القائمة: الشاشةُ قد تستبدلها بقرارٍ أحدث أثناء رفع ما قبلها.
+      final row = await (_db.select(_db.pendingOperations)
+            ..where((t) => t.opUuid.equals(opUuid) & t.failedReason.isNull()))
+          .getSingleOrNull();
+
+      if (row == null) {
+        continue;
+      }
+
+      final payload = MediaOperations.payloadOf(row);
+      final target = MediaTarget.fromKey(payload['target'] as String?);
+      final targetUuid = payload['target_uuid'] as String?;
+
+      if (target == null || targetUuid == null) {
+        await _isolate(opUuid, 'عمليةُ صورةٍ لا يُعرف صاحبُها.');
+        continue;
+      }
+
+      final String? serverPath;
+      try {
+        serverPath = row.type == MediaOperations.upload
+            ? await _upload(media, target, targetUuid, payload)
+            : await _remove(target, targetUuid);
+      } on _MissingMediaFile {
+        await _isolate(opUuid, 'ملفُّ الصورة لم يعد على هذا الجهاز — اخترها ثانيةً.');
+        continue;
+      } on DioException catch (e) {
+        final api = e.error;
+
+        if (api is! ApiException) {
+          return;
+        }
+
+        if (api is UnauthenticatedException || api is AccountLockedException) {
+          rethrow;
+        }
+
+        await _isolate(opUuid, _mediaFailure(api));
+        continue;
+      }
+
+      // رفعٌ قُبل بلا مسار — خادمٌ لا يعرف هذا العقد: لا يُكتب `null` فوق الصورة كأنها حُذفت.
+      if (row.type == MediaOperations.upload && serverPath == null) {
+        await _isolate(opUuid, 'لم يُعِد الخادمُ مسارَ الصورة — حدّث الخادم ثم أعد المحاولة.');
+        continue;
+      }
+
+      await _settleMedia(media, row, target, targetUuid, payload, serverPath);
+    }
+  }
+
+  Future<String?> _upload(MediaStore media, MediaTarget target, String uuid, Map<String, dynamic> payload) async {
+    final file = payload['file'] as String?;
+    final bytes = await media.read(file);
+
+    if (bytes == null) {
+      throw const _MissingMediaFile();
+    }
+
+    final png = file!.endsWith('.png');
+    final image = MultipartFile.fromBytes(
+      bytes,
+      filename: png ? 'image.png' : 'image.jpg',
+      contentType: DioMediaType('image', png ? 'png' : 'jpeg'),
+    );
+    final uploadUuid = payload['upload_uuid'] as String;
+
+    final response = switch (target) {
+      MediaTarget.student => await _apiClient.uploadStudentPhoto(uuid, image, uploadUuid),
+      MediaTarget.teacher => await _apiClient.uploadTeacherPhoto(uuid, image, uploadUuid),
+      MediaTarget.institute => await _apiClient.uploadInstituteLogo(image, uploadUuid),
+    };
+
+    final data = response.data is Map ? (response.data as Map)['data'] : null;
+
+    return data is Map ? data[target.column] as String? : null;
+  }
+
+  Future<String?> _remove(MediaTarget target, String uuid) async {
+    switch (target) {
+      case MediaTarget.student:
+        await _apiClient.deleteStudentPhoto(uuid);
+      case MediaTarget.teacher:
+        await _apiClient.deleteTeacherPhoto(uuid);
+      case MediaTarget.institute:
+        await _apiClient.deleteInstituteLogo();
+    }
+
+    return null;
+  }
+
+  /// صورةٌ قبِلها الخادم — ويُحسب حسابُ قرارٍ أحدث صُفّ أثناء رفعها: صفُّ drift يبقى على ما اختاره
+  /// صاحبُ الجهاز آخراً، وتحمل العمليةُ الأحدث هذا المسارَ ليعود إليه العرضُ إن تُخلّي عنها.
+  Future<void> _settleMedia(
+    MediaStore media,
+    PendingOperation row,
+    MediaTarget target,
+    String uuid,
+    Map<String, dynamic> payload,
+    String? serverPath,
+  ) async {
+    final local = payload['file'] as String?;
+
+    if (local != null && serverPath != null) {
+      await media.adopt(local, serverPath);
+    }
+
+    await _db.transaction(() async {
+      await (_db.delete(_db.pendingOperations)..where((t) => t.opUuid.equals(row.opUuid))).go();
+
+      final newer = await MediaOperations.pendingFor(_db, target, uuid);
+
+      if (newer.isEmpty) {
+        await MediaOperations.writeColumn(_db, target, uuid, serverPath);
+        return;
+      }
+
+      await MediaOperations.rememberServerPath(_db, newer.first, serverPath);
+    });
+  }
+
+  Future<void> _isolate(String opUuid, String reason) {
+    return (_db.update(_db.pendingOperations)..where((t) => t.opUuid.equals(opUuid))).write(
+      PendingOperationsCompanion(failedReason: Value(reason), failedAt: Value(DateTime.now())),
+    );
+  }
+
+  /// رسالةُ الرفض كما يقرؤها صاحبُ الجهاز — وأوّلُ خطأ تحقّقٍ أوضحُ من «The given data was invalid».
+  static String _mediaFailure(ApiException api) {
+    if (api is ValidationException) {
+      for (final messages in api.errors.values) {
+        if (messages.isNotEmpty) {
+          return messages.first;
+        }
+      }
+    }
+
+    if (api is ForbiddenException && api.message == 'Not found') {
+      return 'لم يُعثر على صاحب الصورة على الخادم — لعلّ تسجيلَه لم يُقبل بعد.';
+    }
+
+    return api.message;
   }
 
   /// العملياتُ المعزولة — يقرؤها شريطُ المزامنة ليعرضها لصاحب الجهاز، متدفّقةً.
@@ -149,10 +335,38 @@ class SyncEngine {
   }
 
   /// التخلّي عن عمليةٍ معزولة — **الطريق الوحيد لحذفها**، وهو قرارٌ بشري صريح.
+  ///
+  /// وعمليةُ صورةٍ يُتخلّى عنها تُعيد العرضَ إلى ما على الخادم (`server_path`) وتحذف ملفَّها
+  /// المحلّي — وإلا بقي الجهازُ يعرض صورةً لن تصل أحداً.
   Future<void> discardFailed(String opUuid) async {
-    await (_db.delete(_db.pendingOperations)
+    final row = await (_db.select(_db.pendingOperations)
           ..where((t) => t.opUuid.equals(opUuid) & t.failedReason.isNotNull()))
-        .go();
+        .getSingleOrNull();
+
+    if (row == null) {
+      return;
+    }
+
+    final payload = MediaOperations.payloadOf(row);
+
+    await _db.transaction(() async {
+      await (_db.delete(_db.pendingOperations)..where((t) => t.opUuid.equals(opUuid))).go();
+
+      final target = MediaTarget.fromKey(payload['target'] as String?);
+      final uuid = payload['target_uuid'] as String?;
+
+      if (!MediaOperations.isMedia(row.type) || target == null || uuid == null) {
+        return;
+      }
+
+      if ((await MediaOperations.pendingFor(_db, target, uuid)).isEmpty) {
+        await MediaOperations.writeColumn(_db, target, uuid, payload['server_path'] as String?);
+      }
+    });
+
+    if (MediaOperations.isMedia(row.type)) {
+      await _media?.discard(payload['file'] as String?);
+    }
   }
 
   /// بند 3 و6 — السحب: يكرّر `sync/pull` حتى تعود `changes` فارغة، ويطبّق كل
@@ -244,4 +458,9 @@ class SyncEngine {
 
   /// بند 10 — قفل الحساب: يمسح المخزن المحلي كاملاً ويصفّر `sync_state`.
   Future<void> handleAccountLocked() => _db.clearAll();
+}
+
+/// ملفُّ صورةٍ مصفوفةٍ اختفى من الجهاز — مجلّدٌ مُسح يدوياً. لا يصلحه التكرار، فتُعزل.
+class _MissingMediaFile implements Exception {
+  const _MissingMediaFile();
 }

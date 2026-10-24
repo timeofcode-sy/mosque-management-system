@@ -31,6 +31,7 @@ class AppDependencies {
     required this.content,
     required this.stats,
     required this.conflicts,
+    required this.media,
   });
 
   final AppDatabase db;
@@ -81,6 +82,11 @@ class AppDependencies {
 
   final ConflictRepository conflicts;
 
+  /// صورُ الطلاب والأساتذة وشعارُ المعهد — تُكتب في الطابور كاستمارة الطالب، فتعمل أوف-لاين،
+  /// ويُرفع كلٌّ منها بعد الدفعة ([SyncEngine]). ومخزنُها ([MediaRepository.store]) يحفظ نسخةً
+  /// من كل صورةٍ رُئيت، فتُعرض الصورُ والشبكةُ مقطوعة.
+  final MediaRepository media;
+
   static Future<AppDependencies> create({
     AppDatabase? database,
     TokenStore? tokens,
@@ -108,11 +114,13 @@ class AppDependencies {
       baseUrlReader: () => endpoint.baseUrl,
       instituteUuid: () => activeInstitute.uuid,
     );
+    final mediaStore = MediaStore.inSupportDirectory(urlOf: endpoint.mediaUrl);
     final syncEngine = SyncEngine(
       db: db,
       apiClient: apiClient,
       app: AppConfig.app,
       deviceUuid: deviceUuid,
+      media: mediaStore,
     );
     final session = SessionController(
       db: db,
@@ -159,6 +167,7 @@ class AppDependencies {
       content: InstituteContentRepository(db: db, apiClient: apiClient),
       stats: StatsRepository(db: db),
       conflicts: ConflictRepository(apiClient: apiClient),
+      media: MediaRepository(db: db, syncEngine: syncEngine, store: mediaStore),
     );
   }
 

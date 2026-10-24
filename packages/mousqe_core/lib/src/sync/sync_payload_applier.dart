@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../db/database.dart';
+import '../media/media_operations.dart';
 
 /// يطبّق صفّاً واحداً من `change_log` على drift — [SYNC-PROTOCOL.md §8](../../../../docs/SYNC-PROTOCOL.md)
 /// البند 6: `create`/`update` ⇒ `insertOnConflictUpdate` بمطابقة `uuid`، و`delete`
@@ -51,7 +52,7 @@ class SyncPayloadApplier {
           uuid: payload['uuid'] as String,
           name: payload['name'] as String,
           shortName: Value(payload['short_name'] as String?),
-          logoPath: Value(payload['logo_path'] as String?),
+          logoPath: await _mediaColumn(MediaTarget.institute, payload),
           settings: Value(_json(payload['settings'])),
           isActive: Value(_bool(payload['is_active'], orElse: true)),
         ));
@@ -110,7 +111,7 @@ class SyncPayloadApplier {
           instituteId: _int(payload['institute_id'])!,
           displayName: payload['display_name'] as String,
           phone: Value(payload['phone'] as String?),
-          photoPath: Value(payload['photo_path'] as String?),
+          photoPath: await _mediaColumn(MediaTarget.teacher, payload),
           status: Value(payload['status'] as String? ?? 'active'),
           canConductExams: Value(_bool(payload['can_conduct_exams'], orElse: true)),
           canReciteHadith: Value(_bool(payload['can_recite_hadith'], orElse: false)),
@@ -143,7 +144,7 @@ class SyncPayloadApplier {
           registrationNo: Value(payload['registration_no'] as String?),
           registrationDate: Value(_date(payload['registration_date'])),
           registrationDateHijri: Value(payload['registration_date_hijri'] as String?),
-          photoPath: Value(payload['photo_path'] as String?),
+          photoPath: await _mediaColumn(MediaTarget.student, payload),
           firstName: payload['first_name'] as String,
           fatherName: payload['father_name'] as String,
           familyName: payload['family_name'] as String,
@@ -366,6 +367,31 @@ class SyncPayloadApplier {
   /// upsert **مستهدِفاً `uuid` صراحةً** لا المفتاح الأساسي: `id` المحلي يُولَّد هنا
   /// ولا يأتي من الخادم، فالهدف الافتراضي (`id`) يجعل كل تحديثٍ إدراجاً يصطدم
   /// بقيد `unique(uuid)` بدل أن يحدّث الصفّ القائم.
+  /// عمودُ الصورة من الحمولة — **إلا** إن كانت لصاحبه عمليةُ صورةٍ في الطابور.
+  ///
+  /// صورةٌ التُقطت أوف-لاين يحمل عمودُها مسارَها المحلّي حتى تُرفع ([MediaRepository])، وسحبٌ يصل
+  /// قبل ذلك بحمولة الخادم كان يمحوها من العرض وهي ما زالت في الطابور. فيبقى العمودُ كما هو
+  /// (`Value.absent` لا يمسّه `DoUpdate`)، وتُحفظ قيمةُ الخادم في حمولة العملية: إليها يعود
+  /// العرضُ إن تُخلّي عنها.
+  Future<Value<String?>> _mediaColumn(MediaTarget target, Map<String, dynamic> payload) async {
+    final incoming = payload[target.column] as String?;
+    final uuid = payload['uuid'] as String?;
+
+    if (uuid == null) {
+      return Value(incoming);
+    }
+
+    final queued = await MediaOperations.pendingFor(_db, target, uuid);
+
+    if (queued.isEmpty) {
+      return Value(incoming);
+    }
+
+    await MediaOperations.rememberServerPath(_db, queued.first, incoming);
+
+    return const Value.absent();
+  }
+
   Future<void> _put<T extends Table, D>(
     TableInfo<T, D> table,
     Insertable<D> entity,

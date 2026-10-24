@@ -28,6 +28,9 @@ dependencies:
   # ويندوز إلى حوار الطباعة والحفظ.
   pdf: ^3.11.1
   printing: ^5.13.4
+  # حوارُ «فتح ملف» لاختيار صورةٍ على ويندوز (GetOpenFileNameW) — والكاميرا والمعرضُ على
+  # أندرويد في mousqe_installer.
+  ffi: ^2.1.3
 
 dev_dependencies:
   flutter_test:
