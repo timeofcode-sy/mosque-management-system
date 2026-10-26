@@ -78,6 +78,7 @@ php artisan institute:template "نموذج.xlsx"                                
 
 مصنّفه يبنيه [`scripts/import/build_omar_alfarouq.py`](../scripts/import/build_omar_alfarouq.py) من مصدرين:
 نسخةٍ احتياطية من برنامج الإدارة (`*.mousqe-backup.sqlite`) وجدولِ التسجيل الورقي (`sheet.xlsx`).
+والنسخُ المحلّي في برنامج الإدارة أُلغي في 1.0.5، فهذا المصنَّف سجلٌّ لضمٍّ تمّ: ضمٌّ جديد يُبنى من القالب أعلاه.
 
 ```bash
 python -I scripts/import/build_omar_alfarouq.py "temp data/<النسخة>.mousqe-backup.sqlite" "temp data/sheet.xlsx" "temp data/omar-alfarouq-import.xlsx"

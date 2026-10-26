@@ -127,6 +127,11 @@
 | `POST` | `/admin/curricula/{uuid}/items` | بندٌ جديد — والقرآنُ يُرفض 422 | `permission:curricula.manage` |
 | `PUT` | `/admin/curriculum-items/{uuid}` | تحريرُ بند — واسمُ الجزء مسموح | `permission:curricula.manage` |
 | `DELETE` | `/admin/curriculum-items/{uuid}` | حذفُ بند — والمرتبطُ بمحفوظاتٍ يُرفض 422 | `permission:curricula.manage` |
+| **طلباتُ التسجيل ونسخُ قاعدة الخادم ✅ 1.0.5** — §3.10.8 | | | |
+| `GET` | `/admin/registrations` | طلباتُ «سجّل مسجدك» من الموقع، الأحدثُ أوّلاً، و`?status=` يصفّيها | `permission:institutes.manage` |
+| `PUT` · `DELETE` | `/admin/registrations/{id}` | حالةُ الطلب `{status}` ومن قيّدها، أو حذفُه | `permission:institutes.manage` |
+| `GET` · `POST` | `/admin/backups` | أرشيفاتُ مجلَّد النسخ على الخادم، أو كتابةُ أرشيفٍ جديد للقاعدة كاملةً | `permission:system.debug` |
+| `GET` | `/admin/backups/{name}` | تنزيلُ أرشيف (`application/zip`) | `permission:system.debug` |
 
 **الحارس `role:` لا `permission:`** في نقاط `teacher/guardian/student` — أي أن المشرف الذي يملك
 `students.view` لا يصل `/guardian/children`؛ الوصول محسوم بالدور لا بالصلاحية. من يملك الأدوار
@@ -688,6 +693,50 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 تتجاوز سقفَ الطلب، وترميزُها base64 يزيدها الثلث. **لكنّ الكتابةَ تبقى أوف-لاين**: برنامجُ الإدارة
 يصفّ الصورةَ في طابوره كأيّ عملية، ثم يرسلها بهذه النقاط بعد الدفعة — [SYNC-PROTOCOL.md §3.4](SYNC-PROTOCOL.md).
 فهي الاستثناءُ من قاعدة §3.10.1: **قناتُها REST وصنفُها أوف-لاين**.
+
+#### 3.10.8 طلباتُ التسجيل ونسخُ قاعدة الخادم ✅ 1.0.5
+
+بابان في برنامج الإدارة على شاشتين في اللوحة («طلبات التسجيل» و«النسخ الاحتياطية»)، وكلاهما جدولٌ أو ملفٌّ
+**لا يُزامَن ولا يخصّ معهداً** — فيُقرأ من الشبكة متّصلاً.
+
+**طلباتُ التسجيل** — ما يُرسَل من `/register-mosque` في الموقع العام (زرّ «سجّل مسجدك»)، خلف `institutes.manage`
+(المشرفُ الأعلى والمبرمج: من يُنشئ المعاهد، فالطلبُ يسبق المعهد):
+
+```jsonc
+// GET /admin/registrations?status=pending        (status اختياري: pending · contacted · accepted · declined)
+{ "data": [ {
+  "id": 7, "mosque_name": "مسجد النور", "manager_name": "أحمد الخطيب",
+  "whatsapp": "0933 123 456", "whatsapp_url": "https://wa.me/963933123456",
+  "governorate": "rif_dimashq", "governorate_label": "ريف دمشق", "area": "دوما",
+  "audience": "male", "audience_label": "ذكور", "notes": null,
+  "status": "pending", "status_label": "جديد",
+  "reviewer": null, "reviewed_at": null, "created_at": "2026-10-26T18:20:00+03:00"
+} ] }
+
+// PUT /admin/registrations/{id}   {"status": "contacted"}   ⇒ 200 بالصفّ نفسه، و"reviewer" من قيّدها
+// DELETE /admin/registrations/{id}                           ⇒ 204
+```
+
+والعودةُ إلى `pending` تمحو المراجِعَ ووقتَه (`SetRegistrationStatus`، والفعلُ نفسُه في شاشة اللوحة). والمحافظةُ إحدى
+المحافظات السورية الأربعَ عشرة (`App\Enums\SyrianGovernorate`)، والتسمياتُ العربية تأتي من الخادم فلا تُنسخ إلى Dart.
+
+**نسخُ قاعدة الخادم** — للمبرمج وحده (`system.debug`)، وحلّ في برنامج الإدارة محلَّ النسخ المحلّي لملفّ drift:
+
+```jsonc
+// GET /admin/backups
+{ "data": [ { "name": "mousqe-2026-10-26_020000.zip", "bytes": 1843200, "created_at": "2026-10-26T02:00:00+03:00" } ],
+  "driver": "mysql" }
+
+// POST /admin/backups   ⇒ 201
+{ "data": { "name": "mousqe-2026-10-26_181500.zip", "bytes": 1843311, "created_at": "…" } }
+// تعذّر التفريغ ⇒ 500 {"message": "تعذّر تصدير النسخة: …"} ولا يبقى أرشيفٌ نصفُ مكتوب
+
+// GET /admin/backups/mousqe-2026-10-26_181500.zip   ⇒ 200 application/zip
+```
+
+الأرشيفُ هو نفسُه الذي يكتبه `mousqe:backup` كلَّ ليلة (`App\Actions\CreateBackup`): تفريغُ القاعدة ورفوعاتُ المعاهد،
+في `config('backup.path')` فيُقلَّم معها. **والكتابةُ والتنزيلُ طلبان** لا طلبٌ واحد: لا يُحمل ملفٌّ كبير في ردٍّ قد ينقطع
+قبل أن يُعرف اسمُه. والاسمُ يُقبل بنمطٍ صارم (`mousqe-YYYY-MM-DD_HHMMSS.zip`)، وما سواه 404.
 
 والفعلُ واحد للثلاثة: `App\Actions\ReplaceStoredImage`، والمتحكّمُ `Admin\MediaController`.
 

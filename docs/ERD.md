@@ -273,6 +273,24 @@ institutes (معهد)
 
 ---
 
+## 6.5 طلبات التسجيل 🆕 1.0.5
+
+`mosque_registrations` — ما يُرسَل من «سجّل مسجدك» في الموقع العام (`/register-mosque`). **لا يُزامَن ولا يخصّ
+معهداً**: الطلبُ يسبق المعهد، ويقرؤه من يملك `institutes.manage` في «طلبات التسجيل» (اللوحة وبرنامج الإدارة).
+
+| العمود | المعنى |
+|---|---|
+| `mosque_name` · `manager_name` · `area` | اسمُ المسجد والمدير والمنطقة |
+| `whatsapp` | رقمُ التواصل كما كُتب؛ و`whatsappUrl()` يبني منه رابطَ `wa.me` (الصفرُ المحلّي يصير `963`) |
+| `governorate` | إحدى المحافظات السورية الأربعَ عشرة — `App\Enums\SyrianGovernorate` |
+| `audience` | الطلابُ المستهدفون: `male` (ذكور) · `female` (إناث) — `RegistrationAudience` |
+| `notes` | ملاحظاتٌ عامة، اختيارية |
+| `status` | `pending` (جديد) · `contacted` · `accepted` · `declined` — `RegistrationStatus` |
+| `reviewed_by` · `reviewed_at` | من قيّد الحالةَ ومتى؛ يُمحيان بالعودة إلى `pending` |
+| `ip_address` | عنوانُ المُرسِل — والإرسالُ محدودٌ بخمسةٍ في الساعة لكلّ عنوان |
+
+---
+
 ## 7. الأدوار والصلاحيات
 
 `spatie/laravel-permission` مع **وضع الفرق مفعّل** والمفتاح `institute_id` — أي أن إسناد الدور مرتبط
