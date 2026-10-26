@@ -10,6 +10,7 @@ import 'package:mousqe_admin_desktop/src/di/app_scope.dart';
 import 'package:mousqe_admin_desktop/src/screens/announcements_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/catalog_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/curricula_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/exams_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/excuses_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/fields_traits_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/student_form_screen.dart';
@@ -606,6 +607,77 @@ void main() {
   });
 
   // ما كان في لوحة الويب وحدها فصار في برنامج الإدارة.
+  group('juz exams', () {
+    testWidgets('the manager records an exam for a student of the institute',
+        (tester) async {
+      await boot(SeededRoles.admin);
+      await seed();
+      when(() => api.adminExams(null)).thenAnswer(
+        (_) async => _response({'data': <dynamic>[], 'pass_mark': 80}),
+      );
+      when(() => api.storeAdminExam(any())).thenAnswer(
+        (_) async => _response({
+          'data': {
+            'uuid': 'ex-1',
+            'student_uuid': 'stu-1',
+            'student_name': 'علي حسن الشامي',
+            'juz': 30,
+            'score': 90,
+            'passed': true,
+            'examined_on': '2026-10-26',
+          },
+        }),
+      );
+
+      await pump(tester, const ExamsScreen());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('new-exam')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('exam-student')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('حلقة الفرقان').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الجزء 3').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const ValueKey('exam-score')), '90');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('save-exam')));
+      await tester.pumpAndSettle();
+
+      final body = verify(() => api.storeAdminExam(captureAny())).captured.single as Map<String, dynamic>;
+      expect(body['student_uuid'], 'stu-1');
+      expect(body['juz'], 3);
+      expect(body['score'], 90);
+
+      await settle(tester);
+    });
+
+    testWidgets('a supervisor without the exam permission gets no new-exam button',
+        (tester) async {
+      await boot([
+        for (final permission in SeededRoles.supervisor)
+          if (permission != 'exams.conduct') permission,
+      ]);
+      when(() => api.adminExams(null)).thenAnswer(
+        (_) async => _response({'data': <dynamic>[], 'pass_mark': 80}),
+      );
+
+      await pump(tester, const ExamsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('new-exam')), findsNothing);
+      expect(find.text('لم يُسبر أحدٌ بعد.'), findsOneWidget);
+
+      await settle(tester);
+    });
+  });
+
   group('institute content', () {
     testWidgets('a teacher is deleted only after the confirmation',
         (tester) async {

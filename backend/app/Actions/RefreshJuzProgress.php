@@ -51,6 +51,7 @@ class RefreshJuzProgress
                 $row->percent = 0;
                 $row->started_on = null;
                 $row->score = null;
+                $row->points = 0;
             }
 
             if ($row?->status === ProgressStatus::Memorized) {

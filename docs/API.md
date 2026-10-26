@@ -96,6 +96,7 @@
 | `POST` | `/admin/institutes` | إنشاءُ معهد ومعه دورةٌ أولى مسودّة | `permission:institutes.manage` |
 | `PUT` | `/admin/institutes/{uuid}` | تحريرُ معهدٍ بعينه | `permission:institutes.manage` |
 | `GET` | `/admin/exams` ✅ 2026-10-26 | سجلُّ سبر المعهد: آخرُ 50، أو سجلُّ طالبٍ بـ`?student_uuid=` (§3.12) | `permission:progress.manage` |
+| `POST` | `/admin/exams` ✅ 2026-10-26 | سبرُ جزءٍ لأيّ طالبٍ في المعهد — بجسم `POST /teacher/exams` نفسه (§3.12) | `permission:progress.manage` + `exams.conduct` |
 | `GET` | `/admin/roles` | كتالوجُ الأدوار: ما يُسنده هذا الحساب وما يُنشئه | `permission:users.manage` |
 | `GET` | `/admin/users` | مستخدمو المعهد وأدوارُهم عبر المعاهد | `permission:users.manage` |
 | `POST` | `/admin/users` | إنشاءُ حسابٍ إداري ⇐ كلمةُ المرور مرّةً واحدة | `permission:users.invite` |
@@ -729,6 +730,15 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 ```
 
 `passed` بعلامة نجاح المعهد **الحالية** (`SabrSettings`). والأحدثُ أولاً: 200 لطالبٍ بعينه، و50 لأحدث ما سُبر.
+و`teacher_name` اسمُ الأستاذ، أو اسمُ حساب من سبر من الإدارة بلا سجلّ أستاذ.
+
+**الكتابة:** `POST /teacher/exams` لطلاب حلقات الأستاذ، و`POST /admin/exams` لأيّ طالبٍ في المعهد (مديرُ
+المعهد والمشرف)، وفي اللوحة زرُّ «اختبار جديد» في صفحة «الاختبارات» وفي ملفّ الطالب — كلُّها `RecordJuzExam`،
+بجسم `{student_uuid, juz, score, examined_on?, notes?}`، ويعود الصفُّ بالعقد أعلاه (201).
+
+**النقاط:** آخرُ سبرٍ لكل جزء يكتب نقاطَه في صفّ إنجاز الجزء (`student_curriculum_progress.points`) فتُجمع مع
+نقاط القرآن: `points.quran_exam_per_juz` (افتراضيّها 20، في «بيانات المعهد») × العلامة ÷ 100، ولا شيء لمن لم ينجح.
+فإعادةُ سبر الجزء تستبدل نقاطَه لا تضيف إليها، وتغييرُ الإعداد لا يمسّ ما سُبر قبله.
 
 ---
 

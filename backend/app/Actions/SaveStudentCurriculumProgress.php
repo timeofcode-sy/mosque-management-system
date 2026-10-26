@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\StudentCurriculumProgress;
 use App\Models\User;
 use App\Support\PointsSettings;
+use App\Support\SabrSettings;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
@@ -18,7 +19,8 @@ use RuntimeException;
  * ثم تُجمَّد في الصف: صفُّ التقدّم حالةٌ واحدة لكل بند، فإعادةُ الحساب عند كل حفظ
  * تعطي المجموع الصحيح للبند دون تكرار، وتغييرُ الإعدادات لاحقاً لا يمسّ ما مضى.
  *
- * الجزء القرآني يختلف: لا «متقَن» فيه — «محفوظ» يكفي، ودرجةُ سبره في score. ونسبتُه
+ * الجزء القرآني يختلف: لا «متقَن» فيه — «محفوظ» يكفي، ودرجةُ سبره في score ومنها نقاطُه
+ * (PointsSettings::examPoints)، فيُعدّ آخرُ سبرٍ للجزء وحده ولا تتكرّر نقاطُه بإعادته. ونسبتُه
  * لا تُدخَل بل تُشتقّ من آياته المسمَّعة (RefreshJuzProgress)، فما لم يُعلَّم محفوظاً
  * يُعاد حسابه بعد الحفظ.
  */
@@ -48,8 +50,13 @@ class SaveStudentCurriculumProgress
         $percent = $this->percentFor($status, $data['percent'] ?? null);
         $today = Carbon::today()->toDateString();
 
-        $points = PointsSettings::for($item->curriculum->institute ?? $student->institute)
-            ->progressPoints($item, $percent);
+        $institute = $item->curriculum->institute ?? $student->institute;
+        $score = blank($data['score'] ?? null) ? null : (int) $data['score'];
+
+        // الجزءُ المحفوظ المسبور نقاطُه من سبره: نقاطُ الجزء × العلامة، إن نجح.
+        $points = $isJuz && $status === ProgressStatus::Memorized && $score !== null
+            ? PointsSettings::for($institute)->examPoints($score, SabrSettings::for($institute))
+            : PointsSettings::for($institute)->progressPoints($item, $percent);
 
         $existing = StudentCurriculumProgress::query()
             ->where('student_id', $student->id)
@@ -62,7 +69,7 @@ class SaveStudentCurriculumProgress
                 'course_circle_id' => $student->activeEnrollment()?->course_circle_id,
                 'status' => $status,
                 'percent' => $percent,
-                'score' => blank($data['score'] ?? null) ? null : (int) $data['score'],
+                'score' => $score,
                 'notes' => blank($data['notes'] ?? null) ? null : $data['notes'],
                 'points' => $points,
                 'started_on' => $existing?->started_on?->toDateString()

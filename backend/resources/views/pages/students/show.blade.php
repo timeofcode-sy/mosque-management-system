@@ -140,7 +140,7 @@ new #[Title('ملف الطالب')] class extends Component
     #[Computed]
     public function juzExams(): \Illuminate\Support\Collection
     {
-        return $this->student->juzExams()->with('teacher')->orderByDesc('examined_on')->orderByDesc('id')->get();
+        return $this->student->juzExams()->with('teacher', 'recordedBy')->orderByDesc('examined_on')->orderByDesc('id')->get();
     }
 
     #[Computed]
@@ -453,12 +453,22 @@ new #[Title('ملف الطالب')] class extends Component
         @endif
     </div>
 
-    @if ($this->juzExams->isNotEmpty())
+    @php($canExamine = auth()->user()->can('exams.conduct') && auth()->user()->can('progress.manage'))
+    @if ($this->juzExams->isNotEmpty() || $canExamine)
         <div class="rounded-xl border border-line bg-raised" data-test="sabr-history">
-            <div class="border-b border-line p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
                 <flux:heading size="lg">سجل السبر</flux:heading>
+
+                @if ($canExamine)
+                    <flux:button size="sm" icon="plus" :href="route('exams.index', ['student' => $student->id])" wire:navigate data-test="new-student-exam">
+                        اختبار جديد
+                    </flux:button>
+                @endif
             </div>
 
+            @if ($this->juzExams->isEmpty())
+                <flux:text class="p-6 text-center">لم يُسبر هذا الطالب بعد.</flux:text>
+            @else
             <flux:table>
                 <flux:table.columns>
                     <flux:table.column>التاريخ</flux:table.column>
@@ -477,12 +487,13 @@ new #[Title('ملف الطالب')] class extends Component
                             <flux:table.cell>
                                 <flux:badge size="sm" :color="$passed ? 'green' : 'red'" class="latin-numerals">{{ $exam->score }} · {{ $passed ? 'ناجح' : 'لم ينجح' }}</flux:badge>
                             </flux:table.cell>
-                            <flux:table.cell>{{ $exam->teacher?->display_name ?? '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ $exam->teacher?->display_name ?? $exam->recordedBy?->name ?? '—' }}</flux:table.cell>
                             <flux:table.cell>{{ $exam->notes ?: '—' }}</flux:table.cell>
                         </flux:table.row>
                     @endforeach
                 </flux:table.rows>
             </flux:table>
+            @endif
         </div>
     @endif
 

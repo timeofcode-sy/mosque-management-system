@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\GenerateAccount;
 use App\Actions\PublishAnnouncement;
+use App\Actions\RecordJuzExam;
 use App\Actions\SaveCustomField;
 use App\Actions\SavePersonalTrait;
 use App\Actions\SaveTeacher;
@@ -14,10 +15,12 @@ use App\Models\Announcement;
 use App\Models\CustomField;
 use App\Models\Institute;
 use App\Models\PersonalTrait;
+use App\Models\Student;
 use App\Models\Teacher;
 use App\Queries\AnnouncementQuery;
 use App\Queries\JuzExamQuery;
 use App\Support\ApiScope;
+use App\Support\SabrSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,6 +92,38 @@ class InstituteContentController extends Controller
             $this->institute($request),
             $request->string('student_uuid')->toString(),
         ));
+    }
+
+    /**
+     * سبرُ جزءٍ من برنامج الإدارة — ما يفعله الأستاذُ من تطبيقه لطالبٍ من حلقاته، يفعله
+     * المديرُ لأيّ طالبٍ في المعهد، بالفعل نفسه.
+     */
+    public function storeExam(Request $request, RecordJuzExam $record): JsonResponse
+    {
+        $validated = $request->validate(RecordJuzExam::rules(), attributes: RecordJuzExam::attributes());
+        $institute = $this->institute($request);
+
+        $student = Student::query()
+            ->where('institute_id', $institute->id)
+            ->where('uuid', $validated['student_uuid'])
+            ->firstOrFail();
+
+        try {
+            $exam = $record->handle(
+                $student,
+                (int) $validated['juz'],
+                (int) $validated['score'],
+                $validated['examined_on'] ?? null,
+                $validated['notes'] ?? null,
+                $request->user(),
+            );
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $exam->load('student', 'teacher', 'recordedBy', 'courseCircle.circle');
+
+        return response()->json(['data' => JuzExamQuery::row($exam, SabrSettings::for($institute))], 201);
     }
 
     // ---------------------------------------------------------------- الإعلانات

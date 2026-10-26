@@ -424,6 +424,10 @@ abstract class ApiClient {
   @GET('/admin/exams')
   Future<HttpResponse<dynamic>> adminExams(@Query('student_uuid') String? studentUuid);
 
+  /// سبرُ جزءٍ من برنامج الإدارة لأيّ طالبٍ في المعهد: `{student_uuid, juz, score, examined_on?, notes?}`.
+  @POST('/admin/exams')
+  Future<HttpResponse<dynamic>> storeAdminExam(@Body() Map<String, dynamic> body);
+
   // ---------------------------------------------------------------- ما كان في اللوحة وحدها
 
   @POST('/admin/teachers')

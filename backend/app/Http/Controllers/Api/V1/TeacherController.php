@@ -92,13 +92,7 @@ class TeacherController extends Controller
     {
         $teacher = $this->teacher($request);
 
-        $validated = $request->validate([
-            'student_uuid' => ['required', 'uuid'],
-            'juz' => ['required', 'integer', 'between:1,30'],
-            'score' => ['required', 'integer', 'between:0,100'],
-            'examined_on' => ['nullable', 'date', 'before_or_equal:today'],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ], attributes: ['juz' => 'الجزء', 'score' => 'العلامة', 'examined_on' => 'تاريخ السبر']);
+        $validated = $request->validate(RecordJuzExam::rules(), attributes: RecordJuzExam::attributes());
 
         $student = $this->studentsOf($request, $teacher)->where('students.uuid', $validated['student_uuid'])->firstOrFail();
 
@@ -115,7 +109,7 @@ class TeacherController extends Controller
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
-        $exam->load('student', 'teacher', 'courseCircle.circle');
+        $exam->load('student', 'teacher', 'recordedBy', 'courseCircle.circle');
 
         return response()->json([
             'data' => JuzExamQuery::row($exam, SabrSettings::for(ApiScope::for($request->user())->institute())),

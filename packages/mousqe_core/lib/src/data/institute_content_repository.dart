@@ -96,6 +96,29 @@ class InstituteContentRepository {
     );
   }
 
+  /// سبرُ جزءٍ لطالبٍ في المعهد — بالشبكة كما عند الأستاذ: العلامةُ تعلّم الجزءَ محفوظاً
+  /// وتمنح نقاطَه فوراً، ويحسن أن يرى المديرُ قبولَ الحفظ أو رفضَه في لحظته.
+  Future<JuzExamEntry> recordExam({
+    required String studentUuid,
+    required int juz,
+    required int score,
+    DateTime? examinedOn,
+    String? notes,
+  }) async {
+    final response = await _api.storeAdminExam({
+      'student_uuid': studentUuid,
+      'juz': juz,
+      'score': score,
+      if (examinedOn != null)
+        'examined_on': '${examinedOn.year.toString().padLeft(4, '0')}-'
+            '${examinedOn.month.toString().padLeft(2, '0')}-'
+            '${examinedOn.day.toString().padLeft(2, '0')}',
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    });
+
+    return JuzExamEntry.fromJson(((response.data as Map)['data'] as Map).cast<String, dynamic>());
+  }
+
   // ---------------------------------------------------------------- الإعلانات
 
   Future<List<AdminAnnouncement>> loadAnnouncements() async {

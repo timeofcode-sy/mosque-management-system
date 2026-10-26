@@ -1,13 +1,17 @@
 <?php
 
+use App\Actions\RecordJuzExam;
 use App\Concerns\InteractsWithInstitute;
 use App\Models\CourseCircle;
 use App\Models\JuzExam;
+use App\Models\Student;
 use App\Queries\JuzExamQuery;
 use App\Support\SabrSettings;
+use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -17,8 +21,11 @@ use Livewire\WithPagination;
 /**
  * سجلُّ السبر في المعهد كلِّه: ما يكتبه الأساتذةُ من تبويب «الاختبارات» في تطبيقهم، مقروءاً هنا
  * بالطالب والحلقة والجزء والنتيجة. وسجلُّ الطالب الواحد في ملفّه أيضاً.
+ *
+ * ومن يملك exams.conduct يسبر من هنا كما يسبر الأستاذُ من تطبيقه، بالفعل نفسه (RecordJuzExam).
  */
-new #[Title('الاختبارات')] class extends Component {
+new #[Title('الاختبارات')] class extends Component
+{
     use InteractsWithInstitute, WithPagination;
 
     #[Url]
@@ -33,9 +40,100 @@ new #[Title('الاختبارات')] class extends Component {
     #[Url]
     public string $result = '';
 
+    /** نموذج السبر الجديد — و`?student=` يفتحه على طالبٍ بعينه من ملفّه. */
+    #[Url(as: 'student')]
+    public ?int $studentId = null;
+
+    public ?int $examJuz = null;
+
+    public ?int $examScore = null;
+
+    public string $examinedOn = '';
+
+    public string $examNotes = '';
+
     public function mount(): void
     {
         $this->requireInstitute();
+
+        if ($this->studentId !== null && $this->canConduct()) {
+            $this->create($this->studentId);
+        }
+    }
+
+    public function canConduct(): bool
+    {
+        return (bool) auth()->user()?->can('exams.conduct');
+    }
+
+    /**
+     * طلاب المعهد لقائمة اختيار الطالب في نموذج السبر.
+     *
+     * @return Collection<int, Student>
+     */
+    #[Computed]
+    public function students(): Collection
+    {
+        if ($this->institute === null) {
+            return new Collection;
+        }
+
+        return Student::query()
+            ->where('institute_id', $this->institute->id)
+            ->orderBy('first_name')
+            ->get(['id', 'first_name', 'father_name', 'family_name', 'registration_no']);
+    }
+
+    public function create(?int $studentId = null): void
+    {
+        abort_unless($this->canConduct(), 403);
+
+        $this->reset('examJuz', 'examScore', 'examNotes');
+        $this->studentId = $studentId;
+        $this->examinedOn = now()->toDateString();
+        $this->resetValidation();
+
+        Flux::modal('exam-form')->show();
+    }
+
+    public function save(): void
+    {
+        abort_unless($this->canConduct(), 403);
+
+        $validated = $this->validate([
+            'studentId' => ['required', Rule::exists('students', 'id')->where('institute_id', $this->institute?->id)],
+            'examJuz' => ['required', 'integer', 'between:1,30'],
+            'examScore' => ['required', 'integer', 'between:0,100'],
+            'examinedOn' => ['required', 'date', 'before_or_equal:today'],
+            'examNotes' => ['nullable', 'string', 'max:1000'],
+        ], attributes: [
+            'studentId' => 'الطالب',
+            'examJuz' => 'الجزء',
+            'examScore' => 'العلامة',
+            'examinedOn' => 'تاريخ السبر',
+            'examNotes' => 'الملاحظات',
+        ]);
+
+        try {
+            $exam = app(RecordJuzExam::class)->handle(
+                $this->findOwned(Student::class, $validated['studentId']),
+                (int) $validated['examJuz'],
+                (int) $validated['examScore'],
+                $validated['examinedOn'],
+                $validated['examNotes'] ?: null,
+                auth()->user(),
+            );
+        } catch (RuntimeException $exception) {
+            $this->addError('examJuz', $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->exams, $this->totals);
+        $this->studentId = null;
+
+        Flux::modal('exam-form')->close();
+        Flux::toast(variant: 'success', text: "سُجّل سبرُ الجزء {$exam->juz} بعلامة {$exam->score}.");
     }
 
     /**
@@ -102,7 +200,13 @@ new #[Title('الاختبارات')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="الاختبارات" :subheading="$this->institute?->name" />
+    <x-page-header heading="الاختبارات" :subheading="$this->institute?->name">
+        @if ($this->canConduct())
+            <x-slot name="actions">
+                <flux:button wire:click="create" variant="primary" icon="plus" data-test="new-exam">اختبار جديد</flux:button>
+            </x-slot>
+        @endif
+    </x-page-header>
 
     @php($totals = $this->totals)
     <div class="grid gap-4 sm:grid-cols-3">
@@ -172,7 +276,7 @@ new #[Title('الاختبارات')] class extends Component {
                                 <flux:badge size="sm" :color="$passed ? 'green' : 'red'" class="latin-numerals">{{ $exam->score }} · {{ $passed ? 'ناجح' : 'لم ينجح' }}</flux:badge>
                             </flux:table.cell>
                             <flux:table.cell>{{ $exam->courseCircle?->circle?->name ?? '—' }}</flux:table.cell>
-                            <flux:table.cell>{{ $exam->teacher?->display_name ?? '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ $exam->teacher?->display_name ?? $exam->recordedBy?->name ?? '—' }}</flux:table.cell>
                             <flux:table.cell>{{ $exam->notes ?: '—' }}</flux:table.cell>
                         </flux:table.row>
                     @endforeach
@@ -182,4 +286,43 @@ new #[Title('الاختبارات')] class extends Component {
             <flux:pagination :paginator="$this->exams" />
         @endif
     </div>
+
+    @if ($this->canConduct())
+        <flux:modal name="exam-form" class="w-full max-w-lg">
+            <form wire:submit="save" class="space-y-6">
+                <flux:heading size="lg">سبرٌ جديد</flux:heading>
+
+                <flux:select wire:model="studentId" label="الطالب" placeholder="اختر الطالب" data-test="exam-student">
+                    @foreach ($this->students as $student)
+                        <flux:select.option :value="$student->id">
+                            {{ $student->full_name }}{{ $student->registration_no ? ' · '.$student->registration_no : '' }}
+                        </flux:select.option>
+                    @endforeach
+                </flux:select>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:select wire:model="examJuz" label="الجزء" placeholder="اختر الجزء" data-test="exam-juz">
+                        @foreach (range(1, 30) as $number)
+                            <flux:select.option :value="$number">الجزء {{ $number }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+
+                    <flux:input wire:model="examScore" type="number" min="0" max="100" label="العلامة من 100" class="latin-numerals" data-test="exam-score" />
+                </div>
+
+                <flux:input type="date" wire:model="examinedOn" label="تاريخ السبر" :max="now()->toDateString()" class="latin-numerals" />
+
+                <flux:textarea wire:model="examNotes" label="ملاحظات (اختياري)" rows="2" />
+
+                <flux:text size="sm" class="text-muted">
+                    العلامة تعلّم الجزء محفوظاً في ملف الطالب، ونقاطُه بحسب «نقاط سبر الجزء» في بيانات المعهد.
+                </flux:text>
+
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>
+                    <flux:button type="submit" variant="primary" data-test="save-exam">حفظ السبر</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    @endif
 </div>

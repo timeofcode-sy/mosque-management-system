@@ -37,6 +37,8 @@ class InstituteForm
             'points.quran_tilawah_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.hadith_per_item' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.mutun_per_bayt' => ['required', 'numeric', 'min:0', 'max:1000'],
+            // nullable: عميلٌ أقدم لا يبعثها، فتبقى على الافتراضي.
+            'points.quran_exam_per_juz' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'points.attendance.*' => ['required', 'numeric', 'min:-100', 'max:100'],
             'points.grade_multiplier.*' => ['required', 'numeric', 'min:0', 'max:200'],
         ];
@@ -52,6 +54,7 @@ class InstituteForm
             'points.quran_tilawah_per_page' => 'نقاط صفحة التلاوة',
             'points.hadith_per_item' => 'نقاط الحديث الواحد',
             'points.mutun_per_bayt' => 'نقاط البيت الواحد',
+            'points.quran_exam_per_juz' => 'نقاط سبر الجزء',
             'theme.primary' => 'اللون الأساسي',
             'theme.secondary' => 'اللون الثانوي',
             'theme.surface' => 'لون الأرضية',

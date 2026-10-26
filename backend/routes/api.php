@@ -129,6 +129,8 @@ Route::prefix('v1')->group(function (): void {
 
             // سجلُّ السبر لا يُزامَن، فيقرؤه برنامجُ الإدارة من هنا — لطاقم المعهد لا لوليّ الأمر.
             Route::middleware('permission:progress.manage')->get('/exams', [InstituteContentController::class, 'exams']);
+            // وإجراءُ الاختبار للإدارة كما للأستاذ: صلاحيةُ الإنجاز ومعها exams.conduct.
+            Route::middleware(['permission:progress.manage', 'permission:exams.conduct'])->post('/exams', [InstituteContentController::class, 'storeExam']);
 
             Route::middleware('permission:announcements.manage')->group(function (): void {
                 Route::get('/announcements', [InstituteContentController::class, 'announcements']);

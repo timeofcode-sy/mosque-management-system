@@ -9,6 +9,7 @@ use App\Models\Enrollment;
 use App\Models\JuzExam;
 use App\Models\Student;
 use App\Models\StudentCurriculumProgress;
+use App\Queries\StudentPointsQuery;
 use Database\Seeders\CurriculumSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -99,6 +100,26 @@ class JuzExamApiTest extends TestCase
 
         $this->getJson('/api/v1/bootstrap')->assertOk()->assertJsonFragment(['exams.conduct']);
         $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 30, 'score' => 90])->assertCreated();
+    }
+
+    public function test_a_passed_sabr_earns_the_institutes_exam_points_scaled_by_its_score_and_a_retake_does_not_add_more(): void
+    {
+        $this->institute->update(['settings' => ['points' => ['quran_exam_per_juz' => 30], 'sabr' => ['pass_mark' => 80]]]);
+        $quranPoints = fn (): float => app(StudentPointsQuery::class)
+            ->forStudent($this->student->fresh(), now()->subMonth()->toDateString(), now()->toDateString())['quran'];
+
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 30, 'score' => 60])->assertCreated();
+        $this->assertSame(0.0, $quranPoints());
+
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 30, 'score' => 90])->assertCreated();
+        $this->assertSame(27.0, $quranPoints());
+
+        // إعادةُ سبر الجزء نفسه تستبدل نقاطَه لا تضيف إليها.
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 30, 'score' => 100])->assertCreated();
+        $this->assertSame(30.0, $quranPoints());
+
+        $this->postJson('/api/v1/teacher/exams', ['student_uuid' => $this->student->uuid, 'juz' => 29, 'score' => 80])->assertCreated();
+        $this->assertSame(54.0, $quranPoints());
     }
 
     public function test_the_panel_student_page_shows_the_sabr_history(): void

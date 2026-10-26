@@ -23,6 +23,30 @@ class RecordJuzExam
 {
     public function __construct(private readonly SaveStudentCurriculumProgress $progress) {}
 
+    /**
+     * قواعدُ طلب السبر — للأستاذ من تطبيقه، وللإدارة من برنامجها.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function rules(): array
+    {
+        return [
+            'student_uuid' => ['required', 'uuid'],
+            'juz' => ['required', 'integer', 'between:1,30'],
+            'score' => ['required', 'integer', 'between:0,100'],
+            'examined_on' => ['nullable', 'date', 'before_or_equal:today'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function attributes(): array
+    {
+        return ['juz' => 'الجزء', 'score' => 'العلامة', 'examined_on' => 'تاريخ السبر'];
+    }
+
     public function handle(
         Student $student,
         int $juz,

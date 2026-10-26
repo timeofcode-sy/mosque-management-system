@@ -65,7 +65,7 @@ class JuzExamQuery
         $passMark = SabrSettings::for($institute)->passMark();
 
         $query = $this->ofInstitute($institute)
-            ->with('student', 'teacher', 'courseCircle.circle')
+            ->with('student', 'teacher', 'recordedBy', 'courseCircle.circle')
             ->when($circle > 0, fn (Builder $query) => $query->where('course_circle_id', $circle))
             ->when($juz > 0, fn (Builder $query) => $query->where('juz', $juz))
             ->when(($filters['result'] ?? '') === 'passed', fn (Builder $query) => $query->where('score', '>=', $passMark))
@@ -119,7 +119,8 @@ class JuzExamQuery
             'passed' => $sabr->passed($exam->score),
             'examined_on' => $exam->examined_on?->toDateString(),
             'notes' => $exam->notes,
-            'teacher_name' => $exam->teacher?->display_name,
+            // ومن سبره من الإدارة بلا سجلّ أستاذ: اسمُ حسابه.
+            'teacher_name' => $exam->teacher?->display_name ?? $exam->recordedBy?->name,
             'circle_name' => $exam->courseCircle?->circle?->name,
         ];
     }
@@ -132,7 +133,7 @@ class JuzExamQuery
     {
         return [
             'data' => $query
-                ->with('student', 'teacher', 'courseCircle.circle')
+                ->with('student', 'teacher', 'recordedBy', 'courseCircle.circle')
                 ->orderByDesc('examined_on')
                 ->orderByDesc('id')
                 ->limit($limit)

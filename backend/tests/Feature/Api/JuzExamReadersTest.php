@@ -8,6 +8,7 @@ use App\Models\Institute;
 use App\Models\JuzExam;
 use App\Models\Student;
 use App\Models\User;
+use Database\Seeders\CurriculumSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
@@ -19,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * سجلُّ السبر خارج تطبيق الأستاذ: الطالبُ يقرأ سجلَّه، ووليُّ الأمر سجلَّ ابنه وحده،
- * وبرنامجُ الإدارة سجلَّ المعهد.
+ * وبرنامجُ الإدارة سجلَّ المعهد ويسبر فيه كما يسبر الأستاذ.
  */
 class JuzExamReadersTest extends TestCase
 {
@@ -93,10 +94,30 @@ class JuzExamReadersTest extends TestCase
             ->assertJsonPath('data.0.student_uuid', $student->uuid);
     }
 
+    public function test_the_institute_manager_records_an_exam_for_any_student_from_the_admin_app(): void
+    {
+        $this->seed(CurriculumSeeder::class);
+        $manager = $this->actingAsAdministrator($this->institute);
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+
+        $this->postJson('/api/v1/admin/exams', ['student_uuid' => $student->uuid, 'juz' => 30, 'score' => 85, 'notes' => 'جيد'])
+            ->assertCreated()
+            ->assertJsonPath('data.juz', 30)
+            ->assertJsonPath('data.passed', true)
+            ->assertJsonPath('data.teacher_name', $manager->name);
+
+        $this->assertSame(1, JuzExam::query()->where('student_id', $student->id)->where('recorded_by', $manager->id)->count());
+
+        $stranger = Student::factory()->create(['institute_id' => Institute::factory()->create()->id]);
+        $this->postJson('/api/v1/admin/exams', ['student_uuid' => $stranger->uuid, 'juz' => 30, 'score' => 85])->assertNotFound();
+        $this->postJson('/api/v1/admin/exams', ['student_uuid' => $student->uuid, 'juz' => 31, 'score' => 85])->assertUnprocessable();
+    }
+
     public function test_a_guardian_cannot_read_the_institutes_exams(): void
     {
         $this->actingAsGuardian();
 
         $this->getJson('/api/v1/admin/exams')->assertForbidden();
+        $this->postJson('/api/v1/admin/exams', ['student_uuid' => Student::factory()->create(['institute_id' => $this->institute->id])->uuid, 'juz' => 1, 'score' => 90])->assertForbidden();
     }
 }

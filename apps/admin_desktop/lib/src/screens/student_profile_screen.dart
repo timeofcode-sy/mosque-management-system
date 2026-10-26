@@ -6,6 +6,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/sync_bar.dart';
+import 'exam_dialog.dart';
 import 'exams_screen.dart';
 
 /// ملفُّ الطالب: حضورُه ونقاطُه ومحفوظاتُه — كلُّها من drift.
@@ -146,7 +147,7 @@ class _Body extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _ExamsSection(studentUuid: profile.uuid),
+                  _ExamsSection(studentUuid: profile.uuid, studentName: profile.fullName),
                   const SizedBox(height: 16),
                   _Section(
                     title: 'النقاط اليدوية',
@@ -207,9 +208,10 @@ class _Body extends StatelessWidget {
 
 /// سجلُّ سبر الطالب — من الشبكة لا من drift (لا يُزامَن)، ويبقى آخرُ ما قُرئ بلا اتصال.
 class _ExamsSection extends StatefulWidget {
-  const _ExamsSection({required this.studentUuid});
+  const _ExamsSection({required this.studentUuid, required this.studentName});
 
   final String studentUuid;
+  final String studentName;
 
   @override
   State<_ExamsSection> createState() => _ExamsSectionState();
@@ -224,21 +226,40 @@ class _ExamsSectionState extends State<_ExamsSection> {
     _exams ??= AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid);
   }
 
+  Future<void> _record() async {
+    final saved = await showExamDialog(context, student: (uuid: widget.studentUuid, name: widget.studentName));
+
+    if (saved && mounted) {
+      setState(() => _exams = AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final action = canRecordExams(context)
+        ? TextButton.icon(
+            key: const ValueKey('new-student-exam'),
+            onPressed: _record,
+            icon: const NzIcon(NzIcons.plus, size: 18),
+            label: const Text('اختبار جديد'),
+          )
+        : null;
+
     return FutureBuilder<Snapshot<List<JuzExamEntry>>>(
       future: _exams,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const _Section(
+          return _Section(
             title: 'الاختبارات',
+            action: action,
             empty: '',
-            children: [LinearProgressIndicator()],
+            children: const [LinearProgressIndicator()],
           );
         }
 
         return _Section(
           title: 'الاختبارات',
+          action: action,
           empty: snapshot.hasError ? messageFor(snapshot.error!) : 'لم يُسبر هذا الطالبُ بعد.',
           children: [
             for (final exam in snapshot.data?.value ?? const <JuzExamEntry>[])
@@ -258,9 +279,13 @@ class _Section extends StatelessWidget {
     required this.title,
     required this.empty,
     required this.children,
+    this.action,
   });
 
   final String title;
+
+  /// زرٌّ بجوار العنوان — «اختبار جديد» في قسم الاختبارات.
+  final Widget? action;
   final String empty;
   final List<Widget> children;
 
@@ -276,7 +301,12 @@ class _Section extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Text(title, style: theme.textTheme.titleSmall),
+              child: Row(
+                children: [
+                  Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
+                  ?action,
+                ],
+              ),
             ),
             if (children.isEmpty)
               Padding(

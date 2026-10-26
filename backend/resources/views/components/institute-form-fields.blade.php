@@ -52,6 +52,15 @@
         data-test="sabr-pass-mark"
     />
 
+    <flux:input
+        wire:model="points.quran_exam_per_juz"
+        type="number" step="0.5" min="0"
+        label="نقاط سبر الجزء"
+        description="تُضرب في علامة السبر: 90 من 100 تعطي تسعة أعشارها، ولا نقاط لمن لم ينجح. ويُحتسب آخرُ سبرٍ لكل جزء، مع نقاط القرآن."
+        class="latin-numerals max-w-56"
+        data-test="points-quran-exam"
+    />
+
     <flux:separator text="النقاط" />
 
     <flux:text size="sm" class="text-muted">

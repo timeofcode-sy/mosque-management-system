@@ -27,6 +27,7 @@ class PointsSettings
         'quran_tilawah_per_page' => 5,
         'hadith_per_item' => 5,
         'mutun_per_bayt' => 1,
+        'quran_exam_per_juz' => 20,
         'attendance' => ['present' => 2, 'late' => 1, 'excused' => 0, 'absent' => 0],
         'grade_multiplier' => ['excellent' => 100, 'very_good' => 80, 'good' => 60],
     ];
@@ -81,6 +82,27 @@ class PointsSettings
     public function mutunPerBayt(): float
     {
         return (float) $this->value('mutun_per_bayt');
+    }
+
+    /**
+     * نقاط سبر الجزء القرآني الناجح بعلامةٍ كاملة.
+     */
+    public function quranExamPerJuz(): float
+    {
+        return (float) $this->value('quran_exam_per_juz');
+    }
+
+    /**
+     * نقاط سبر جزء: نقاطُ الجزء مضروبةً في العلامة من مئة، ولا شيء لمن لم يبلغ علامة النجاح.
+     * فـ90 من 100 تعطي تسعة أعشارها.
+     */
+    public function examPoints(int $score, SabrSettings $sabr): float
+    {
+        if (! $sabr->passed($score)) {
+            return 0.0;
+        }
+
+        return round($this->quranExamPerJuz() * $score / 100, 2);
     }
 
     public function attendance(AttendanceStatus $status): float
@@ -140,6 +162,7 @@ class PointsSettings
             'quran_tilawah_per_page' => $this->quranTilawahPerPage(),
             'hadith_per_item' => $this->hadithPerItem(),
             'mutun_per_bayt' => $this->mutunPerBayt(),
+            'quran_exam_per_juz' => $this->quranExamPerJuz(),
             'attendance' => collect(AttendanceStatus::cases())
                 ->mapWithKeys(fn (AttendanceStatus $status) => [$status->value => $this->attendance($status)])
                 ->all(),

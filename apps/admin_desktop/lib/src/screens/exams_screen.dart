@@ -4,11 +4,13 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/sync_bar.dart';
+import 'exam_dialog.dart';
 
 /// «الاختبارات»: أحدثُ ما سُبر في المعهد — يكتبه الأساتذةُ من تبويب «الاختبارات» في تطبيقهم.
 ///
 /// سجلُّ السبر لا يُزامَن، فيُقرأ من الشبكة (`GET /admin/exams`) ويبقى آخرُ ما قُرئ معروضاً
-/// بلا اتصال. والبحثُ باسم الطالب أو الحلقة يجري على ما قُرئ.
+/// بلا اتصال. والبحثُ باسم الطالب أو الحلقة يجري على ما قُرئ. ومن يملك `exams.conduct` يسبر
+/// من هنا لأيّ طالبٍ في المعهد ([showExamDialog]).
 class ExamsScreen extends StatefulWidget {
   const ExamsScreen({super.key});
 
@@ -18,6 +20,15 @@ class ExamsScreen extends StatefulWidget {
 
 class _ExamsScreenState extends State<ExamsScreen> {
   final _search = TextEditingController();
+
+  /// يتبدّل بعد كل حفظ فيُقرأ السجلُّ من جديد.
+  int _generation = 0;
+
+  Future<void> _record() async {
+    if (await showExamDialog(context)) {
+      setState(() => _generation++);
+    }
+  }
 
   @override
   void dispose() {
@@ -32,7 +43,19 @@ class _ExamsScreenState extends State<ExamsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الاختبارات'),
-        actions: const [PhoneSyncAction()],
+        actions: [
+          if (canRecordExams(context))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton.icon(
+                key: const ValueKey('new-exam'),
+                onPressed: _record,
+                icon: const NzIcon(NzIcons.plus, size: 18),
+                label: const Text('اختبار جديد'),
+              ),
+            ),
+          const PhoneSyncAction(),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,6 +78,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
           ),
           Expanded(
             child: SnapshotView<List<JuzExamEntry>>(
+              key: ValueKey('exams-$_generation'),
               load: () async => (await content.loadExams()).ui,
               errorMessageBuilder: messageFor,
               emptyMessage: 'لم يُسبر أحدٌ بعد.',
