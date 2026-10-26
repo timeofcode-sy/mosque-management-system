@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
+use App\Enums\StudentStatus;
 use App\Models\AbsenceExcuse;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
@@ -164,6 +165,40 @@ class AdminOperationsTest extends TestCase
 
         $this->assertSame(1, Student::query()->where('uuid', $studentUuid)->count());
         $this->assertSame('الحلبي', Student::query()->where('uuid', $studentUuid)->firstOrFail()->family_name);
+    }
+
+    /**
+     * تطبيقُ الإدارة قبل 1.0.3 يرسل `left` و`suspended` و`graduated`: كانت تُكتب كما وصلت، و`left` ليست
+     * حالةً فيُسقط الطالبُ كلَّ صفحةٍ تقرؤه. الآن تُقابَل بالحالات الثلاث، والمجهولةُ لا تمسّ الحالة.
+     */
+    public function test_student_save_maps_the_statuses_of_older_app_versions(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+
+        $studentUuid = (string) Str::uuid7();
+
+        $save = fn (string $status): array => [
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'student.save',
+            'uuid' => $studentUuid,
+            'student' => [
+                'first_name' => 'محمد', 'father_name' => 'خالد',
+                'family_name' => 'المصري', 'gender' => 'male', 'status' => $status,
+            ],
+        ];
+
+        $statusAfter = function (string $sent) use ($save, $studentUuid): StudentStatus {
+            $this->postJson('/api/v1/sync/push', ['operations' => [$save($sent)]])->assertOk()->assertJsonPath('failed', []);
+
+            return Student::query()->where('uuid', $studentUuid)->sole()->status;
+        };
+
+        $this->assertSame(StudentStatus::Withdrawn, $statusAfter('left'));
+        $this->assertSame(StudentStatus::Dismissed, $statusAfter('suspended'));
+        $this->assertSame(StudentStatus::Withdrawn, $statusAfter('graduated'));
+        $this->assertSame(StudentStatus::Active, $statusAfter('active'));
+        $this->assertSame(StudentStatus::Active, $statusAfter('expelled'));
+        $this->assertSame(StudentStatus::Dismissed, $statusAfter('dismissed'));
     }
 
     public function test_student_save_resolves_traits_by_uuid_not_by_primary_key(): void

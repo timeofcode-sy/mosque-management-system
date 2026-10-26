@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\ExcuseStatus;
 use App\Enums\GuardianRelation;
+use App\Enums\StudentStatus;
 use App\Enums\SyncOperation;
 use App\Models\AbsenceExcuse;
 use App\Models\AttendanceSession;
@@ -449,6 +450,18 @@ class SyncPush
             (array) ($op['student'] ?? []),
             array_flip(self::STUDENT_ATTRIBUTES),
         );
+
+        // الحالةُ نصٌّ من جهاز: السابقةُ (من نسخةٍ قديمة) بمقابلها، والمجهولةُ تُسقَط فتبقى حالتُه كما هي —
+        // كانت تُكتب كما وصلت فيُسقط الطالبُ كلَّ صفحةٍ تقرؤه.
+        if (array_key_exists('status', $attributes)) {
+            $status = StudentStatus::fromInput($attributes['status']);
+
+            if ($status === null) {
+                unset($attributes['status']);
+            } else {
+                $attributes['status'] = $status->value;
+            }
+        }
 
         return $this->saveStudent->handle(
             institute: $institute,

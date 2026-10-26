@@ -40,7 +40,7 @@ class StudentListEntry {
   final String uuid;
   final String fullName;
 
-  /// `active` \| `graduated` \| `suspended` \| `left` — كما في `students.status`.
+  /// `active` \| `dismissed` \| `withdrawn` — كما في `StudentStatus` على الخادم.
   final String status;
 
   /// مسارُ صورته على الخادم — `null` فتظهر الأيقونةُ الافتراضية.

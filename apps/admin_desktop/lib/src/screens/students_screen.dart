@@ -25,8 +25,8 @@ class _StudentsScreenState extends State<StudentsScreen> {
   final _search = TextEditingController();
   String _query = '';
 
-  /// التصفية — والحالةُ الافتراضية **الفعّالون وحدهم**: كشفٌ يخلط المتخرّجين
-  /// والمنقطعين بالحاضرين يطول بلا فائدةٍ يومية.
+  /// التصفية — والحالةُ الافتراضية **النشطون وحدهم**: كشفٌ يخلط المفصولين
+  /// والمنسحبين بالحاضرين يطول بلا فائدةٍ يومية.
   StudentFilters _filters = const StudentFilters();
 
   /// واصفاتُ الطالب ذات الخيارات (السكن…) — مادةُ التصفية المتقدّمة.
@@ -258,10 +258,9 @@ class _Filters extends StatelessWidget {
   final int shown;
 
   static const _statuses = {
-    'active': 'الفعّالون',
-    'graduated': 'المتخرّجون',
-    'suspended': 'الموقوفون',
-    'left': 'المنقطعون',
+    'active': 'النشطون',
+    'dismissed': 'المفصولون',
+    'withdrawn': 'المنسحبون',
     'all': 'الكل',
   };
 

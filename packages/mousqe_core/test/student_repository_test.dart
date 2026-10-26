@@ -284,7 +284,7 @@ void main() {
         firstName: 'علي',
         fatherName: 'حسن',
         familyName: 'الشامي',
-        status: 'graduated',
+        status: 'withdrawn',
       ));
 
       final operations = await queue();
@@ -292,7 +292,7 @@ void main() {
       expect(operations.single['uuid'], 'stu-ali');
       expect(
         (operations.single['student'] as Map)['status'],
-        'graduated',
+        'withdrawn',
       );
     });
 

@@ -36,6 +36,14 @@ class StudentFormScreen extends StatefulWidget {
 }
 
 class _StudentFormScreenState extends State<StudentFormScreen> {
+  /// حالاتٌ سابقة قد تبقى في المخزن المحلي حتى تصله مزامنةُ ترحيلها — تُعرض
+  /// بمقابلها كما يحفظها الخادم (`StudentStatus::LEGACY`).
+  static const _legacyStatuses = {
+    'suspended': 'dismissed',
+    'graduated': 'withdrawn',
+    'left': 'withdrawn',
+  };
+
   final _formKey = GlobalKey<FormState>();
   final _controllers = <String, TextEditingController>{};
 
@@ -200,12 +208,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 ),
                 _dropdown(
                   label: 'حالة الطالب',
-                  value: _form.status,
+                  value: _legacyStatuses[_form.status] ?? _form.status,
                   options: const {
-                    'active': 'فعّال',
-                    'graduated': 'متخرّج',
-                    'suspended': 'موقوف',
-                    'left': 'منقطع',
+                    'active': 'نشط',
+                    'dismissed': 'مفصول',
+                    'withdrawn': 'منسحب',
                   },
                   onChanged: (value) =>
                       setState(() => _form = _form.copyWith(status: value)),
