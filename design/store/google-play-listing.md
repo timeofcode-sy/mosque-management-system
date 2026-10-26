@@ -47,6 +47,19 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.4 (build 15) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.4:
+• تحديث مكتبة الإشعارات إلى أحدث إصدار، مع إصلاحات في وصول الإشعارات في الخلفية وعند فتح التطبيق منها.
+</ar>
+<en-US>
+Update 1.0.4:
+• The notifications library is updated to its latest version, with fixes for notifications in the background and when opening the app from one.
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.3 (build 14) (حدّها 500 محرف لكل لغة)
 
 ```text
