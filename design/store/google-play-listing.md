@@ -47,6 +47,23 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.3 (build 14) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.3:
+• اختبارات الأجزاء تظهر للطالب وولي الأمر في شاشة المحفوظات، بالدرجة والنتيجة.
+• الجزء الذي ينجح فيه الطالب في الاختبار يكسبه نقاطاً.
+• معرّف الطالب صار رقم اسم المستخدم نفسه.
+</ar>
+<en-US>
+Update 1.0.3:
+• Juz exams now show for students and guardians in the memorization screen, with the score and the result.
+• A juz the student passes in an exam earns points.
+• The student ID is now the number in the student's username.
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.2 (build 13) (حدّها 500 محرف لكل لغة)
 
 ```text
