@@ -80,8 +80,12 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   Future<void> _load() async {
     final deps = AppScope.of(context);
 
+    // تاريخُ التسجيل اليومُ افتراضاً للطالب الجديد.
+    final today = DateTime.now();
     final form = widget.uuid == null
-        ? const StudentForm()
+        ? StudentForm(
+            registrationDate: DateTime(today.year, today.month, today.day),
+          )
         : await deps.students.loadStudentForm(widget.uuid!);
 
     final traits = await deps.students.loadTraits();
@@ -181,16 +185,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 }),
               ),
             ),
+            // معرّفُ الطالب رقمُ اسم مستخدمه يضبطه الخادم مع حسابه، والهجريُّ
+            // محسوبٌ من الميلادي — فلا يُدخَلان.
             FormSection(
               title: 'بيانات التسجيل',
               children: [
-                _text(
-                  'registration_no',
-                  'رقم المعرف (البطاقة)',
-                  _form.registrationNo,
-                  onChanged: (value) =>
-                      _form = _form.copyWith(registrationNo: value),
-                ),
                 _date(
                   label: 'تاريخ التسجيل',
                   value: _form.registrationDate,
@@ -198,13 +197,11 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     () => _form = _form.copyWith(registrationDate: value),
                   ),
                 ),
-                _text(
-                  'registration_date_hijri',
-                  'التاريخ الهجري',
-                  _form.registrationDateHijri,
-                  hint: '1447/03/12',
-                  onChanged: (value) =>
-                      _form = _form.copyWith(registrationDateHijri: value),
+                _computed(
+                  label: 'التاريخ الهجري',
+                  value: _form.registrationDate == null
+                      ? null
+                      : HijriDate.slashed(_form.registrationDate!),
                 ),
                 _dropdown(
                   label: 'حالة الطالب',
@@ -449,16 +446,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
               if (curriculum.items.isNotEmpty)
                 FormSection(
                   title: 'المحفوظ من ${curriculum.name}',
-                  child: _Choices(
-                    options: {
-                      for (final item in curriculum.items) item.uuid: item.name,
-                    },
-                    selected: _form.memorizedItemUuids,
-                    onChanged: (selected) => setState(
-                      () =>
-                          _form = _form.copyWith(memorizedItemUuids: selected),
-                    ),
-                  ),
+                  child: _memorized(curriculum),
                 ),
             if (_fields.isNotEmpty)
               FormSection(
@@ -536,6 +524,78 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
         // القيمةُ الفارغة تُمرَّر `null` لا تُترك على ما كانت: مسحُ حقلٍ في
         // الاستمارة يجب أن يمحوَه فعلاً على الخادم.
         onChanged: (value) => onChanged(value.trim().isEmpty ? null : value),
+      ),
+    );
+  }
+
+  /// المحفوظُ من [curriculum]: القرآنُ بأجزائه شريطُ أسنان، وما سواه مربّعاتُه —
+  /// وكلاهما على `memorizedItemUuids`.
+  Widget _memorized(CurriculumView curriculum) {
+    final juzItems = _juzItems(curriculum);
+
+    if (juzItems == null) {
+      return _Choices(
+        options: {for (final item in curriculum.items) item.uuid: item.name},
+        selected: _form.memorizedItemUuids,
+        onChanged: (selected) => setState(
+          () => _form = _form.copyWith(memorizedItemUuids: selected),
+        ),
+      );
+    }
+
+    return JuzPicker(
+      available: juzItems.keys.toSet(),
+      selected: {
+        for (final entry in juzItems.entries)
+          if (_form.memorizedItemUuids.contains(entry.value)) entry.key,
+      },
+      // الشريطُ يبدّل بنودَ أجزائه وحدها، فيبقى ما اختير من المناهج الأخرى.
+      onChanged: (juz) => setState(
+        () => _form = _form.copyWith(
+          memorizedItemUuids: {
+            ..._form.memorizedItemUuids.difference(juzItems.values.toSet()),
+            for (final number in juz) juzItems[number]!,
+          },
+        ),
+      ),
+    );
+  }
+
+  /// منهجُ القرآن ببنوده أجزاءً كلِّها (`juz-N`) ⇒ رقمُ الجزء إلى uuid بنده،
+  /// فيُختار بشريط الأسنان ([JuzPicker]) كما في اللوحة؛ وما سواه بمربّعاته.
+  static Map<int, String>? _juzItems(CurriculumView curriculum) {
+    if (curriculum.type != 'quran') {
+      return null;
+    }
+
+    final items = <int, String>{};
+
+    for (final item in curriculum.items) {
+      final juz = RegExp(r'^juz-(\d+)$').firstMatch(item.code)?.group(1);
+      final number = juz == null ? null : int.parse(juz);
+
+      if (number == null || number < 1 || number > 30) {
+        return null;
+      }
+
+      items[number] = item.uuid;
+    }
+
+    return items.length == curriculum.items.length ? items : null;
+  }
+
+  /// قيمةٌ محسوبة تُعرض ولا تُكتب — بشكل الحقل وقفلِه.
+  Widget _computed({required String label, required String? value}) {
+    return SizedBox(
+      width: 300,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          border: const OutlineInputBorder(),
+          suffixIcon: const NzIcon(NzIcons.lockClosed, size: 18),
+        ),
+        child: Text(value ?? '—'),
       ),
     );
   }
