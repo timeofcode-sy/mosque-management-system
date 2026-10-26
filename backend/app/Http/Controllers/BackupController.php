@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CreateBackup;
+use App\Support\BackupArchives;
 use Illuminate\Http\RedirectResponse;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -21,7 +22,7 @@ class BackupController extends Controller
         set_time_limit(0);
 
         try {
-            $archivePath = $backup->handle(config('backup.path'));
+            $archivePath = $backup->handle(BackupArchives::make()->directory());
         } catch (RuntimeException $exception) {
             return to_route('system.backups')->with('backup-error', $exception->getMessage());
         }
@@ -31,11 +32,9 @@ class BackupController extends Controller
 
     public function download(string $name): BinaryFileResponse
     {
-        abort_unless(preg_match(CreateBackup::PATTERN, $name) === 1, 404);
+        $path = BackupArchives::make()->path($name);
 
-        $path = rtrim(config('backup.path'), '/\\').DIRECTORY_SEPARATOR.$name;
-
-        abort_unless(is_file($path), 404);
+        abort_if($path === null, 404);
 
         return response()->download($path, $name);
     }

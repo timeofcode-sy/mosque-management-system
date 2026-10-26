@@ -1,8 +1,7 @@
 <?php
 
-use App\Actions\CreateBackup;
+use App\Support\BackupArchives;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -21,17 +20,7 @@ new #[Title('النسخ الاحتياطية')] class extends Component {
     #[Computed]
     public function backups(): Collection
     {
-        $directory = rtrim(config('backup.path'), '/\\');
-
-        return collect(glob($directory.DIRECTORY_SEPARATOR.'mousqe-*.zip') ?: [])
-            ->filter(fn (string $path) => preg_match(CreateBackup::PATTERN, basename($path)) === 1)
-            ->map(fn (string $path) => [
-                'name' => basename($path),
-                'bytes' => (int) filesize($path),
-                'created_at' => Date::createFromTimestamp((int) filemtime($path), config('app.timezone')),
-            ])
-            ->sortByDesc('name')
-            ->values();
+        return BackupArchives::make()->all();
     }
 
     #[Computed]

@@ -1,10 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\BackupAdminController;
 use App\Http\Controllers\Api\V1\Admin\CatalogController;
 use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
+use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
 use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AppUpdateController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -79,6 +81,19 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:institutes.manage')->group(function (): void {
                 Route::post('/institutes', [InstituteAdminController::class, 'store']);
                 Route::put('/institutes/{uuid}', [InstituteAdminController::class, 'update']);
+
+                // طلباتُ «سجّل مسجدك» — كما في اللوحة: عند من يُنشئ المعاهد.
+                Route::get('/registrations', [RegistrationAdminController::class, 'index']);
+                Route::put('/registrations/{registration}', [RegistrationAdminController::class, 'update']);
+                Route::delete('/registrations/{registration}', [RegistrationAdminController::class, 'destroy']);
+            });
+
+            // تصديرُ قاعدة الخادم — أداةُ المبرمج، كشاشتها في اللوحة.
+            Route::middleware('permission:system.debug')->group(function (): void {
+                Route::get('/backups', [BackupAdminController::class, 'index']);
+                Route::post('/backups', [BackupAdminController::class, 'store']);
+                Route::get('/backups/{name}', [BackupAdminController::class, 'download'])
+                    ->where('name', 'mousqe-\d{4}-\d{2}-\d{2}_\d{6}\.zip');
             });
 
             Route::middleware('permission:users.manage')->group(function (): void {

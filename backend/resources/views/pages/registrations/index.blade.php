@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\SetRegistrationStatus;
 use App\Enums\RegistrationStatus;
 use App\Enums\SyrianGovernorate;
 use App\Models\MosqueRegistration;
@@ -89,14 +90,9 @@ new #[Title('طلبات التسجيل')] class extends Component {
 
     public function setStatus(int $id, string $status): void
     {
-        $registration = MosqueRegistration::findOrFail($id);
         $status = RegistrationStatus::from($status);
 
-        $registration->update([
-            'status' => $status,
-            'reviewed_by' => $status === RegistrationStatus::Pending ? null : auth()->id(),
-            'reviewed_at' => $status === RegistrationStatus::Pending ? null : now(),
-        ]);
+        app(SetRegistrationStatus::class)->handle(MosqueRegistration::findOrFail($id), $status, auth()->user());
 
         unset($this->registrations, $this->counts, $this->viewed);
 
