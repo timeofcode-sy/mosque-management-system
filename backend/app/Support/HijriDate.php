@@ -36,6 +36,14 @@ class HijriDate
         return self::format($date, 'yyyy-MM-dd');
     }
 
+    /**
+     * مثال: 1448/03/19 — صيغةُ «التاريخ الهجري» في استمارة الطالب.
+     */
+    public static function slashed(?DateTimeInterface $date): ?string
+    {
+        return self::format($date, 'yyyy/MM/dd');
+    }
+
     private static function format(?DateTimeInterface $date, string $pattern): ?string
     {
         if ($date === null || ! self::available()) {

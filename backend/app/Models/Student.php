@@ -9,8 +9,10 @@ use App\Contracts\Syncable;
 use App\Enums\EnrollmentStatus;
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
+use App\Enums\PanelRole;
 use App\Enums\StudentStatus;
 use App\Observers\StudentObserver;
+use App\Support\HijriDate;
 use Database\Factories\StudentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -37,6 +39,35 @@ class Student extends Model implements Syncable
 {
     /** @use HasFactory<StudentFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges, SoftDeletes;
+
+    /**
+     * التاريخُ الهجري للتسجيل محسوبٌ من الميلادي لا مُدخَل — من اللوحة والتطبيق والاستيراد سواء. وبلا امتداد
+     * intl يبقى ما أُدخل.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Student $student): void {
+            if ($student->registration_date !== null && HijriDate::available()) {
+                $student->registration_date_hijri = HijriDate::slashed($student->registration_date);
+            }
+        });
+    }
+
+    /**
+     * معرّفُ الطالب رقمُ اسم مستخدمه بلا بادئة الدور: student1042 ⇒ 1042. يُضبط حين يُولَّد الحساب
+     * (StudentObserver) فلا يُدخَل في الاستمارة، وطالبٌ بلا حساب بلا معرّف.
+     */
+    public function syncRegistrationNo(): void
+    {
+        $username = $this->user()->value('username');
+        $prefix = PanelRole::Student->usernamePrefix();
+
+        if ($username === null || ! str_starts_with($username, $prefix)) {
+            return;
+        }
+
+        $this->forceFill(['registration_no' => substr($username, strlen($prefix))])->save();
+    }
 
     /**
      * @return array<string, string>

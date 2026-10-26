@@ -89,6 +89,9 @@ class AdminOperationsTest extends TestCase
 
         $this->assertSame($this->institute->id, $student->institute_id);
         $this->assertSame('محمد', $student->first_name);
+        // نسخةٌ قديمة من التطبيق ترسل معرّفاً ('1042')، والمعرّفُ رقمُ اسم المستخدم.
+        $this->assertSame('student'.$student->registration_no, $student->user?->username);
+        $this->assertNotSame('1042', $student->registration_no);
         $this->assertSame('خالد المصري', $student->father()?->full_name);
         $this->assertSame(['هنادي', 'الشيخ حسن'], [$student->mother()?->first_name, $student->mother()?->family_name]);
         // «الأم متوفاة» من استمارة التطبيق، والأبُ بلا المفتاح يبقى على حاله (حيّاً).

@@ -482,12 +482,11 @@ class StudentRepository {
 
   /// أعمدةُ `students` وحدها — والقائمةُ بيضاءُ **هنا كما على الخادم**
   /// (`SyncPush::STUDENT_ATTRIBUTES`): حمولةٌ تحمل ما ليس عموداً لا تُطبَّق، فلا
-  /// معنى لإرسالها.
+  /// معنى لإرسالها. والمعرّفُ والتاريخُ الهجري خارجها: يضبطهما الخادم (رقمُ اسم
+  /// المستخدم، والهجريُّ من الميلادي).
   static Map<String, dynamic> _studentAttributes(StudentForm form) {
     return {
-      'registration_no': form.registrationNo,
       'registration_date': _isoDateOrNull(form.registrationDate),
-      'registration_date_hijri': form.registrationDateHijri,
       'status': form.status,
       'first_name': form.firstName,
       'father_name': form.fatherName,

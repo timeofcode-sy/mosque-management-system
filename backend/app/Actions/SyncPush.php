@@ -77,12 +77,13 @@ class SyncPush
     /**
      * أعمدةُ استمارة الطالب التي يقبلها `student.save` — نفسُ ما ترسله شاشةُ
      * الاستمارة، مكتوبةً هنا لأن الحمولة تصل من جهازٍ لا من نموذجٍ مُتحقَّق منه:
-     * ما ليس في هذه القائمة لا يُسنَد.
+     * ما ليس في هذه القائمة لا يُسنَد. والمعرّفُ والتاريخُ الهجري خارجها: يضبطهما الخادم (رقمُ اسم المستخدم،
+     * والهجريُّ من الميلادي — Student)، ونسخةٌ قديمة من التطبيق ما زالت ترسلهما.
      *
      * @var array<int, string>
      */
     private const STUDENT_ATTRIBUTES = [
-        'registration_no', 'registration_date', 'registration_date_hijri', 'status',
+        'registration_date', 'status',
         'first_name', 'father_name', 'family_name', 'birth_date', 'birth_place', 'gender',
         'national_id', 'grade_level', 'student_job', 'phone',
         'permanent_address', 'current_address', 'family_members_count',

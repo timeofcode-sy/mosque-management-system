@@ -93,6 +93,25 @@ class HijriDate {
 
   /// مثال: `9 جمادى الأولى 1448` — بأرقامٍ لاتينية كما في الخادم؛ و`null` خارج الجدول.
   static String? long(DateTime date) {
+    final parts = _parts(date);
+
+    return parts == null ? null : '${parts.day} ${monthNames[parts.month - 1]} ${parts.year}';
+  }
+
+  /// مثال: `1448/05/09` — صيغةُ «التاريخ الهجري» في استمارة الطالب (`HijriDate::slashed` في الخادم).
+  static String? slashed(DateTime date) {
+    final parts = _parts(date);
+
+    if (parts == null) {
+      return null;
+    }
+
+    String two(int value) => value.toString().padLeft(2, '0');
+
+    return '${parts.year}/${two(parts.month)}/${two(parts.day)}';
+  }
+
+  static ({int year, int month, int day})? _parts(DateTime date) {
     final day = DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/ 86400000;
 
     if (day < _monthStarts.first || day > _monthStarts.last + 29) {
@@ -112,9 +131,6 @@ class HijriDate {
       }
     }
 
-    final year = _firstYear + low ~/ 12;
-    final month = low % 12;
-
-    return '${day - _monthStarts[low] + 1} ${monthNames[month]} $year';
+    return (year: _firstYear + low ~/ 12, month: low % 12 + 1, day: day - _monthStarts[low] + 1);
   }
 }

@@ -39,7 +39,6 @@ class StudentTest extends TestCase
     public function test_it_stores_the_registration_form_fields(): void
     {
         $student = Student::factory()->create([
-            'registration_no' => '1024',
             'grade_level' => 'الصف السابع',
             'birth_place' => 'حماة',
             'student_job' => 'يساعد والده في المحل',
@@ -52,7 +51,6 @@ class StudentTest extends TestCase
 
         $this->assertDatabaseHas('students', [
             'id' => $student->id,
-            'registration_no' => '1024',
             'grade_level' => 'الصف السابع',
             'family_members_count' => 6,
             'student_health_status' => 'ضعف في النظر',

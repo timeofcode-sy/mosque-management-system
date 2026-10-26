@@ -23,7 +23,8 @@ class StudentFactory extends Factory
 
         return [
             'institute_id' => Institute::factory(),
-            'registration_no' => (string) fake()->unique()->numberBetween(1000, 9999),
+            // المعرّفُ رقمُ اسم المستخدم يضبطه StudentObserver مع الحساب — لا رقمٌ عشوائيٌّ يصادمه.
+            'registration_no' => null,
             'registration_date' => $registeredOn,
             'registration_date_hijri' => null,
             'first_name' => fake()->randomElement([

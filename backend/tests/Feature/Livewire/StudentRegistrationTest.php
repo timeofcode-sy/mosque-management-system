@@ -49,9 +49,8 @@ class StudentRegistrationTest extends TestCase
         ]);
 
         Livewire::test('pages::students.form')
-            ->set('registration_no', 'A-104')
             ->set('registration_date', '2026-09-01')
-            ->set('registration_date_hijri', '1448/03/12')
+            ->assertSet('registrationDateHijri', '1448/03/19')
             ->set('first_name', 'عبد الرحمن')
             ->set('father_name', 'سامر')
             ->set('family_name', 'الخطيب')
@@ -80,10 +79,10 @@ class StudentRegistrationTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
-        $student = Student::query()->where('registration_no', 'A-104')->sole();
+        $student = Student::query()->where('first_name', 'عبد الرحمن')->sole();
 
         $this->assertSame('عبد الرحمن سامر الخطيب', $student->full_name);
-        $this->assertSame('1448/03/12', $student->registration_date_hijri);
+        $this->assertSame('1448/03/19', $student->registration_date_hijri);
         $this->assertSame(6, $student->family_members_count);
         $this->assertSame('ضعف في النظر', $student->student_health_status);
         $this->assertSame($this->institute->id, $student->institute_id);
@@ -115,17 +114,33 @@ class StudentRegistrationTest extends TestCase
         $this->assertSame(EnrollmentStatus::Active, $enrollment->status);
     }
 
-    public function test_the_form_rejects_a_duplicate_registration_number_within_the_institute(): void
+    /**
+     * المعرّفُ رقمُ اسم المستخدم (student1042 ⇒ 1042) لا حقلٌ في الاستمارة، وتاريخُ التسجيل اليومُ افتراضاً
+     * وهجريُّه محسوبٌ منه.
+     */
+    public function test_the_student_id_comes_from_the_username_and_the_hijri_date_from_the_gregorian(): void
     {
-        Student::factory()->create(['institute_id' => $this->institute->id, 'registration_no' => 'A-1']);
+        $this->travelTo('2026-10-26 09:00');
 
         Livewire::test('pages::students.form')
-            ->set('registration_no', 'A-1')
+            ->assertDontSeeHtml('wire:model="registration_no"')
+            ->assertSet('registration_date', '2026-10-26')
+            ->assertSet('registrationDateHijri', '1448/05/15')
             ->set('first_name', 'محمد')
             ->set('father_name', 'أحمد')
             ->set('family_name', 'العلي')
             ->call('save')
-            ->assertHasErrors(['registration_no' => 'unique']);
+            ->assertHasNoErrors();
+
+        $student = Student::query()->where('first_name', 'محمد')->sole();
+
+        $this->assertNotNull($student->user);
+        $this->assertSame('student'.$student->registration_no, $student->user->username);
+        $this->assertSame('1448/05/15', $student->registration_date_hijri);
+
+        $student->update(['registration_date' => '2026-09-01']);
+
+        $this->assertSame('1448/03/19', $student->refresh()->registration_date_hijri);
     }
 
     public function test_the_three_part_name_is_required(): void

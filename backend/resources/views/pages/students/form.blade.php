@@ -15,8 +15,10 @@ use App\Models\Guardian;
 use App\Models\PersonalTrait;
 use App\Models\Student;
 use App\Queries\StudentFormQuery;
+use App\Support\HijriDate;
 use App\Support\PanelScope;
 use Flux\Flux;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -30,11 +32,7 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
     public ?Student $student = null;
 
     /** بيانات التسجيل */
-    public string $registration_no = '';
-
     public string $registration_date = '';
-
-    public string $registration_date_hijri = '';
 
     public string $status = 'active';
 
@@ -146,7 +144,7 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
     private function fillFromStudent(Student $student): void
     {
         foreach ([
-            'registration_no', 'registration_date_hijri', 'first_name', 'father_name', 'family_name',
+            'first_name', 'father_name', 'family_name',
             'birth_place', 'national_id', 'grade_level', 'student_job', 'phone',
             'permanent_address', 'current_address', 'student_health_status', 'family_health_status', 'notes',
         ] as $field) {
@@ -194,6 +192,23 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
     /**
      * @return Collection<int, PersonalTrait>
      */
+    /**
+     * التاريخُ الهجري لتاريخ التسجيل كما سيُحفظ (Student::saving) — يتبع الميلاديَّ وهو يُكتب.
+     */
+    #[Computed]
+    public function registrationDateHijri(): string
+    {
+        if ($this->registration_date === '') {
+            return '';
+        }
+
+        try {
+            return HijriDate::slashed(Carbon::parse($this->registration_date)) ?? '';
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
     #[Computed]
     public function personalTraits(): Collection
     {
@@ -278,14 +293,7 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
     public function save(SaveStudentRegistration $saveStudentRegistration): void
     {
         $validated = $this->validate([
-            'registration_no' => [
-                'nullable', 'string', 'max:32',
-                Rule::unique('students', 'registration_no')
-                    ->where('institute_id', $this->institute->id)
-                    ->ignore($this->student?->id),
-            ],
             'registration_date' => ['nullable', 'date'],
-            'registration_date_hijri' => ['nullable', 'string', 'max:24'],
             'status' => ['required', Rule::enum(StudentStatus::class)],
             'photo' => ['nullable', 'image', 'max:2048'],
             'first_name' => ['required', 'string', 'max:255'],
@@ -318,7 +326,7 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         ], attributes: $this->validationAttributes());
 
         $attributes = collect($validated)->only([
-            'registration_no', 'registration_date', 'registration_date_hijri', 'status',
+            'registration_date', 'status',
             'first_name', 'father_name', 'family_name', 'birth_date', 'birth_place', 'gender',
             'national_id', 'grade_level', 'student_job', 'phone',
             'permanent_address', 'current_address', 'family_members_count',
@@ -392,7 +400,6 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
             'mother_first_name' => 'اسم الأم',
             'mother_family_name' => 'كنية الأم',
             'family_name' => 'اسم العائلة',
-            'registration_no' => 'رقم المعرف',
             'birth_date' => 'تاريخ الولادة',
             'traitIds' => 'الصفات',
             'memorizedItemIds' => 'المحفوظات',
@@ -415,10 +422,10 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         <flux:fieldset class="rounded-xl border border-line bg-raised p-6">
             <flux:legend>بيانات التسجيل</flux:legend>
 
-            <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                <flux:input wire:model="registration_no" label="رقم المعرف (البطاقة)" />
-                <flux:input wire:model="registration_date" type="date" label="تاريخ التسجيل" />
-                <flux:input wire:model="registration_date_hijri" label="التاريخ الهجري" placeholder="1447/03/12" />
+            <div class="grid gap-6 sm:grid-cols-3">
+                {{-- معرّفُ الطالب رقمُ اسم مستخدمه يُضبط مع حسابه، والهجريُّ محسوبٌ من الميلادي (Student) — فلا يُدخَلان. --}}
+                <flux:input wire:model.live="registration_date" type="date" label="تاريخ التسجيل" />
+                <flux:input :value="$this->registrationDateHijri" label="التاريخ الهجري" readonly data-test="registration-date-hijri" />
 
                 <flux:select wire:model="status" label="حالة الطالب">
                     @foreach (StudentStatus::options() as $value => $label)
