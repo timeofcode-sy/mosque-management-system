@@ -194,6 +194,29 @@ void main() {
       expect(find.text('أجزائي'), findsOneWidget);
       expect(find.textContaining('لم يُسجَّل تسميعٌ'), findsOneWidget);
     });
+
+    testWidgets('the exams sit under the recitation log with their verdict', (tester) async {
+      when(api.studentProgress).thenAnswer((_) async => _response({'data': <String, dynamic>{}}));
+      when(api.studentRecitations).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+      when(api.studentExams).thenAnswer(
+        (_) async => _response({
+          'data': [
+            {'uuid': 'e1', 'juz': 30, 'score': 92, 'passed': true, 'examined_on': '2026-10-20', 'teacher_name': 'أبو مازن'},
+            {'uuid': 'e2', 'juz': 29, 'score': 60, 'passed': false, 'examined_on': '2026-10-10', 'notes': 'يُعاد'},
+          ],
+          'pass_mark': 80,
+        }),
+      );
+
+      await tester.pumpWidget(_wrap(dependencies, const ProgressScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('الاختبارات'), findsOneWidget);
+      expect(find.text('الجزء 30 · 92 من 100'), findsOneWidget);
+      expect(find.text('ناجح'), findsOneWidget);
+      expect(find.text('لم ينجح'), findsOneWidget);
+      expect(find.text('يُعاد'), findsOneWidget);
+    });
   });
 
   group('الإعلانات', () {

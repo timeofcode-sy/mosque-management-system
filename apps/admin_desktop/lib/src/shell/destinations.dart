@@ -12,6 +12,7 @@ import '../screens/credentials_screen.dart';
 import '../screens/curricula_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/enrollments_screen.dart';
+import '../screens/exams_screen.dart';
 import '../screens/excuses_screen.dart';
 import '../screens/fields_traits_screen.dart';
 import '../screens/institute_settings_screen.dart';
@@ -130,6 +131,15 @@ const List<DesktopSection> desktopSections = [
     group: SectionGroup.daily,
     permissions: ['enrollments.manage', 'transfers.manage'],
     builder: _enrollments,
+  ),
+  DesktopSection(
+    id: 'exams',
+    label: 'الاختبارات',
+    icon: NzIcons.certificate,
+    group: SectionGroup.daily,
+    // لطاقم المعهد: `progress.view` يملكها الطالبُ ووليُّ الأمر أيضاً.
+    permissions: ['progress.manage'],
+    builder: _exams,
   ),
   DesktopSection(
     id: 'excuses',
@@ -251,6 +261,9 @@ Widget _students(BuildContext context) => const StudentsScreen();
 Widget _enrollments(BuildContext context) => const EnrollmentsScreen();
 
 Widget _excuses(BuildContext context) => const ExcusesScreen();
+
+// سجلُّ السبر — يكتبه الأساتذةُ من تطبيقهم، ويُقرأ هنا من الشبكة.
+Widget _exams(BuildContext context) => const ExamsScreen();
 
 // ما كان في لوحة الويب وحدها: الأساتذةُ والإعلاناتُ والواصفاتُ والصفات.
 Widget _teachers(BuildContext context) => const TeachersScreen();

@@ -16,6 +16,7 @@ use App\Models\Institute;
 use App\Models\PersonalTrait;
 use App\Models\Teacher;
 use App\Queries\AnnouncementQuery;
+use App\Queries\JuzExamQuery;
 use App\Support\ApiScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +30,7 @@ use RuntimeException;
  *
  * كتابةٌ بـREST كالكتالوج ([CatalogController]): الأساتذةُ والواصفاتُ والصفاتُ جداولُ تُزامَن، فما
  * يُكتب هنا يعود إلى مخزن الجهاز في `sync/pull`، ولا `GET` لها. والإعلاناتُ وحدها لا تُزامَن إلى
- * الإدارة، فلها قراءتُها. والأفعالُ نفسُها التي تكتب بها اللوحة — لا قواعدُ ثانية.
+ * الإدارة، فلها قراءتُها — وكذلك سجلُّ السبر. والأفعالُ نفسُها التي تكتب بها اللوحة — لا قواعدُ ثانية.
  */
 class InstituteContentController extends Controller
 {
@@ -75,6 +76,19 @@ class InstituteContentController extends Controller
         return response()->json([
             'credentials' => ['username' => $result['user']->username, 'password' => $result['password']],
         ], 201);
+    }
+
+    // ---------------------------------------------------------------- السبر
+
+    /**
+     * سجلُّ سبر المعهد: أحدثُ ما سُبر فيه، أو سجلُّ طالبٍ بعينه (`student_uuid`).
+     */
+    public function exams(Request $request, JuzExamQuery $query): JsonResponse
+    {
+        return response()->json($query->forInstitute(
+            $this->institute($request),
+            $request->string('student_uuid')->toString(),
+        ));
     }
 
     // ---------------------------------------------------------------- الإعلانات

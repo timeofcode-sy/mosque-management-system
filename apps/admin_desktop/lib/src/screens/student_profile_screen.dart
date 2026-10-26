@@ -6,6 +6,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/sync_bar.dart';
+import 'exams_screen.dart';
 
 /// ملفُّ الطالب: حضورُه ونقاطُه ومحفوظاتُه — كلُّها من drift.
 ///
@@ -145,6 +146,8 @@ class _Body extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _ExamsSection(studentUuid: profile.uuid),
+                  const SizedBox(height: 16),
                   _Section(
                     title: 'النقاط اليدوية',
                     empty: 'لا نقاطَ يدوية.',
@@ -200,6 +203,54 @@ class _Body extends StatelessWidget {
   /// عمودٌ يتقاسم العرضَ على الشاشة العريضة، وبطولِه على الهاتف.
   static Widget _expand(BuildContext context, Widget child) =>
       context.isCompact ? child : Expanded(child: child);
+}
+
+/// سجلُّ سبر الطالب — من الشبكة لا من drift (لا يُزامَن)، ويبقى آخرُ ما قُرئ بلا اتصال.
+class _ExamsSection extends StatefulWidget {
+  const _ExamsSection({required this.studentUuid});
+
+  final String studentUuid;
+
+  @override
+  State<_ExamsSection> createState() => _ExamsSectionState();
+}
+
+class _ExamsSectionState extends State<_ExamsSection> {
+  Future<Snapshot<List<JuzExamEntry>>>? _exams;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _exams ??= AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Snapshot<List<JuzExamEntry>>>(
+      future: _exams,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const _Section(
+            title: 'الاختبارات',
+            empty: '',
+            children: [LinearProgressIndicator()],
+          );
+        }
+
+        return _Section(
+          title: 'الاختبارات',
+          empty: snapshot.hasError ? messageFor(snapshot.error!) : 'لم يُسبر هذا الطالبُ بعد.',
+          children: [
+            for (final exam in snapshot.data?.value ?? const <JuzExamEntry>[])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: ExamTile(exam: exam),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _Section extends StatelessWidget {

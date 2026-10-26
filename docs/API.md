@@ -78,11 +78,13 @@
 | `GET` | `/guardian/children/{student_uuid}/progress` ✅ م.7.1 | محفوظاتُ ابنٍ مجمّعةً بالمنهج | `role:guardian` |
 | `GET` | `/guardian/children/{student_uuid}/behavior` ✅ 2026-10 | الجانب السلوكي لابن: `summary{positive,negative,neutral,behavior_points}` · `notes[{date,polarity,note,circle}]` (ملاحظات التفقّد، الأحدث أولاً) · `traits[{name,polarity,note}]` · `points[{date,points,note}]` (سبب «سلوك») | `role:guardian` |
 | `GET` | `/guardian/children/{student_uuid}/recitations` ✅ beta.7 | سجلُّ تسميع ابنٍ — آخرُ 50، الأحدثُ أولاً (§3.11) | `role:guardian` |
+| `GET` | `/guardian/children/{student_uuid}/exams` ✅ 2026-10-26 | سجلُّ سبر ابنٍ — الأحدثُ أولاً (§3.12) | `role:guardian` |
 | `GET` | `/guardian/excuses` ✅ م.7.1 | أعذارُ أبنائه وحالتُها وجوابُ الطاقم | `role:guardian` |
 | `POST` | `/guardian/excuses` | تقديم إذن غياب مسبق | `role:guardian` |
 | `GET` | `/student/me/attendance` | ملخّص الطالب ومنحناه وآخر 20 سجلاً | `role:student` |
 | `GET` | `/student/me/progress` | محفوظات الطالب مجمّعة بالمنهج | `role:student` |
 | `GET` | `/student/me/recitations` ✅ beta.7 | سجلُّ تسميعه — بشكل نقطة ولي الأمر نفسه (§3.11) | `role:student` |
+| `GET` | `/student/me/exams` ✅ 2026-10-26 | سجلُّ سبره — بشكل نقطة ولي الأمر نفسه (§3.12) | `role:student` |
 | `GET` | `/student/me/standing` ✅ م.8.1 | رتبتُه في حلقته — **رقمٌ لا كشف** | `role:student` |
 | `GET` | `/student/me/behavior` ✅ 2026-10 | جانبُه السلوكي — بشكل نقطة ولي الأمر نفسه | `role:student` |
 | `GET` | `/student/me/points` ✅ م.8.1 | نقاطُه بمصادرها في الدورة الجارية | `role:student` |
@@ -93,6 +95,7 @@
 | `PUT` | `/admin/institute` | بياناتُ المعهد العامل وألوانُه وإعداداتُه | `permission:settings.manage` |
 | `POST` | `/admin/institutes` | إنشاءُ معهد ومعه دورةٌ أولى مسودّة | `permission:institutes.manage` |
 | `PUT` | `/admin/institutes/{uuid}` | تحريرُ معهدٍ بعينه | `permission:institutes.manage` |
+| `GET` | `/admin/exams` ✅ 2026-10-26 | سجلُّ سبر المعهد: آخرُ 50، أو سجلُّ طالبٍ بـ`?student_uuid=` (§3.12) | `permission:progress.manage` |
 | `GET` | `/admin/roles` | كتالوجُ الأدوار: ما يُسنده هذا الحساب وما يُنشئه | `permission:users.manage` |
 | `GET` | `/admin/users` | مستخدمو المعهد وأدوارُهم عبر المعاهد | `permission:users.manage` |
 | `POST` | `/admin/users` | إنشاءُ حسابٍ إداري ⇐ كلمةُ المرور مرّةً واحدة | `permission:users.invite` |
@@ -708,6 +711,24 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 فيقرؤه تطبيقٌ لم يُحدَّث «الأربعون النبوية (1) 5 – 9» لا «—».
 
 وابنٌ لا يتبع وليَّ الأمر ⇐ 404 كسائر نقاطه.
+
+### 3.12 سجلُّ السبر ✅ 2026-10-26
+
+يكتبه الأستاذُ بـ`POST /teacher/exams`، ويُقرأ من كل سطح بعقدٍ واحد (`App\Queries\JuzExamQuery`):
+`GET /teacher/exams` (طلابُ حلقاته)، و`GET /student/me/exams` و`GET /guardian/children/{uuid}/exams`
+(تحت سجلّ التسميع في «حفظي» ولسان «الحفظ»)، و`GET /admin/exams` (برنامجُ الإدارة). وفي اللوحة صفحةُ
+«الاختبارات» (`/exams`، `progress.manage`) وقسمٌ في ملفّ الطالب. السجلُّ لا يُزامَن، والتطبيقاتُ تحفظ آخرَ
+ما قرأته لقطةً تُعرض بلا اتصال.
+
+```jsonc
+{ "data": [ {
+  "uuid": "…", "student_uuid": "…", "student_name": "…",
+  "juz": 30, "score": 92, "passed": true, "examined_on": "2026-10-20",
+  "notes": null, "teacher_name": "…", "circle_name": "…"
+} ], "pass_mark": 80 }
+```
+
+`passed` بعلامة نجاح المعهد **الحالية** (`SabrSettings`). والأحدثُ أولاً: 200 لطالبٍ بعينه، و50 لأحدث ما سُبر.
 
 ---
 

@@ -17,6 +17,7 @@ export 'src/models/guardian_child.dart';
 export 'src/models/guardian_excuse.dart';
 export 'src/models/institute.dart';
 export 'src/models/institute_theme.dart';
+export 'src/models/juz_exam_entry.dart';
 export 'src/models/recitation.dart';
 export 'src/models/recitation_log_entry.dart';
 export 'src/models/student.dart';

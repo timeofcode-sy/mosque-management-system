@@ -9,6 +9,7 @@ use App\Http\Resources\V1\ProgressResource;
 use App\Http\Resources\V1\StandingResource;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
+use App\Queries\JuzExamQuery;
 use App\Queries\RecitationLogQuery;
 use App\Queries\StudentBehaviorQuery;
 use App\Queries\StudentPointsQuery;
@@ -64,6 +65,14 @@ class StudentSelfController extends Controller
     public function recitations(Request $request, RecitationLogQuery $recitations): JsonResponse
     {
         return response()->json(['data' => $recitations->forStudent($this->student($request))]);
+    }
+
+    /**
+     * سجلُّ سبري: الأجزاءُ التي اختُبرتُ فيها بعلاماتها — تحت سجلّ التسميع في «حفظي».
+     */
+    public function exams(Request $request, JuzExamQuery $exams): JsonResponse
+    {
+        return response()->json($exams->forStudent($this->student($request)));
     }
 
     /**

@@ -2,54 +2,9 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../models/juz_exam_entry.dart';
 import 'circle_repository.dart';
 import 'snapshot_store.dart';
-
-/// سبرُ جزءٍ كما يعرضه تبويبُ «الاختبارات» في تطبيق الأستاذ.
-class JuzExamEntry {
-  const JuzExamEntry({
-    required this.uuid,
-    required this.studentUuid,
-    required this.studentName,
-    required this.juz,
-    required this.score,
-    required this.examinedOn,
-    this.passed,
-    this.notes,
-    this.teacherName,
-    this.circleName,
-  });
-
-  factory JuzExamEntry.fromJson(Map<String, dynamic> json) => JuzExamEntry(
-        uuid: json['uuid'] as String,
-        studentUuid: json['student_uuid'] as String? ?? '',
-        studentName: json['student_name'] as String? ?? '',
-        juz: (json['juz'] as num).toInt(),
-        score: (json['score'] as num).toInt(),
-        examinedOn: json['examined_on'] as String? ?? '',
-        passed: json['passed'] as bool?,
-        notes: json['notes'] as String?,
-        teacherName: json['teacher_name'] as String?,
-        circleName: json['circle_name'] as String?,
-      );
-
-  final String uuid;
-  final String studentUuid;
-  final String studentName;
-  final int juz;
-
-  /// من مئة.
-  final int score;
-
-  /// `yyyy-MM-dd`.
-  final String examinedOn;
-
-  /// بعلامة النجاح الحالية في المعهد؛ `null` إن لم يُحسم.
-  final bool? passed;
-  final String? notes;
-  final String? teacherName;
-  final String? circleName;
-}
 
 /// طالبٌ يُختار للسبر — من حلقات الأستاذ في المخزن المحلي، فتُملأ القائمةُ بلا شبكة.
 class ExamStudent {
@@ -84,10 +39,7 @@ class TeacherExamsRepository {
     return _snapshots.read(
       key: studentUuid == null ? 'teacher_exams' : 'teacher_exams_$studentUuid',
       fetch: () async => (await _apiClient.teacherExams(studentUuid)).data,
-      decode: (json) => [
-        for (final row in json['data'] as List<dynamic>? ?? const [])
-          JuzExamEntry.fromJson((row as Map).cast<String, dynamic>()),
-      ],
+      decode: JuzExamEntry.listFromJson,
     );
   }
 

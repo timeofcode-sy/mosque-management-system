@@ -55,6 +55,12 @@
                         </flux:sidebar.item>
                     @endcan
 
+                    @can('progress.manage')
+                        <flux:sidebar.item icon="check-badge" :href="route('exams.index')" :current="request()->routeIs('exams.*')" wire:navigate>
+                            الاختبارات
+                        </flux:sidebar.item>
+                    @endcan
+
                     @can('reports.view')
                         <flux:sidebar.item icon="document-chart-bar" :href="route('reports.index')" :current="request()->routeIs('reports.*')" wire:navigate>
                             التقارير

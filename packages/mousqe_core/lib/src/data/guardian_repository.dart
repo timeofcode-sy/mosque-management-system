@@ -6,6 +6,7 @@ import '../models/child_attendance.dart';
 import '../models/curriculum_progress_entry.dart';
 import '../models/guardian_child.dart';
 import '../models/guardian_excuse.dart';
+import '../models/juz_exam_entry.dart';
 import '../models/recitation_log_entry.dart';
 import '../models/student_behavior.dart';
 import 'snapshot_store.dart';
@@ -92,6 +93,15 @@ class GuardianRepository {
       fetch: () async =>
           (await _apiClient.guardianChildRecitations(childUuid)).data,
       decode: RecitationLogEntry.listFromJson,
+    );
+  }
+
+  /// سجلُّ سبر ابنٍ بعينه — الأحدثُ أولاً، تحت سجلّ التسميع في لسان «الحفظ».
+  Future<Snapshot<List<JuzExamEntry>>> examsOf(String childUuid) {
+    return _snapshots.read(
+      key: 'guardian.child.$childUuid.exams',
+      fetch: () async => (await _apiClient.guardianChildExams(childUuid)).data,
+      decode: JuzExamEntry.listFromJson,
     );
   }
 

@@ -127,6 +127,9 @@ Route::prefix('v1')->group(function (): void {
                 Route::delete('/teachers/{uuid}/photo', [MediaController::class, 'destroyTeacherPhoto']);
             });
 
+            // سجلُّ السبر لا يُزامَن، فيقرؤه برنامجُ الإدارة من هنا — لطاقم المعهد لا لوليّ الأمر.
+            Route::middleware('permission:progress.manage')->get('/exams', [InstituteContentController::class, 'exams']);
+
             Route::middleware('permission:announcements.manage')->group(function (): void {
                 Route::get('/announcements', [InstituteContentController::class, 'announcements']);
                 Route::post('/announcements', [InstituteContentController::class, 'storeAnnouncement']);
@@ -176,6 +179,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/children/{student}/behavior', [GuardianController::class, 'childBehavior']);
             // سجلُّ تسميع الابن — تحت شريط الأجزاء في لسان «الحفظ».
             Route::get('/children/{student}/recitations', [GuardianController::class, 'childRecitations']);
+            // سجلُّ سبر الابن — تحت سجلّ التسميع في لسان «الحفظ».
+            Route::get('/children/{student}/exams', [GuardianController::class, 'childExams']);
             Route::get('/excuses', [GuardianController::class, 'excuses']);
             Route::get('/announcements', [GuardianController::class, 'announcements']);
             Route::post('/excuses', [GuardianController::class, 'submitExcuse']);
@@ -185,6 +190,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/me/attendance', [StudentSelfController::class, 'attendance']);
             Route::get('/me/progress', [StudentSelfController::class, 'progress']);
             Route::get('/me/recitations', [StudentSelfController::class, 'recitations']);
+            Route::get('/me/exams', [StudentSelfController::class, 'exams']);
             // ✅ م.8.1 — ثلاثٌ جديدة. الطالبُ خارجَ `sync/pull` كوليّ الأمر
             // (§1.1 في PHASE-8-STAGES.MD)، **والرتبةُ تُحسب في الخادم** فلا يصل
             // جهازَه صفُّ زميلٍ واحد.

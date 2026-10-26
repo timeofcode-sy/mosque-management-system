@@ -3,6 +3,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../../../widgets/behavior_section.dart';
+import '../../../widgets/exam_log.dart';
 import '../../../widgets/recitation_log.dart';
 import '../di/app_scope.dart';
 
@@ -152,7 +153,7 @@ class ChildBehaviorView extends StatelessWidget {
   }
 }
 
-/// الحفظ: شريطُ الأجزاء، وتحته سجلُّ التسميع يوماً بيوم — لا نسبةٌ مئوية لكل جزء.
+/// الحفظ: شريطُ الأجزاء، وتحته سجلُّ التسميع يوماً بيوم — لا نسبةٌ مئوية لكل جزء — ثم الاختبارات.
 class ChildProgressView extends StatelessWidget {
   const ChildProgressView({super.key, required this.childUuid});
 
@@ -162,19 +163,20 @@ class ChildProgressView extends StatelessWidget {
   Widget build(BuildContext context) {
     final repository = AppScope.of(context).repository;
 
-    return SnapshotView<(CurriculumProgressReport, List<RecitationLogEntry>)>(
+    return SnapshotView<(CurriculumProgressReport, List<RecitationLogEntry>, List<JuzExamEntry>)>(
       load: () async {
-        final (progress, recitations) = await (repository.progressOf(childUuid), _recitations(repository)).wait;
+        final (progress, recitations, exams) =
+            await (repository.progressOf(childUuid), _recitations(repository), _exams(repository)).wait;
 
         return (
-          value: (progress.value, recitations.value),
+          value: (progress.value, recitations.value, exams.value),
           fetchedAt: progress.fetchedAt,
-          isStale: progress.isStale || recitations.isStale,
+          isStale: progress.isStale || recitations.isStale || exams.isStale,
         );
       },
       errorMessageBuilder: messageFor,
       builder: (context, data) {
-        final (report, recitations) = data;
+        final (report, recitations, exams) = data;
         final juz = JuzSummary.fromEntries(report.byCurriculum.values.expand((rows) => rows));
 
         return Column(
@@ -186,6 +188,7 @@ class ChildProgressView extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             ),
             RecitationLog(entries: recitations),
+            ExamLog(entries: exams),
           ],
         );
       },
@@ -198,6 +201,15 @@ class ChildProgressView extends StatelessWidget {
       return await repository.recitationsOf(childUuid);
     } on Object {
       return const Snapshot(<RecitationLogEntry>[]);
+    }
+  }
+
+  /// والاختباراتُ مثلُه: خادمٌ أقدمُ بلا نقطتها يعرض الشريطَ والتسميعَ وحدهما.
+  Future<Snapshot<List<JuzExamEntry>>> _exams(GuardianRepository repository) async {
+    try {
+      return await repository.examsOf(childUuid);
+    } on Object {
+      return const Snapshot(<JuzExamEntry>[]);
     }
   }
 }

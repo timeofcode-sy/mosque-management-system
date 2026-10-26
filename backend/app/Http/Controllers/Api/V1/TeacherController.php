@@ -13,6 +13,7 @@ use App\Models\JuzExam;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Queries\AnnouncementQuery;
+use App\Queries\JuzExamQuery;
 use App\Queries\TeacherCircleQuery;
 use App\Support\ApiScope;
 use App\Support\SabrSettings;
@@ -69,25 +70,18 @@ class TeacherController extends Controller
      * سجلُّ السبر: لطالبٍ بعينه (`student_uuid`)، أو أحدثُ ما سُبر في حلقات الأستاذ.
      * والنطاقُ طلابُ حلقاته في الدورة الجارية وحدهم.
      */
-    public function exams(Request $request): JsonResponse
+    public function exams(Request $request, JuzExamQuery $query): JsonResponse
     {
         $teacher = $this->teacher($request);
         $studentUuid = $request->string('student_uuid')->toString();
-        $sabr = SabrSettings::for(ApiScope::for($request->user())->institute());
 
-        $exams = JuzExam::query()
-            ->whereIn('student_id', $this->studentsOf($request, $teacher)->select('students.id'))
-            ->when($studentUuid !== '', fn ($query) => $query->whereHas('student', fn ($query) => $query->where('uuid', $studentUuid)))
-            ->with('student', 'teacher', 'courseCircle.circle')
-            ->orderByDesc('examined_on')
-            ->orderByDesc('id')
-            ->limit($studentUuid === '' ? 50 : 200)
-            ->get();
-
-        return response()->json([
-            'data' => $exams->map(fn (JuzExam $exam): array => self::examPayload($exam, $sabr))->values(),
-            'pass_mark' => $sabr->passMark(),
-        ]);
+        return response()->json($query->payload(
+            JuzExam::query()
+                ->whereIn('student_id', $this->studentsOf($request, $teacher)->select('students.id'))
+                ->when($studentUuid !== '', fn ($query) => $query->whereHas('student', fn ($query) => $query->where('uuid', $studentUuid))),
+            SabrSettings::for(ApiScope::for($request->user())->institute()),
+            $studentUuid === '' ? JuzExamQuery::RECENT_LIMIT : JuzExamQuery::STUDENT_LIMIT,
+        ));
     }
 
     /**
@@ -124,7 +118,7 @@ class TeacherController extends Controller
         $exam->load('student', 'teacher', 'courseCircle.circle');
 
         return response()->json([
-            'data' => self::examPayload($exam, SabrSettings::for(ApiScope::for($request->user())->institute())),
+            'data' => JuzExamQuery::row($exam, SabrSettings::for(ApiScope::for($request->user())->institute())),
         ], 201);
     }
 
@@ -142,25 +136,6 @@ class TeacherController extends Controller
             ->whereHas('courseCircle', fn ($query) => $query
                 ->where('course_id', $course?->id)
                 ->whereHas('teachers', fn ($query) => $query->where('teachers.id', $teacher->id))));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function examPayload(JuzExam $exam, SabrSettings $sabr): array
-    {
-        return [
-            'uuid' => $exam->uuid,
-            'student_uuid' => $exam->student?->uuid,
-            'student_name' => $exam->student?->full_name,
-            'juz' => $exam->juz,
-            'score' => $exam->score,
-            'passed' => $sabr->passed($exam->score),
-            'examined_on' => $exam->examined_on?->toDateString(),
-            'notes' => $exam->notes,
-            'teacher_name' => $exam->teacher?->display_name,
-            'circle_name' => $exam->courseCircle?->circle?->name,
-        ];
     }
 
     private function teacher(Request $request): Teacher

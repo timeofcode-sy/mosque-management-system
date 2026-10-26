@@ -3,19 +3,24 @@ import 'package:drift/drift.dart';
 import '../api/api_client.dart';
 import '../db/database.dart';
 import '../models/admin_user.dart';
+import '../models/juz_exam_entry.dart';
 import 'admin_views.dart';
+import 'snapshot_store.dart';
 
 /// ما كان في لوحة الويب وحدها: الأساتذةُ والإعلاناتُ والواصفاتُ المخصّصة والصفات.
 ///
 /// على تركيب [CatalogRepository] نفسِه: الأساتذةُ والواصفاتُ والصفاتُ جداولُ
 /// تُزامَن فتُقرأ من drift، والكتابةُ كلُّها REST يعود أثرُها في `sync/pull`.
-/// والإعلاناتُ وحدها لا تصل الإدارةَ في التيّار، فتُقرأ من الشبكة.
+/// والإعلاناتُ وسجلُّ السبر لا يصلان الإدارةَ في التيّار، فيُقرآن من الشبكة.
 class InstituteContentRepository {
   InstituteContentRepository({required AppDatabase db, required ApiClient apiClient})
       : _db = db,
+        _snapshots = SnapshotStore(db),
         _api = apiClient;
 
   final AppDatabase _db;
+
+  final SnapshotStore _snapshots;
 
   final ApiClient _api;
 
@@ -77,6 +82,17 @@ class InstituteContentRepository {
       Map<String, dynamic>.from(
         (body is Map ? body['credentials'] : null) as Map? ?? const {},
       ),
+    );
+  }
+
+  // ---------------------------------------------------------------- السبر
+
+  /// أحدثُ ما سُبر في المعهد، أو سجلُّ طالبٍ بعينه — ويبقى آخرُ ما قُرئ معروضاً بلا شبكة.
+  Future<Snapshot<List<JuzExamEntry>>> loadExams({String? studentUuid}) {
+    return _snapshots.read(
+      key: studentUuid == null ? 'admin_exams' : 'admin_exams_$studentUuid',
+      fetch: () async => (await _api.adminExams(studentUuid)).data,
+      decode: JuzExamEntry.listFromJson,
     );
   }
 

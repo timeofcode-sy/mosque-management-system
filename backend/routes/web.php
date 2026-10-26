@@ -107,6 +107,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:attendance.amend')
         ->name('teacher-attendance.index');
 
+    /**
+     * سجلُّ السبر في المعهد كلِّه — progress.manage لا progress.view: الأخيرة يملكها الطالب
+     * وولي الأمر، ويقرآن سجلَّهما في التطبيق.
+     */
+    Route::livewire('exams', 'pages::exams.index')
+        ->middleware('permission:progress.manage')
+        ->name('exams.index');
+
     Route::livewire('excuses', 'pages::excuses.index')
         ->middleware('permission:excuses.review')
         ->name('excuses.index');

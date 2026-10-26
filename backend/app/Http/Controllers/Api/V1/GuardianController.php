@@ -13,6 +13,7 @@ use App\Models\Guardian;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
 use App\Queries\GuardianChildrenQuery;
+use App\Queries\JuzExamQuery;
 use App\Queries\RecitationLogQuery;
 use App\Queries\StudentBehaviorQuery;
 use App\Queries\StudentProfileQuery;
@@ -108,6 +109,18 @@ class GuardianController extends Controller
         return response()->json([
             'data' => $recitations->forStudent($children->child($this->guardian($request), $student)),
         ]);
+    }
+
+    /**
+     * سجلُّ سبرِ ابنٍ بعينه: كلُّ جزءٍ اختُبر فيه بعلامته وحكمه — الأحدثُ أولاً.
+     */
+    public function childExams(
+        Request $request,
+        string $student,
+        GuardianChildrenQuery $children,
+        JuzExamQuery $exams,
+    ): JsonResponse {
+        return response()->json($exams->forStudent($children->child($this->guardian($request), $student)));
     }
 
     /**

@@ -410,6 +410,20 @@ abstract class ApiClient {
   @GET('/guardian/children/{uuid}/recitations')
   Future<HttpResponse<dynamic>> guardianChildRecitations(@Path('uuid') String uuid);
 
+  // ---------------------------------------------------------------- سجلُّ السبر
+
+  /// اختباراتُ الطالب — تحت سجلّ التسميع في «حفظي».
+  @GET('/student/me/exams')
+  Future<HttpResponse<dynamic>> studentExams();
+
+  /// اختباراتُ ابنٍ بعينه — تحت سجلّ التسميع في لسان «الحفظ».
+  @GET('/guardian/children/{uuid}/exams')
+  Future<HttpResponse<dynamic>> guardianChildExams(@Path('uuid') String uuid);
+
+  /// سجلُّ سبر المعهد لبرنامج الإدارة: أحدثُ ما سُبر، أو سجلُّ طالبٍ بعينه.
+  @GET('/admin/exams')
+  Future<HttpResponse<dynamic>> adminExams(@Query('student_uuid') String? studentUuid);
+
   // ---------------------------------------------------------------- ما كان في اللوحة وحدها
 
   @POST('/admin/teachers')
