@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../models/admin_user.dart';
 import '../models/institute_option.dart';
+import '../models/mosque_registration.dart';
 
 /// سطحُ الإدارة المتّصل: المستخدمون والأدوارُ وبياناتُ الدخول وبياناتُ المعهد
 /// وإدارةُ المعاهد — ✅ م.6.5، فوق النقاطِ التسعَ عشرةَ التي بُنيت في م.6.2.
@@ -123,6 +124,44 @@ class AdminRepository {
     final response = await _api.institutes();
 
     return _list(response.data).map(InstituteOption.fromJson).toList();
+  }
+
+  // ------------------------------------------------- طلباتُ التسجيل
+
+  /// ما وصل من «سجّل مسجدك» — الأحدثُ أوّلاً، و[status] يصفّيها.
+  Future<List<MosqueRegistration>> loadRegistrations({RegistrationStatus? status}) async {
+    final response = await _api.adminRegistrations(status?.name);
+
+    return _list(response.data).map(MosqueRegistration.fromJson).toList();
+  }
+
+  Future<void> setRegistrationStatus(int id, RegistrationStatus status) =>
+      _api.updateRegistration(id, {'status': status.name});
+
+  Future<void> deleteRegistration(int id) => _api.deleteRegistration(id);
+
+  // ------------------------------------------------- نسخُ قاعدة الخادم
+
+  /// أرشيفاتُ مجلَّد النسخ على الخادم، الأحدثُ أوّلاً — للمبرمج وحده.
+  Future<List<ServerBackup>> loadServerBackups() async {
+    final response = await _api.serverBackups();
+
+    return _list(response.data).map(ServerBackup.fromJson).toList();
+  }
+
+  /// يكتب الخادمُ أرشيفاً جديداً للقاعدة كاملةً ويعيد وصفَه.
+  Future<ServerBackup> createServerBackup() async {
+    final response = await _api.createServerBackup();
+    final data = response.data is Map ? response.data['data'] : null;
+
+    return ServerBackup.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  /// بايتاتُ الأرشيف — والحفظُ على الجهاز شأنُ الشاشة (مجلّدُ التنزيلات أو قائمةُ المشاركة).
+  Future<List<int>> downloadServerBackup(String name) async {
+    final response = await _api.downloadServerBackup(name);
+
+    return response.data;
   }
 
   /// `{"data": [...]}` — والغلافُ ثابتٌ في كل نقاط `/admin`.

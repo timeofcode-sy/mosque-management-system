@@ -4,7 +4,6 @@ import 'package:mousqe_core/mousqe_core.dart';
 
 import '../screens/announcements_screen.dart';
 import '../screens/attendance_hub_screen.dart';
-import '../screens/backup_screen.dart';
 import '../screens/catalog_screen.dart';
 import '../screens/conflicts_screen.dart';
 import '../screens/circles_screen.dart';
@@ -17,7 +16,9 @@ import '../screens/excuses_screen.dart';
 import '../screens/fields_traits_screen.dart';
 import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
+import '../screens/registrations_screen.dart';
 import '../screens/reports_screen.dart';
+import '../screens/server_backups_screen.dart';
 import '../screens/students_screen.dart';
 import '../screens/teachers_screen.dart';
 import '../screens/users_screen.dart';
@@ -214,6 +215,15 @@ const List<DesktopSection> desktopSections = [
     builder: _institutes,
   ),
   DesktopSection(
+    id: 'registrations',
+    label: 'طلبات التسجيل',
+    icon: NzIcons.envelope,
+    group: SectionGroup.institute,
+    // ما وصل من «سجّل مسجدك» في الموقع — عند من يُنشئ المعاهد، كما في اللوحة.
+    permissions: ['institutes.manage'],
+    builder: _registrations,
+  ),
+  DesktopSection(
     id: 'conflicts',
     label: 'التعارضات',
     icon: NzIcons.attendance,
@@ -222,14 +232,14 @@ const List<DesktopSection> desktopSections = [
     builder: _conflicts,
   ),
   DesktopSection(
-    id: 'backup',
-    label: 'نسخٌ احتياطي',
-    icon: NzIcons.save,
+    id: 'backups',
+    label: 'النسخ الاحتياطية',
+    icon: NzIcons.server,
     group: SectionGroup.system,
-    // نسخُ ملفِّ drift عملٌ محليٌّ بحت، فلا صلاحيةَ خادمية تحرسه — لكن من لا
-    // يسحب لا يملك ما ينسخه، فرُبط بمن له مخزنٌ أصلاً.
-    permissions: ['sync.pull'],
-    builder: _backup,
+    // تصديرُ قاعدة الخادم كاملةً — أداةُ المبرمج، كشاشتها في اللوحة. وحلّ محلَّ النسخ
+    // المحلّي لملفّ drift: مصدرُ الحقيقة قاعدةُ الخادم لا مخزنُ الجهاز.
+    permissions: ['system.debug'],
+    builder: _backups,
   ),
 ];
 
@@ -286,4 +296,6 @@ Widget _institutes(BuildContext context) => const InstitutesScreen();
 
 Widget _conflicts(BuildContext context) => const ConflictsScreen();
 
-Widget _backup(BuildContext context) => const BackupScreen();
+Widget _registrations(BuildContext context) => const RegistrationsScreen();
+
+Widget _backups(BuildContext context) => const ServerBackupsScreen();

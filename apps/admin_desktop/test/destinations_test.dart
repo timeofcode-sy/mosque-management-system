@@ -22,6 +22,22 @@ void main() {
     expect(ids, containsAll(['teachers', 'announcements', 'fields']));
   });
 
+  test('registration requests open to whoever creates institutes', () {
+    // «سجّل مسجدك» يسبق المعهد: يقرؤه المشرفُ الأعلى والمبرمج، لا مديرُ معهدٍ ولا مشرف.
+    expect(_ids(SeededRoles.developer), contains('registrations'));
+    expect(_ids(SeededRoles.superAdmin), contains('registrations'));
+    expect(_ids(SeededRoles.admin), isNot(contains('registrations')));
+    expect(_ids(SeededRoles.supervisor), isNot(contains('registrations')));
+  });
+
+  test("the server backup is the developer's alone", () {
+    expect(_ids(SeededRoles.developer), contains('backups'));
+    expect(_ids(SeededRoles.superAdmin), isNot(contains('backups')));
+    expect(_ids(SeededRoles.admin), isNot(contains('backups')));
+    // والنسخُ المحلّي لملفّ drift أُلغي: لا بابَ له لأحد.
+    expect(desktopSections.map((section) => section.id), isNot(contains('backup')));
+  });
+
   test('the supervisor gets the daily doors, not the institute ones', () {
     final ids = _ids(SeededRoles.supervisor);
 

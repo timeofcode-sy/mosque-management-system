@@ -22,6 +22,7 @@ export 'src/models/recitation.dart';
 export 'src/models/recitation_log_entry.dart';
 export 'src/models/student.dart';
 export 'src/models/student_behavior.dart';
+export 'src/models/mosque_registration.dart';
 export 'src/models/points_settings.dart';
 export 'src/models/prayer_zone.dart';
 export 'src/models/student_point.dart';
@@ -30,7 +31,6 @@ export 'src/models/student_standing.dart';
 export 'src/models/sync_conflict.dart';
 
 export 'src/db/database.dart';
-export 'src/db/database_backup.dart';
 
 export 'src/data/admin_repository.dart';
 export 'src/data/admin_views.dart';

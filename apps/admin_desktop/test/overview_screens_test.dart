@@ -9,10 +9,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_admin_desktop/src/di/app_scope.dart';
 import 'package:mousqe_admin_desktop/src/reports/report_documents.dart';
 import 'package:mousqe_admin_desktop/src/reports/report_fonts.dart';
-import 'package:mousqe_admin_desktop/src/screens/backup_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/conflicts_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/dashboard_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/registrations_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/reports_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/server_backups_screen.dart';
 import 'package:mousqe_admin_desktop/src/state/institute_switcher.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
@@ -39,12 +40,15 @@ class _MemoryTokenStore implements TokenStore {
   Future<String> deviceUuid() async => 'device-1';
 }
 
-/// مجلّدُ مستنداتٍ مؤقّت — تنفيذُ `path_provider` على ويندوز دارتٌ صرف يقرأ
-/// مجلّداتِ النظام، فيُبدَّل الكائنُ لا تُقلَّد قناة.
+/// مجلّدُ تنزيلاتٍ مؤقّت — تنفيذُ `path_provider` على ويندوز دارتٌ صرف يقرأ مجلّداتِ
+/// النظام، فيُبدَّل الكائنُ لا تُقلَّد قناة، ولا يكتب الاختبارُ في تنزيلات صاحب الجهاز.
 class _FakePathProvider extends PathProviderPlatform {
   _FakePathProvider(this.root);
 
   final String root;
+
+  @override
+  Future<String?> getDownloadsPath() async => root;
 
   @override
   Future<String?> getApplicationDocumentsPath() async => root;
@@ -61,7 +65,7 @@ HttpResponse<dynamic> _response(Object? data) =>
 /// 1. أن الداشبورد يفرّق بين «لم يُقَس» و«صفر» في الورقة نفسِها.
 /// 2. أن التقرير يخرج **PDF عربياً حقيقياً** بخطٍّ فيه حروفُه.
 /// 3. أن التعارضات تعرض **الخلافَ وحده** وتميّز الانقطاع من الرفض.
-/// 4. أن النسخة الاحتياطية تقول لصاحبها **ما الذي في خطر**.
+/// 4. أن طلبات التسجيل ونسخَ قاعدة الخادم تُقرأ من الشبكة وتُكتب إليها.
 void main() {
   late AppDatabase db;
   late _MockApiClient api;
@@ -491,66 +495,193 @@ void main() {
     });
   });
 
-  group('the local backup', () {
-    late Directory documents;
+  group('the registration requests', () {
+    Map<String, dynamic> registration({
+      int id = 1,
+      String name = 'مسجد النور',
+      String status = 'pending',
+      String label = 'جديد',
+    }) =>
+        {
+          'id': id,
+          'mosque_name': name,
+          'manager_name': 'أحمد الخطيب',
+          'whatsapp': '0933123456',
+          'whatsapp_url': 'https://wa.me/963933123456',
+          'governorate': 'rif_dimashq',
+          'governorate_label': 'ريف دمشق',
+          'area': 'دوما',
+          'audience': 'male',
+          'audience_label': 'ذكور',
+          'notes': 'أربع حلقات.',
+          'status': status,
+          'status_label': label,
+          'reviewer': null,
+          'reviewed_at': null,
+          'created_at': '2026-10-26T10:00:00+03:00',
+        };
 
-    setUp(() {
-      documents = Directory.systemTemp.createTempSync('mousqe-docs');
-      PathProviderPlatform.instance = _FakePathProvider(documents.path);
-    });
-
-    tearDown(() => documents.deleteSync(recursive: true));
-
-    testWidgets('says what is at risk before it copies anything',
+    testWidgets('list what arrived from the site, and filter by status',
         (tester) async {
-      await boot(SeededRoles.supervisor);
-      await pump(tester, const BackupScreen());
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('الطابورُ فارغ — كلُّ ما على هذا الجهاز وصل الخادم.'),
-        findsOneWidget,
+      await boot(SeededRoles.superAdmin);
+      when(() => api.adminRegistrations(null)).thenAnswer(
+        (_) async => _response({
+          'data': [
+            registration(),
+            registration(id: 2, name: 'مسجد التقوى', status: 'contacted', label: 'تمّ التواصل'),
+          ],
+        }),
+      );
+      when(() => api.adminRegistrations('contacted')).thenAnswer(
+        (_) async => _response({
+          'data': [registration(id: 2, name: 'مسجد التقوى', status: 'contacted', label: 'تمّ التواصل')],
+        }),
       );
 
-      // 🔑 وعمليةٌ في الطابور تقلب الرسالة: هي **وحدها** ما لا يوجد على الخادم،
-      // وبقيّةُ المخزن تعود بأوّل مزامنة.
-      await dependencies.syncEngine.enqueue('attendance.take', const {
-        'session_uuid': 'ses-1',
-      });
+      await pump(tester, const RegistrationsScreen());
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('لم تصل الخادمَ بعد'), findsOneWidget);
+      expect(find.text('مسجد النور'), findsOneWidget);
+      expect(find.text('مسجد التقوى'), findsOneWidget);
+      expect(find.text('أحمد الخطيب · ريف دمشق، دوما · الطلاب: ذكور'), findsNWidgets(2));
+      expect(find.text('0933123456'), findsNWidgets(2));
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'تمّ التواصل'));
+      await tester.pumpAndSettle();
+
+      verify(() => api.adminRegistrations('contacted')).called(1);
+      expect(find.text('مسجد النور'), findsNothing);
+      expect(find.text('مسجد التقوى'), findsOneWidget);
 
       await settle(tester);
     });
 
-    testWidgets('writing a snapshot lands a file that can be reopened',
+    testWidgets('a status is set from the row, and a delete asks first',
         (tester) async {
-      await boot(SeededRoles.supervisor);
-      await seed();
-      await pump(tester, const BackupScreen());
-      await tester.pumpAndSettle();
-
-      // 🔑 `runAsync`: كتابةُ النسخة إدخالٌ وإخراجٌ حقيقيّ على القرص، وزمنُ
-      // `testWidgets` مُصطنَع — فمستقبَلُ `dart:io` لا يكتمل داخله أبداً. ولا
-      // `pumpAndSettle` بعده أيضاً: الزرُّ يعرض دوّارةً لا تستقرّ.
-      await tester.runAsync(() async {
-        await tester.tap(find.text('احفظ نسخةً الآن'));
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-      });
-
-      await tester.pump();
-
-      final backups = await DatabaseBackup.list(
-        Directory('${documents.path}/mousqe-backups'),
+      await boot(SeededRoles.superAdmin);
+      when(() => api.adminRegistrations(null)).thenAnswer(
+        (_) async => _response({'data': [registration()]}),
+      );
+      when(() => api.updateRegistration(1, any())).thenAnswer(
+        (_) async => _response({'data': registration(status: 'accepted', label: 'مقبول')}),
+      );
+      when(() => api.deleteRegistration(1)).thenAnswer((_) async => _response(null));
+      when(() => api.syncPull(any(), any(), any())).thenAnswer(
+        (_) async => _response({'server_seq': 0, 'changes': <dynamic>[]}),
       );
 
-      // أن اللقطةَ تُفتح وحدها يقيسه `stats_repository_test`؛ وما تضيفه الشاشةُ
-      // هو **أين تقع**: في «المستندات» لا في مجلّد بيانات التطبيق المخفيّ الذي
-      // أُخرج إليه مخزنُ drift في م.6.3 — فنسخةٌ لا يجدها صاحبُها بلا غاية.
-      expect(backups, hasLength(1));
-      expect(backups.single.lengthSync(), greaterThan(0));
-      expect(find.textContaining('mousqe-backups'), findsOneWidget);
+      await pump(tester, const RegistrationsScreen());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('إجراءات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('اجعله: مقبول'));
+      await tester.pumpAndSettle();
+
+      verify(() => api.updateRegistration(1, {'status': 'accepted'})).called(1);
+
+      await tester.tap(find.byTooltip('إجراءات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('حذف').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
+      await tester.pumpAndSettle();
+
+      verify(() => api.deleteRegistration(1)).called(1);
+
+      await settle(tester);
+    });
+
+    testWidgets('says when the list needs a connection', (tester) async {
+      await boot(SeededRoles.superAdmin);
+      when(() => api.adminRegistrations(null)).thenThrow(
+        DioException(
+          requestOptions: RequestOptions(),
+          type: DioExceptionType.connectionError,
+        ),
+      );
+
+      await pump(tester, const RegistrationsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('طلباتُ التسجيل تحتاج اتصالاً.'), findsOneWidget);
+
+      await settle(tester);
+    });
+  });
+
+  group('the server backup', () {
+    late Directory downloads;
+
+    setUp(() {
+      downloads = Directory.systemTemp.createTempSync('mousqe-downloads');
+      PathProviderPlatform.instance = _FakePathProvider(downloads.path);
+    });
+
+    tearDown(() => downloads.deleteSync(recursive: true));
+
+    testWidgets('lists the archives on the server', (tester) async {
+      await boot(SeededRoles.developer);
+      when(() => api.serverBackups()).thenAnswer(
+        (_) async => _response({
+          'data': [
+            {
+              'name': 'mousqe-2026-10-26_030000.zip',
+              'bytes': 2 * 1024 * 1024,
+              'created_at': '2026-10-26T03:00:00+03:00',
+            },
+          ],
+          'driver': 'mysql',
+        }),
+      );
+
+      await pump(tester, const ServerBackupsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('mousqe-2026-10-26_030000.zip'), findsOneWidget);
+      expect(find.textContaining('2.0 ميغابايت'), findsOneWidget);
+
+      await settle(tester);
+    });
+
+    testWidgets('exporting writes the archive on the server, then downloads it here',
+        (tester) async {
+      await boot(SeededRoles.developer);
+      when(() => api.serverBackups()).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+      when(() => api.createServerBackup()).thenAnswer(
+        (_) async => _response({
+          'data': {
+            'name': 'mousqe-2026-10-26_181500.zip',
+            'bytes': 3,
+            'created_at': '2026-10-26T18:15:00+03:00',
+          },
+        }),
+      );
+      when(() => api.downloadServerBackup('mousqe-2026-10-26_181500.zip')).thenAnswer(
+        (_) async => HttpResponse<List<int>>(
+          [80, 75, 3],
+          Response(requestOptions: RequestOptions(), data: [80, 75, 3]),
+        ),
+      );
+
+      await pump(tester, const ServerBackupsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('لا توجد نسخ على الخادم بعد.'), findsOneWidget);
+
+      // `runAsync`: حفظُ الملفّ إدخالٌ وإخراجٌ حقيقيّ على القرص، وزمنُ `testWidgets` مُصطنَع.
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('export-server-backup')));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump();
+
+      verify(() => api.createServerBackup()).called(1);
+      verify(() => api.downloadServerBackup('mousqe-2026-10-26_181500.zip')).called(1);
+
+      final saved = File('${downloads.path}/mousqe-2026-10-26_181500.zip');
+      expect(saved.existsSync(), isTrue);
+      expect(saved.readAsBytesSync(), [80, 75, 3]);
 
       await settle(tester);
     });

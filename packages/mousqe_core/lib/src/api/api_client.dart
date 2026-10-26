@@ -491,4 +491,34 @@ abstract class ApiClient {
   /// ترتيبُ الواصفات المخصّصة بالسحب: `{uuids: [...]}`.
   @POST('/admin/custom-fields/reorder')
   Future<HttpResponse<dynamic>> reorderCustomFields(@Body() Map<String, dynamic> body);
+
+  // ---------------------------------------------------------------- طلباتُ التسجيل
+
+  /// ما وصل من «سجّل مسجدك» في الموقع — خلف `institutes.manage`، و[status] يصفّيها.
+  @GET('/admin/registrations')
+  Future<HttpResponse<dynamic>> adminRegistrations(@Query('status') String? status);
+
+  /// `{status}`: `pending` · `contacted` · `accepted` · `declined`.
+  @PUT('/admin/registrations/{id}')
+  Future<HttpResponse<dynamic>> updateRegistration(
+    @Path('id') int id,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/registrations/{id}')
+  Future<HttpResponse<dynamic>> deleteRegistration(@Path('id') int id);
+
+  // ---------------------------------------------------------------- نسخُ قاعدة الخادم
+
+  /// أرشيفاتُ مجلَّد النسخ على الخادم — للمبرمج وحده (`system.debug`).
+  @GET('/admin/backups')
+  Future<HttpResponse<dynamic>> serverBackups();
+
+  /// يكتب أرشيفاً جديداً للقاعدة كاملةً ويعيد اسمَه وحجمَه، ثم يُنزَّل بـ[downloadServerBackup].
+  @POST('/admin/backups')
+  Future<HttpResponse<dynamic>> createServerBackup();
+
+  @GET('/admin/backups/{name}')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> downloadServerBackup(@Path('name') String name);
 }

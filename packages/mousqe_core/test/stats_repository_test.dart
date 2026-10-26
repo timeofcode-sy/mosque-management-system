@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -415,55 +413,6 @@ void main() {
       expect(report.rows.last.rank, 3);
       // حاضرٌ (٢) ومتأخّرٌ (١) وصفرٌ — بافتراضيّات النقاط.
       expect(report.total, 3.0);
-    });
-  });
-
-  group('the local backup', () {
-    test('VACUUM INTO writes a snapshot that opens on its own', () async {
-      final directory = Directory.systemTemp.createTempSync('mousqe-backup');
-
-      addTearDown(() => directory.deleteSync(recursive: true));
-
-      final file = await DatabaseBackup.write(
-        db,
-        directory: directory,
-        at: DateTime(2026, 9, 15, 14, 30),
-      );
-
-      expect(file.existsSync(), isTrue);
-      expect(file.path, endsWith('mousqe-2026-09-15-1430.mousqe-backup.sqlite'));
-
-      // اللقطةُ تُفتح وحدها وفيها ما كان في الأصل — وهي كلُّ الفرق بين نسخةٍ
-      // احتياطية ونسخةٍ يظنّها صاحبُها موجودة.
-      final restored = AppDatabase(NativeDatabase(file));
-
-      addTearDown(restored.close);
-
-      expect(await restored.select(restored.students).get(), hasLength(3));
-    });
-
-    test('backups list newest first and ignore anything else in the folder',
-        () async {
-      final directory = Directory.systemTemp.createTempSync('mousqe-backup');
-
-      addTearDown(() => directory.deleteSync(recursive: true));
-
-      final older = await DatabaseBackup.write(
-        db,
-        directory: directory,
-        at: DateTime(2026, 9, 14, 9),
-      );
-      final newer = await DatabaseBackup.write(
-        db,
-        directory: directory,
-        at: DateTime(2026, 9, 15, 9),
-      );
-
-      File('${directory.path}/ملاحظات.txt').writeAsStringSync('ليست نسخة');
-
-      final files = await DatabaseBackup.list(directory);
-
-      expect(files.map((file) => file.path), [newer.path, older.path]);
     });
   });
 }

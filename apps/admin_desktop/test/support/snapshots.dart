@@ -38,6 +38,12 @@ class SeededRoles {
   /// المبرمج يملك كل شيء.
   static const List<String> developer = all;
 
+  /// المشرفُ الأعلى مثلُه عدا أدوات النظام التقنية (`system.debug`).
+  static final List<String> superAdmin = [
+    for (final permission in all)
+      if (permission != 'system.debug') permission,
+  ];
+
   /// مديرُ المعهد مثلَه داخل معهده وحده: لا ينشئ معهداً ولا يبدّل بين المعاهد.
   static final List<String> admin = [
     for (final permission in all)
