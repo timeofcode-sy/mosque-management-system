@@ -70,9 +70,9 @@ android {
     }
 
     // No lint pass before a release build (lintVital). Its classpath picks the JVM variant of
-    // datastore-preferences 1.1.7 (firebase-common 22.2.1), datastore-preferences-jvm, which Google
-    // Maven does not publish, so :firebase_core:lintVitalAnalyzeRelease failed the APK and the bundle
-    // of 1.0.3. The check is not part of the app; the admin app, without Firebase, never hit it.
+    // datastore-preferences 1.1.7 (firebase-common 22 and 23), datastore-preferences-jvm, which every
+    // repository answered 404 for, so :firebase_core:lintVitalAnalyzeRelease failed the APK and the
+    // bundle of 1.0.3. The check is not part of the app; the admin app, without Firebase, never hit it.
     lint {
         checkReleaseBuilds = false
     }
