@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\ChangeLogArchiveController;
 use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
@@ -81,6 +82,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->where('date', '\d{4}-\d{2}-\d{2}')
             ->name('system.change-log.archive');
         Route::livewire('system/app-releases', 'pages::system.app-releases')->name('system.app-releases');
+        Route::livewire('system/backups', 'pages::system.backups')->name('system.backups');
+        Route::post('system/backups', [BackupController::class, 'store'])->name('system.backups.store');
+        Route::get('system/backups/{name}', [BackupController::class, 'download'])
+            ->where('name', 'mousqe-\d{4}-\d{2}-\d{2}_\d{6}\.zip')
+            ->name('system.backups.download');
     });
 
     Route::middleware('permission:settings.manage')->group(function () {

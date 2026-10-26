@@ -191,6 +191,9 @@
                             <flux:sidebar.item icon="arrow-down-tray" :href="route('system.app-releases')" :current="request()->routeIs('system.app-releases')" wire:navigate>
                                 تحديثات التطبيقات
                             </flux:sidebar.item>
+                            <flux:sidebar.item icon="circle-stack" :href="route('system.backups')" :current="request()->routeIs('system.backups')" wire:navigate>
+                                النسخ الاحتياطية
+                            </flux:sidebar.item>
                         @endcan
                     </flux:sidebar.group>
                 @endcanany

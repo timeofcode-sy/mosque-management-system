@@ -71,6 +71,7 @@ class PanelAccessTest extends TestCase
             'الأجهزة' => ['system.devices', ['developer']],
             'سجل التغييرات' => ['system.change-log', ['developer']],
             'تحديثات التطبيقات' => ['system.app-releases', ['developer']],
+            'النسخ الاحتياطية' => ['system.backups', ['developer']],
         ];
     }
 
