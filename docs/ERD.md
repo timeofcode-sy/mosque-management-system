@@ -55,8 +55,9 @@ institutes (معهد)
 
 | حقل الاستمارة | العمود |
 |---|---|
-| رقم المعرف (بطاقة الطالب) | `registration_no` — `unique(institute_id, registration_no)` |
-| تاريخ التسجيل | `registration_date` (ميلادي) + `registration_date_hijri` (نص هجري) |
+| رقم المعرف (بطاقة الطالب) | `registration_no` — `unique(institute_id, registration_no)`. 🔄 1.0.3: رقمُ اسم مستخدم الطالب (`student1042` ⇐ `1042`) يُضبط مع حسابه (`StudentObserver`)، لا يُدخَل |
+| تاريخ التسجيل | `registration_date` (ميلادي، اليومُ افتراضاً) + `registration_date_hijri` (نص هجري `1448/03/19` يُحسب من الميلادي عند كل حفظ — `Student::saving`) |
+| حالة الطالب | `status` — 🔄 1.0.3: `active` نشط · `dismissed` مفصول · `withdrawn` منسحب (`StudentStatus`) |
 | الصورة الشخصية | `photo_path` |
 | اسم الطالب الثلاثي | `first_name` + `father_name` + `family_name` — يُقرأ مجمّعاً عبر الخاصية `full_name` |
 | تاريخ الولادة | `birth_date` |

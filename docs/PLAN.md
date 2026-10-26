@@ -147,8 +147,8 @@ institute (معهد)
 
 | حقل الاستمارة | العمود |
 |---|---|
-| رقم المعرف (البطاقة) | `registration_no` — `unique(institute_id, registration_no)` |
-| تاريخ التسجيل | `registration_date` (ميلادي) + `registration_date_hijri` |
+| رقم المعرف (البطاقة) | `registration_no` — `unique(institute_id, registration_no)`؛ 🔄 1.0.3: رقمُ اسم المستخدم ([ERD.md §2.1](ERD.md)) |
+| تاريخ التسجيل | `registration_date` (ميلادي) + `registration_date_hijri` — 🔄 1.0.3: محسوبٌ من الميلادي |
 | الصورة الشخصية | `photo_path` |
 | اسم الطالب الثلاثي | `first_name` + `father_name` + `family_name` — تُقرأ مجمّعة عبر الخاصية `full_name` |
 | تاريخ الولادة / مكان الولادة | `birth_date` / `birth_place` |
