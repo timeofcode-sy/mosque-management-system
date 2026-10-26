@@ -11,6 +11,9 @@
     فالمحفوظُ القديم يكون غالباً من أوّل المصحف أو آخره (أوّلُ ثلاثة وآخرُ خمسة). والسحبُ يبدأ بحال سنّه: من سنٍّ
     محدَّد يُلغي السلسلة، ومن غيره يحدّدها.
 
+    والأرقامُ تحت الأسنان كلُّها حين يتّسع الشريط، وفي الضيّق (أقلّ من 32rem — استعلامُ الحاوية لا الشاشة) الأوّلُ
+    ومضاعفاتُ الخمسة وحدها.
+
     السنُّ تحت المؤشر يُحسب من موضعه على الشريط لا من العنصر الذي فوقه: الأسنانُ متساويةُ العرض، فيبقى السحبُ
     صحيحاً في الفراغ بينها، وبعد طرفَي الشريط، وباللمس. والضغطةُ من لوحة المفاتيح (`detail === 0`) تبدّل السنَّ وحده.
 
@@ -19,7 +22,7 @@
     المسودّةُ (`draft`) ولا تُكتب إلا عند الرفع.
 --}}
 <div
-    {{ $attributes->class('nz-juz nz-juz--picker latin-numerals') }}
+    {{ $attributes->class('nz-juz nz-juz--picker latin-numerals @container') }}
     x-data="{
         items: @js((object) $items),
         drag: null,
@@ -121,7 +124,7 @@
 
     <div class="nz-juz__ticks" aria-hidden="true">
         @for ($juz = 1; $juz <= 30; $juz++)
-            <span @class(['max-sm:invisible' => $juz !== 1 && $juz % 5 !== 0]) x-bind:class="{ 'nz-juz__tick--done': has({{ $juz }}) }">{{ $juz }}</span>
+            <span @class(['@max-lg:invisible' => $juz !== 1 && $juz % 5 !== 0]) x-bind:class="{ 'nz-juz__tick--done': has({{ $juz }}) }">{{ $juz }}</span>
         @endfor
     </div>
 </div>
