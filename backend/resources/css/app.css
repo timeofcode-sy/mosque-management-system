@@ -385,6 +385,56 @@
     }
 }
 
+/**
+ * منتقي الأجزاء (x-juz-picker): أسنانُ شريط الأجزاء نفسُها أزراراً — أطولُ لتُصاب بالضغط، وتحتها أرقامُها.
+ * والمحفوظُ بلون primary كما في العرض: أخضرُ عميقٌ نهاراً وبرونزٌ ليلاً.
+ */
+.nz-juz--picker .nz-juz__seg {
+    height: 34px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    clip-path: polygon(0 9px, 100% 0, 100% 100%, 0 100%);
+    transition: background-color 0.12s, opacity 0.12s;
+}
+
+.nz-juz--picker button.nz-juz__seg:not(.nz-juz__seg--done):hover {
+    background: var(--ink-muted);
+    opacity: 0.55;
+}
+
+.nz-juz--picker button.nz-juz__seg--done:hover {
+    background: var(--primary-hover);
+}
+
+.nz-juz--picker button.nz-juz__seg:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    clip-path: none;
+}
+
+.nz-juz--picker span.nz-juz__seg {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.nz-juz__ticks {
+    display: flex;
+    gap: 3px;
+    font: 500 10px/14px var(--font-sans);
+    color: var(--ink-muted);
+
+    & span {
+        flex: 1 1 0;
+        text-align: center;
+    }
+
+    & .nz-juz__tick--done {
+        color: var(--ink);
+        font-weight: 700;
+    }
+}
+
 [data-flux-field]:not(ui-radio, ui-checkbox) {
     @apply grid gap-2;
 }

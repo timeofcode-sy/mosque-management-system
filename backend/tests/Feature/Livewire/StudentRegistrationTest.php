@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\CurriculumType;
 use App\Enums\EnrollmentStatus;
 use App\Enums\GuardianRelation;
 use App\Enums\ProgressStatus;
@@ -292,6 +293,40 @@ class StudentRegistrationTest extends TestCase
 
         $this->assertSame('الصف الثامن', $student->refresh()->grade_level);
         $this->assertSame(1, Student::query()->where('institute_id', $this->institute->id)->count());
+    }
+
+    /**
+     * القرآنُ بأجزائه شريطُ أسنانٍ يُضغط، والمتونُ وما سواها مربّعاتُها — وكلاهما على `memorizedItemIds`.
+     */
+    public function test_the_quran_is_picked_on_the_juz_bar_and_other_curricula_by_checkbox(): void
+    {
+        $quran = Curriculum::factory()->create(['institute_id' => null, 'type' => CurriculumType::Quran, 'name' => 'القرآن الكريم']);
+        $juzItems = collect(range(1, 30))->map(fn (int $juz) => CurriculumItem::factory()->create([
+            'curriculum_id' => $quran->id, 'name' => "الجزء {$juz}", 'sort_order' => $juz, 'meta' => ['juz' => $juz],
+        ]));
+        $mutun = Curriculum::factory()->create(['institute_id' => null, 'type' => CurriculumType::Mutun, 'name' => 'المتون']);
+        CurriculumItem::factory()->create(['curriculum_id' => $mutun->id, 'name' => 'البيقونية']);
+
+        $html = Livewire::test('pages::students.form')
+            ->assertSeeHtml('data-test="juz-picker"')
+            ->assertSeeHtml('aria-label="الجزء 30"')
+            ->assertSee('البيقونية')
+            ->html();
+
+        // مجموعةُ مربّعاتٍ واحدة: للمتون، لا للأجزاء.
+        $this->assertSame(1, substr_count($html, 'wire:model.self="memorizedItemIds"'));
+
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+
+        Livewire::test('pages::students.form', ['student' => $student])
+            ->set('memorizedItemIds', [$juzItems[0]->id, $juzItems[29]->id])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertEqualsCanonicalizing(
+            [$juzItems[0]->id, $juzItems[29]->id],
+            StudentCurriculumProgress::query()->where('student_id', $student->id)->where('status', ProgressStatus::Memorized)->pluck('curriculum_item_id')->all(),
+        );
     }
 
     public function test_unselecting_a_memorized_item_resets_it_without_losing_the_row(): void

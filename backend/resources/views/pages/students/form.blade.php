@@ -2,6 +2,7 @@
 
 use App\Actions\SaveStudentRegistration;
 use App\Concerns\InteractsWithInstitute;
+use App\Enums\CurriculumType;
 use App\Enums\CustomFieldType;
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
@@ -515,14 +516,25 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
 
             <div class="flex flex-col gap-6">
                 @foreach ($this->curricula as $curriculum)
+                    @php
+                        // منهجُ القرآن ببنوده أجزاءً كلِّها ⇒ شريطُ الأسنان؛ وما سواه (أو قرآنٌ ببنودٍ مخصّصة) بمربّعاته.
+                        $juzItems = $curriculum->type === CurriculumType::Quran
+                            ? $curriculum->items->mapWithKeys(fn ($item) => [(int) ($item->meta['juz'] ?? 0) => $item->id])->except(0)
+                            : collect();
+                    @endphp
+
                     <div wire:key="curriculum-{{ $curriculum->id }}">
                         <flux:heading size="sm">{{ $curriculum->name }}</flux:heading>
 
-                        <flux:checkbox.group wire:model="memorizedItemIds" class="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-                            @foreach ($curriculum->items as $item)
-                                <flux:checkbox value="{{ $item->id }}" label="{{ $item->name }}" />
-                            @endforeach
-                        </flux:checkbox.group>
+                        @if ($juzItems->isNotEmpty() && $juzItems->count() === $curriculum->items->count())
+                            <x-juz-picker :items="$juzItems->all()" class="mt-3" data-test="juz-picker" />
+                        @else
+                            <flux:checkbox.group wire:model="memorizedItemIds" class="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                                @foreach ($curriculum->items as $item)
+                                    <flux:checkbox value="{{ $item->id }}" label="{{ $item->name }}" />
+                                @endforeach
+                            </flux:checkbox.group>
+                        @endif
                     </div>
                 @endforeach
             </div>
