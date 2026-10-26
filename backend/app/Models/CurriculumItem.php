@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
+use App\Contracts\SharedAcrossInstitutes;
 use App\Contracts\Syncable;
 use App\Enums\CurriculumType;
 use App\Support\SyncScope;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * بند ضمن منهج: جزء من الثلاثين، أو متن كالبيقونية، أو الأربعون النبوية.
  */
 #[Fillable(['curriculum_id', 'name', 'code', 'sort_order', 'meta', 'is_active'])]
-class CurriculumItem extends Model implements Syncable
+class CurriculumItem extends Model implements SharedAcrossInstitutes, Syncable
 {
     /** @use HasFactory<CurriculumItemFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges;
@@ -82,5 +83,15 @@ class CurriculumItem extends Model implements Syncable
     public function syncInstituteId(): ?int
     {
         return SyncScope::via(Curriculum::class, $this->curriculum_id);
+    }
+
+    /**
+     * بندُ منهجٍ عامّ — والمنهجُ المحذوف يُحسب: حذفُ بنده يصل الأجهزةَ كما وصلها إنشاؤه.
+     *
+     * @see SharedAcrossInstitutes
+     */
+    public function isShared(): bool
+    {
+        return Curriculum::withTrashed()->whereKey($this->curriculum_id)->whereNull('institute_id')->exists();
     }
 }

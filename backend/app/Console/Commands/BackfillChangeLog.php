@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Contracts\SharedAcrossInstitutes;
 use App\Contracts\Syncable;
 use App\Enums\SyncOperation;
 use App\Models\AbsenceExcuse;
@@ -133,6 +134,16 @@ class BackfillChangeLog extends Command
             }
         }
 
+        // العامُّ في نطاق كل معهد — بعد الحلقة لأنها تكتب المعاهدَ نفسها قبله.
+        if (! $dryRun) {
+            $shared = Institute::query()->orderBy('id')->get()->sum(fn (Institute $institute): int => $recorder->recordSharedCatalogFor($institute));
+            $total += $shared;
+
+            if ($shared > 0) {
+                $this->line(str_pad('(shared catalog)', 30).Str::padLeft((string) $shared, 6));
+            }
+        }
+
         if ($orphans > 0) {
             // صفٌّ لا يحسم معهده خارج كل نطاق، فلا عميلَ يقرؤه — نفس تخطّي المراقب له.
             $this->comment("{$orphans} صفّاً بلا معهد — خارج النطاق فلا يُبثّ.");
@@ -170,10 +181,13 @@ class BackfillChangeLog extends Command
                     continue;
                 }
 
-                // المسجّل يتخطّى صامتاً صفّاً لا يحسم معهده (منهجٌ عامّ أو سمةٌ مشتركة)،
-                // فيُعدّ هنا على حدة — وإلا أعلن الأمرُ عدداً أكبر ممّا كتب فعلاً.
+                // صفٌّ لا يحسم معهده: العامُّ (منهجٌ عامّ أو صفةٌ عامّة) يُزرع في كل معهد بعد الحلقة
+                // (recordSharedCatalogFor)، واليتيمُ يتخطّاه المسجّل صامتاً فيُعدّ هنا على حدة — وإلا أعلن
+                // الأمرُ عدداً أكبر ممّا كتب فعلاً.
                 if ($row->syncInstituteId() === null) {
-                    $skipped++;
+                    if (! $row instanceof SharedAcrossInstitutes || ! $row->isShared()) {
+                        $skipped++;
+                    }
 
                     continue;
                 }

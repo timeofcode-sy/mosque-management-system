@@ -3,9 +3,14 @@
 namespace App\Support;
 
 use App\Actions\RecordChange;
+use App\Contracts\SharedAcrossInstitutes;
 use App\Contracts\Syncable;
 use App\Enums\SyncOperation;
+use App\Models\ChangeLog;
+use App\Models\Curriculum;
+use App\Models\CurriculumItem;
 use App\Models\Institute;
+use App\Models\PersonalTrait;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -47,20 +52,50 @@ class SyncRecorder
             return;
         }
 
-        $scopeKey = $this->scopeKey($model->syncInstituteId());
+        foreach ($this->scopeKeys($model) as $scopeKey) {
+            $this->recordChange->handle(
+                $model,
+                $operation,
+                $scopeKey,
+                $this->actor ?? Auth::user(),
+                $this->deviceUuid,
+                // op_uuid فريد: يأخذه نطاقُ الصفّ العامّ الأوّل، وما بعده بمعرّفٍ جديد.
+                $this->consumeOpUuid(),
+            );
+        }
+    }
 
-        if ($scopeKey === null) {
-            return;
+    /**
+     * يزرع في نطاق [institute] كلَّ صفٍّ عامّ لم يُكتب فيه بعد — المعهدُ الجديد يرى الصفاتِ العامّة والمناهجَ
+     * العامّة التي سبقته، ومعهدٌ قائمٌ يُردم بها مرّةً (ترحيلٌ و`sync:backfill-change-log`). متماثل: ما في
+     * النطاق لا يُكرَّر. والترتيبُ المنهجُ قبل بنده، فالجهازُ يطبّق بترتيب server_seq.
+     *
+     * @return int عددُ الصفوف المكتوبة
+     */
+    public function recordSharedCatalogFor(Institute $institute): int
+    {
+        if (! $this->enabled) {
+            return 0;
         }
 
-        $this->recordChange->handle(
-            $model,
-            $operation,
-            $scopeKey,
-            $this->actor ?? Auth::user(),
-            $this->deviceUuid,
-            $this->consumeOpUuid(),
-        );
+        $scopeKey = 'institute:'.$institute->uuid;
+        $written = 0;
+
+        foreach ([PersonalTrait::class, Curriculum::class, CurriculumItem::class] as $class) {
+            $table = (new $class)->getTable();
+            $recorded = ChangeLog::query()->where('scope_key', $scopeKey)->where('table_name', $table)->pluck('row_uuid')->flip();
+
+            $class::query()->orderBy('id')->each(function (Model&SharedAcrossInstitutes $row) use ($recorded, $scopeKey, &$written): void {
+                if (! $row->isShared() || $recorded->has($row->getAttribute('uuid'))) {
+                    return;
+                }
+
+                $this->recordChange->handle($row, SyncOperation::Create, $scopeKey);
+                $written++;
+            });
+        }
+
+        return $written;
     }
 
     /**
@@ -142,6 +177,26 @@ class SyncRecorder
         $this->pendingOpUuid = null;
 
         return $opUuid;
+    }
+
+    /**
+     * نطاقُ الصفّ: معهدُه، أو كلُّ المعاهد للعامّ (SharedAcrossInstitutes)، أو لا نطاق لليتيم.
+     *
+     * @return list<string>
+     */
+    private function scopeKeys(Model&Syncable $model): array
+    {
+        $scopeKey = $this->scopeKey($model->syncInstituteId());
+
+        if ($scopeKey !== null) {
+            return [$scopeKey];
+        }
+
+        if (! $model instanceof SharedAcrossInstitutes || ! $model->isShared()) {
+            return [];
+        }
+
+        return Institute::query()->orderBy('id')->pluck('uuid')->map(fn (string $uuid): string => 'institute:'.$uuid)->all();
     }
 
     private function scopeKey(?int $instituteId): ?string

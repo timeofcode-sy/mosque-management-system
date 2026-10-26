@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
+use App\Contracts\SharedAcrossInstitutes;
 use App\Contracts\Syncable;
 use App\Enums\TraitPolarity;
 use Database\Factories\PersonalTraitFactory;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * صفة شخصية أو سلوكية للطالب (هادئ، مبدع، خجول...). الاسم PersonalTrait لأن Trait كلمة محجوزة في PHP.
  */
 #[Fillable(['institute_id', 'name', 'slug', 'polarity', 'color', 'sort_order', 'is_active'])]
-class PersonalTrait extends Model implements Syncable
+class PersonalTrait extends Model implements SharedAcrossInstitutes, Syncable
 {
     /** @use HasFactory<PersonalTraitFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges;
@@ -54,5 +55,13 @@ class PersonalTrait extends Model implements Syncable
     public function syncInstituteId(): ?int
     {
         return $this->institute_id;
+    }
+
+    /**
+     * @see SharedAcrossInstitutes
+     */
+    public function isShared(): bool
+    {
+        return $this->institute_id === null;
     }
 }

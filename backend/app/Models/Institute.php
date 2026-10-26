@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
+use App\Support\SyncRecorder;
 use Database\Factories\InstituteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,14 @@ class Institute extends Model implements Syncable
 {
     /** @use HasFactory<InstituteFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges, SoftDeletes;
+
+    /**
+     * المعهدُ الجديد يرى في أجهزته الصفاتِ العامّة والمناهجَ العامّة التي سبقته (SharedAcrossInstitutes).
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (Institute $institute) => app(SyncRecorder::class)->recordSharedCatalogFor($institute));
+    }
 
     /**
      * @return array<string, string>

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
+use App\Contracts\SharedAcrossInstitutes;
 use App\Contracts\Syncable;
 use App\Enums\CurriculumType;
 use Database\Factories\CurriculumFactory;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * منهج علمي: القرآن الكريم، الحديث الشريف، المتون العلمية، أو منهج يضيفه المعهد.
  */
 #[Fillable(['institute_id', 'name', 'slug', 'type', 'description', 'sort_order', 'is_active'])]
-class Curriculum extends Model implements Syncable
+class Curriculum extends Model implements SharedAcrossInstitutes, Syncable
 {
     /** @use HasFactory<CurriculumFactory> */
     use HasFactory, HasUuid, RecordsSyncChanges, SoftDeletes;
@@ -53,5 +54,13 @@ class Curriculum extends Model implements Syncable
     public function syncInstituteId(): ?int
     {
         return $this->institute_id;
+    }
+
+    /**
+     * @see SharedAcrossInstitutes
+     */
+    public function isShared(): bool
+    {
+        return $this->institute_id === null;
     }
 }
