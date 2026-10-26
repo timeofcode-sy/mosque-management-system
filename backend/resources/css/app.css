@@ -394,6 +394,11 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
+/* فراغٌ بين كل عشرة أجزاء (بعد 10 و20) في الأسنان وأرقامها معاً فتبقى متحاذية. */
+.nz-juz--picker :is(.nz-juz__bar, .nz-juz__ticks) > :is(:nth-child(10), :nth-child(20)) {
+    margin-inline-end: 8px;
+}
+
 /* السحبُ على الشريط لا يمرّر الصفحة باللمس ولا يظلّل النص. */
 .nz-juz--picker .nz-juz__bar {
     touch-action: none;

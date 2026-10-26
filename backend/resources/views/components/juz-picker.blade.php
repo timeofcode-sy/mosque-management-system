@@ -14,8 +14,10 @@
     والأرقامُ تحت الأسنان كلُّها حين يتّسع الشريط، وفي الضيّق (أقلّ من 32rem — استعلامُ الحاوية لا الشاشة) الأوّلُ
     ومضاعفاتُ الخمسة وحدها.
 
-    السنُّ تحت المؤشر يُحسب من موضعه على الشريط لا من العنصر الذي فوقه: الأسنانُ متساويةُ العرض، فيبقى السحبُ
-    صحيحاً في الفراغ بينها، وبعد طرفَي الشريط، وباللمس. والضغطةُ من لوحة المفاتيح (`detail === 0`) تبدّل السنَّ وحده.
+    والأسنانُ عشراتٌ بينها فراغٌ أوسع (بعد الجزء 10 و20) يُقرأ به الموضعُ بنظرة.
+
+    السنُّ تحت المؤشر أقربُ الأسنان إليه أفقيّاً لا العنصرُ الذي فوقه، فيبقى السحبُ صحيحاً في الفراغ بينها، وبعد
+    طرفَي الشريط، وباللمس. والضغطةُ من لوحة المفاتيح (`detail === 0`) تبدّل السنَّ وحده.
 
     الحالةُ في Livewire لا هنا: `$wire.{model}` تحمل معرّفات كل المناهج (والمتونُ بمربّعاتها في الاستمارة نفسها)، فالشريطُ
     يبدّل معرّفاتِ أجزائه وحدها ويؤجّل الإرسالَ إلى الحفظ ($set بلا live) كما يفعل wire:model. وأثناء السحب تُرسم
@@ -42,10 +44,14 @@
             $wire.$set('{{ $model }}', [...others, ...juzList.map((juz) => this.items[juz])], false);
         },
         juzAt(event) {
-            const rect = this.$refs.bar.getBoundingClientRect();
-            const juz = Math.floor(((rect.right - event.clientX) / rect.width) * 30) + 1;
+            const teeth = [...this.$refs.bar.children];
+            const distance = (tooth) => {
+                const rect = tooth.getBoundingClientRect();
 
-            return Math.max(1, Math.min(30, juz));
+                return Math.abs(event.clientX - (rect.left + rect.right) / 2);
+            };
+
+            return teeth.reduce((nearest, tooth, index) => (distance(tooth) < distance(teeth[nearest]) ? index : nearest), 0) + 1;
         },
         paint(to) {
             const [from, until] = [Math.min(this.drag.from, to), Math.max(this.drag.from, to)];
