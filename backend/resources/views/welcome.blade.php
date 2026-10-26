@@ -43,7 +43,7 @@
                             يسجّل المعلّم الحضور والتسميع بنقرة لكل طالب، ويتابع المشرف الحلقات كلها من لوحة واحدة، ويطمئن وليّ الأمر على حفظ ابنه، على الجوال والحاسوب، حتى دون اتصال.
                         </p>
                         <div class="flex flex-wrap gap-3">
-                            <a href="#contact" class="nz-btn" style="background: var(--bronze); color: var(--night)">سجّل مسجدك</a>
+                            <a href="{{ route('mosque-registration.create') }}" class="nz-btn" style="background: var(--bronze); color: var(--night)">سجّل مسجدك</a>
                             <a href="#features" class="nz-btn" style="border-color: #3D6658; color: var(--star)">تعرّف على النظام</a>
                         </div>
                     </div>

@@ -137,6 +137,14 @@
                             </flux:sidebar.item>
                         @endcan
 
+                        @can('institutes.manage')
+                            {{-- عددُ الطلبات الجديدة على البند: طلبٌ وصل من الموقع لا يُنتظر أن يُفتح له البند ليُرى. --}}
+                            @php($pendingRegistrations = \App\Models\MosqueRegistration::query()->pending()->count())
+                            <flux:sidebar.item icon="inbox-arrow-down" :href="route('registrations.index')" :current="request()->routeIs('registrations.*')" :badge="$pendingRegistrations ?: null" wire:navigate>
+                                طلبات التسجيل
+                            </flux:sidebar.item>
+                        @endcan
+
                         @can('institutes.overview')
                             <flux:sidebar.item icon="presentation-chart-line" :href="route('institutes.overview')" :current="request()->routeIs('institutes.overview')" wire:navigate>
                                 لوحة المعاهد

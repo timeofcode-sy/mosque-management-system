@@ -3,6 +3,7 @@
 use App\Http\Controllers\ChangeLogArchiveController;
 use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
+use App\Http\Controllers\MosqueRegistrationController;
 use App\Http\Controllers\ReportPrintController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,12 @@ Route::view('terms', 'site.legal', ['key' => 'terms'])->name('terms');
 
 /** كيف يُطلب حذفُ الحساب وبياناته — رابطُ «Delete account URL» في Google Play. */
 Route::view('delete-account', 'site.delete-account')->name('account-deletion');
+
+/** «سجّل مسجدك» من الواجهة — استمارةٌ عامة، وإرسالُها محدودٌ لكل عنوان كي لا تُغرق بالطلبات. */
+Route::get('register-mosque', [MosqueRegistrationController::class, 'create'])->name('mosque-registration.create');
+Route::post('register-mosque', [MosqueRegistrationController::class, 'store'])
+    ->middleware('throttle:5,60')
+    ->name('mosque-registration.store');
 
 /**
  * كل مجموعة خلف صلاحيتها. لوحة المعلومات وحدها مفتوحة لكل مستخدم موثَّق لأن محتواها
@@ -40,6 +47,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('institutes/{institute}/edit', 'pages::institutes.form')->name('institutes.edit');
         Route::get('institutes/template', [InstituteWorkbookController::class, 'template'])->name('institutes.template');
         Route::get('institutes/{institute}/export', [InstituteWorkbookController::class, 'export'])->name('institutes.export');
+
+        // طلباتُ «سجّل مسجدك» عند من يُنشئ المعاهد: الطلبُ يسبق المعهدَ وقد يصير واحداً.
+        Route::livewire('registrations', 'pages::registrations.index')->name('registrations.index');
     });
 
     Route::middleware('permission:users.manage')->group(function () {

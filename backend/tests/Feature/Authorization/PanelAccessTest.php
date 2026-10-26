@@ -63,6 +63,8 @@ class PanelAccessTest extends TestCase
             'الإحصائيات' => ['stats.index', ['admin', 'supervisor', 'teacher', 'super_admin', 'developer']],
             'المعاهد' => ['institutes.index', ['super_admin', 'developer']],
             'لوحة المعاهد' => ['institutes.overview', ['super_admin', 'developer']],
+            /** طلباتُ «سجّل مسجدك» عند من يُنشئ المعاهد: الطلبُ يسبق المعهد. */
+            'طلبات التسجيل' => ['registrations.index', ['super_admin', 'developer']],
             'المستخدمون' => ['users.index', ['admin', 'super_admin', 'developer']],
             /** 🔄 2026-09-07: خرجت من أدوات المبرمج إلى conflicts.review — يملكها المشرف ومدير المعهد */
             'تعارضات المزامنة' => ['system.conflicts', ['admin', 'supervisor', 'super_admin', 'developer']],
