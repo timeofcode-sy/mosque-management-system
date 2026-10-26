@@ -35,7 +35,7 @@ class InstituteWorkbookQuery
     public function sheets(Institute $institute): array
     {
         $course = $institute->currentCourse();
-        $courseCircles = $course?->courseCircles()->with('circle', 'shift', 'teachers')->withCount('activeEnrollments')->get()
+        $courseCircles = $course?->courseCircles()->with('circle', 'shift', 'currentTeachers')->withCount('activeEnrollments')->get()
             ?? collect();
 
         return [
@@ -59,7 +59,7 @@ class InstituteWorkbookQuery
                 ['الاسم', 'الجوال', 'اسم المستخدم', 'الحلقات'],
                 ...$institute->teachers()->with('user')->orderBy('display_name')->get()->map(fn (Teacher $teacher) => [
                     $teacher->display_name, $teacher->phone, $teacher->user?->username,
-                    $courseCircles->filter(fn (CourseCircle $courseCircle) => $courseCircle->teachers->contains($teacher))
+                    $courseCircles->filter(fn (CourseCircle $courseCircle) => $courseCircle->currentTeachers->contains($teacher))
                         ->map(fn (CourseCircle $courseCircle) => $courseCircle->circle->name)->implode('، '),
                 ])->all(),
             ],
@@ -69,7 +69,7 @@ class InstituteWorkbookQuery
                     $courseCircle = $courseCircles->firstWhere('circle_id', $circle->id);
 
                     return [
-                        $circle->name, $courseCircle?->shift?->name, $courseCircle?->teachers->first()?->display_name,
+                        $circle->name, $courseCircle?->shift?->name, $courseCircle?->currentTeachers->first()?->display_name,
                         $courseCircle?->capacity, $circle->is_active ? 'نعم' : 'لا', $circle->sort_order,
                         $courseCircle?->active_enrollments_count,
                     ];

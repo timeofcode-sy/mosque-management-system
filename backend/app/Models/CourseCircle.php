@@ -63,6 +63,15 @@ class CourseCircle extends Model implements Syncable
             ->withTimestamps();
     }
 
+    /**
+     * الإسناداتُ القائمة وحدها — `teachers` تحمل التاريخ كلّه، فمن أُنهي إسنادُه يبقى فيها
+     * ولا يصحّ أن يُعرض اسمُه بجانب الحلقة.
+     */
+    public function currentTeachers(): BelongsToMany
+    {
+        return $this->teachers()->wherePivotNull('left_on');
+    }
+
     public function enrollments(): HasMany
     {
         return $this->hasMany(Enrollment::class);

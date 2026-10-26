@@ -46,7 +46,7 @@ new #[Title('تفقّد الحلقة')] class extends Component {
         $this->requireInstitute();
         PanelScope::ensureOwns($courseCircle);
 
-        $this->courseCircle = $courseCircle->load('circle', 'course', 'shift.days', 'teachers');
+        $this->courseCircle = $courseCircle->load('circle', 'course', 'shift.days');
 
         if ($this->date === '') {
             $this->date = Carbon::today()->toDateString();

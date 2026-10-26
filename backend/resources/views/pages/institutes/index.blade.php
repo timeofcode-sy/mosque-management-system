@@ -184,7 +184,7 @@ new #[Title('المعاهد')] class extends Component {
                             <flux:table.cell>
                                 <div class="flex items-center gap-3">
                                     @if ($institute->logo_path)
-                                        <img src="{{ Storage::url($institute->logo_path) }}" alt="" class="h-8 w-14 shrink-0 object-contain dark:rounded-md dark:bg-white dark:p-0.5" />
+                                        <x-institute-logo :path="$institute->logo_path" class="flex shrink-0" img-class="h-8 w-14 object-contain" plate="dark:rounded-md dark:bg-white dark:p-0.5" />
                                     @else
                                         <flux:icon icon="building-library" class="size-8 text-muted" />
                                     @endif

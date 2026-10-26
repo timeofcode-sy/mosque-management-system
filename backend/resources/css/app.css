@@ -375,6 +375,16 @@
     }
 }
 
+/** شعارُ المعهد الشفّاف ليلاً: الصورةُ تحفظ المقاس، والغلافُ يرسم شكلَها بالبرونز (x-institute-logo). */
+.dark [data-logo-silhouette] {
+    background-color: var(--bronze);
+    mask: var(--logo-mask) center / contain no-repeat;
+
+    & > img {
+        opacity: 0;
+    }
+}
+
 [data-flux-field]:not(ui-radio, ui-checkbox) {
     @apply grid gap-2;
 }

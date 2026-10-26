@@ -160,7 +160,7 @@ new #[Title('التفقّد')] class extends Component {
                             <flux:table.row :key="$row->id">
                                 <flux:table.cell>{{ $row->circle->name }}</flux:table.cell>
                                 <flux:table.cell>{{ $row->shift->name }}</flux:table.cell>
-                                <flux:table.cell>{{ $row->teachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
+                                <flux:table.cell>{{ $row->currentTeachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
                                 <flux:table.cell class="latin-numerals">{{ $row->active_enrollments_count }}</flux:table.cell>
                                 <flux:table.cell>
                                     @php($status = $row->session_status ? SessionStatus::from($row->session_status) : null)

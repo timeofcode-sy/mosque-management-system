@@ -29,7 +29,7 @@ class BuildCirclePointsReport
      */
     public function handle(CourseCircle $courseCircle, DateRange $range): array
     {
-        $courseCircle->loadMissing('circle.institute', 'course', 'shift', 'teachers');
+        $courseCircle->loadMissing('circle.institute', 'course', 'shift');
 
         $students = Student::query()
             ->whereIn('id', $courseCircle->enrollments()->where('status', EnrollmentStatus::Active)->select('student_id'))

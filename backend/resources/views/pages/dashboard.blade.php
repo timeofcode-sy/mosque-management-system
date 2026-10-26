@@ -264,7 +264,7 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
                                 </flux:table.cell>
                                 <flux:table.cell>{{ $courseCircle->shift->name }}</flux:table.cell>
                                 <flux:table.cell>{{ implode(' · ', $courseCircle->shift->weekdayLabels()) }}</flux:table.cell>
-                                <flux:table.cell>{{ $courseCircle->teachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
+                                <flux:table.cell>{{ $courseCircle->currentTeachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
                                 <flux:table.cell class="latin-numerals">{{ $courseCircle->active_enrollments_count }}</flux:table.cell>
                                 <flux:table.cell class="latin-numerals">
                                     <x-attendance-rate :rate="$courseCircle->standing?->attendance_rate" />

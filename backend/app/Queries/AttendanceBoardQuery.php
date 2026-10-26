@@ -69,7 +69,7 @@ class AttendanceBoardQuery
 
         $courseCircles = $course->courseCircles()
             ->whereIn('shift_id', $shiftIds)
-            ->with(['circle', 'shift.days', 'teachers'])
+            ->with(['circle', 'shift.days', 'currentTeachers'])
             ->withCount(['enrollments as active_enrollments_count' => fn ($query) => $query->where('status', EnrollmentStatus::Active)])
             ->get();
 

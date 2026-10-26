@@ -11,6 +11,7 @@ use App\Models\CircleCumulativeStat;
 use App\Models\CircleDailyStat;
 use App\Models\CourseCircle;
 use App\Models\MemorizationLog;
+use App\Queries\AttendanceSessionQuery;
 use App\Queries\StudentPointsQuery;
 use App\Support\HijriDate;
 use App\Support\ShiftSchedule;
@@ -25,7 +26,10 @@ use Illuminate\Support\Collection;
  */
 class BuildCircleDailyReport
 {
-    public function __construct(private readonly StudentPointsQuery $points) {}
+    public function __construct(
+        private readonly StudentPointsQuery $points,
+        private readonly AttendanceSessionQuery $sessions,
+    ) {}
 
     /**
      * `recitations` و`points` مفهرسان بمعرّف الطالب: ما سُمِّع في الجلسة، ومجموع نقاط يومه.
@@ -43,7 +47,7 @@ class BuildCircleDailyReport
      */
     public function handle(CourseCircle $courseCircle, string $date): array
     {
-        $courseCircle->loadMissing('circle', 'course.institute', 'shift', 'teachers');
+        $courseCircle->loadMissing('circle', 'course.institute', 'shift');
 
         $session = $courseCircle->attendanceSessions()
             ->whereDate('session_date', $date)
@@ -170,7 +174,8 @@ class BuildCircleDailyReport
             // وقتُ الدوام **ذلك اليوم** — يتبدّل مع المواقيت في الدوام المربوط بالصلاة.
             'shift_time' => ShiftSchedule::startsOn($courseCircle->shift, $carbon).' – '.ShiftSchedule::endsOn($courseCircle->shift, $carbon),
             'room' => (string) ($courseCircle->room ?: '—'),
-            'teacher_names' => $courseCircle->teachers->pluck('display_name')->join('، ') ?: '—',
+            // أساتذةُ **ذلك اليوم**: من أُسند بعده أو انتهى إسنادُه قبله ليس أستاذَ تقريره.
+            'teacher_names' => $this->sessions->assignedTeachers($courseCircle, $carbon->toDateString())->pluck('display_name')->join('، ') ?: '—',
             'date' => $carbon->toDateString(),
             'date_hijri' => HijriDate::long($carbon) ?? '—',
             'weekday' => Weekday::from($carbon->dayOfWeek)->label(),

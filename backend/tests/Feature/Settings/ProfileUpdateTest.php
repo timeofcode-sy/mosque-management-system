@@ -18,6 +18,26 @@ class ProfileUpdateTest extends TestCase
         $this->get(route('profile.edit'))->assertOk();
     }
 
+    /**
+     * حسابُ «اسم المستخدم» بلا بريد: كانت الصفحةُ تُسقط بخطأ 500 لأن الحقل نصّيٌّ لا يقبل null.
+     */
+    public function test_a_username_account_without_an_email_can_open_and_save_its_profile(): void
+    {
+        $user = User::factory()->create(['username' => 'teacher1001', 'email' => null]);
+
+        $this->actingAs($user);
+
+        $this->get(route('profile.edit'))->assertOk();
+
+        Livewire::test('pages::settings.profile')
+            ->set('first_name', 'Test')
+            ->call('updateProfileInformation')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Test', $user->refresh()->first_name);
+        $this->assertNull($user->email);
+    }
+
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();

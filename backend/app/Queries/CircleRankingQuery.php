@@ -99,6 +99,6 @@ class CircleRankingQuery
      */
     private function courseCircles(Shift $shift): Collection
     {
-        return $shift->courseCircles()->with(['circle', 'teachers'])->get();
+        return $shift->courseCircles()->with(['circle', 'currentTeachers'])->get();
     }
 }

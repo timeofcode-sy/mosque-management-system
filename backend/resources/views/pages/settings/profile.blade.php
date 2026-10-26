@@ -23,7 +23,8 @@ new #[Title('Profile settings')] class extends Component {
     {
         $this->first_name = Auth::user()->first_name;
         $this->last_name = Auth::user()->last_name;
-        $this->email = Auth::user()->email;
+        // حسابُ «اسم المستخدم» (الأستاذ والطالب وولي الأمر) لا بريدَ له: كان null يُسقط الصفحة بخطأ 500.
+        $this->email = (string) Auth::user()->email;
     }
 
     /**
@@ -39,7 +40,14 @@ new #[Title('Profile settings')] class extends Component {
             return;
         }
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate([
+            ...$this->profileRules($user->id),
+            // البريدُ اختياريٌّ لمن يدخل باسم المستخدم، وفارغُه null لا '' — فالعمودُ فريد.
+            'email' => $user->username === null
+                ? $this->emailRules($user->id)
+                : collect($this->emailRules($user->id))->reject(fn ($rule) => $rule === 'required')->prepend('nullable')->all(),
+        ]);
+        $validated['email'] = $validated['email'] ?: null;
 
         $user->fill($validated);
 
@@ -96,7 +104,7 @@ new #[Title('Profile settings')] class extends Component {
             <flux:input wire:model="last_name" :label="__('Last name')" type="text" required autocomplete="family-name" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model="email" :label="__('Email')" type="email" :required="auth()->user()->username === null" autocomplete="email" />
 
                 @if ($this->hasUnverifiedEmail)
                     <div>

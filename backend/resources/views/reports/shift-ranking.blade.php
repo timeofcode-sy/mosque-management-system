@@ -39,7 +39,7 @@
                             {{ $rank ?? '—' }}
                         </td>
                         <td class="border border-line p-2">{{ $row->circle->name }}</td>
-                        <td class="border border-line p-2">{{ $row->teachers->pluck('display_name')->join('، ') ?: '—' }}</td>
+                        <td class="border border-line p-2">{{ $row->currentTeachers->pluck('display_name')->join('، ') ?: '—' }}</td>
                         <td class="latin-numerals border border-line p-2">{{ $row->stat?->present ?? '—' }}</td>
                         <td class="latin-numerals border border-line p-2">{{ $row->stat?->absent ?? '—' }}</td>
                         <td class="latin-numerals border border-line p-2">{{ $row->stat?->late ?? '—' }}</td>

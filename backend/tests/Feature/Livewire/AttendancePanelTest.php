@@ -6,11 +6,13 @@ use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
 use App\Enums\SessionStatus;
+use App\Enums\TeacherRole;
 use App\Models\AbsenceExcuse;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Student;
+use App\Models\Teacher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -216,6 +218,40 @@ class AttendancePanelTest extends TestCase
         $this->assertSame('1', $variables['present']);
         $this->assertSame('1', $variables['absent']);
         $this->assertSame('50%', $variables['rate']);
+    }
+
+    /**
+     * `teachers` تحمل الإسنادات كلَّها، فكانت الرئيسيةُ والتفقّدُ والترتيبُ تعرض من أُنهي إسنادُه بجانب
+     * الأستاذ الحاليّ — وصفحةُ الحلقات وحدها تُسقطه. وتقريرُ اليوم يعرض أستاذَ ذلك اليوم.
+     */
+    public function test_a_teacher_whose_assignment_ended_is_no_longer_shown_beside_the_circle(): void
+    {
+        $former = Teacher::factory()->create(['institute_id' => $this->institute->id, 'display_name' => 'الأستاذ السابق']);
+        $current = Teacher::factory()->create(['institute_id' => $this->institute->id, 'display_name' => 'الأستاذ الحالي']);
+        CourseCircleTeacher::create(['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $former->id, 'role' => TeacherRole::Main, 'joined_on' => '2026-08-01', 'left_on' => '2026-09-01']);
+        CourseCircleTeacher::create(['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $current->id, 'role' => TeacherRole::Main, 'joined_on' => '2026-09-02']);
+
+        Livewire::test('pages::attendance.index')
+            ->set('date', '2026-09-06')
+            ->assertSee('الأستاذ الحالي')
+            ->assertDontSee('الأستاذ السابق');
+
+        Livewire::test('pages::dashboard')
+            ->assertSee('الأستاذ الحالي')
+            ->assertDontSee('الأستاذ السابق');
+
+        $this->get(route('reports.print.shift', $this->shift))
+            ->assertSee('الأستاذ الحالي')
+            ->assertDontSee('الأستاذ السابق');
+
+        $teacherOn = fn (string $date): string => Livewire::test('pages::reports.index')
+            ->set('date', $date)
+            ->set('courseCircleId', (string) $this->courseCircle->id)
+            ->instance()
+            ->circleReport()['variables']['teacher_names'];
+
+        $this->assertSame('الأستاذ السابق', $teacherOn('2026-09-01'));
+        $this->assertSame('الأستاذ الحالي', $teacherOn('2026-09-06'));
     }
 
     public function test_the_ranking_row_carries_a_trail_of_recent_rates(): void
