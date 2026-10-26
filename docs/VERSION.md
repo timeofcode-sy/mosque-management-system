@@ -16,6 +16,32 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.3 - build 14 - 2026-10-26
+
+Commit `312345d` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- اختبارات الأجزاء تظهر للطالب وولي الأمر في شاشة المحفوظات، وفي برنامج الإدارة (قسم «الاختبارات» وملف الطالب) واللوحة
+- مدير المعهد والمشرف يسجّلان اختبار الجزء من برنامج الإدارة واللوحة، والجزء الناجح يكسب نقاطاً بحسب «نقاط اختبار الجزء» في بيانات المعهد
+- المحفوظات في استمارة الطالب بشريط الأجزاء في اللوحة وبرنامج الإدارة: الضغط على الجزء يحدّده، والسحب يحدّد سلسلة كاملة أو يلغيها
+- الصفات الشخصية والمناهج العامة تصل برنامج الإدارة، فتظهر الصفات والمحفوظات في استمارة الطالب
+- حالات الطالب ثلاث: نشط، مفصول، منسحب
+- معرّف الطالب هو رقم اسم مستخدمه، وتاريخ التسجيل اليوم افتراضاً، والتاريخ الهجري يُحسب تلقائياً من الميلادي
+- الصفحة الرئيسية والتفقّد والتقارير تعرض أستاذ الحلقة الحالي فقط
+- شعار المعهد في الوضع الليلي يظهر بلون برونزي بلا خلفية بيضاء
+- إصلاح خطأ 500 في صفحة الملف الشخصي لحسابات اسم المستخدم، وفي الصفحات التي تعرض طالباً حُفظ «منقطعاً» من برنامج الإدارة
+
+English:
+
+- Juz exams are shown to students and guardians in the memorization screen, and in the admin app (the Exams section and the student profile) and the panel
+- The institute manager and the supervisor record juz exams from the admin app and the panel, and a passed juz earns points by the institute's "points per juz exam"
+- Memorized juz are picked on the juz bar in the student form, in the panel and the admin app: a tap selects a juz, a drag selects or clears a whole run
+- The shared personal traits and curricula reach the admin app, so the traits and the memorized section show in the student form
+- Three student statuses: active, dismissed, withdrawn
+- The student ID is the number in the student's username, the registration date defaults to today, and the Hijri date is computed from the Gregorian one
+- The dashboard, attendance and reports show only the circle's current teacher
+- The institute logo shows in bronze in the night theme, without a white plate
+- Fixed a 500 error on the profile page for username accounts, and on pages showing a student saved as "left" from the admin app
+
 ### 1.0.2 - build 13 - 2026-10-24
 
 Commit `6babf17` - apps: mobile, admin_desktop, admin_android, mobile_play
