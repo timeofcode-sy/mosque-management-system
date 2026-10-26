@@ -16,6 +16,22 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.5 - build 16 - 2026-10-26
+
+Commit `f454511` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- استمارة «سجّل مسجدك» في الموقع: زرّ الواجهة يفتح طلب تسجيل فيه اسم المسجد والمدير ورقم الواتساب والمحافظة والمنطقة والطلاب المستهدفون (ذكور أو إناث) والملاحظات
+- «طلبات التسجيل» في اللوحة وبرنامج الإدارة للمشرف الأعلى والمبرمج: التواصل مع صاحب الطلب على واتساب، وتقييد حالته (جديد، تمّ التواصل، مقبول، معتذَر عنه)
+- «النسخ الاحتياطية» للمبرمج في اللوحة وبرنامج الإدارة: تصدير قاعدة بيانات الخادم كاملةً وتنزيلها، مع تنزيل النسخ الليلية
+- إلغاء النسخ الاحتياطي المحلي في برنامج الإدارة: النسخة المعتمدة هي نسخة الخادم
+
+English:
+
+- A "Register your mosque" form on the site: the home page button opens a registration request with the mosque name, the manager, a WhatsApp number, the governorate, the area, the students it serves (boys or girls) and notes
+- "Registration requests" in the panel and the admin app, for the super admin and the developer: contact the requester on WhatsApp and record each request's status (new, contacted, accepted, declined)
+- "Backups" for the developer in the panel and the admin app: export the whole server database and download it, along with the nightly backups
+- The local backup in the admin app is removed: the backup that counts is the server's
+
 ### 1.0.4 - build 15 - 2026-10-26
 
 Commit `e7c6570` - apps: mobile, admin_desktop, admin_android, mobile_play
