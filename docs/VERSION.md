@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.4 - build 15 - 2026-10-26
+
+Commit `e7c6570` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- تحديث مكتبة الإشعارات Firebase إلى أحدث إصدار (firebase_core 5.1 وfirebase_messaging 17)، مع إصلاحات في وصول الإشعارات في الخلفية وعند فتح التطبيق منها
+- إصلاح بناء تطبيق الهاتف لأندرويد: تخطّي فحص lint قبل النسخة النهائية الذي تعذّر حلّ إحدى مكتباته
+
+English:
+
+- The Firebase notifications library is updated to its latest version (firebase_core 5.1, firebase_messaging 17), with fixes for notifications in the background and when opening the app from one
+- Fixed the Android build of the mobile app: the pre-release lint pass, one of whose libraries could not be resolved, is skipped
+
 ### 1.0.3 - build 14 - 2026-10-26
 
 Commit `312345d` - apps: mobile, admin_desktop, admin_android, mobile_play
