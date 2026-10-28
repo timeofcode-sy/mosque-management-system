@@ -43,6 +43,11 @@
     the feat/fix/perf commit subjects since the previous version. From cmd or
     "pwsh -File", separate items with ';'.
 
+.PARAMETER NotesEnglish
+    The same highlights in English. They follow the Arabic ones under "English:"
+    in docs/VERSION.md and in the tag, so the GitHub Release that release-apps
+    builds from the tag carries both languages. Separated with ';' like -Notes.
+
 .PARAMETER Amend
     Add apps to the version already recorded last, instead of a new version: the
     same label and build number, into the same dist/ folder. Its VERSION.md entry
@@ -104,6 +109,11 @@
     .\scripts\export-apps.ps1 -Channel release
 
 .EXAMPLE
+    .\scripts\export-apps.ps1 -Channel release -Bump patch -PushTag -Notes 'ملاحظة' -NotesEnglish 'A note'
+    Builds every app here into dist/ (kept, not uploaded), records the version, tags the
+    commit and pushes only the tag: GitHub builds its own copies and stores them in the release.
+
+.EXAMPLE
     .\scripts\export-apps.ps1 -Only mobile -BaseUrl http://192.168.1.10:8000/api/v1
 #>
 [CmdletBinding()]
@@ -117,6 +127,8 @@ param(
     [string]$Bump = 'minor',
 
     [string[]]$Notes,
+
+    [string[]]$NotesEnglish,
 
     [switch]$Amend,
 
@@ -274,13 +286,14 @@ function Add-VersionEntry([string]$path, [string]$channel, [string[]]$lines) {
 
 # apps-v<label> on the commit built: an annotated tag whose message is the version, its build number
 # and its highlights - the release-apps workflow reads the build number and the notes from it.
-function New-VersionTag([string]$label, [int]$build, [string]$at, [string[]]$items) {
+function New-VersionTag([string]$label, [int]$build, [string]$at, [string[]]$items, [string[]]$english = @()) {
     $tag = "apps-v$label"
     if (git -C $root tag --list $tag) {
         Write-Host "Tag: $tag exists already - left where it is." -ForegroundColor Yellow
         return $null
     }
     $message = @("Nuzuln $label (build $build)", '') + @($items | ForEach-Object { "- $_" })
+    if ($english.Count) { $message += @('', 'English:', '') + @($english | ForEach-Object { "- $_" }) }
     $file = New-TemporaryFile
     try {
         [IO.File]::WriteAllText($file.FullName, ($message -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
@@ -291,6 +304,8 @@ function New-VersionTag([string]$label, [int]$build, [string]$at, [string[]]$ite
 }
 
 if (-not (Test-Path $versionFile)) { throw "VERSION.md not found at $versionFile" }
+
+$english = @($NotesEnglish | ForEach-Object { $_ -split ';' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $entries = @(Read-Versions ([IO.File]::ReadAllText($versionFile, [Text.Encoding]::UTF8)))
 if ($Version) {
@@ -337,6 +352,11 @@ Write-Host "Server baked in as default : $BaseUrl"
 Write-Host "Output folder              : $OutDir"
 Write-Host 'Highlights                 :'
 $notes | ForEach-Object { Write-Host "  - $_" }
+
+if ($english.Count) {
+    Write-Host 'English                    :'
+    $english | ForEach-Object { Write-Host "  - $_" }
+}
 
 if ($DryRun) { Write-Host "`nDry run: nothing built, docs/VERSION.md untouched."; exit 0 }
 
@@ -483,6 +503,7 @@ if ($built.Count -gt 0) {
         "$commitLine - apps: $(($built | ForEach-Object { $_.App }) -join ', ')",
         ''
     ) + @($notes | ForEach-Object { "- $_" })
+    if ($english.Count) { $entry += @('', 'English:', '') + @($english | ForEach-Object { "- $_" }) }
 
     if ($Amend) {
         Add-AppsToEntry $versionFile $next.Label $next.Build @($built | ForEach-Object { $_.App }) $commitLine
@@ -500,7 +521,7 @@ if ($built.Count -gt 0) {
             Write-Host 'Tag: skipped - the build had uncommitted changes, so it is not exactly any commit.' -ForegroundColor Yellow
         }
         else {
-            $tag = New-VersionTag $next.Label $next.Build $commit $notes
+            $tag = New-VersionTag $next.Label $next.Build $commit $notes $english
             if ($tag -and $PushTag) {
                 Invoke-Native "git push $tag" { git -C $root push origin $tag }
                 Write-Host "Tag $tag pushed: the release-apps workflow builds and publishes it." -ForegroundColor Green
