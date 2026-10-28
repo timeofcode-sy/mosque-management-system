@@ -47,6 +47,27 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.6 (build 17) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.6:
+• الحديث بروايته «أعدّ الله له نُزُلاً من الجنة»، يظهر كلمةً بعد كلمة في الرئيسية وشاشة البدء
+• شاشة البدء لا يعلو فيها الحديث الشعارَ مهما كبر خط الجهاز
+• تسميات الشريط السفلي في سطر واحد («سجل الجلسات»)
+• زرّا فتح الجلسة والإقفال بارتفاع واحد وسطر واحد
+• بخط كبير ينزل اسم الطالب في التفقّد سطراً كاملاً وتحته أيقونات التسميع والنقاط والملاحظة
+</ar>
+<en-US>
+Update 1.0.6:
+• The hadith now reads "Allah prepares for him a place of hospitality (nuzulan) in Paradise", revealed word by word on the home and splash screens
+• On the splash screen the hadith never rises over the logo, however large the device font
+• Bottom bar labels stay on one line ("Session log")
+• The open-session and lock buttons share one height and one line
+• With a large font, a student's name in attendance gets its own line with the recitation, points and note icons under it
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.5 (build 16) (حدّها 500 محرف لكل لغة)
 
 جديدُ 1.0.5 في الموقع وبرنامج الإدارة (استمارة «سجّل مسجدك»، وطلبات التسجيل، وتصدير قاعدة الخادم)، وتطبيقُ الهاتف
