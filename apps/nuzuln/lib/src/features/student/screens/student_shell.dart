@@ -57,14 +57,15 @@ class _StudentShellState extends State<StudentShell> {
             _visited.contains(i) ? _tab(i) : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _open,
-        destinations: [
-          for (final destination in _destinations)
-            NavigationDestination(
-              icon: NzIcon(destination.icon),
-              label: destination.label,
+      bottomNavigationBar: PhoneNavBar(
+        selectedId: '$_index',
+        onSelect: (id) => _open(int.parse(id)),
+        items: [
+          for (var i = 0; i < _destinations.length; i++)
+            PhoneNavItem(
+              id: '$i',
+              icon: _destinations[i].icon,
+              label: _destinations[i].label,
             ),
         ],
       ),

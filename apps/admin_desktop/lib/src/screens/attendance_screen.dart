@@ -1216,7 +1216,7 @@ class _ActionBar extends StatelessWidget {
         ? OutlinedButton.icon(
             onPressed: saving ? null : onComplete,
             icon: const NzIcon(NzIcons.checkCircle),
-            label: const Text('إكمال'),
+            label: const _OneLine('إكمال'),
           )
         : null;
     // ما لا يملكه المستخدم لا يظهر أصلاً — نفسُ قاعدة القائمة الجانبية
@@ -1225,7 +1225,7 @@ class _ActionBar extends StatelessWidget {
         ? OutlinedButton.icon(
             onPressed: saving || !session.exists ? null : onLock,
             icon: const NzIcon(NzIcons.lockClosed),
-            label: const Text('قفل نهائي'),
+            label: const _OneLine('قفل نهائي'),
           )
         : null;
 
@@ -1271,13 +1271,26 @@ class _ActionBar extends StatelessWidget {
       // «فتح الجلسة» و«حفظ» فعلٌ واحد: الفتحُ يصفّ
       // `attendance.session.open` وحدها، والحفظُ يُتبعها
       // `attendance.take` بنفس الطابور وبنفس الترتيب.
-      label: Text(switch ((session.exists, session.isAmendment)) {
+      label: _OneLine(switch ((session.exists, session.isAmendment)) {
         (false, _) => 'فتح الجلسة وحفظ التفقّد',
         (_, true) => 'حفظ التصحيح',
         _ => 'حفظ التفقّد',
       }),
     );
   }
+}
+
+/// تسميةُ زرٍّ في سطرٍ واحد، تُصغَّر حتى تسعه ولا تُقصّ — فلا يطول زرٌّ عن جاره بخطٍّ مكبَّر.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, softWrap: false),
+      );
 }
 
 /// `+2 مشاركة` أو `-1.5 سلوك` — الإشارة جزءٌ من المعنى، فالخصم يُقرأ خصماً.

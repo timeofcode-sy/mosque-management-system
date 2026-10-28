@@ -16,6 +16,7 @@ export 'src/theme/appearance.dart';
 export 'src/theme/mousqe_theme.dart';
 export 'src/l10n/mousqe_app.dart';
 export 'src/widgets/paged_list.dart';
+export 'src/widgets/phone_nav_bar.dart';
 export 'src/widgets/stat_card.dart';
 export 'src/widgets/student_avatar.dart';
 export 'src/widgets/status_badge.dart';

@@ -145,42 +145,46 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                spacing: 8,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: FilledButton.icon(
-                      onPressed: _saving || !(dirty || !session.exists)
-                          ? null
-                          : () => _save(session),
-                      icon: const NzIcon(NzIcons.save),
-                      // «فتح الجلسة» و«حفظ» فعلٌ واحد: الفتحُ يصفّ
-                      // attendance.session.open وحدها، والحفظ يُتبعها
-                      // attendance.take بنفس الطابور وبنفس الترتيب.
-                      label: Text(
-                        session.exists
-                            ? 'حفظ التفقّد'
-                            : 'فتح الجلسة وحفظ التفقّد',
+              // الزرّان بارتفاعٍ واحد وتسميةٍ في سطرٍ واحد مهما كان خطُّ الجهاز: الطويلةُ
+              // تُصغَّر لتسع زرَّها (FittedBox) بدل أن تلتفّ فيطول زرُّها عن جاره.
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton.icon(
+                        onPressed: _saving || !(dirty || !session.exists)
+                            ? null
+                            : () => _save(session),
+                        icon: const NzIcon(NzIcons.save),
+                        // «فتح الجلسة» و«حفظ» فعلٌ واحد: الفتحُ يصفّ
+                        // attendance.session.open وحدها، والحفظ يُتبعها
+                        // attendance.take بنفس الطابور وبنفس الترتيب.
+                        label: _OneLine(
+                          session.exists
+                              ? 'حفظ التفقّد'
+                              : 'فتح الجلسة وحفظ التفقّد',
+                        ),
                       ),
                     ),
-                  ),
-                  // 🔴 `Expanded` لا زرٌّ عارٍ: ثيمُ الهاتف يعطي كلَّ زرٍّ
-                  // `minimumSize: Size.fromHeight(52)` — أي عرضاً **لا نهائياً**
-                  // مقصوداً به «بعرض الشاشة». والصفُّ يقيس ابنَه غيرَ المرن بعرضٍ
-                  // غير محدود، فتصير الحدُّ الأدنى تقييداً محكماً باللانهاية
-                  // وينكسر التخطيط. كُشف بأوّل اختبار واجهةٍ لهذه الشاشة (م.6.4).
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () => _confirmComplete(session),
-                      icon: const NzIcon(NzIcons.lockClosed),
-                      label: const Text('إقفال'),
+                    // 🔴 `Expanded` لا زرٌّ عارٍ: ثيمُ الهاتف يعطي كلَّ زرٍّ
+                    // `minimumSize: Size.fromHeight(52)` — أي عرضاً **لا نهائياً**
+                    // مقصوداً به «بعرض الشاشة» يكسر الصفّ (م.6.4). ونسبةٌ ثابتة لا عرضُ
+                    // التسمية: بخطٍّ مكبَّر تطلب «إقفال» أكثرَ من نصف الصفّ.
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () => _confirmComplete(session),
+                        icon: const NzIcon(NzIcons.lockClosed),
+                        label: const _OneLine('إقفال'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -573,6 +577,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
 }
 
+/// تسميةُ زرٍّ في سطرٍ واحد، تُصغَّر حتى تسعه ولا تُقصّ.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, softWrap: false),
+      );
+}
+
 class _DateBar extends StatelessWidget {
   const _DateBar({required this.date, required this.onPick});
 
@@ -734,31 +751,49 @@ class _StudentTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      StudentAvatar(photoPath: entry.photoPath, size: 36),
-                      Flexible(
-                        child: Text(entry.fullName, style: theme.textTheme.titleSmall),
-                      ),
-                      if (entry.origin == AttendanceOrigin.pending)
-                        const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة'),
-                    ],
+            // الاسمُ وبجانبه الأبوابُ ما دام يسعه سطرٌ؛ فإن لم يسعه (خطٌّ مكبَّر أو اسمٌ طويل)
+            // أخذ سطرَه كاملاً ونزلت الأبوابُ تحته — بدل أن يلتفّ الاسمُ في زاويةٍ ضيّقة.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final pending = entry.origin == AttendanceOrigin.pending;
+                final name = Row(
+                  spacing: 6,
+                  children: [
+                    StudentAvatar(photoPath: entry.photoPath, size: 36),
+                    Flexible(
+                      child: Text(entry.fullName, style: theme.textTheme.titleSmall),
+                    ),
+                    if (pending)
+                      const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة'),
+                  ],
+                );
+                final doors = [
+                  door(NzIcons.mushaf, 'تسميع', absent ? null : onOpenRecitation),
+                  door(NzIcons.star, 'نقاط', absent ? null : onOpenPoints),
+                  door(
+                    NzIcons.note,
+                    entry.note == null ? 'ملاحظة' : 'تعديل الملاحظة',
+                    absent || !editable ? null : onNote,
+                    color: noteColor,
                   ),
-                ),
-                door(NzIcons.mushaf, 'تسميع', absent ? null : onOpenRecitation),
-                door(NzIcons.star, 'نقاط', absent ? null : onOpenPoints),
-                door(
-                  NzIcons.note,
-                  entry.note == null ? 'ملاحظة' : 'تعديل الملاحظة',
-                  absent || !editable ? null : onNote,
-                  color: noteColor,
-                ),
-                door(NzIcons.user, 'ملف الطالب', onProfile),
-              ],
+                  door(NzIcons.user, 'ملف الطالب', onProfile),
+                ];
+
+                final nameRoom = constraints.maxWidth -
+                    36 - 6 - (pending ? 14 + 6 : 0) - doors.length * _doorWidth;
+
+                if (_fitsOneLine(context, entry.fullName, theme.textTheme.titleSmall, nameRoom)) {
+                  return Row(children: [Expanded(child: name), ...doors]);
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(padding: const EdgeInsets.only(top: 4), child: name),
+                    Row(mainAxisAlignment: MainAxisAlignment.end, children: doors),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 6),
             Padding(
@@ -851,6 +886,27 @@ class _StudentTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// عرضُ زرّ الباب: `IconButton` بكثافةٍ مضغوطة (48 − 8).
+  static const double _doorWidth = 40;
+
+  /// هل يسع الاسمَ سطرٌ واحدٌ في [room] بخطّ الجهاز الحاليّ؟
+  static bool _fitsOneLine(BuildContext context, String text, TextStyle? style, double room) {
+    if (room <= 0) {
+      return false;
+    }
+
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: room);
+    final fits = !painter.didExceedMaxLines;
+    painter.dispose();
+
+    return fits;
   }
 
   static bool _mayTouch(BuildContext context, RecitationEntry recitation) {

@@ -328,6 +328,83 @@ void main() {
     await settle(tester);
   });
 
+  /// هاتفٌ بعرض 393 وخطٍّ بحجمٍ معيّن — كما في لقطات Redmi Note 14 Pro.
+  void phone(WidgetTester tester, double textScale, {double width = 393}) {
+    tester.view.physicalSize = Size(width, 873);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('at text scale $scale the two actions match and stay on one line', (tester) async {
+      phone(tester, scale);
+      await boot();
+      final circle = await seed(sessionStatus: 'draft');
+      await pump(tester, AttendanceScreen(circle: circle, date: day));
+
+      final save = tester.getRect(find.ancestor(of: find.text('حفظ التفقّد'), matching: find.byType(FilledButton)));
+      final lock = tester.getRect(find.ancestor(of: find.text('إقفال'), matching: find.byType(OutlinedButton)));
+
+      expect(save.height, lock.height);
+      expect(save.width, greaterThan(lock.width));
+      // التسميةُ داخل زرّها لا تخرج منه ولا تلتفّ.
+      expect(save.contains(tester.getRect(find.text('حفظ التفقّد')).center), isTrue);
+      expect(tester.takeException(), isNull);
+
+      await settle(tester);
+    });
+  }
+
+  testWidgets('the name keeps its line, and the doors go under it only when it would not fit', (tester) async {
+    // خطُّ الاختبار (Ahem) يرسم كلَّ حرفٍ مربّعاً كاملاً فيعرض الاسمَ أعرضَ منه على الهاتف:
+    // السطرُ الواحد يُختبر على شاشةٍ أعرض (عمودٌ واحد ما دامت دون 720).
+    phone(tester, 1, width: 700);
+    await boot();
+    final circle = await seed(sessionStatus: 'draft');
+    await pump(tester, AttendanceScreen(circle: circle, date: day));
+
+    final name = tester.getRect(find.text('علي حسن الشامي'));
+    final door = tester.getRect(find.byTooltip('تسميع'));
+    // بخطٍّ عاديّ: سطرٌ واحد — الاسمُ والأبوابُ متجاوران.
+    expect((name.center.dy - door.center.dy).abs(), lessThan(8));
+
+    tester.view.physicalSize = const Size(393, 873);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pump();
+
+    final bigName = tester.getRect(find.text('علي حسن الشامي'));
+    final bigDoor = tester.getRect(find.byTooltip('تسميع'));
+    // بخطٍّ مضاعف: الأبوابُ تحت الاسم، والاسمُ يأخذ عرضَ البطاقة لا ما تبقّى بجانبها.
+    expect(bigDoor.top, greaterThanOrEqualTo(bigName.bottom - 1));
+    expect(bigName.width, greaterThan(393 - 24 - 18 - 36 - 6 - 4 * 40));
+    expect(tester.takeException(), isNull);
+
+    await settle(tester);
+  });
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('at text scale $scale every tab label fits its slot on one line', (tester) async {
+      phone(tester, scale);
+      await boot();
+      await seed();
+      await pump(tester, const TeacherShell());
+
+      final bar = find.byType(PhoneNavBar);
+      final slot = tester.getSize(bar).width / 5;
+      for (final tab in ['الرئيسية', 'سجل الجلسات', 'الاختبارات', 'الإعلانات', 'المزيد']) {
+        final label = tester.getRect(find.descendant(of: bar, matching: find.text(tab)));
+        expect(label.width, lessThanOrEqualTo(slot), reason: tab);
+        // سطرٌ واحد: ارتفاعُ التسمية أقلّ من سطرين بحجم 12 مكبَّراً حتى 1.3.
+        expect(label.height, lessThan(2 * 12 * 1.25 * 1.3), reason: tab);
+      }
+      expect(tester.takeException(), isNull);
+
+      await settle(tester);
+    });
+  }
+
   testWidgets('the teacher works from five tabs, exams among them', (tester) async {
     await boot();
     await seed();

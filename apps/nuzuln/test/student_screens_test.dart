@@ -271,7 +271,7 @@ void main() {
       await tester.pumpWidget(_wrap(dependencies, const StudentShell()));
       await tester.pumpAndSettle();
 
-      final bar = find.byType(NavigationBar);
+      final bar = find.byType(PhoneNavBar);
       for (final label in ['الرئيسية', 'حضوري', 'حفظي', 'سلوكي', 'المزيد']) {
         expect(find.descendant(of: bar, matching: find.text(label)), findsOneWidget);
       }
