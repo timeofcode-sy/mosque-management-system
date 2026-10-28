@@ -79,6 +79,7 @@ jobs:
         with:
           name: notes
           path: notes.md
+          retention-days: 1
 
   android:
     needs: version
@@ -149,6 +150,8 @@ jobs:
             ${{ runner.temp }}/dist/**/*.apk
             ${{ runner.temp }}/dist/**/*.aab
           if-no-files-found: error
+          # المرحلةُ وحدها: الملفاتُ تبقى في الإصدار، ومساحةُ Actions في الخطة المجانية 500MB.
+          retention-days: 1
 
   windows:
     needs: version
@@ -192,6 +195,7 @@ jobs:
           name: windows
           path: ${{ runner.temp }}/dist/**/*.zip
           if-no-files-found: error
+          retention-days: 1
 
   github-release:
     needs: [version, android, windows]
