@@ -16,6 +16,26 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.6 - build 17 - 2026-10-29
+
+Commit `0465fbe` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- الحديث الشريف بروايته «أعدَّ اللهُ له نُزُلاً من الجنّةِ» في الموقع واللوحة والتطبيقات
+- الحديث يظهر كلمةً بعد كلمة ثم مصدره: في الموقع حين يبلغه القارئ، وفي رئيسيّة اللوحة والتطبيقات وعلى شاشة البدء
+- شاشة البدء: الحديث محصور تحت الشعار ويُصغَّر ليتّسع، فلا يعلو الشعار مهما كبر خط الجهاز
+- شريط سفلي واحد للتطبيقين: تسمية كل باب في سطر واحد تُصغَّر لتسع خانتها بدل أن تلتفّ («سجل الجلسات»)
+- زرّا «فتح الجلسة وحفظ التفقّد» و«إقفال» بارتفاع واحد وتسمية في سطر واحد بأي حجم خط، وكذلك أزرار الجلسة في برنامج الإدارة
+- بطاقة الطالب في التفقّد: إن لم يسع الاسمَ سطرٌ بجانب الأيقونات نزلت أيقونات التسميع والنقاط والملاحظة والملف تحته
+
+English:
+
+- The hadith in its narration "Allah prepares for him a place of hospitality (nuzulan) in Paradise" on the site, the panel and the apps
+- The hadith appears word by word, then its source: on the site when the reader reaches it, and on the home pages of the panel and the apps and on the splash screen
+- Splash screen: the hadith is confined under the logo and shrinks to fit, so it never rises over the logo however large the device font
+- One bottom bar for both apps: each tab label stays on one line and shrinks to fit its slot instead of wrapping ("Session log")
+- The "Open the session and save attendance" and "Lock" buttons share one height and keep their labels on one line at any font size, as do the session buttons in the admin app
+- The student card in attendance: when the name does not fit on one line beside the icons, the recitation, points, note and profile icons move under it
+
 ### 1.0.5 - build 16 - 2026-10-26
 
 Commit `9df3e68` - apps: mobile, admin_desktop, admin_android, mobile_play
