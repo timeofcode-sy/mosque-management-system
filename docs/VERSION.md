@@ -18,7 +18,7 @@
 
 ### 1.0.5 - build 16 - 2026-10-26
 
-Commit `f454511` - apps: mobile, admin_desktop, admin_android, mobile_play
+Commit `9df3e68` - apps: mobile, admin_desktop, admin_android, mobile_play
 
 - استمارة «سجّل مسجدك» في الموقع: زرّ الواجهة يفتح طلب تسجيل فيه اسم المسجد والمدير ورقم الواتساب والمحافظة والمنطقة والطلاب المستهدفون (ذكور أو إناث) والملاحظات
 - «طلبات التسجيل» في اللوحة وبرنامج الإدارة للمشرف الأعلى والمبرمج: التواصل مع صاحب الطلب على واتساب، وتقييد حالته (جديد، تمّ التواصل، مقبول، معتذَر عنه)
@@ -34,7 +34,7 @@ English:
 
 ### 1.0.4 - build 15 - 2026-10-26
 
-Commit `e7c6570` - apps: mobile, admin_desktop, admin_android, mobile_play
+Commit `2d82a7f` - apps: mobile, admin_desktop, admin_android, mobile_play
 
 - تحديث مكتبة الإشعارات Firebase إلى أحدث إصدار (firebase_core 5.1 وfirebase_messaging 17)، مع إصلاحات في وصول الإشعارات في الخلفية وعند فتح التطبيق منها
 - إصلاح بناء تطبيق الهاتف لأندرويد: تخطّي فحص lint قبل النسخة النهائية الذي تعذّر حلّ إحدى مكتباته
@@ -46,7 +46,7 @@ English:
 
 ### 1.0.3 - build 14 - 2026-10-26
 
-Commit `312345d` - apps: mobile, admin_desktop, admin_android, mobile_play
+Commit `4725cf8` - apps: mobile, admin_desktop, admin_android, mobile_play
 
 - اختبارات الأجزاء تظهر للطالب وولي الأمر في شاشة المحفوظات، وفي برنامج الإدارة (قسم «الاختبارات» وملف الطالب) واللوحة
 - مدير المعهد والمشرف يسجّلان اختبار الجزء من برنامج الإدارة واللوحة، والجزء الناجح يكسب نقاطاً بحسب «نقاط اختبار الجزء» في بيانات المعهد
@@ -72,7 +72,7 @@ English:
 
 ### 1.0.2 - build 13 - 2026-10-24
 
-Commit `6babf17` - apps: mobile, admin_desktop, admin_android, mobile_play
+Commit `a386c48` - apps: mobile, admin_desktop, admin_android, mobile_play
 
 - رفع صور الطلاب والأساتذة من برنامج الإدارة على الهاتف وويندوز: بالكاميرا أو من المعرض، وتعديلها وحذفها
 - إضافة شعار المعهد وحذفه من «بيانات المعهد»، فيظهر في رأس البرنامج والتقارير المطبوعة
@@ -88,7 +88,7 @@ English:
 
 ### 1.0.1 - build 12 - 2026-10-24
 
-Commit `e664e3a` - apps: mobile, admin_desktop, admin_android, mobile_play
+Commit `2077048` - apps: mobile, admin_desktop, admin_android, mobile_play
 
 - تسميع الحديث والمتون في الجلسة من مناهج المعهد، والمتابعة من آخر موضع
 - صلاحيات فردية لكل أستاذ من بطاقته: إجراء الاختبارات، وتسميع الحديث، وتسميع المتون
@@ -106,17 +106,20 @@ English:
 
 ### 1.0.0 - build 11 - 2026-10-22
 
-Commit `2c7ecb3` - apps: mobile_play
+Commit `e36f9d1` - apps: mobile_play
 
 - أول إصدار نهائي، وأول نسخة على Google Play: بلا تحديث من داخل التطبيق ولا اختيار خادم، فـPlay يحدّثها
 
+English:
+
+- The first final release, and the first version on Google Play: no in-app updates and no server choice, since Play updates it
 
 ## البيتا (Beta)
 <!-- beta-entries -->
 
 ### 1.0.0-beta.10 - build 10 - 2026-10-20
 
-Commit `99d90ad` - apps: mobile, admin_android - admin_desktop: commit `78484a1`
+Commit `11d47ba` - apps: mobile, admin_android - admin_desktop: commit `843512b`
 
 - شعار المعهد في التقارير والموقع بمستوى شعار نزلاً، وتقرير التفقّد بعمودَي التسميعات والنقاط ودقائقُ التأخّر في الملاحظة
 - تصدير تقرير التفقّد من تطبيق الإدارة بشكل الموقع ومعلوماته (الشعاران والتاريخان والتسميعات والنقاط والحالة والملاحظات)
@@ -129,9 +132,22 @@ Commit `99d90ad` - apps: mobile, admin_android - admin_desktop: commit `78484a1`
 - زر توليد كلمات المرور لكل من لم تصدر له في «بيانات الدخول»
 - إزالة ألوان المعهد غير المستخدمة من تطبيق الإدارة، وإصلاح حفظٍ كان يمحو العنوان والاسم المختصر
 
+English:
+
+- The institute logo in reports and on the site at the same size as the Nuzuln logo, the attendance report with recitation and points columns, and the minutes late in the note
+- Exporting the attendance report from the admin app in the site's layout and details (both logos, both dates, recitations, points, status and notes)
+- Student photos in every app, with a default icon when there is no photo
+- Units in full: "12 minutes" and "15.3 points"
+- Two kinds of recitation, memorization and reading, each with its own points per page in the institute details
+- Hours tied to prayer times (a quarter of an hour after Isha, for an hour, for example) by the Ministry of Awqaf times for Damascus, with the minutes late computed from them each day
+- Importing and exporting institutes from Excel on the site, and a blank template for institutes to fill in: a sheet for the institute, one for the teachers and one per circle
+- Enrolling a student in a circle by search instead of a long list, and "Father deceased" and "Mother deceased" in the student form
+- A button that generates passwords for everyone who has none yet, in "Login details"
+- Unused institute colors removed from the admin app, and a fix for a save that erased the address and the short name
+
 ### 1.0.0-beta.9 - build 9 - 2026-10-19
 
-Commit `3d0738a` - apps: mobile, admin_android
+Commit `b37fcce` - apps: mobile, admin_android
 
 - تطبيق الأستاذ بشريطٍ سفلي (الرئيسية · سجل الجلسات · الاختبارات · الإعلانات · المزيد) وتبويبُ «الاختبارات» لسبر الأجزاء وسجلِّه
 - التفقّد: حاضر · غائب · متأخر فقط، وأيقوناتُ التسميع والنقاط والملاحظة والملف بجانب الاسم، ودقائقُ التأخّر ظاهرةٌ تُعدَّل بنقرة
@@ -145,9 +161,23 @@ Commit `3d0738a` - apps: mobile, admin_android
 - الشعار المتحرّك في شاشة البدء، وسجلُّ التغييرات والأجهزة بالعربية
 - إصلاح: القوائم كانت تُظهر أول خيار كأنه مختار، وانزياحُ آخر خانة في شبكة الصفات
 
+English:
+
+- The teacher app with a bottom bar (Home · Session log · Exams · Announcements · More) and an "Exams" tab for juz tests and their history
+- Attendance: present · absent · late only, with recitation, points, note and profile icons next to the name, and the minutes late shown and edited with a tap
+- Exporting reports as an image alongside PDF on the site and in the admin app
+- Circles: the hours, room and capacity can be edited after activation, a circle can be activated from the add dialog, the level is picked from a list, and there is no color
+- Drag-and-drop ordering instead of the "display order" field for circles, hours, traits, descriptors and curricula
+- A "Teacher attendance" page, and a home page by role (teacher · guardian · student)
+- Wider student filters: trait, memorization (Quran, Hadith and Mutun), points and attendance rate
+- Shared traits are written by the super admin and the institutes supervisor, and an institute's own traits by its manager; no colors
+- One note style across the site and the apps, and "About" with the institute's phone and email
+- The animated logo on the splash screen, and the changelog and devices in Arabic
+- Fix: lists showed the first option as if it were selected, and the last cell in the traits grid was shifted
+
 ### 1.0.0-beta.8 - build 8 - 2026-10-15
 
-Commit `98ba41c` - apps: mobile, admin_desktop, admin_android
+Commit `3ba80cc` - apps: mobile, admin_desktop, admin_android
 
 - دمج تطبيقات الأستاذ ووليّ الأمر والطالب نهائياً في تطبيق «نزلاً» وحذف القديمة
 - دور «مشرف معاهد» يشرف على معاهد محدّدة ويقارن بينها في «لوحة المعاهد»
@@ -156,9 +186,18 @@ Commit `98ba41c` - apps: mobile, admin_desktop, admin_android
 - «الصفحة الرئيسية» بدل «الداشبورد» و«لوحة المعلومات»، وبطاقة الحديث بعرض الصفحة
 - إصلاح: القائمة الجانبية في الموقع على الهاتف كانت تغطي الشاشة ولا تختفي
 
+English:
+
+- The teacher, guardian and student apps are merged for good into the "Nuzuln" app, and the old ones are removed
+- An "Institutes supervisor" role oversees chosen institutes and compares them on the "Institutes board"
+- "Privacy" and "Terms and conditions" in "About" instead of the software licenses
+- A new announcements icon: a notice board instead of the megaphone
+- "Home page" instead of "Dashboard" and "Information board", and the hadith card at full page width
+- Fix: the site's side menu on phones covered the screen and would not close
+
 ### 1.0.0-beta.7 - build 7 - 2026-10-14
 
-Commit `4c7a31a` - apps: mobile, admin_desktop, admin_android
+Commit `0b5946c` - apps: mobile, admin_desktop, admin_android
 
 - شريطٌ سفليّ لتطبيق الطالب (الرئيسية · حضوري · حفظي · سلوكي · المزيد) ورئيسيةٌ جديدة بالإحصاءات
 - تطبيق وليّ الأمر على النمط نفسِه، مع اختيار الابن من رأس الشاشة
@@ -171,9 +210,22 @@ Commit `4c7a31a` - apps: mobile, admin_desktop, admin_android
 - وصفُ الأجهزة المزامِنة وإحصاءاتُها للمطوّر
 - مفتاحُ توقيعٍ دائم، وملفّاتُ أندرويد بثلث حجمها
 
+English:
+
+- A bottom bar for the student app (Home · My attendance · My memorization · My conduct · More) and a new home with statistics
+- The guardian app in the same style, with the child chosen from the top of the screen
+- The memorization page: the juz bar with the recitation log under it, instead of percentages
+- A confirmation before signing out in every app
+- The admin app: teachers, announcements, descriptors and traits, and changing a password from the login details
+- Attendance shows only today's circles, with a "Late attendance" button for the rest
+- Phone: absence excuses in the bottom bar, the session log inside attendance, and pull to refresh
+- Terms: excused absence · hours · active circles
+- A description of the syncing devices and their statistics, for the developer
+- A permanent signing key, and Android files at a third of their size
+
 ### 1.0.0-beta.6 - build 6 - 2026-10-14
 
-Commit `3afacf2` - apps: mobile, admin_desktop, admin_android
+Commit `740f41c` - apps: mobile, admin_desktop, admin_android
 
 - التحديث من داخل التطبيقات: شاشة «تحديثات التطبيقات» في اللوحة لنشر إصدار وسجل تغييراته، وتنزيله وتثبيته من داخل التطبيق على أندرويد وويندوز، اختيارياً أو إلزامياً.
 - زر مزامنة صغير في الشريط العلوي على الهاتف يتغير شكله بحال المزامنة، بدل شريط المزامنة.
@@ -183,9 +235,19 @@ Commit `3afacf2` - apps: mobile, admin_desktop, admin_android
 - برنامج ويندوز يحمل مكتبات Visual C++ فيعمل دونها، وتخرج مع كل نسخة ورقة المتطلبات التشغيلية.
 - إصلاح: أرقام مشرقية في شريط الأجزاء صارت لاتينية كبقية النظام.
 
+English:
+
+- In-app updates: an "App updates" screen in the panel publishes a version and its changelog, which is downloaded and installed from inside the app on Android and Windows, optionally or mandatorily.
+- A small sync button in the phone's top bar whose look follows the sync state, instead of the sync bar.
+- The hadith "Whoever goes to the mosque in the morning or the evening" on the home page of every app and the panel, and on the splash screen for two seconds.
+- The bar of the thirty juz in the student profile and the circle table in the panel, and in the student profile and memorization progress in the apps.
+- Libraries at their latest versions, and SQLite built in without an old plugin.
+- The Windows program ships the Visual C++ libraries so it runs without them, and every version comes with a system requirements sheet.
+- Fix: Eastern Arabic digits in the juz bar are now Latin like the rest of the system.
+
 ### 1.0.0-beta.5 - build 5 - 2026-10-14
 
-Commit `c4adc9f` - apps: mobile, admin_desktop, admin_android
+Commit `979d10f` - apps: mobile, admin_desktop, admin_android
 
 - اسم الأم بقسمين: اسم الأم وكنيتها، في الاستمارة باللوحة وبرنامج الإدارة.
 - ضم معهد كامل من مصنف Excel وتصديره بالبنية نفسها (institute:import و institute:export)، والحسابات بلا كلمات مرور حتى تُصدَر.
@@ -196,18 +258,36 @@ Commit `c4adc9f` - apps: mobile, admin_desktop, admin_android
 - إصلاح: أزرار الحذف والتنبيهات في الوضع الفاتح كانت تمتلئ لوناً واحداً فتختفي كتابتها.
 - إصلاح: رقم هاتف مشترك (توأمان، أستاذ هو ولي أمر) كان يُسقط تسجيل صاحبه.
 
+English:
+
+- The mother's name in two parts, her name and her family name, in the form in the panel and the admin app.
+- Importing a whole institute from an Excel workbook and exporting it in the same structure (institute:import and institute:export), with accounts left without passwords until they are issued.
+- Forgiving Arabic search (أحمد = احمد, عبد الرحمن = عبدالرحمن) sorted by the closest match, and filtering students by their details: father deceased, housing, address, grade, year of birth, memorized juz, no circle — in the panel and the admin app.
+- Interactive, animated attendance charts on the home page, in statistics and in the student profile.
+- The conduct side (attendance notes, traits and conduct points) for the guardian, the student and the teacher, and a fuller student profile for the teacher: age, grade, family, health and memorization.
+- Appearance in every app: light, dark or automatic, and the text size.
+- Fix: delete buttons and alerts in the light theme were filled with a single color, hiding their text.
+- Fix: a shared phone number (twins, a teacher who is also a guardian) dropped its owner's registration.
+
 ### 1.0.0-beta.4 - build 4 - 2026-10-11
 
-Commit `4c487ef` - apps: mobile, admin_desktop, admin_android
+Commit `0e366d9` - apps: mobile, admin_desktop, admin_android
 
 - تطبيق «نزلاً» واحد للهاتف يجمع الأستاذ وولي الأمر والطالب، ويُحسم سطحه من دور الحساب عند الدخول.
 - صفحتا «حول التطبيق» (مع الدعم الفني والتقني) و«حول المطوِّر» Time of Code في تطبيق الهاتف وبرنامج الإدارة والموقع.
 - معرّفا أندرويد الجديدان: com.timeofcode.nuzuln وcom.timeofcode.nuzuln.admin.
 - إصلاح: الصفحة الرئيسية للموقع تتمرّر من جديد.
 
+English:
+
+- One "Nuzuln" phone app for the teacher, the guardian and the student, its interface decided by the account's role at sign-in.
+- "About the app" (with technical support) and "About the developer" Time of Code pages in the phone app, the admin app and the site.
+- The new Android IDs: com.timeofcode.nuzuln and com.timeofcode.nuzuln.admin.
+- Fix: the site's home page scrolls again.
+
 ### 1.0.0-beta.3 - build 3 - 2026-10-10
 
-Commit `a69333b` - apps: teacher, admin_desktop, admin_android, guardian, student
+Commit `bd7ebdc` - apps: teacher, admin_desktop, admin_android, guardian, student
 
 - تطبيق الإدارة على الهاتف لأول مرة («نزلاً · الإدارة» لأندرويد): البرنامج نفسه بواجهة الهاتف وشريط سفلي (الرئيسية، التفقّد، الطلاب، الحلقات، المزيد) وعدّاد الأعذار المعلّقة.
 - شاشات الإدارة كلها تتكيّف مع عرض الهاتف: كشف التفقّد بالحالات الأربع بعرض الشاشة، وقوائم بسطرين مع قائمة أفعال، واستمارات بعمود واحد، وزر رجوع أندرويد يغلق الشاشة المفتوحة أولاً.
@@ -218,9 +298,20 @@ Commit `a69333b` - apps: teacher, admin_desktop, admin_android, guardian, studen
 - أسماء التطبيقات على الهاتف باسم قارئها، وقوائم مرقّمة وأشرطة تمرير بألوان الهوية.
 - إصلاحات: شاشة المعاهد في برنامج الإدارة، وزرّا تعديل الإعلان وإلغاء نشره، وكلمة مرور تتعذّر قراءتها لم تعد تُسقط الشاشة.
 
+English:
+
+- The admin app on phones for the first time ("Nuzuln · Admin" for Android): the same program with a phone interface, a bottom bar (Home, Attendance, Students, Circles, More) and a counter of pending excuses.
+- Every admin screen adapts to phone width: the attendance sheet with its four states at screen width, two-line lists with an actions menu, single-column forms, and the Android back button closes the open screen first.
+- Juz progress from the recited verses, and a pass mark for juz tests.
+- The father's full name is derived, and siblings are linked to the same guardians in the registration form (panel and admin app).
+- The print sheet spans A4 pages.
+- Announcements for guardians and teachers, with an audience for each announcement (students, guardians, teachers).
+- App names on the phone named after their reader, numbered lists, and scrollbars in the brand colors.
+- Fixes: the institutes screen in the admin app, the edit and unpublish buttons on an announcement, and an unreadable password no longer brings the screen down.
+
 ### 1.0.0-beta.2 - build 2 - 2026-10-09
 
-Commit `76ef311` - apps: teacher, admin_desktop, guardian, student
+Commit `569381f` - apps: teacher, admin_desktop, guardian, student
 
 - الهوية البصرية الجديدة نزلاً v3 في التطبيقات الأربعة: سمة فاتحة وليلية تتبع الجهاز، والخطوط والأيقونات والشعار والنقش الجديدة.
 - أيقونة التطبيق وشاشة البدء الأصلية وأيقونة ويندوز من الهوية الجديدة (الشعار في المنتصف).
@@ -230,12 +321,31 @@ Commit `76ef311` - apps: teacher, admin_desktop, guardian, student
 - تقارير PDF من برنامج المكتب على الورق الرسمي الجديد (الشعار، خط نحاسي، تذييل).
 - ألوان المعهد لم تعد تصبغ التطبيقات: لوحة نزلاً ثابتة بتباين مضمون.
 
+English:
+
+- The new Nuzuln v3 identity in all four apps: light and night themes that follow the device, with the new fonts, icons, logo and pattern.
+- The app icon, the native splash screen and the Windows icon from the new identity (the logo in the middle).
+- The side menu in the desktop program folds into an icon bar and expands with a button, remembers the supervisor's choice, and folds by itself below 1024 pixels.
+- Status badges and alerts in fixed color pairs (present, late, excused absence, absent), and clearer empty, error and offline states.
+- The sign-in screen on the patterned night ground, dates with the Syrian month names, and Latin digits everywhere.
+- PDF reports from the desktop program on the new official letterhead (logo, copper rule, footer).
+- Institute colors no longer tint the apps: a fixed Nuzuln palette with guaranteed contrast.
+
 ### 1.0.0-beta.1 - build 1 - 2026-10-07
 
-Commit `32e5736` - apps: teacher, admin_desktop, guardian, student
+Commit `a97beee` - apps: teacher, admin_desktop, guardian, student
 
 - أولُ نسخةٍ تُصدَّر للتطبيقات الأربعة معاً: الأستاذ وولي الأمر والطالب (أندرويد) والديسكتوب (ويندوز).
 - الهويةُ الجديدة «نزلاً» (nuzuln.com): الاسم والشعار والأيقونات وشاشةُ البدء في كل التطبيقات.
 - اختيارُ الخادم بثلاث نقراتٍ على شعار شاشة البدء: الخادمُ الرئيسي nuzuln.com أو خادمٌ محلّي على حاسوبٍ في الشبكة نفسها أو نقطةِ اتصالٍ منه.
 - الأستاذ والديسكتوب يعملان بلا شبكة ويتزامنان حين تعود، وولي الأمر والطالب يقرآن من الخادم.
 - إشعاراتُ ولي الأمر عبر Firebase.
+
+English:
+
+- The first export of all four apps together: teacher, guardian and student (Android) and the desktop program (Windows).
+- The new "Nuzuln" identity (nuzuln.com): the name, logo, icons and splash screen in every app.
+- Choosing the server with three taps on the splash logo: the main server nuzuln.com, or a local server on a computer on the same network or on its hotspot.
+- The teacher and desktop apps work offline and sync when the network returns, and the guardian and student apps read from the server.
+- Guardian notifications through Firebase.
+
