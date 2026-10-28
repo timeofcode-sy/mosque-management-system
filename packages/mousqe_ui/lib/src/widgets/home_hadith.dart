@@ -5,11 +5,12 @@ import 'package:nuzul_ui/nuzul_ui.dart';
 /// تطبيق وعلى شاشة البدء.
 abstract final class BrandHadith {
   static const String text =
-      'مَن غدا إلى المسجدِ أو راحَ، أعدَّ اللهُ له نُزُلَهُ من الجنّةِ كلّما غدا أو راحَ';
+      'مَن غدا إلى المسجدِ أو راحَ، أعدَّ اللهُ له نُزُلاً من الجنّةِ كلّما غدا أو راحَ';
   static const String source = 'متفق عليه';
 }
 
 /// بطاقةُ الحديث ([NzHadithQuote]) بمسافتها في رأس قائمة — تُوضع أولَ عنصرٍ في الشاشة الرئيسية.
+/// يظهر الحديثُ كلمةً بعد كلمة ثم مصدرُه، كما في الموقع.
 class HomeHadith extends StatelessWidget {
   const HomeHadith({super.key, this.night = false, this.padding});
 
@@ -31,6 +32,7 @@ class HomeHadith extends StatelessWidget {
           BrandHadith.text,
           source: BrandHadith.source,
           night: night,
+          reveal: true,
         ),
       ),
     );

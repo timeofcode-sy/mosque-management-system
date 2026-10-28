@@ -48,39 +48,47 @@ class BrandSplash extends StatelessWidget {
                   child: const BrandGlyph(height: 128, animated: true),
                 ),
               ),
-              // العلامةُ تبقى في مكان شاشة أندرويد الأصلية تماماً، والحديثُ يظهر تحتها بعد
-              // لحظة — فالانتقالُ من تلك إلى هذه لا يُرى، ثم يُقرأ الحديث.
-              if (showHadith)
-                const Align(
-                  alignment: Alignment(0, 0.42),
-                  child: _SplashHadith(),
-                ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 48,
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (caption != null) ...[
-                        Text(
-                          caption,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(color: Brand.ribbon),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Brand.ribbon,
+              // العلامةُ تبقى في مكان شاشة أندرويد الأصلية تماماً، والحديثُ في النصف السفليّ
+              // تحتها لا يخرج منه: يبدأ تحت العلامة ويُصغَّر إن لم يتّسع له ما بينها وبين
+              // اسم التطبيق — فلا يعلو الشعارَ مهما كبر خطُّ الجهاز أو ضاقت شاشتُه.
+              Positioned.fill(
+                child: Column(
+                  children: [
+                    const Spacer(),
+                    Expanded(
+                      child: SafeArea(
+                        top: false,
+                        child: Column(
+                          children: [
+                            // نصفُ العلامة (128) ومسافةٌ بعدها.
+                            const SizedBox(height: 64 + NzSpace.s6),
+                            Expanded(
+                              child: showHadith
+                                  ? const _SplashHadith()
+                                  : const SizedBox.shrink(),
+                            ),
+                            if (caption != null) ...[
+                              const SizedBox(height: NzSpace.s4),
+                              Text(
+                                caption,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(color: Brand.ribbon),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Brand.ribbon,
+                              ),
+                            ),
+                            const SizedBox(height: 48),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -91,74 +99,53 @@ class BrandSplash extends StatelessWidget {
   }
 }
 
-/// الحديثُ على شاشة البدء: يظهر متأخّراً قليلاً ويصعد صعوداً خفيفاً — بلا إطار، فالأرضيةُ
-/// أرضيتُه.
-class _SplashHadith extends StatefulWidget {
+/// الحديثُ على شاشة البدء: يظهر كلمةً بعد كلمة بعد لحظةٍ من العلامة، ثم مصدرُه — بلا إطار،
+/// فالأرضيةُ أرضيتُه. ينتهي قبل [SplashGate.minimum] فيُقرأ كاملاً.
+class _SplashHadith extends StatelessWidget {
   const _SplashHadith();
 
-  @override
-  State<_SplashHadith> createState() => _SplashHadithState();
-}
-
-class _SplashHadithState extends State<_SplashHadith>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _reveal = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 700),
-  );
-
-  Timer? _delay;
-
-  @override
-  void initState() {
-    super.initState();
-    _delay = Timer(const Duration(milliseconds: 250), () {
-      if (mounted) {
-        _reveal.forward();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _delay?.cancel();
-    _reveal.dispose();
-    super.dispose();
-  }
+  static const _delay = Duration(milliseconds: 250);
+  static const _step = Duration(milliseconds: 130);
 
   @override
   Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _reveal, curve: Curves.easeOutCubic);
+    final words = BrandHadith.text.split(' ').length;
 
-    return FadeTransition(
-      opacity: curve,
-      child: SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 0.15),
-          end: Offset.zero,
-        ).animate(curve),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: NzSpace.s6),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  BrandHadith.text,
-                  textAlign: TextAlign.center,
-                  style: NzType.hadith.copyWith(
-                    color: NzBrand.star,
-                    fontSize: 20,
-                    height: 1.8,
+    // خطُّ الجهاز يُحترم إلى حدّ، وما زاد عن المكان يُصغَّر كلُّه معاً (FittedBox)
+    // بعد أن يلتفّ على العرض الحقيقيّ — فلا يُقصّ ولا يعلو العلامة.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: LayoutBuilder(
+        builder: (context, constraints) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: constraints.maxWidth.clamp(0.0, 420 + 2 * NzSpace.s6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: NzSpace.s6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  NzRevealText(
+                    BrandHadith.text,
+                    textAlign: TextAlign.center,
+                    delay: _delay,
+                    step: _step,
+                    style: NzType.hadith.copyWith(
+                      color: NzBrand.star,
+                      fontSize: 20,
+                      height: 1.8,
+                    ),
                   ),
-                ),
-                const SizedBox(height: NzSpace.s2),
-                Text(
-                  BrandHadith.source,
-                  style: NzType.label.copyWith(color: Brand.ribbon),
-                ),
-              ],
+                  const SizedBox(height: NzSpace.s2),
+                  NzRevealText(
+                    BrandHadith.source,
+                    delay: _delay + _step * words,
+                    step: Duration.zero,
+                    style: NzType.label.copyWith(color: Brand.ribbon),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

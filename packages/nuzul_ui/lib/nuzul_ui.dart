@@ -19,6 +19,7 @@ export 'src/widgets/grade_chips.dart';
 export 'src/widgets/hadith_quote.dart';
 export 'src/widgets/juz_progress.dart';
 export 'src/widgets/metric.dart';
+export 'src/widgets/reveal_text.dart';
 export 'src/widgets/segmented.dart';
 export 'src/widgets/student_card.dart';
 export 'src/widgets/tag.dart';

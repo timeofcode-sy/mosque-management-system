@@ -133,10 +133,7 @@
 
             <section class="pb-12 sm:pb-16 lg:pb-20" aria-label="حديث">
                 <div class="nz-container">
-                    <figure class="nz nz-quote w-full">
-                        <blockquote class="nz-quote__text">مَن غدا إلى المسجدِ أو راحَ، أعدَّ اللهُ له نُزُلَهُ من الجنّةِ كلّما غدا أو راحَ</blockquote>
-                        <figcaption class="nz-quote__src">متفق عليه</figcaption>
-                    </figure>
+                    <x-hadith />
                 </div>
             </section>
         </main>

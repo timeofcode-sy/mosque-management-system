@@ -201,4 +201,63 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
     });
   });
+
+  group('splash hadith', () {
+    // Redmi Note 14 Pro بخطٍّ كبير: شاشةٌ ضيّقة وتكبيرُ نصٍّ مضاعف.
+    Future<void> pumpSplash(WidgetTester tester, {double textScale = 1}) async {
+      tester.view.physicalSize = const Size(393, 873);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: BrandSplash(caption: 'نزلاً')),
+      );
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('stays below the logo at text scale $scale', (tester) async {
+        await pumpSplash(tester, textScale: scale);
+
+        final logo = tester.getRect(find.byType(BrandGlyph));
+        final hadith = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is NzRevealText && w.text == BrandHadith.text,
+          ),
+        );
+
+        expect(hadith.top, greaterThan(logo.bottom));
+        expect(hadith.bottom,
+            lessThan(tester.getRect(find.text('نزلاً')).top));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('appears word by word', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: NzRevealText('أ ب ت', step: Duration(milliseconds: 100))),
+        ),
+      );
+
+      List<double> alphas() {
+        final rich = tester.widget<Text>(find.byType(Text)).textSpan! as TextSpan;
+        return [
+          for (final span in rich.children!.cast<TextSpan>())
+            if (span.text != ' ') span.style!.color!.a,
+        ];
+      }
+
+      expect(alphas(), everyElement(0.0));
+      await tester.pump(const Duration(milliseconds: 150));
+      final midway = alphas();
+      expect(midway[0], greaterThan(midway[1]));
+      expect(midway[2], 0.0);
+      await tester.pumpAndSettle();
+      expect(alphas(), everyElement(greaterThan(0.99)));
+      expect(find.text('أ ب ت'), findsOneWidget);
+    });
+  });
 }

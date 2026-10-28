@@ -119,10 +119,7 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
     </x-page-header>
 
     {{-- الحديثُ الذي سُمّي منه النظام، كما في الموقع وفي رئيسيّة كل تطبيق. --}}
-    <figure class="nz nz-quote w-full" aria-label="حديث" data-test="home-hadith">
-        <blockquote class="nz-quote__text">مَن غدا إلى المسجدِ أو راحَ، أعدَّ اللهُ له نُزُلَهُ من الجنّةِ كلّما غدا أو راحَ</blockquote>
-        <figcaption class="nz-quote__src">متفق عليه</figcaption>
-    </figure>
+    <x-hadith aria-label="حديث" data-test="home-hadith" />
 
     @if ($this->audience === 'teacher')
         {{-- رئيسيّةُ الأستاذ: حلقاتُه وحدها — طلابُها وجلسةُ اليوم ونسبةُ حضورها. --}}
