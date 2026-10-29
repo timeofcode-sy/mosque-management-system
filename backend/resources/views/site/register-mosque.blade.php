@@ -1,26 +1,52 @@
 {{--
     «سجّل مسجدك» — زرُّ الواجهة يصل إلى هنا. استمارةٌ قصيرة بما يلزم للتواصل مع صاحب المسجد،
-    تُقرأ في اللوحة («طلبات التسجيل») عند المشرف الأعلى والمبرمج. ولا حساب ولا جافاسكربت: تعمل كما هي
-    على أبطأ جوال، وتعود بأخطائها وقيمها إن نقص منها شيء.
+    تُقرأ في اللوحة («طلبات التسجيل») عند المشرف الأعلى والمبرمج. وفوقها «كيف تبدأ» (config/site.php).
+    ولا حساب، وتعمل بلا JS على أبطأ جوال وتعود بأخطائها وقيمها؛ وما يضيفه site.js تحقّقٌ حيّ وحالةُ الإرسال.
 --}}
 @php
     use App\Enums\RegistrationAudience;
     use App\Enums\SyrianGovernorate;
 @endphp
 
-<x-layouts::site title="سجّل مسجدك" description="اطلب تسجيل مسجدك أو معهدك في «نزلاً» لإدارة الحلقات: الحضور والتسميع والتقارير.">
-    <section class="py-12 sm:py-16" aria-labelledby="register-title">
-        <div class="nz-container max-w-[760px]">
-            <div class="text-[13px] font-semibold text-bronze-ink">سجّل مسجدك</div>
-            <h1 id="register-title" class="font-display mt-2 mb-4 text-[34px] leading-[1.3] font-bold sm:text-[40px]">اطلب تسجيل مسجدك في نزلاً</h1>
-            <p class="mb-8 text-[17px] leading-[1.9] text-muted">
-                املأ البيانات التالية، ونتواصل معك على واتساب لنعرّفك بالنظام ونجهّز حلقاتك.
-            </p>
+<x-layouts::site
+    title="سجّل مسجدك في نزلاً لإدارة حلقات التحفيظ"
+    description="اطلب تسجيل مسجدك أو معهدك في نزلاً لإدارة حلقات تحفيظ القرآن: الحضور والتسميع والتقارير. أربع خطوات من الطلب إلى أول تفقّد."
+    :breadcrumbs="['سجّل مسجدك' => 'mosque-registration.create']"
+>
+    <x-site.page-hero
+        eyebrow="سجّل مسجدك"
+        title="اطلب تسجيل مسجدك في نزلاً"
+        lead="املأ الاستمارة في دقيقة، ونتواصل معك على واتساب لنعرّفك بالنظام ونجهّز حلقاتك وحسابات أساتذتك وطلابك."
+        :trail="['سجّل مسجدك' => 'mosque-registration.create']"
+        id="register-title"
+    >
+        <a href="#registration-form" class="nz-btn site-btn-glow mt-8" style="background: var(--bronze); color: var(--night)">
+            إلى الاستمارة <flux:icon icon="arrow-down" variant="mini" class="size-5" />
+        </a>
+    </x-site.page-hero>
+
+    <section class="py-16 sm:py-20" aria-labelledby="steps-title">
+        <div class="nz-container grid items-start gap-10 lg:grid-cols-[.85fr_1.15fr] lg:gap-16">
+            <div class="lg:sticky lg:top-28">
+                <x-site.section-heading eyebrow="كيف تبدأ؟" id="steps-title" title="من الطلب إلى أول تفقّد" lead="نرافقك في كل خطوة، ولا تحتاج إلى خبرةٍ تقنية." class="mb-6!" />
+                <ul class="grid gap-3 text-muted" data-reveal>
+                    @foreach (['عرضٌ تجريبيّ للنظام قبل البدء', 'نستورد بياناتك الحالية من Excel', 'دعمٌ مباشر على واتساب'] as $point)
+                        <li class="flex items-center gap-2"><flux:icon icon="check-circle" variant="mini" class="size-5 shrink-0 text-primary" />{{ $point }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            <x-site.steps :steps="config('site.steps')" />
+        </div>
+    </section>
+
+    <section id="registration-form" class="nz-pattern-soft scroll-mt-20 py-16 sm:py-20" aria-labelledby="form-title">
+        <div class="nz-container max-w-[820px]">
+            <x-site.section-heading eyebrow="الاستمارة" id="form-title" title="بيانات المسجد" lead="املأ البيانات التالية، ونتواصل معك على واتساب لنعرّفك بالنظام ونجهّز حلقاتك." :center="true" class="mb-8!" />
 
             @if (session('registered'))
-                <div class="rounded-xl border border-line bg-raised p-6" role="status" data-test="registration-received">
+                <div class="site-success site-card p-6" role="status" data-test="registration-received" data-scroll-on-load>
                     <div class="flex items-start gap-3">
-                        <flux:icon icon="check-circle" class="size-7 shrink-0 text-primary" />
+                        <span class="site-success__icon"><flux:icon icon="check-circle" class="size-8 shrink-0 text-primary" /></span>
                         <div>
                             <h2 class="mb-1 text-[19px] font-semibold leading-[1.6]">وصل طلبك، جزاكم الله خيرًا</h2>
                             <p class="text-muted">سنتواصل معك على رقم الواتساب الذي أرسلته في أقرب وقت.</p>
@@ -29,7 +55,7 @@
                     <a href="{{ route('home') }}" class="nz-btn nz-btn--secondary nz-btn--sm mt-5">العودة إلى الرئيسية</a>
                 </div>
             @else
-                <form method="POST" action="{{ route('mosque-registration.store') }}" class="grid gap-5 rounded-xl border border-line bg-raised p-6 sm:grid-cols-2" novalidate>
+                <form method="POST" action="{{ route('mosque-registration.store') }}" class="site-card grid gap-5 p-6 sm:grid-cols-2 sm:p-8" novalidate data-live-form data-reveal @if ($errors->any()) data-scroll-on-load @endif>
                     @csrf
 
                     {{-- مصيدةُ الروبوتات: حقلٌ لا يراه إنسانٌ ولا يصله بلوحة المفاتيح. --}}
@@ -97,7 +123,7 @@
                     </div>
 
                     <div class="sm:col-span-2">
-                        <button type="submit" class="nz-btn nz-btn--primary w-full sm:w-auto" data-test="submit-registration">أرسل الطلب</button>
+                        <button type="submit" class="nz-btn nz-btn--primary w-full sm:w-auto" data-test="submit-registration" data-submitting="جارٍ الإرسال…"><span>أرسل الطلب</span></button>
                     </div>
                 </form>
             @endif

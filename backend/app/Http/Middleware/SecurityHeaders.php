@@ -45,8 +45,8 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        // نسخةُ العرض لا تُفهرَس: أسماؤها وهمية، ولا يصلها أحدٌ إلا برابطٍ يُعطى له.
-        if (Demo::enabled()) {
+        // نسخةُ العرض لا تُفهرَس: أسماؤها وهمية، ولا يصلها أحدٌ إلا برابطٍ يُعطى له. ولا الـ API: بياناتٌ لا صفحات.
+        if (Demo::enabled() || $request->is('api/*')) {
             $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         }
 

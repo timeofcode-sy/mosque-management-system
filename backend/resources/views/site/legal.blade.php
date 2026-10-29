@@ -9,9 +9,10 @@
     $contacts = collect(config('developer.contacts'))->keyBy('label');
 @endphp
 
-<x-layouts::site :title="$document['title']" :description="$document['description']">
-    <article class="py-12 sm:py-16" aria-labelledby="legal-title" data-test="legal-document">
+<x-layouts::site :title="$document['title']" :description="$document['description']" :breadcrumbs="[$document['title'] => $key]">
+    <article class="pt-6 pb-12 sm:pb-16" aria-labelledby="legal-title" data-test="legal-document">
         <div class="nz-container max-w-[760px]">
+            <x-site.breadcrumbs :trail="[$document['title'] => $key]" class="mb-8" />
             <div class="text-[13px] font-semibold text-bronze-ink">نزلاً</div>
             <h1 id="legal-title" class="font-display mt-2 mb-6 text-[34px] leading-[1.3] font-bold sm:text-[40px]">{{ $document['title'] }}</h1>
             <p class="text-[17px] leading-[1.9]">{{ $text($document['intro']) }}</p>

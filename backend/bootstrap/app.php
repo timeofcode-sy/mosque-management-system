@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CanonicalHost;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetApiInstituteScope;
@@ -36,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
          * لا لكل عنوان، فأجهزةُ المعهد كلُّها خلف عنوان شبكة المسجد الواحد.
          */
         $middleware->throttleApi('api');
+
+        /** www.nuzuln.com ⇐ nuzuln.com: عنوانٌ واحد لكل صفحة، قبل الجلسة وما بعدها */
+        $middleware->prependToGroup('web', CanonicalHost::class);
 
         /** يضبط مفتاح فريق Spatie قبل middleware الصلاحيات على كل طلبات اللوحة */
         $middleware->appendToGroup('web', SetPanelInstituteScope::class);

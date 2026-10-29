@@ -10,6 +10,7 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/site.js',
                 'resources/js/passkeys.js',
                 'resources/js/report-image.js',
             ],

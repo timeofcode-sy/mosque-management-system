@@ -1,0 +1,839 @@
+/**
+ * الموقع العام (layouts/site): الرأسُ وقائمةُ الجوال، والبطاقاتُ والحركات، والأسئلةُ والخطوات والتبويبات.
+ *
+ * ألوانٌ من رموز الهوية وحدها (nuzul-tokens.css) فتنقلب مع السمة الليلية. وكلُّ حركةٍ تسقط مع
+ * prefers-reduced-motion (القاعدةُ العامة في app.css، وما يحتاج أكثر منها هنا).
+ * والمنحنى ease-out-quint كما في رسوم اللوحة: انطلاقةٌ سريعة ثم استقرارٌ هادئ.
+ *
+ * في طبقة components: أصنافُ Tailwind (lg:hidden, sm:inline-flex…) تغلبها كما ينبغي.
+ */
+
+@layer components {
+    :root {
+        --site-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ---------- الظهورُ عند التمرير (site.js) ---------- */
+
+    /* site-js يُضاف في <head>: يُخفى ما سيظهر قبل أول رسم. ومهلةُ أمانٍ تُظهره إن لم يعمل site.js. */
+    .site-js [data-reveal]:not(.reveal-pending, .reveal-shown) {
+        opacity: 0;
+        animation: site-reveal-fallback 0s 2.5s forwards;
+    }
+
+    .reveal-pending {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    /* حركةٌ لا انتقال: تمسك حالتَها الأولى أثناء التأخير وحده (backwards)، ثم تترك الانتقالاتِ للمرور بالمؤشّر. */
+    .reveal-shown {
+        animation: site-reveal 700ms var(--site-ease) var(--reveal-delay, 0ms) backwards;
+    }
+
+    @keyframes site-reveal {
+        from {
+            opacity: 0;
+            transform: translateY(18px);
+        }
+    }
+
+    @keyframes site-reveal-fallback {
+        to {
+            opacity: 1;
+        }
+    }
+
+    /* ---------- الرأس ---------- */
+
+    .site-header {
+        transition: box-shadow 250ms ease;
+    }
+
+    .site-header__bar {
+        min-height: 72px;
+        transition: min-height 250ms var(--site-ease);
+    }
+
+    .site-header__logo {
+        height: 44px;
+        transition: height 250ms var(--site-ease);
+    }
+
+    .site-header.is-scrolled {
+        box-shadow: var(--shadow-card);
+    }
+
+    .site-header.is-scrolled .site-header__bar {
+        min-height: 60px;
+    }
+
+    .site-header.is-scrolled .site-header__logo {
+        height: 38px;
+    }
+
+    .site-nav__link {
+        position: relative;
+        border-radius: var(--radius-sm);
+        padding: 8px 12px;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--ink);
+        transition: color 150ms ease, background-color 150ms ease;
+    }
+
+    .site-nav__link::after {
+        content: '';
+        position: absolute;
+        inset-inline: 12px;
+        bottom: 2px;
+        height: 2px;
+        background: var(--bronze-ink);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform 300ms var(--site-ease);
+    }
+
+    .site-nav__link:hover {
+        color: var(--bronze-ink);
+    }
+
+    .site-nav__link:hover::after,
+    .site-nav__link.is-current::after {
+        transform: scaleX(1);
+    }
+
+    .site-nav__link.is-current {
+        color: var(--bronze-ink);
+        font-weight: 600;
+    }
+
+    .site-nav__link:focus-visible,
+    .site-drawer__link:focus-visible,
+    .site-menu-button:focus-visible,
+    .site-tabs__tab:focus-visible,
+    .site-faq__question:focus-visible,
+    .site-copy:focus-visible,
+    .site-link:focus-visible,
+    .site-footer__link:focus-visible,
+    .site-channel a:focus-visible,
+    .site-top:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+    }
+
+    .site-menu-button {
+        display: inline-grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: var(--radius-sm);
+        color: var(--ink);
+        cursor: pointer;
+    }
+
+    .site-menu-button:hover {
+        background: var(--surface-sunken);
+    }
+
+    /* ---------- قائمةُ الجوال: <dialog> ينزلق من جهة البداية (اليمين) ---------- */
+
+    .site-drawer {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inset-inline-end: auto;
+        margin: 0;
+        width: min(340px, 86vw);
+        max-width: none;
+        height: 100dvh;
+        max-height: none;
+        padding: 0;
+        border: 0;
+        background: var(--surface-raised);
+        color: var(--ink);
+        box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
+        flex-direction: column;
+        transform: translateX(100%);
+        transition:
+            transform 350ms var(--site-ease),
+            overlay 350ms allow-discrete,
+            display 350ms allow-discrete;
+    }
+
+    .site-drawer[open] {
+        display: flex;
+        transform: none;
+    }
+
+    @starting-style {
+        .site-drawer[open] {
+            transform: translateX(100%);
+        }
+    }
+
+    .site-drawer::backdrop {
+        background: rgb(7 26 22 / 0);
+        backdrop-filter: blur(0);
+        transition:
+            background-color 350ms ease,
+            backdrop-filter 350ms ease,
+            overlay 350ms allow-discrete,
+            display 350ms allow-discrete;
+    }
+
+    .site-drawer[open]::backdrop {
+        background: rgb(7 26 22 / 0.55);
+        backdrop-filter: blur(3px);
+    }
+
+    @starting-style {
+        .site-drawer[open]::backdrop {
+            background: rgb(7 26 22 / 0);
+            backdrop-filter: blur(0);
+        }
+    }
+
+    .site-drawer__link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-radius: var(--radius-md);
+        padding: 14px 16px;
+        font-size: 17px;
+        font-weight: 500;
+        transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .site-drawer[open] .site-drawer__link {
+        animation: site-slide-in 450ms var(--site-ease) both;
+        animation-delay: calc(80ms + var(--i) * 45ms);
+    }
+
+    .site-drawer__link:hover {
+        background: var(--surface-sunken);
+    }
+
+    .site-drawer__link.is-current {
+        background: var(--bronze-soft);
+        color: var(--bronze-ink);
+        font-weight: 600;
+    }
+
+    @keyframes site-slide-in {
+        from {
+            opacity: 0;
+            transform: translateX(24px);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    /* ---------- الواجهة: نقشٌ ينجرف ببطء، وعلامةٌ تتوهّج، وبطاقاتٌ تطفو ---------- */
+
+    .site-hero {
+        position: relative;
+        overflow: hidden;
+        animation: site-drift 80s linear infinite;
+    }
+
+    /* البلاطة 120×224: الانجرافُ بطولها بالضبط فلا يُرى موضعُ اللقاء. */
+    @keyframes site-drift {
+        from {
+            background-position: 0 0;
+        }
+        to {
+            background-position: 0 -224px;
+        }
+    }
+
+    .site-hero::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+            radial-gradient(60% 70% at 15% 40%, rgb(214 188 156 / 0.13), transparent 70%),
+            linear-gradient(to bottom, transparent 60%, rgb(7 26 22 / 0.35));
+    }
+
+    .site-hero > * {
+        position: relative;
+    }
+
+    .site-hero__accent {
+        background: linear-gradient(90deg, var(--bronze), #f4eadc, var(--bronze));
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: site-shimmer 6s linear infinite;
+    }
+
+    @keyframes site-shimmer {
+        to {
+            background-position: -200% center;
+        }
+    }
+
+    .site-mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+    }
+
+    .site-mark::before {
+        content: '';
+        position: absolute;
+        inset: 5% 0;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgb(214 188 156 / 0.35), transparent);
+        filter: blur(24px);
+        animation: site-glow 5s ease-in-out infinite;
+    }
+
+    .site-mark > img {
+        position: relative;
+        animation: site-float 7s ease-in-out infinite;
+    }
+
+    .site-mark--light::before {
+        display: none;
+    }
+
+    .site-mark--light > img {
+        animation: none;
+    }
+
+    @keyframes site-glow {
+        50% {
+            opacity: 0.55;
+            transform: scale(0.92);
+        }
+    }
+
+    @keyframes site-float {
+        50% {
+            transform: translateY(-10px);
+        }
+    }
+
+    .site-chip {
+        position: absolute;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border: 1px solid var(--night-line);
+        border-radius: var(--radius-md);
+        background: rgb(18 53 46 / 0.88);
+        backdrop-filter: blur(6px);
+        color: var(--star);
+        font-size: 13px;
+        white-space: nowrap;
+        box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+        animation: site-float 6s ease-in-out infinite;
+    }
+
+    .site-chip--a {
+        top: 6%;
+        inset-inline-end: 0;
+    }
+
+    .site-chip--b {
+        bottom: 14%;
+        inset-inline-start: -4%;
+        animation-delay: -2s;
+    }
+
+    .site-chip--c {
+        bottom: 0;
+        inset-inline-end: 8%;
+        animation-delay: -4s;
+    }
+
+    @media (max-width: 1023px) {
+        .site-chip--a {
+            inset-inline-end: 4%;
+        }
+
+        .site-chip--b {
+            inset-inline-start: 2%;
+        }
+    }
+
+    .site-btn-glow {
+        position: relative;
+        transition: transform 200ms var(--site-ease), box-shadow 200ms ease;
+    }
+
+    .site-btn-glow:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 28px rgb(214 188 156 / 0.35);
+    }
+
+    .site-btn-ghost {
+        border-color: #3d6658;
+        color: var(--star);
+        transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .site-btn-ghost:hover {
+        background: rgb(255 255 255 / 0.06);
+        border-color: var(--bronze);
+    }
+
+    /* ---------- البطاقات والأيقونات والروابط ---------- */
+
+    .site-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--bronze-ink);
+    }
+
+    .site-eyebrow::before {
+        content: '';
+        width: 18px;
+        height: 2px;
+        background: currentColor;
+    }
+
+    .site-card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-raised);
+        transition:
+            transform 300ms var(--site-ease),
+            box-shadow 300ms ease,
+            border-color 300ms ease;
+    }
+
+    .site-card:where(article, li, .site-channel):hover {
+        transform: translateY(-4px);
+        border-color: color-mix(in oklab, var(--primary) 35%, var(--line));
+        box-shadow: var(--shadow-card), 0 18px 40px -24px color-mix(in oklab, var(--primary) 45%, transparent);
+    }
+
+    .site-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        background: var(--bronze-soft);
+        color: var(--primary);
+        clip-path: polygon(0 0, 100% 0, 100% 100%, var(--chamfer) 100%, 0 calc(100% - 8.4px));
+        transition: transform 300ms var(--site-ease);
+    }
+
+    .site-icon--lg {
+        width: 64px;
+        height: 64px;
+    }
+
+    .site-card:hover .site-icon {
+        transform: rotate(-6deg) scale(1.06);
+    }
+
+    .site-link {
+        color: var(--primary);
+        font-weight: 600;
+        text-decoration: underline;
+        text-decoration-color: color-mix(in oklab, var(--primary) 35%, transparent);
+        text-underline-offset: 5px;
+        border-radius: var(--radius-sm);
+        transition: text-decoration-color 150ms ease, gap 200ms var(--site-ease);
+    }
+
+    .site-link:hover {
+        text-decoration-color: currentColor;
+        gap: 8px;
+    }
+
+    .site-stat {
+        font-family: var(--font-display);
+        font-size: clamp(34px, 5vw, 48px);
+        font-weight: 700;
+        line-height: 1.2;
+        color: var(--primary);
+    }
+
+    /* ---------- عرضُ التفقّد ---------- */
+
+    [data-attendance-demo] .nz-seg {
+        transition: background-color 200ms ease, color 200ms ease;
+    }
+
+    [data-attendance-demo] .nz-seg:hover {
+        color: var(--ink);
+    }
+
+    [data-attendance-demo] .nz-seg:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .nz-row.is-flashed {
+        animation: site-flash 700ms ease-out;
+    }
+
+    @keyframes site-flash {
+        from {
+            background-color: var(--bronze-soft);
+        }
+    }
+
+    .nz-badge.is-bumped {
+        animation: site-bump 400ms var(--site-ease);
+    }
+
+    @keyframes site-bump {
+        40% {
+            transform: scale(1.18);
+        }
+    }
+
+    .site-card-float {
+        box-shadow: var(--shadow-card);
+        animation: site-float 8s ease-in-out infinite;
+    }
+
+    /* شريطُ الأجزاء يمتلئ جزءاً بعد جزء حين تظهر البطاقة. */
+    .site-juz .nz-juz__seg--done,
+    .site-juz .nz-juz__seg--current {
+        transition: background-color 450ms ease;
+        transition-delay: calc(400ms + var(--i) * 45ms);
+    }
+
+    .reveal-pending .site-juz .nz-juz__seg--done,
+    .reveal-pending .site-juz .nz-juz__seg--current,
+    .site-js [data-reveal]:not(.reveal-pending, .reveal-shown) .site-juz .nz-juz__seg {
+        background: var(--line);
+    }
+
+    /* ---------- تبويباتُ «لمن نزلاً» ---------- */
+
+    .site-tabs:not(.is-enhanced) {
+        display: grid;
+        gap: 24px;
+    }
+
+    .site-tabs__list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 24px;
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-raised);
+        width: fit-content;
+        margin-inline: auto;
+    }
+
+    .site-tabs__list[hidden] {
+        display: none;
+    }
+
+    .site-tabs__tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: 8px;
+        font-weight: 500;
+        color: var(--ink-muted);
+        cursor: pointer;
+        transition: background-color 200ms ease, color 200ms ease;
+    }
+
+    .site-tabs__tab:hover {
+        color: var(--ink);
+    }
+
+    .site-tabs__tab[aria-selected='true'] {
+        background: var(--primary);
+        color: var(--on-primary);
+        font-weight: 600;
+    }
+
+    .site-tabs__panel.is-entering {
+        animation: site-panel-in 450ms var(--site-ease);
+    }
+
+    @keyframes site-panel-in {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+    }
+
+    /* ---------- الأسئلةُ الشائعة ---------- */
+
+    .site-faq {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-raised);
+        transition: border-color 200ms ease, box-shadow 200ms ease;
+    }
+
+    .site-faq[open] {
+        border-color: color-mix(in oklab, var(--primary) 35%, var(--line));
+        box-shadow: var(--shadow-card);
+    }
+
+    .site-faq__question {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        border-radius: 12px;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .site-faq__question::-webkit-details-marker {
+        display: none;
+    }
+
+    .site-faq__icon {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--surface-sunken);
+        color: var(--primary);
+        transition: transform 300ms var(--site-ease), background-color 200ms ease;
+    }
+
+    .site-faq[open] .site-faq__icon {
+        transform: rotate(45deg);
+        background: var(--bronze-soft);
+    }
+
+    .site-faq__answer {
+        padding: 0 20px 20px;
+        line-height: 1.95;
+        color: var(--ink-muted);
+    }
+
+    .site-faq[open] .site-faq__answer {
+        animation: site-panel-in 350ms var(--site-ease);
+    }
+
+    /* ---------- «كيف تبدأ» ---------- */
+
+    .site-steps {
+        position: relative;
+        display: grid;
+        gap: 28px;
+    }
+
+    .site-steps::before {
+        content: '';
+        position: absolute;
+        inset-block: 24px;
+        inset-inline-start: 23px;
+        width: 2px;
+        background: linear-gradient(to bottom, var(--bronze-ink), var(--line));
+    }
+
+    .site-steps__item {
+        position: relative;
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 20px;
+        align-items: start;
+    }
+
+    .site-steps__number {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border: 2px solid var(--bronze-ink);
+        border-radius: 50%;
+        background: var(--surface-raised);
+        color: var(--bronze-ink);
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 700;
+        transition: background-color 400ms ease, color 400ms ease;
+    }
+
+    .site-steps__item.reveal-shown .site-steps__number,
+    .site-steps__item:hover .site-steps__number {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--on-primary);
+        transition-delay: calc(var(--reveal-delay, 0ms) + 300ms);
+    }
+
+    /* ---------- قنواتُ التواصل والنسخ ---------- */
+
+    .site-channel {
+        display: flex;
+        align-items: center;
+    }
+
+    .site-copy {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 40px;
+        height: 40px;
+        margin-inline-end: 12px;
+        border-radius: var(--radius-sm);
+        color: var(--ink-muted);
+        cursor: pointer;
+        transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .site-copy:hover {
+        background: var(--surface-sunken);
+        color: var(--ink);
+    }
+
+    .site-copy.is-copied {
+        background: var(--success-soft);
+        color: var(--success);
+    }
+
+    /* ---------- الاستمارتان ---------- */
+
+    .nz-field.is-valid .nz-field__input {
+        border-color: color-mix(in oklab, var(--success) 55%, var(--line));
+    }
+
+    .nz-btn.is-submitting {
+        cursor: progress;
+        opacity: 0.8;
+    }
+
+    .site-success {
+        animation: site-panel-in 600ms var(--site-ease);
+    }
+
+    .site-success__icon {
+        display: inline-grid;
+        animation: site-pop 700ms var(--site-ease) 150ms both;
+    }
+
+    @keyframes site-pop {
+        from {
+            opacity: 0;
+            transform: scale(0.4) rotate(-20deg);
+        }
+    }
+
+    /* ---------- التذييل ---------- */
+
+    .site-footer__link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: var(--radius-sm);
+        transition: color 150ms ease;
+    }
+
+    .site-footer__link:hover {
+        color: var(--star);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    /* ---------- «للأعلى» والتنبيه الصغير ---------- */
+
+    .site-top {
+        position: fixed;
+        bottom: 20px;
+        inset-inline-end: 20px;
+        z-index: 25;
+        display: grid;
+        place-items: center;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: var(--primary);
+        color: var(--on-primary);
+        box-shadow: var(--shadow-card);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(12px);
+        transition:
+            opacity 250ms ease,
+            transform 250ms var(--site-ease),
+            visibility 250ms;
+    }
+
+    .site-top.is-visible {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+
+    .site-top:hover {
+        background: var(--primary-hover);
+    }
+
+    .site-toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        z-index: 40;
+        padding: 10px 18px;
+        border-radius: var(--radius-md);
+        background: var(--ink);
+        color: var(--surface);
+        font-size: 14px;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 12px);
+        transition:
+            opacity 200ms ease,
+            transform 250ms var(--site-ease);
+    }
+
+    .site-toast:empty {
+        display: none;
+    }
+
+    .site-toast.is-visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
+    /* ---------- تقليلُ الحركة: كلُّ شيءٍ ظاهرٌ في مكانه ---------- */
+
+    @media (prefers-reduced-motion: reduce) {
+        .site-js [data-reveal],
+        .reveal-pending {
+            opacity: 1 !important;
+            transform: none !important;
+            animation: none !important;
+        }
+
+        .site-hero,
+        .site-hero__accent,
+        .site-mark::before,
+        .site-mark > img,
+        .site-chip,
+        .site-card-float {
+            animation: none !important;
+        }
+
+        .site-card:hover,
+        .site-btn-glow:hover {
+            transform: none;
+        }
+    }
+}

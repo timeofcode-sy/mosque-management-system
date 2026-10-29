@@ -1,2 +1,7 @@
+# Public site is indexable; the panel and sign-in pages carry noindex, and the API is not pages.
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+
+Sitemap: https://nuzuln.com/sitemap.xml

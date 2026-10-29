@@ -143,6 +143,12 @@
                             <flux:sidebar.item icon="inbox-arrow-down" :href="route('registrations.index')" :current="request()->routeIs('registrations.*')" :badge="$pendingRegistrations ?: null" wire:navigate>
                                 طلبات التسجيل
                             </flux:sidebar.item>
+
+                            {{-- ورسائلُ «تواصل معنا» من الموقع، وعددُ الجديدة منها على البند كذلك. --}}
+                            @php($unreadContactMessages = \App\Models\ContactMessage::query()->unread()->count())
+                            <flux:sidebar.item icon="envelope" :href="route('contact-messages.index')" :current="request()->routeIs('contact-messages.*')" :badge="$unreadContactMessages ?: null" wire:navigate>
+                                رسائل التواصل
+                            </flux:sidebar.item>
                         @endcan
 
                         @can('institutes.overview')

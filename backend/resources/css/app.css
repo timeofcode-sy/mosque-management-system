@@ -3,6 +3,7 @@
 @import './nuzul-tokens.css';
 @import './nuzul-fonts.css';
 @import './nuzul-kit.css';
+@import './site.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

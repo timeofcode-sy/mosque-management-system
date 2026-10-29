@@ -4,9 +4,13 @@
 <meta name="theme-color" content="#0A241F" media="(prefers-color-scheme: dark)" />
 <meta name="color-scheme" content="light dark" />
 
-<title>
-    {{ filled($title ?? null) ? $title.' · '.config('app.name', 'نزلاً') : config('app.name', 'نزلاً').' · نظام إدارة الحلقات في المساجد والمعاهد' }}
-</title>
+{{-- العنوانُ سطرٌ واحد: ما يقرؤه محرّكُ البحث كما يُكتب، بلا أسطرٍ ومسافاتٍ زائدة. --}}
+<title>{{ filled($title ?? null) ? $title.' · '.config('app.name', 'نزلاً') : config('app.name', 'نزلاً').' · '.config('site.tagline') }}</title>
+
+{{-- لا يُفهرس إلا الموقعُ العام (layouts/site يمرّر indexable): اللوحةُ والدخولُ وصفحاتُ الأخطاء خارج نتائج البحث. --}}
+@unless ($indexable ?? false)
+    <meta name="robots" content="noindex, nofollow">
+@endunless
 
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

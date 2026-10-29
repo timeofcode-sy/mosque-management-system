@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\ChangeLogArchiveController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
 use App\Http\Controllers\MosqueRegistrationController;
 use App\Http\Controllers\ReportPrintController;
+use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -13,6 +15,15 @@ Route::view('/', 'welcome')->name('home');
 /** صفحات الموقع العامة: مفتوحةٌ للزائر والمستخدم معاً، ويُرجَع إليها من تذييل اللوحة وقائمة المستخدم. */
 Route::view('about', 'site.about')->name('about');
 Route::view('developer', 'site.developer')->name('developer');
+
+/** «تواصل معنا»: قنواتُ التواصل والأسئلةُ الشائعة واستمارةٌ تصل إلى «رسائل التواصل» في اللوحة — محدودةُ الإرسال كـ«سجّل مسجدك». */
+Route::get('contact', [ContactController::class, 'create'])->name('contact');
+Route::post('contact', [ContactController::class, 'store'])
+    ->middleware('throttle:5,60')
+    ->name('contact.store');
+
+/** خريطةُ الموقع لمحرّكات البحث، من config/site.php — ورابطُها في public/robots.txt. */
+Route::get('sitemap.xml', SitemapController::class)->name('sitemap');
 
 /** الوثيقتان القانونيتان من config/legal.php — ورابطُ الخصوصية هو ما يُعطى لمتجر Google Play. */
 Route::view('privacy', 'site.legal', ['key' => 'privacy'])->name('privacy');
@@ -51,6 +62,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // طلباتُ «سجّل مسجدك» عند من يُنشئ المعاهد: الطلبُ يسبق المعهدَ وقد يصير واحداً.
         Route::livewire('registrations', 'pages::registrations.index')->name('registrations.index');
+
+        // ورسائلُ «تواصل معنا» عند أصحاب الطلبات أنفسهم: من يتواصل مع المساجد.
+        Route::livewire('contact-messages', 'pages::contact-messages.index')->name('contact-messages.index');
     });
 
     Route::middleware('permission:users.manage')->group(function () {

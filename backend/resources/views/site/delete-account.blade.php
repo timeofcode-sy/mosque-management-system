@@ -18,9 +18,10 @@
     ];
 @endphp
 
-<x-layouts::site title="طلب حذف الحساب" description="كيف تطلب حذف حسابك في تطبيق «نزلاً» وبياناته، وما يُحذف، ومتى.">
-    <article class="py-12 sm:py-16" aria-labelledby="deletion-title" data-test="account-deletion">
+<x-layouts::site title="طلب حذف الحساب" description="كيف تطلب حذف حسابك في تطبيق «نزلاً» وبياناته، وما يُحذف منها، ومتى يتمّ الحذف من الخادم والنسخ الاحتياطية." :breadcrumbs="['طلب حذف الحساب' => 'account-deletion']">
+    <article class="pt-6 pb-12 sm:pb-16" aria-labelledby="deletion-title" data-test="account-deletion">
         <div class="nz-container max-w-[760px]">
+            <x-site.breadcrumbs :trail="['طلب حذف الحساب' => 'account-deletion']" class="mb-8" />
             <div class="text-[13px] font-semibold text-bronze-ink">نزلاً</div>
             <h1 id="deletion-title" class="font-display mt-2 mb-6 text-[34px] leading-[1.3] font-bold sm:text-[40px]">طلب حذف الحساب والبيانات</h1>
             <p class="text-[17px] leading-[1.9]">
