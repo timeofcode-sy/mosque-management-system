@@ -20,6 +20,7 @@ class AssignUserRole
 {
     public function handle(User $actor, User $user, PanelRole $role, ?Institute $institute = null): void
     {
+        self::assertAdministrative($role);
         self::assertAssignable($actor, $role);
         self::assertReaches($actor, $user, allowUnassigned: true);
 
@@ -88,6 +89,17 @@ class AssignUserRole
     public static function outranks(User $actor, User $target): bool
     {
         return self::rankOf($actor) < self::rankOf($target);
+    }
+
+    /**
+     * 🔄 1.1.0: الإسنادُ والسحبُ اليدويّان للأدوار الإدارية وحدها (المبرمج حتى المشرف). أدوارُ الأستاذ وولي الأمر
+     * والطالب تتبع سجلّاتها: تُولَّد معها (system) وتُقفل معها، فإسنادُها بيدٍ يصنع حساباً بلا سجلّ.
+     */
+    public static function assertAdministrative(PanelRole $role): void
+    {
+        if (! $role->isAdministrative()) {
+            throw new RuntimeException("دور «{$role->label()}» يتبع سجلَّ صاحبه ولا يُسند أو يُسحب من شاشة المستخدمين.");
+        }
     }
 
     public static function assertAssignable(User $actor, PanelRole $role): void

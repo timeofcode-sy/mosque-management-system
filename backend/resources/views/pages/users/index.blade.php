@@ -1,10 +1,10 @@
 <?php
 
 use App\Actions\AssignUserRole;
-use App\Actions\ChangeUserPassword;
 use App\Actions\InviteUser;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
+use App\Actions\UpdateUser;
 use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
@@ -71,6 +71,9 @@ new #[Title('المستخدمون')] class extends Component {
 
     /** إسناد دور لمستخدم قائم */
     public ?int $targetUserId = null;
+
+    /** تعديل حسابٍ قائم */
+    public ?int $editingUserId = null;
 
     public function updatedSearch(): void
     {
@@ -154,7 +157,8 @@ new #[Title('المستخدمون')] class extends Component {
     #[Computed]
     public function assignableRoles(): array
     {
-        return AssignUserRole::assignableRoles(auth()->user());
+        // 🔄 1.1.0: الإداريةُ وحدها — الأستاذُ وولي الأمر والطالب يتبعون سجلّاتهم (AssignUserRole::assertAdministrative).
+        return AssignUserRole::creatableRoles(auth()->user());
     }
 
     /**
@@ -290,22 +294,39 @@ new #[Title('المستخدمون')] class extends Component {
     }
 
     /**
-     * تبديل كلمة مرور حساب — بتوليد ثمانية أرقام جديدة.
+     * 🔄 1.1.0: تعديلُ اسم الحساب وبريده وجواله. وكلمةُ المرور لم تعد تُولَّد من هنا: «بيانات الدخول» وحدها.
      */
-    public function resetPassword(int $userId): void
+    public function openEditForm(User $user): void
     {
+        $this->editingUserId = $user->id;
+        $this->first_name = (string) $user->first_name;
+        $this->last_name = (string) $user->last_name;
+        $this->email = (string) $user->email;
+        $this->phone = (string) $user->phone;
+        $this->resetValidation();
+
+        Flux::modal('edit-user')->show();
+    }
+
+    public function update(): void
+    {
+        $user = User::findOrFail($this->editingUserId);
+
+        $validated = $this->validate(UpdateUser::rules($user), attributes: [
+            'first_name' => 'الاسم', 'last_name' => 'الكنية', 'email' => 'البريد', 'phone' => 'الجوال',
+        ]);
+
         try {
-            $user = User::findOrFail($userId);
-            $password = app(ChangeUserPassword::class)->handle(auth()->user(), $user);
+            app(UpdateUser::class)->handle(auth()->user(), $user, $validated);
         } catch (RuntimeException $exception) {
             Flux::toast(variant: 'danger', text: $exception->getMessage());
 
             return;
         }
 
-        $this->issuedCredentials = ['username' => $user->username, 'password' => $password];
-
-        Flux::modal('issued-credentials')->show();
+        unset($this->users);
+        Flux::modal('edit-user')->close();
+        Flux::toast(variant: 'success', text: 'حُفظت بيانات الحساب.');
     }
 
     public function toggleActivation(int $userId, bool $active): void
@@ -346,6 +367,7 @@ new #[Title('المستخدمون')] class extends Component {
         <flux:select wire:model.live="role" placeholder="كل الأدوار" class="sm:max-w-40">
             <flux:select.option value="">كل الأدوار</flux:select.option>
             @foreach (\App\Enums\PanelRole::cases() as $panelRole)
+                @continue(! $panelRole->isAdministrative())
                 <flux:select.option value="{{ $panelRole->value }}">{{ $panelRole->label() }}</flux:select.option>
             @endforeach
         </flux:select>
@@ -409,11 +431,8 @@ new #[Title('المستخدمون')] class extends Component {
                                 <flux:dropdown position="bottom" align="end">
                                     <flux:button icon="ellipsis-horizontal" size="sm" variant="subtle" />
                                     <flux:menu>
+                                        <flux:menu.item wire:click="openEditForm('{{ $user->id }}')" icon="pencil-square" data-test="edit-user">تعديل البيانات</flux:menu.item>
                                         <flux:menu.item wire:click="openRoleForm('{{ $user->id }}')" icon="identification">إسناد دور</flux:menu.item>
-
-                                        @can('credentials.manage')
-                                            <flux:menu.item wire:click="resetPassword({{ $user->id }})" icon="key" data-test="reset-password">توليد كلمة مرور</flux:menu.item>
-                                        @endcan
 
                                         @if ($user->is_active)
                                             <flux:menu.item wire:click="toggleActivation({{ $user->id }}, false)" icon="lock-closed">إقفال الحساب</flux:menu.item>
@@ -422,6 +441,7 @@ new #[Title('المستخدمون')] class extends Component {
                                         @endif
 
                                         @foreach ($this->assignments->get($user->id, []) as $assignment)
+                                            @continue(! \App\Enums\PanelRole::from($assignment['role'])->isAdministrative())
                                             <flux:menu.item
                                                 wire:key="revoke-{{ $user->id }}-{{ $assignment['role'] }}-{{ $assignment['institute_id'] }}"
                                                 wire:click="revoke({{ $user->id }}, '{{ $assignment['role'] }}', {{ $assignment['institute_id'] }})"
@@ -496,19 +516,24 @@ new #[Title('المستخدمون')] class extends Component {
         </form>
     </flux:modal>
 
-    <flux:modal name="issued-credentials" class="w-full max-w-md">
-        <div class="space-y-6">
-            <flux:heading size="lg">بيانات الدخول الجديدة</flux:heading>
+    <flux:modal name="edit-user" class="w-full max-w-lg">
+        <form wire:submit="update" class="space-y-6">
+            <flux:heading size="lg">تعديل بيانات الحساب</flux:heading>
 
-            @if ($issuedCredentials)
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <flux:input readonly label="اسم المستخدم" :value="$issuedCredentials['username']" class="latin-numerals" />
-                    <flux:input readonly label="كلمة المرور" :value="$issuedCredentials['password']" class="latin-numerals" data-test="regenerated-password" />
-                </div>
-            @endif
+            <div class="grid gap-6 sm:grid-cols-2">
+                <flux:input wire:model="first_name" label="الاسم" required />
+                <flux:input wire:model="last_name" label="الكنية" required />
+                <flux:input wire:model="email" type="email" label="البريد الإلكتروني" />
+                <flux:input wire:model="phone" label="الجوال" />
+            </div>
 
-            <flux:modal.close><flux:button variant="primary">تمّ</flux:button></flux:modal.close>
-        </div>
+            <flux:text size="sm" class="text-muted">كلمةُ المرور تُدار من شاشة «بيانات الدخول».</flux:text>
+
+            <div class="flex gap-2">
+                <flux:button type="submit" variant="primary" data-test="update-user">حفظ</flux:button>
+                <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>
+            </div>
+        </form>
     </flux:modal>
 
     <flux:modal name="assign-role" class="w-full max-w-md">

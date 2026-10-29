@@ -136,9 +136,10 @@ void main() {
     when(() => api.bootstrap()).thenAnswer(
       (_) async => _response(bootstrapBody(permissions: permissions)),
     );
+    // شكلُ الخادم نفسُه: `{assignable, creatable}` لا `{data}` — بالأخير كانت القائمةُ تمرّ هنا وتعود فارغةً في التطبيق.
     when(() => api.adminRoles()).thenAnswer(
       (_) async => _response({
-        'data': [
+        'assignable': [
           {
             'name': 'supervisor',
             'label': 'مشرف',
@@ -148,7 +149,7 @@ void main() {
         ],
       }),
     );
-    when(() => api.adminUsers(any(), any(), any())).thenAnswer(
+    when(() => api.adminUsers(any(), any(), any(), any())).thenAnswer(
       (_) async => _response({
         'data': [
           for (final (id, name, active) in [
@@ -172,7 +173,7 @@ void main() {
         ],
       }),
     );
-    when(() => api.adminCredentials(any(), any())).thenAnswer(
+    when(() => api.adminCredentials(any(), any(), any(), any())).thenAnswer(
       (_) async => _response({
         'data': [
           for (var id = 1; id <= 3; id++)

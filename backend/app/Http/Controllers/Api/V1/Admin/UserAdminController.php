@@ -7,8 +7,10 @@ use App\Actions\ChangeUserPassword;
 use App\Actions\InviteUser;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
+use App\Actions\UpdateUser;
 use App\Enums\PanelRole;
 use App\Http\Controllers\Controller;
+use App\Models\CourseCircle;
 use App\Models\Institute;
 use App\Models\User;
 use App\Queries\CredentialQuery;
@@ -58,10 +60,31 @@ class UserAdminController extends Controller
             'rank' => $role->rank(),
         ];
 
+        // 🔄 1.1.0: ما يُسند يدوياً هو ما يُنشأ — الإداريةُ وحدها؛ الأستاذُ وولي الأمر والطالب يتبعون سجلّاتهم.
+        $administrative = array_map($map, AssignUserRole::creatableRoles($actor));
+
         return response()->json([
-            'assignable' => array_map($map, AssignUserRole::assignableRoles($actor)),
-            'creatable' => array_map($map, AssignUserRole::creatableRoles($actor)),
+            'assignable' => $administrative,
+            'creatable' => $administrative,
         ]);
+    }
+
+    /**
+     * تعديلُ اسم الحساب وبريده وجواله (1.1.0) — بحراسة الرتبة والمعهد في UpdateUser.
+     */
+    public function update(Request $request, User $user, UpdateUser $updateUser): JsonResponse
+    {
+        $validated = $request->validate(UpdateUser::rules($user));
+
+        $result = $this->attempt(fn (): User => $updateUser->handle($request->user(), $user, $validated));
+
+        if ($result instanceof JsonResponse) {
+            return $result;
+        }
+
+        $assignments = app(UserAdminQuery::class)->roleAssignments([$result->id]);
+
+        return response()->json(['data' => $this->payload($result, $assignments->get($result->id, []))]);
     }
 
     /**
@@ -149,7 +172,7 @@ class UserAdminController extends Controller
      */
     public function assignRole(Request $request, User $user, AssignUserRole $assignRole): JsonResponse
     {
-        $assignable = array_map(fn (PanelRole $role): string => $role->value, AssignUserRole::assignableRoles($request->user()));
+        $assignable = array_map(fn (PanelRole $role): string => $role->value, AssignUserRole::creatableRoles($request->user()));
 
         $validated = $request->validate([
             'role' => ['required', Rule::in($assignable)],
@@ -234,12 +257,37 @@ class UserAdminController extends Controller
         $validated = $request->validate([
             'role' => ['nullable', Rule::in(PanelRole::names())],
             'q' => ['nullable', 'string', 'max:255'],
+            'course_circle_uuid' => ['nullable', 'uuid'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $institute = ApiScope::for($request->user())->institute();
+        $courseCircleId = isset($validated['course_circle_uuid'])
+            ? CourseCircle::query()->where('uuid', $validated['course_circle_uuid'])
+                ->whereHas('course', fn ($course) => $course->where('institute_id', $institute->id))
+                ->value('id') ?? 0
+            : null;
+
+        // 🔄 1.1.0: صفحاتٌ لا الكشفُ كلُّه — كانت الحساباتُ كلُّها تُجلب وتُفكّ كلماتُها في كل فتح.
+        $page = $query->page(
+            $institute,
+            $request->user(),
+            $validated['role'] ?? '',
+            $validated['q'] ?? '',
+            $courseCircleId,
+            (int) ($validated['per_page'] ?? 25),
+            (int) ($validated['page'] ?? 1),
+        );
 
         return response()->json([
-            'data' => $query->rows($institute, $request->user(), $validated['role'] ?? '', $validated['q'] ?? '')->all(),
+            'data' => $page->items(),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
         ]);
     }
 
@@ -294,6 +342,9 @@ class UserAdminController extends Controller
         return [
             'id' => $user->id,
             'name' => $user->name,
+            // 🔄 1.1.0: الاسمُ مفصّلاً لنموذج التعديل، ومعرّفُ معهد كل إسنادٍ ليُسحب الدورُ من معهده.
+            'first_name' => $user->first_name,
+            'last_name' => $user->last_name,
             'username' => $user->username,
             'email' => $user->email,
             'phone' => $user->phone,
@@ -302,7 +353,9 @@ class UserAdminController extends Controller
                 'role' => $row['role'],
                 'label' => PanelRole::labelOf($row['role']),
                 'institute' => $row['institute'],
+                'institute_uuid' => $row['institute_uuid'] ?? null,
                 'is_global' => $row['institute_id'] === User::GLOBAL_TEAM_ID,
+                'is_administrative' => PanelRole::tryFrom($row['role'])?->isAdministrative() ?? false,
             ], $assignments),
         ];
     }

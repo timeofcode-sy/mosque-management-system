@@ -9,6 +9,9 @@ use App\Models\Institute;
 use App\Models\User;
 use App\Support\ArabicSearch;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -30,7 +33,8 @@ class CredentialQuery
      */
     public static function roles(): array
     {
-        return [PanelRole::Student, PanelRole::Guardian, PanelRole::Teacher, PanelRole::Supervisor, PanelRole::Admin];
+        // 🔄 1.1.0: ومشرفُ المعاهد — صارت كلماتُ المرور كلُّها تُدار من هنا لا من «المستخدمين».
+        return [PanelRole::Student, PanelRole::Guardian, PanelRole::Teacher, PanelRole::Supervisor, PanelRole::Admin, PanelRole::RegionSupervisor];
     }
 
     /**
@@ -43,14 +47,48 @@ class CredentialQuery
         string $search = '',
         ?int $courseCircleId = null,
     ): Collection {
-        $viewerRank = AssignUserRole::rankOf($viewer);
-        $names = $this->visibleRoleNames($role, $viewerRank);
+        $query = $this->query($institute, $viewer, $role, $search, $courseCircleId);
 
-        if ($names === []) {
-            return new Collection;
+        return $query === null ? new Collection : $query->get()->map(fn (User $user): array => $this->row($user))->values();
+    }
+
+    /**
+     * صفحةٌ من الصفوف — يُقطّعها الاستعلامُ نفسه، فلا تُجلب حساباتُ المعهد كلُّها ولا تُفكّ كلماتُها
+     * لعرض خمسةٍ وعشرين (1.1.0: كانت الشاشةُ تُبطئ بالمئات). والتصديرُ والطباعة يقرآن rows() كاملةً.
+     *
+     * @return LengthAwarePaginator<int, array<string, mixed>>
+     */
+    public function page(
+        Institute $institute,
+        User $viewer,
+        string $role = '',
+        string $search = '',
+        ?int $courseCircleId = null,
+        int $perPage = 25,
+        int $page = 1,
+    ): LengthAwarePaginator {
+        $query = $this->query($institute, $viewer, $role, $search, $courseCircleId);
+
+        if ($query === null) {
+            return new Paginator([], 0, $perPage, $page);
         }
 
-        $users = User::query()
+        return $query->paginate($perPage, ['*'], 'page', $page)
+            ->through(fn (User $user): array => $this->row($user));
+    }
+
+    /**
+     * @return Builder<User>|null `null` حين لا يعلو الناظرُ أيَّ دورٍ مطلوب
+     */
+    private function query(Institute $institute, User $viewer, string $role, string $search, ?int $courseCircleId): ?Builder
+    {
+        $names = $this->visibleRoleNames($role, AssignUserRole::rankOf($viewer));
+
+        if ($names === []) {
+            return null;
+        }
+
+        return User::query()
             ->with([
                 'teacher:id,user_id,display_name',
                 'guardian:id,user_id,full_name',
@@ -67,10 +105,15 @@ class CredentialQuery
                 fn ($enrollment) => $enrollment->where('course_circle_id', $courseCircleId)->where('status', EnrollmentStatus::Active),
             ))
             ->orderBy('first_name')
-            ->orderBy('last_name')
-            ->get();
+            ->orderBy('last_name');
+    }
 
-        return $users->map(fn (User $user): array => [
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(User $user): array
+    {
+        return [
             'id' => $user->id,
             'name' => $this->displayName($user),
             'role' => PanelRole::labelOf((string) $user->panel_role),
@@ -83,7 +126,7 @@ class CredentialQuery
             ], true),
             'is_active' => (bool) $user->is_active,
             'detail' => $this->detail($user),
-        ])->values();
+        ];
     }
 
     /**

@@ -3,6 +3,42 @@ import '../models/admin_user.dart';
 import '../models/institute_option.dart';
 import '../models/mosque_registration.dart';
 
+/// صفحةٌ من قائمةٍ يقطّعها الخادم (`data` و`meta`) — 🔄 1.1.0: المستخدمون وبياناتُ الدخول كانا يُجلبان
+/// كاملَين أو أوّلَ عشرين وحدها.
+class AdminPage<T> {
+  const AdminPage({
+    required this.items,
+    required this.page,
+    required this.perPage,
+    required this.total,
+  });
+
+  final List<T> items;
+
+  /// رقمُ الصفحة من 1 كما يعدّها الخادم.
+  final int page;
+  final int perPage;
+  final int total;
+
+  static AdminPage<T> fromBody<T>(
+    dynamic body,
+    T Function(Map<String, dynamic>) parse,
+    int fallbackPerPage,
+  ) {
+    final meta = body is Map && body['meta'] is Map
+        ? Map<String, dynamic>.from(body['meta'] as Map)
+        : const <String, dynamic>{};
+    final items = AdminRepository._list(body).map(parse).toList();
+
+    return AdminPage(
+      items: items,
+      page: (meta['current_page'] as num?)?.toInt() ?? 1,
+      perPage: (meta['per_page'] as num?)?.toInt() ?? fallbackPerPage,
+      total: (meta['total'] as num?)?.toInt() ?? items.length,
+    );
+  }
+}
+
 /// سطحُ الإدارة المتّصل: المستخدمون والأدوارُ وبياناتُ الدخول وبياناتُ المعهد
 /// وإدارةُ المعاهد — ✅ م.6.5، فوق النقاطِ التسعَ عشرةَ التي بُنيت في م.6.2.
 ///
@@ -28,17 +64,46 @@ class AdminRepository {
 
   /// كتالوجُ الأدوار **من الخادم لا من نسخةٍ في Dart** — بدونه كان على الديسكتوب
   /// أن ينسخ `PanelRole` وهرمَه وتسمياتِه، فيفترق السطحان عند أوّل تعديل.
+  ///
+  /// 🔄 1.1.0: الخادمُ يعيد `{assignable, creatable}` لا `{data}` — فكانت القائمةُ تعود فارغةً أبداً، وزرُّ
+  /// «حساب جديد» معطّلاً. والاثنتان صارتا واحدة: الأدوارُ الإدارية التي يحقّ لصاحب الحساب إسنادُها.
   Future<List<RoleOption>> loadRoles() async {
     final response = await _api.adminRoles();
+    final body = response.data;
+    final rows = body is Map ? (body['assignable'] ?? body['data']) : null;
 
-    return _list(response.data).map(RoleOption.fromJson).toList();
+    return [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map) RoleOption.fromJson(Map<String, dynamic>.from(row)),
+    ];
   }
 
-  Future<List<AdminUser>> loadUsers({String? search, String? role, String? scope}) async {
-    final response = await _api.adminUsers(search, role, scope);
+  /// صفحةٌ من الحسابات الإدارية — [page] من 1، والخادمُ يقطّعها عشرين عشرين.
+  Future<AdminPage<AdminUser>> loadUsers({
+    String? search,
+    String? role,
+    String? scope,
+    int page = 1,
+  }) async {
+    final response = await _api.adminUsers(search, role, scope, page);
 
-    return _list(response.data).map(AdminUser.fromJson).toList();
+    return AdminPage.fromBody(response.data, AdminUser.fromJson, 20);
   }
+
+  /// تعديلُ الاسم والبريد والجوال — وكلمةُ المرور في «بيانات الدخول» وحدها.
+  Future<void> updateUser({
+    required int userId,
+    required String firstName,
+    required String lastName,
+    String? email,
+    String? phone,
+  }) => _api.updateUser(userId, {
+    'first_name': firstName.trim(),
+    'last_name': lastName.trim(),
+    'email': email == null || email.trim().isEmpty ? null : email.trim(),
+    'phone': phone == null || phone.trim().isEmpty ? null : phone.trim(),
+  });
 
   /// إنشاءُ حسابٍ جديد — ويعود بكلمة المرور المولَّدة **مرّةً واحدة**.
   Future<IssuedCredentials> inviteUser({
@@ -68,12 +133,22 @@ class AdminRepository {
   Future<void> assignRole({required int userId, required String role}) =>
       _api.assignUserRole(userId, {'role': role});
 
-  Future<void> revokeRole({required int userId, required String role}) =>
-      _api.revokeUserRole(userId, {'role': role});
+  /// [instituteUuid] معهدُ الإسناد نفسه — وبدونه يُسحب من المعهد العامل.
+  Future<void> revokeRole({
+    required int userId,
+    required String role,
+    String? instituteUuid,
+  }) => _api.revokeUserRole(userId, {
+    'role': role,
+    if (instituteUuid != null) 'institute_uuid': instituteUuid,
+  });
 
   /// كلمةُ مرورٍ جديدة — يكتبها المشرف في [password]، أو يولّد الخادمُ ثمانيةَ أرقام إن غابت.
   /// وتعود مرّةً واحدة كما في [inviteUser].
-  Future<IssuedCredentials> resetPassword(int userId, {String? password}) async {
+  Future<IssuedCredentials> resetPassword(
+    int userId, {
+    String? password,
+  }) async {
     final response = await _api.resetUserPassword(userId, {
       if (password != null && password.isNotEmpty) 'password': password,
     });
@@ -93,10 +168,22 @@ class AdminRepository {
       _api.setUserActivation(userId, {'is_active': active});
 
   /// بطاقاتُ الدخول للطباعة — و`password` يعود `null` لمن بدّل كلمته بنفسه.
-  Future<List<CredentialCard>> loadCredentials({String? role, String? search}) async {
-    final response = await _api.adminCredentials(role, search);
+  ///
+  /// 🔄 1.1.0: صفحةٌ يقطّعها الخادم ([page] من 1، خمسةٌ وعشرون) — كانت الحساباتُ كلُّها تُجلب وتُفكّ كلماتُها.
+  Future<AdminPage<CredentialCard>> loadCredentials({
+    String? role,
+    String? search,
+    int page = 1,
+    String? courseCircleUuid,
+  }) async {
+    final response = await _api.adminCredentials(
+      role,
+      search,
+      page,
+      courseCircleUuid,
+    );
 
-    return _list(response.data).map(CredentialCard.fromJson).toList();
+    return AdminPage.fromBody(response.data, CredentialCard.fromJson, 25);
   }
 
   // ------------------------------------------------------------- المعهد
@@ -129,7 +216,9 @@ class AdminRepository {
   // ------------------------------------------------- طلباتُ التسجيل
 
   /// ما وصل من «سجّل مسجدك» — الأحدثُ أوّلاً، و[status] يصفّيها.
-  Future<List<MosqueRegistration>> loadRegistrations({RegistrationStatus? status}) async {
+  Future<List<MosqueRegistration>> loadRegistrations({
+    RegistrationStatus? status,
+  }) async {
     final response = await _api.adminRegistrations(status?.name);
 
     return _list(response.data).map(MosqueRegistration.fromJson).toList();

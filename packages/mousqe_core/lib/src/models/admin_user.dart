@@ -18,6 +18,9 @@ abstract class AdminUser with _$AdminUser {
   const factory AdminUser({
     required int id,
     required String name,
+    // 🔄 1.1.0: مفصّلاً لنموذج التعديل (PUT /admin/users/{id}).
+    String? firstName,
+    String? lastName,
     String? username,
     String? email,
     String? phone,
@@ -39,7 +42,10 @@ abstract class UserRoleAssignment with _$UserRoleAssignment {
     required String role,
     required String label,
     String? institute,
+    // 🔄 1.1.0: يُسحب الدورُ من معهده لا من المعهد العامل، وغيرُ الإداري لا يُسحب من هنا.
+    String? instituteUuid,
     required bool isGlobal,
+    @Default(true) bool isAdministrative,
   }) = _UserRoleAssignment;
 
   factory UserRoleAssignment.fromJson(Map<String, dynamic> json) =>

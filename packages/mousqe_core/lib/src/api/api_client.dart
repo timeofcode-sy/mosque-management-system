@@ -212,7 +212,14 @@ abstract class ApiClient {
   Future<HttpResponse<dynamic>> adminUsers(
     @Query('q') String? search,
     @Query('role') String? role,
-    @Query('scope') String? scope,
+    @Query('scope') String? scope, [
+    @Query('page') int? page,
+  ]);
+
+  @PUT('/admin/users/{id}')
+  Future<HttpResponse<dynamic>> updateUser(
+    @Path('id') int id,
+    @Body() Map<String, dynamic> body,
   );
 
   @POST('/admin/users')
@@ -245,8 +252,10 @@ abstract class ApiClient {
   @GET('/admin/credentials')
   Future<HttpResponse<dynamic>> adminCredentials(
     @Query('role') String? role,
-    @Query('q') String? search,
-  );
+    @Query('q') String? search, [
+    @Query('page') int? page,
+    @Query('course_circle_uuid') String? courseCircleUuid,
+  ]);
 
   @POST('/admin/courses')
   Future<HttpResponse<dynamic>> createCourse(@Body() Map<String, dynamic> body);

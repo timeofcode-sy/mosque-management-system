@@ -16,9 +16,11 @@ import '../widgets/sync_bar.dart';
 /// يُزامَن عمداً** لأن حمولتَه بيانات دخول لا تُبثّ في تيّارٍ يقرؤه كلُّ جهازٍ في
 /// المعهد ([SYNC-PROTOCOL.md §2]). فما لا يصل في `sync/pull` يُقرأ من الشبكة.
 ///
-/// **والحراسةُ في الأفعال لا هنا:** `AssignUserRole::assertAssignable` تمنع
-/// إسنادَ دورٍ أعلى من دور المُسنِد على السطحين معاً، ورفضُها يعود 422 برسالته
-/// العربية. فالقائمةُ هنا تُرشَّح بالرتبة **تسهيلاً** لا حمايةً.
+/// 🔄 **1.1.0 — كما في اللوحة:** الحساباتُ الإدارية وحدها (المبرمج حتى المشرف)، صفحةً صفحةً من الخادم؛ ولكلٍّ
+/// تعديلُ بياناته وإسنادُ دورٍ إداري وسحبُه وإقفالُه. ولا كلمةَ مرورٍ تُولَّد من هنا: «بيانات الدخول» وحدها.
+///
+/// **والحراسةُ في الأفعال لا هنا:** `AssignUserRole` تمنع إسنادَ دورٍ أعلى من دور المُسنِد أو غيرِ إداري،
+/// ورفضُها يعود 422 برسالته العربية. فالقائمةُ هنا تُرشَّح بالرتبة **تسهيلاً** لا حمايةً.
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
 
@@ -29,8 +31,11 @@ class UsersScreen extends StatefulWidget {
 class _UsersScreenState extends State<UsersScreen> {
   final _search = TextEditingController();
 
-  Future<(List<AdminUser>, List<RoleOption>)>? _future;
+  Future<(AdminPage<AdminUser>, List<RoleOption>)>? _future;
   String _query = '';
+
+  /// الصفحةُ من 0 كما يعدّها PaginationBar، والخادمُ يعدّها من 1.
+  int _page = 0;
 
   @override
   void initState() {
@@ -52,11 +57,18 @@ class _UsersScreenState extends State<UsersScreen> {
         final roles = await deps.admin.loadRoles();
         final users = await deps.admin.loadUsers(
           search: _query.isEmpty ? null : _query,
+          page: _page + 1,
         );
 
         return (users, roles);
       }();
     });
+  }
+
+  void _searchFor(String value) {
+    _query = value.trim();
+    _page = 0;
+    _reload();
   }
 
   /// سحبُ القائمة إلى الأسفل يعيد قراءتها — على الهاتف بدل زرّ التحديث.
@@ -97,10 +109,7 @@ class _UsersScreenState extends State<UsersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: TextField(
               controller: _search,
-              onSubmitted: (value) {
-                _query = value.trim();
-                _reload();
-              },
+              onSubmitted: _searchFor,
               decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: const NzIcon(NzIcons.search, size: 20),
@@ -110,10 +119,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   icon: const NzIcon(NzIcons.arrowRight),
-                  onPressed: () {
-                    _query = _search.text.trim();
-                    _reload();
-                  },
+                  onPressed: () => _searchFor(_search.text),
                 ),
               ),
             ),
@@ -122,7 +128,7 @@ class _UsersScreenState extends State<UsersScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _pull,
-              child: FutureBuilder<(List<AdminUser>, List<RoleOption>)>(
+              child: FutureBuilder<(AdminPage<AdminUser>, List<RoleOption>)>(
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
@@ -138,19 +144,37 @@ class _UsersScreenState extends State<UsersScreen> {
 
                   final (users, roles) = snapshot.data!;
 
-                  if (users.isEmpty) {
+                  if (users.items.isEmpty) {
                     return const EmptyState(
                       message: 'لا مستخدمين مطابقين.',
                       icon: NzIcons.badge,
                     );
                   }
 
-                  return PagedList<AdminUser>(
-                    items: users,
-                    resetKey: _query,
-                    rowPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    itemBuilder: (context, user) =>
-                        _UserRow(user: user, roles: roles, onChanged: _reload),
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          itemCount: users.items.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (context, index) => _UserRow(
+                            user: users.items[index],
+                            roles: roles,
+                            onChanged: _reload,
+                          ),
+                        ),
+                      ),
+                      PaginationBar(
+                        page: users.page - 1,
+                        pageSize: users.perPage,
+                        total: users.total,
+                        onPage: (page) {
+                          _page = page;
+                          _reload();
+                        },
+                      ),
+                    ],
                   );
                 },
               ),
@@ -169,74 +193,9 @@ class _UsersScreenState extends State<UsersScreen> {
       return;
     }
 
-    final first = TextEditingController();
-    final last = TextEditingController();
-    var role = roles.isEmpty ? null : roles.first.name;
+    final form = await showUserForm(context, roles: roles);
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('حساب جديد'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 16,
-              children: [
-                TextField(
-                  controller: first,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'الاسم الأول',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                TextField(
-                  controller: last,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم العائلة',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'الدور',
-                    border: OutlineInputBorder(),
-                  ),
-                  // الكتالوجُ من الخادم لا من نسخةٍ في Dart — وما يعرضه هو ما
-                  // يحقّ لصاحب الحساب إسنادُه أصلاً.
-                  items: [
-                    for (final option in roles)
-                      DropdownMenuItem(
-                        value: option.name,
-                        child: Text(option.label),
-                      ),
-                  ],
-                  onChanged: (value) => setDialogState(() => role = value),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: role == null
-                  ? null
-                  : () => Navigator.of(dialogContext).pop(true),
-              child: const Text('إنشاء'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (saved != true || !mounted) {
+    if (form == null || !mounted) {
       return;
     }
 
@@ -244,9 +203,11 @@ class _UsersScreenState extends State<UsersScreen> {
 
     final ok = await runConnected(context, () async {
       credentials = await deps.admin.inviteUser(
-        firstName: first.text.trim(),
-        lastName: last.text.trim(),
-        role: role!,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        phone: form.phone,
+        role: form.role!,
       );
     }, success: 'أُنشئ الحساب.');
 
@@ -256,12 +217,152 @@ class _UsersScreenState extends State<UsersScreen> {
 
     _reload();
 
-    // **تُعرَض مرّةً واحدة**: لا قناةَ بريدٍ في المشروع، والتسليمُ طباعةٌ ونسخٌ
-    // يدوي. ومن أغلق الحوارَ بلا نسخٍ عليه أن يولّد كلمةً جديدة.
+    // **تُعرَض مرّةً واحدة**: لا قناةَ بريدٍ في المشروع، والتسليمُ طباعةٌ ونسخٌ يدوي — وتبقى في
+    // «بيانات الدخول» لمن يعلو صاحبَها رتبةً.
     if (credentials != null) {
       await showCredentialsDialog(context, credentials!);
     }
   }
+}
+
+/// ما يُكتب في نموذج الحساب — للإنشاء ([role] مطلوب) وللتعديل ([role] لا يُسأل عنه).
+class UserFormResult {
+  const UserFormResult({
+    required this.firstName,
+    required this.lastName,
+    this.email,
+    this.phone,
+    this.role,
+  });
+
+  final String firstName;
+  final String lastName;
+  final String? email;
+  final String? phone;
+  final String? role;
+}
+
+/// نموذجُ الحساب نفسه في الإنشاء والتعديل، كنافذتَي اللوحة: الاسمُ والكنية والبريد والجوال، والدورُ عند الإنشاء.
+Future<UserFormResult?> showUserForm(
+  BuildContext context, {
+  List<RoleOption>? roles,
+  AdminUser? editing,
+}) {
+  final first = TextEditingController(text: editing?.firstName ?? '');
+  final last = TextEditingController(text: editing?.lastName ?? '');
+  final email = TextEditingController(text: editing?.email ?? '');
+  final phone = TextEditingController(text: editing?.phone ?? '');
+  var role = editing != null || roles == null || roles.isEmpty
+      ? null
+      : roles.first.name;
+
+  return showDialog<UserFormResult>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        title: Text(
+          editing == null ? 'حساب جديد' : 'تعديل بيانات ${editing.name}',
+        ),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 16,
+              children: [
+                TextField(
+                  controller: first,
+                  autofocus: true,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'الاسم',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                TextField(
+                  controller: last,
+                  onChanged: (_) => setDialogState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'الكنية',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                TextField(
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'البريد الإلكتروني (اختياري)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'الجوال (اختياري)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (editing == null)
+                  DropdownButtonFormField<String>(
+                    initialValue: role,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'الدور',
+                      border: OutlineInputBorder(),
+                    ),
+                    // الكتالوجُ من الخادم: الأدوارُ الإدارية التي يحقّ لصاحب الحساب إسنادُها.
+                    items: [
+                      for (final option in roles ?? const <RoleOption>[])
+                        DropdownMenuItem(
+                          value: option.name,
+                          child: Text(option.label),
+                        ),
+                    ],
+                    onChanged: (value) => setDialogState(() => role = value),
+                  ),
+                if (editing == null)
+                  Text(
+                    'حساباتُ الأساتذة وأولياء الأمور والطلاب يولّدها النظامُ مع سجلّاتها، وتُدار من «بيانات الدخول».',
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  )
+                else
+                  Text(
+                    'كلمةُ المرور تُدار من «بيانات الدخول».',
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed:
+                first.text.trim().isEmpty ||
+                    last.text.trim().isEmpty ||
+                    (editing == null && role == null)
+                ? null
+                : () => Navigator.of(dialogContext).pop(
+                    UserFormResult(
+                      firstName: first.text.trim(),
+                      lastName: last.text.trim(),
+                      email: email.text.trim(),
+                      phone: phone.text.trim(),
+                      role: role,
+                    ),
+                  ),
+            child: Text(editing == null ? 'إنشاء' : 'حفظ'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _UserRow extends StatelessWidget {
@@ -281,7 +382,42 @@ class _UserRow extends StatelessWidget {
     final theme = Theme.of(context);
 
     final canManage = deps.session.can('users.manage');
-    final canReset = deps.session.can('credentials.manage');
+    final revocable = [
+      for (final role in user.roles)
+        if (role.isAdministrative) role,
+    ];
+
+    final actions = [
+      if (canManage)
+        RowAction(
+          icon: NzIcons.edit,
+          label: 'تعديل البيانات',
+          onPressed: () => _edit(context),
+        ),
+      if (canManage)
+        RowAction(
+          icon: NzIcons.shield,
+          label: 'إسناد دور',
+          onPressed: () => _assign(context),
+        ),
+      if (canManage)
+        for (final role in revocable)
+          RowAction(
+            icon: NzIcons.close,
+            label: role.institute == null
+                ? 'سحب «${role.label}»'
+                : 'سحب «${role.label}» (${role.institute})',
+            destructive: true,
+            onPressed: () => _revoke(context, role),
+          ),
+      if (canManage)
+        RowAction(
+          icon: user.isActive ? NzIcons.lockClosed : NzIcons.lockOpen,
+          label: user.isActive ? 'إقفال الحساب' : 'فتح الحساب',
+          destructive: user.isActive,
+          onPressed: () => _toggleActivation(context),
+        ),
+    ];
 
     return ListTile(
       title: Row(
@@ -299,7 +435,7 @@ class _UserRow extends StatelessWidget {
       ),
       subtitle: Text(
         [
-          user.username ?? 'بلا اسم دخول',
+          user.username ?? user.email ?? 'بلا اسم دخول',
           if (user.roles.isEmpty)
             'بلا دور'
           else
@@ -312,58 +448,33 @@ class _UserRow extends StatelessWidget {
                 .join(' · '),
         ].join(' — '),
       ),
-      // الهاتف: ثلاثُ أيقوناتٍ تأكل نصفَ الصفّ — فهي قائمةٌ بأسماء أفعالها.
-      trailing: context.isCompact
-          ? RowActionsMenu(
-              actions: [
-                if (canManage)
-                  RowAction(
-                    icon: NzIcons.shield,
-                    label: 'إسناد دور',
-                    onPressed: () => _assign(context),
-                  ),
-                if (canReset)
-                  RowAction(
-                    icon: NzIcons.key,
-                    label: 'توليد كلمة مرور جديدة',
-                    onPressed: () => _resetPassword(context),
-                  ),
-                if (canManage)
-                  RowAction(
-                    icon: user.isActive ? NzIcons.lockClosed : NzIcons.lockOpen,
-                    label: user.isActive ? 'إقفال الحساب' : 'فتح الحساب',
-                    destructive: user.isActive,
-                    onPressed: () => _toggleActivation(context),
-                  ),
-              ],
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (deps.session.can('users.manage'))
-                  IconButton(
-                    tooltip: 'إسناد دور',
-                    icon: const NzIcon(NzIcons.shield, size: 18),
-                    onPressed: () => _assign(context),
-                  ),
-                if (deps.session.can('credentials.manage'))
-                  IconButton(
-                    tooltip: 'توليد كلمة مرور جديدة',
-                    icon: const NzIcon(NzIcons.key, size: 18),
-                    onPressed: () => _resetPassword(context),
-                  ),
-                if (deps.session.can('users.manage'))
-                  IconButton(
-                    tooltip: user.isActive ? 'إقفال الحساب' : 'فتح الحساب',
-                    icon: NzIcon(
-                      user.isActive ? NzIcons.lockClosed : NzIcons.lockOpen,
-                      size: 18,
-                    ),
-                    onPressed: () => _toggleActivation(context),
-                  ),
-              ],
-            ),
+      // الأفعالُ في قائمةٍ بأسمائها على الشاشتين: صارت خمسةً أو أكثر بسحب الأدوار.
+      trailing: actions.isEmpty ? null : RowActionsMenu(actions: actions),
     );
+  }
+
+  Future<void> _edit(BuildContext context) async {
+    final form = await showUserForm(context, editing: user);
+
+    if (form == null || !context.mounted) {
+      return;
+    }
+
+    final ok = await runConnected(
+      context,
+      () => AppScope.of(context).admin.updateUser(
+        userId: user.id,
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        phone: form.phone,
+      ),
+      success: 'حُفظت بيانات الحساب.',
+    );
+
+    if (ok) {
+      onChanged();
+    }
   }
 
   Future<void> _assign(BuildContext context) async {
@@ -374,6 +485,11 @@ class _UserRow extends StatelessWidget {
       builder: (dialogContext) => SimpleDialog(
         title: Text('إسناد دور إلى ${user.name}'),
         children: [
+          if (roles.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('لا دور إدارياً تملك إسنادَه.'),
+            ),
           for (final role in roles)
             SimpleDialogOption(
               onPressed: held.contains(role.name)
@@ -405,13 +521,15 @@ class _UserRow extends StatelessWidget {
     }
   }
 
-  Future<void> _resetPassword(BuildContext context) async {
+  Future<void> _revoke(BuildContext context, UserRoleAssignment role) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('توليد كلمة مرور جديدة'),
+        title: const Text('سحب الدور'),
         content: Text(
-          'تُبطَل كلمةُ ${user.name} الحالية فوراً، وتُعرض الجديدةُ مرّةً واحدة.',
+          role.institute == null
+              ? 'يُسحب دور «${role.label}» من ${user.name}.'
+              : 'يُسحب دور «${role.label}» من ${user.name} في ${role.institute}.',
         ),
         actions: [
           TextButton(
@@ -420,7 +538,7 @@ class _UserRow extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('توليد'),
+            child: const Text('سحب'),
           ),
         ],
       ),
@@ -430,20 +548,18 @@ class _UserRow extends StatelessWidget {
       return;
     }
 
-    IssuedCredentials? credentials;
+    final ok = await runConnected(
+      context,
+      () => AppScope.of(context).admin.revokeRole(
+        userId: user.id,
+        role: role.role,
+        instituteUuid: role.instituteUuid,
+      ),
+      success: 'سُحب الدور.',
+    );
 
-    final ok = await runConnected(context, () async {
-      credentials = await AppScope.of(context).admin.resetPassword(user.id);
-    }, success: 'وُلّدت كلمةُ مرورٍ جديدة.');
-
-    if (!ok || !context.mounted) {
-      return;
-    }
-
-    onChanged();
-
-    if (credentials != null) {
-      await showCredentialsDialog(context, credentials!);
+    if (ok) {
+      onChanged();
     }
   }
 
@@ -457,7 +573,7 @@ class _UserRow extends StatelessWidget {
         content: Text(
           closing
               // وهو أثرٌ لا يعرفه من لم يقرأ البروتوكول، فيُقال هنا.
-              ? 'لن يدخل ${user.name} بعدها، و**يُمسح مخزنُ جهازه** عند أوّل '
+              ? 'لن يدخل ${user.name} بعدها، ويُمسح مخزنُ جهازه عند أوّل '
                     'محاولةٍ يرفضها الخادم — فما لم يُزامَن من كتاباته يضيع.'
               : 'يعود ${user.name} إلى الدخول بكلمته الحالية.',
         ),

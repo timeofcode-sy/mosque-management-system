@@ -32,8 +32,11 @@ class CredentialsScreen extends StatefulWidget {
 class _CredentialsScreenState extends State<CredentialsScreen> {
   final _search = TextEditingController();
 
-  Future<List<CredentialCard>>? _future;
+  Future<AdminPage<CredentialCard>>? _future;
   String? _role;
+
+  /// 🔄 1.1.0: صفحاتٌ يقطّعها الخادم (من 0 هنا ومن 1 هناك) — كانت الحساباتُ كلُّها تُجلب في كل فتح.
+  int _page = 0;
 
   @override
   void initState() {
@@ -52,6 +55,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     final future = deps.admin.loadCredentials(
       role: _role,
       search: _search.text.trim().isEmpty ? null : _search.text.trim(),
+      page: _page + 1,
     );
 
     // بقوسين لا بسهم: الإسنادُ بالسهم يُرجع المستقبلَ نفسَه، و`setState` يرفض دالّةً تُرجع Future.
@@ -92,7 +96,10 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                   flex: 3,
                   child: TextField(
                     controller: _search,
-                    onSubmitted: (_) => _reload(),
+                    onSubmitted: (_) {
+                      _page = 0;
+                      _reload();
+                    },
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       isDense: true,
@@ -114,6 +121,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                       labelText: 'الفئة',
                       border: OutlineInputBorder(),
                     ),
+                    // والإداريون أيضاً (1.1.0): كلماتُ المرور كلُّها تُدار من هنا، والخادمُ يعرض لكلٍّ من يعلوه.
                     items: const [
                       DropdownMenuItem(value: null, child: Text('الكل')),
                       DropdownMenuItem(value: 'student', child: Text('الطلاب')),
@@ -125,9 +133,22 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                         value: 'teacher',
                         child: Text('الأساتذة'),
                       ),
+                      DropdownMenuItem(
+                        value: 'supervisor',
+                        child: Text('المشرفون'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'admin',
+                        child: Text('مديرو المعهد'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'region_supervisor',
+                        child: Text('مشرفو المعاهد'),
+                      ),
                     ],
                     onChanged: (value) {
                       _role = value;
+                      _page = 0;
                       _reload();
                     },
                   ),
@@ -139,7 +160,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: _reload,
-              child: FutureBuilder<List<CredentialCard>>(
+              child: FutureBuilder<AdminPage<CredentialCard>>(
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
@@ -158,7 +179,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final cards = snapshot.data!;
+                  final result = snapshot.data!;
+                  final cards = result.items;
 
                   if (cards.isEmpty) {
                     return const _Scrollable(
@@ -169,38 +191,58 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                     );
                   }
 
-                  return CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                          child: Text(
-                            '${cards.length} حساباً',
-                            style: NzType.caption.copyWith(
-                              color: context.nz.inkMuted,
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: CustomScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  4,
+                                ),
+                                child: Text(
+                                  '${result.total} حساباً',
+                                  style: NzType.caption.copyWith(
+                                    color: context.nz.inkMuted,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                              sliver: SliverGrid.builder(
+                                // عمودٌ على الهاتف، وعمودان فثلاثةٌ كلّما اتّسعت النافذة.
+                                gridDelegate:
+                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 520,
+                                      mainAxisExtent: 92,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 8,
+                                    ),
+                                itemCount: cards.length,
+                                itemBuilder: (context, index) => _Row(
+                                  card: cards[index],
+                                  canReset: canReset,
+                                  onChanged: _reload,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        sliver: SliverGrid.builder(
-                          // عمودٌ على الهاتف، وعمودان فثلاثةٌ كلّما اتّسعت النافذة.
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 520,
-                                mainAxisExtent: 92,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 8,
-                              ),
-                          itemCount: cards.length,
-                          itemBuilder: (context, index) => _Row(
-                            card: cards[index],
-                            canReset: canReset,
-                            onChanged: _reload,
-                          ),
-                        ),
+                      PaginationBar(
+                        page: result.page - 1,
+                        pageSize: result.perPage,
+                        total: result.total,
+                        onPage: (page) {
+                          _page = page;
+                          _reload();
+                        },
                       ),
                     ],
                   );

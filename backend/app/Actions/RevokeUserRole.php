@@ -19,6 +19,7 @@ class RevokeUserRole
 {
     public function handle(User $actor, User $user, PanelRole $role, ?Institute $institute = null): void
     {
+        AssignUserRole::assertAdministrative($role);
         AssignUserRole::assertAssignable($actor, $role);
 
         if ($actor->is($user)) {

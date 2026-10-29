@@ -99,6 +99,7 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:users.manage')->group(function (): void {
                 Route::get('/roles', [UserAdminController::class, 'roles']);
                 Route::get('/users', [UserAdminController::class, 'index']);
+                Route::put('/users/{user}', [UserAdminController::class, 'update']);
                 Route::post('/users/{user}/roles', [UserAdminController::class, 'assignRole']);
                 Route::delete('/users/{user}/roles', [UserAdminController::class, 'revokeRole']);
                 Route::post('/users/{user}/activation', [UserAdminController::class, 'activation']);

@@ -91,21 +91,25 @@ new #[Title('بيانات الدخول')] class extends Component {
     }
 
     /**
-     * صفحةٌ من الصفوف. التقطيعُ هنا لا في الاستعلام لأن CredentialQuery يعيد مجموعةً مرتّبةً ومرشَّحةً بالرتبة،
-     * ويستعملها التصديرُ والطباعة كاملةً.
+     * صفحةٌ من الصفوف يقطّعها الاستعلامُ نفسه (CredentialQuery::page) — كانت الحساباتُ كلُّها تُجلب وتُفكّ
+     * كلماتُها ثم تُقطّع هنا، فتُبطئ الشاشةُ بالمئات. والتصديرُ والطباعة يقرآن rows() كاملةً.
      */
     #[Computed]
     public function pagedRows(): LengthAwarePaginator
     {
-        $page = $this->getPage();
+        if ($this->institute === null) {
+            return new \Illuminate\Pagination\LengthAwarePaginator([], 0, self::PER_PAGE);
+        }
 
-        return new LengthAwarePaginator(
-            $this->rows->forPage($page, self::PER_PAGE)->values(),
-            $this->rows->count(),
+        return app(CredentialQuery::class)->page(
+            $this->institute,
+            auth()->user(),
+            $this->role,
+            $this->search,
+            $this->circle === '' ? null : (int) $this->circle,
             self::PER_PAGE,
-            $page,
-            ['path' => request()->url(), 'pageName' => 'page'],
-        );
+            $this->getPage(),
+        )->withPath(request()->url());
     }
 
     /**
