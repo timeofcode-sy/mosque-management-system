@@ -62,11 +62,23 @@ class _AttendanceHubScreenState extends State<AttendanceHubScreen> {
     ];
 
     // سجلُّ الجلسات هنا لا في «الحلقات»: هو سجلُّ ما تُفقِّد.
-    final sessionsLog = IconButton(
-      tooltip: 'سجل الجلسات',
-      icon: const NzIcon(NzIcons.clock),
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const SessionsLogScreen()),
+    // 🔄 1.1.0 — أيقونةٌ ومعها اسمُها: الساعةُ وحدها لم تكن تقول ما وراءها. وعلى الهاتف بخطٍّ أصغر يتّسع له الشريط.
+    final compact = context.isCompact;
+    final sessionsLog = Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: TextButton.icon(
+        style: compact
+            ? TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: NzType.caption.copyWith(fontWeight: FontWeight.w600),
+                visualDensity: VisualDensity.compact,
+              )
+            : null,
+        icon: NzIcon(NzIcons.clock, size: compact ? 16 : 18),
+        label: const Text('سجل الجلسات'),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const SessionsLogScreen()),
+        ),
       ),
     );
 

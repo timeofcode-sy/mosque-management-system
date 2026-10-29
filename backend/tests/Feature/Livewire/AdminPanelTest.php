@@ -570,6 +570,33 @@ class AdminPanelTest extends TestCase
         $this->assertSame(2, $counters['students']);
     }
 
+    public function test_the_dashboard_counts_the_active_only_links_its_tiles_and_groups_circles_by_shift(): void
+    {
+        $morning = $this->makeCourseCircle('حلقة الفجر');
+        $evening = CourseCircle::factory()->create([
+            'course_id' => $this->course->id,
+            'shift_id' => Shift::factory()->create(['course_id' => $this->course->id, 'name' => 'الدوام المسائي', 'sort_order' => 9])->id,
+        ]);
+        $paused = $this->makeCourseCircle('حلقة موقوفة');
+        $paused->circle->update(['is_active' => false]);
+
+        Student::factory()->create(['institute_id' => $this->institute->id, 'status' => 'withdrawn']);
+        Teacher::factory()->create(['institute_id' => $this->institute->id, 'status' => TeacherStatus::Left]);
+        Teacher::factory()->create(['institute_id' => $this->institute->id, 'status' => TeacherStatus::Active]);
+
+        $counters = Livewire::test('pages::dashboard')->instance()->counters();
+
+        $this->assertSame(0, $counters['students'], 'المنسحبُ لا يُعدّ');
+        $this->assertSame(1, $counters['teachers'], 'الأستاذُ السابق لا يُعدّ');
+        $this->assertSame(2, $counters['circles'], 'الحلقةُ الموقوفة لا تُعدّ');
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(route('students.index', ['circle' => 'none']), false)
+            ->assertSee(route('circles.index'), false)
+            ->assertSeeInOrder([$morning->shift->name, 'حلقة الفجر', 'الدوام المسائي', $evening->circle->name]);
+    }
+
     public function test_managers_without_an_institute_see_the_setup_prompt(): void
     {
         Institute::query()->forceDelete();

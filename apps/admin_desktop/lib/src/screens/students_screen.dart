@@ -15,7 +15,10 @@ import 'transfer_dialog.dart';
 /// العملي بين هذا السطح واللوحة — المشرفُ يسجّل طالباً وصل مع أبيه إلى المسجد
 /// ولا شبكةَ في المكان.
 class StudentsScreen extends StatefulWidget {
-  const StudentsScreen({super.key});
+  const StudentsScreen({super.key, this.initialFilters = const StudentFilters()});
+
+  /// 🔄 1.1.0 — مرشّحاتٌ تُفتح بها الشاشة: «مسجَّلٌ في الدورة الجارية» في الرئيسية يفتحها على «بلا حلقة».
+  final StudentFilters initialFilters;
 
   @override
   State<StudentsScreen> createState() => _StudentsScreenState();
@@ -27,7 +30,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
   /// التصفية — والحالةُ الافتراضية **النشطون وحدهم**: كشفٌ يخلط المفصولين
   /// والمنسحبين بالحاضرين يطول بلا فائدةٍ يومية.
-  StudentFilters _filters = const StudentFilters();
+  late StudentFilters _filters = widget.initialFilters;
 
   /// واصفاتُ الطالب ذات الخيارات (السكن…) — مادةُ التصفية المتقدّمة.
   List<CustomFieldView> _fields = const [];

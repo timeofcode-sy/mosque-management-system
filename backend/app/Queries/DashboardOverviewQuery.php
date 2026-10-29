@@ -3,6 +3,8 @@
 namespace App\Queries;
 
 use App\Enums\EnrollmentStatus;
+use App\Enums\StudentStatus;
+use App\Enums\TeacherStatus;
 use App\Models\CircleCumulativeStat;
 use App\Models\CircleDailyStat;
 use App\Models\Course;
@@ -32,10 +34,15 @@ class DashboardOverviewQuery
             return ['students' => 0, 'enrolled' => 0, 'circles' => 0, 'teachers' => 0];
         }
 
+        // 🔄 1.1.0 — المستمرّون وحدهم والحلقاتُ الفعّالة العاملة: الأستاذُ السابق والطالبُ المنسحب والحلقةُ الموقوفة
+        // لا تُعدّ، فيطابق الرقمُ ما يُرى في بابه (وكذلك في برنامج الإدارة).
         return [
-            'students' => Student::query()->where('institute_id', $institute->id)->count(),
-            'teachers' => Teacher::query()->where('institute_id', $institute->id)->count(),
-            'circles' => $course === null ? 0 : $course->courseCircles()->count(),
+            'students' => Student::query()->where('institute_id', $institute->id)->where('status', StudentStatus::Active)->count(),
+            'teachers' => Teacher::query()->where('institute_id', $institute->id)->where('status', TeacherStatus::Active)->count(),
+            'circles' => $course === null ? 0 : $course->courseCircles()
+                ->where('status', 'active')
+                ->whereHas('circle', fn ($query) => $query->where('is_active', true))
+                ->count(),
             'enrolled' => $course === null ? 0 : Enrollment::query()
                 ->where('status', EnrollmentStatus::Active)
                 ->whereHas('courseCircle', fn ($query) => $query->where('course_id', $course->id))

@@ -528,8 +528,10 @@ class StatsRepository {
   Future<InstituteCounters> _counters(CourseRow? course) async {
     // المخزنُ معهدٌ واحد بحكم البروتوكول — السحبُ يرشّح بـ`scope_key`، وتبديلُ
     // المعهد يمسحه كاملاً (م.6.3). فعدُّ الصفوف كلِّها هو عدُّ صفوف هذا المعهد.
-    final students = await _count(_db.students);
-    final teachers = await _count(_db.teachers);
+    // 🔄 1.1.0 — المستمرّون وحدهم: الأستاذُ السابق والطالبُ المنسحب لا يُعدّان في المعهد اليوم، وبابُ كلٍّ منهما
+    // يُفتح من بطاقته على المستمرّين أيضاً، فيطابق الرقمُ ما يُرى.
+    final students = await _count(_db.students, where: "status = 'active'");
+    final teachers = await _count(_db.teachers, where: "status = 'active'");
 
     if (course == null) {
       return InstituteCounters(
@@ -550,17 +552,25 @@ class StatsRepository {
       enrolled += await _activeEnrollmentCount(circle.id);
     }
 
+    // «حلقةٌ مفعّلة»: تعمل في الدورة الجارية وهي فعّالةٌ في المعهد — لا كلُّ صفٍّ في `course_circles`.
+    final circleIds = {
+      for (final circle in await (_db.select(_db.circles)..where((t) => t.isActive.equals(true))).get()) circle.id,
+    };
+    final activeCircles = circles
+        .where((circle) => circle.status == 'active' && circleIds.contains(circle.circleId))
+        .length;
+
     return InstituteCounters(
       students: students,
       teachers: teachers,
-      circles: circles.length,
+      circles: activeCircles,
       enrolled: enrolled,
     );
   }
 
-  Future<int> _count(TableInfo<Table, dynamic> table) async {
+  Future<int> _count(TableInfo<Table, dynamic> table, {String? where}) async {
     final rows = await _db.customSelect(
-      'SELECT COUNT(*) AS c FROM ${table.actualTableName}',
+      'SELECT COUNT(*) AS c FROM ${table.actualTableName}${where == null ? '' : ' WHERE $where'}',
       readsFrom: {table},
     ).getSingle();
 

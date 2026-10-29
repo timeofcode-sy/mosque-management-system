@@ -216,9 +216,10 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
         @endif
 
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-stat-card label="الطلاب في المعهد" :value="$this->counters['students']" />
-            <x-stat-card label="المسجَّلون في الدورة الجارية" :value="$this->counters['enrolled']" tone="gold" />
-            <x-stat-card label="الحلقات المفعلة" :value="$this->counters['circles']" />
+            <x-stat-card label="الطلاب في المعهد" :value="$this->counters['students']" :href="auth()->user()->can('students.manage') ? route('students.index') : null" />
+            {{-- يفتح الطلابَ الذين لم يُسجَّلوا في حلقةٍ بعد: هم ما ينتظر المشرفَ من هذا الرقم. --}}
+            <x-stat-card label="المسجَّلون في الدورة الجارية" :value="$this->counters['enrolled']" tone="gold" :href="auth()->user()->can('students.manage') ? route('students.index', ['circle' => 'none']) : null" />
+            <x-stat-card label="الحلقات المفعلة" :value="$this->counters['circles']" :href="auth()->user()->can('circles.manage') ? route('circles.index') : null" />
             <x-stat-card
                 label="نسبة حضور اليوم"
                 :value="$this->todayRate !== null ? $this->todayRate.'%' : '—'"
@@ -240,45 +241,54 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
             @if ($this->courseCircles->isEmpty())
                 <flux:text class="p-6 text-center">لا توجد حلقات مفعّلة في هذه الدورة بعد.</flux:text>
             @else
-                <flux:table>
-                    <flux:table.columns>
-                        <flux:table.column>الحلقة</flux:table.column>
-                        <flux:table.column>الدوام</flux:table.column>
-                        <flux:table.column>الأيام</flux:table.column>
-                        <flux:table.column>الأستاذ</flux:table.column>
-                        <flux:table.column>الطلاب</flux:table.column>
-                        <flux:table.column>النسبة التراكمية</flux:table.column>
-                        <flux:table.column>الترتيب في الدوام</flux:table.column>
-                    </flux:table.columns>
+                {{-- 🔄 1.1.0 — كلُّ دوامٍ بعنوانه وجدولِه، والحلقاتُ فيه برتبتها: الترتيبُ داخلَ الدوام، فلا يختلط دوامان في جدول. --}}
+                @foreach ($this->courseCircles->groupBy('shift_id') as $shiftCircles)
+                    @php($shift = $shiftCircles->first()->shift)
 
-                    <flux:table.rows>
-                        @foreach ($this->courseCircles as $courseCircle)
-                            <flux:table.row :key="$courseCircle->id">
-                                <flux:table.cell>
-                                    <flux:link :href="route('circles.show', $courseCircle)" wire:navigate>
-                                        {{ $courseCircle->circle->name }}
-                                    </flux:link>
-                                </flux:table.cell>
-                                <flux:table.cell>{{ $courseCircle->shift->name }}</flux:table.cell>
-                                <flux:table.cell>{{ implode(' · ', $courseCircle->shift->weekdayLabels()) }}</flux:table.cell>
-                                <flux:table.cell>{{ $courseCircle->currentTeachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
-                                <flux:table.cell class="latin-numerals">{{ $courseCircle->active_enrollments_count }}</flux:table.cell>
-                                <flux:table.cell class="latin-numerals">
-                                    <x-attendance-rate :rate="$courseCircle->standing?->attendance_rate" />
-                                </flux:table.cell>
-                                <flux:table.cell class="latin-numerals">
-                                    @if ($courseCircle->standing?->overall_rank_in_shift)
-                                        <flux:badge size="sm" :color="$courseCircle->standing->overall_rank_in_shift === 1 ? 'amber' : 'zinc'">
-                                            {{ $courseCircle->standing->overall_rank_in_shift }}
-                                        </flux:badge>
-                                    @else
-                                        —
-                                    @endif
-                                </flux:table.cell>
-                            </flux:table.row>
-                        @endforeach
-                    </flux:table.rows>
-                </flux:table>
+                    <div @class(['border-line', 'border-t' => ! $loop->first]) data-test="dashboard-shift">
+                        <div class="flex flex-wrap items-center gap-2 px-4 pt-4">
+                            <span class="nz-tag nz-tag--bronze">{{ $shift->name }}</span>
+                            <flux:text size="sm">{{ implode(' · ', $shift->weekdayLabels()) }}</flux:text>
+                            <flux:text size="sm" class="latin-numerals ms-auto">{{ $shiftCircles->count() }} حلقة</flux:text>
+                        </div>
+
+                        <flux:table>
+                            <flux:table.columns>
+                                <flux:table.column>الترتيب</flux:table.column>
+                                <flux:table.column>الحلقة</flux:table.column>
+                                <flux:table.column>الأستاذ</flux:table.column>
+                                <flux:table.column>الطلاب</flux:table.column>
+                                <flux:table.column>النسبة التراكمية</flux:table.column>
+                            </flux:table.columns>
+
+                            <flux:table.rows>
+                                @foreach ($shiftCircles->sortBy(fn ($courseCircle) => $courseCircle->standing?->overall_rank_in_shift ?? PHP_INT_MAX) as $courseCircle)
+                                    <flux:table.row :key="$courseCircle->id">
+                                        <flux:table.cell class="latin-numerals">
+                                            @if ($courseCircle->standing?->overall_rank_in_shift)
+                                                <flux:badge size="sm" :color="$courseCircle->standing->overall_rank_in_shift === 1 ? 'amber' : 'zinc'">
+                                                    {{ $courseCircle->standing->overall_rank_in_shift }}
+                                                </flux:badge>
+                                            @else
+                                                —
+                                            @endif
+                                        </flux:table.cell>
+                                        <flux:table.cell>
+                                            <flux:link :href="route('circles.show', $courseCircle)" wire:navigate>
+                                                {{ $courseCircle->circle->name }}
+                                            </flux:link>
+                                        </flux:table.cell>
+                                        <flux:table.cell>{{ $courseCircle->currentTeachers->pluck('display_name')->join('، ') ?: '—' }}</flux:table.cell>
+                                        <flux:table.cell class="latin-numerals">{{ $courseCircle->active_enrollments_count }}</flux:table.cell>
+                                        <flux:table.cell class="latin-numerals">
+                                            <x-attendance-rate :rate="$courseCircle->standing?->attendance_rate" />
+                                        </flux:table.cell>
+                                    </flux:table.row>
+                                @endforeach
+                            </flux:table.rows>
+                        </flux:table>
+                    </div>
+                @endforeach
             @endif
         </div>
     @endif

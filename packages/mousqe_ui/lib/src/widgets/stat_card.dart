@@ -11,6 +11,7 @@ class StatCard extends StatelessWidget {
     required this.label,
     this.icon,
     this.hint,
+    this.onTap,
   });
 
   final String value;
@@ -22,12 +23,16 @@ class StatCard extends StatelessWidget {
   /// سطرٌ ثانوي تحت الرقم («من أصل 30 يوماً»).
   final String? hint;
 
+  /// 🔄 1.1.0 — البطاقةُ تُفتح: «الطلاب» إلى بابهم، و«الحلقات» إلى بابها… ومعها سهمٌ يقول إنها تُضغط.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
 
-    return Semantics(
+    final card = Semantics(
       container: true,
+      button: onTap != null,
       label: '$label: $value',
       excludeSemantics: true,
       child: Container(
@@ -58,6 +63,7 @@ class StatCard extends StatelessWidget {
                     style: NzType.label.copyWith(color: c.inkMuted),
                   ),
                 ),
+                if (onTap != null) NzIcon(NzIcons.chevronLeft, size: 16, color: c.inkMuted),
               ],
             ),
             const SizedBox(height: NzSpace.s1),
@@ -73,6 +79,19 @@ class StatCard extends StatelessWidget {
               Text(hint!, style: NzType.caption.copyWith(color: c.inkMuted)),
           ],
         ),
+      ),
+    );
+
+    if (onTap == null) {
+      return card;
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(NzRadius.md),
+        child: card,
       ),
     );
   }

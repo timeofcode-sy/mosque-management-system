@@ -5,8 +5,10 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import '../config.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
+import '../shell/destinations.dart';
+import '../shell/shell_controller.dart';
 import '../widgets/sync_bar.dart';
-import 'student_profile_screen.dart' show badgeOf;
+import 'students_screen.dart';
 
 /// داشبورد المعهد — ✅ م.6.6، **محسوبٌ على الجهاز** من الصفوف المتزامنة.
 ///
@@ -109,6 +111,18 @@ class _Counters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shell = ShellController.maybeOf(context);
+    final deps = AppScope.of(context);
+
+    /// 🔄 1.1.0 — البطاقةُ تفتح بابَها إن كان صاحبُ الحساب يراه، وإلا بقيت رقماً.
+    VoidCallback? door(String id) {
+      final visible = desktopSections.any(
+        (section) => section.id == id && section.isVisibleTo(deps.session.snapshot),
+      );
+
+      return shell == null || !visible ? null : () => shell.open(id);
+    }
+
     // أربعٌ في صفٍّ على الشاشة العريضة، واثنتان في صفٍّ على الهاتف.
     return StatGrid(
       children: [
@@ -116,21 +130,34 @@ class _Counters extends StatelessWidget {
           value: '${counters.students}',
           label: 'طالبٌ في المعهد',
           icon: NzIcons.certificate,
+          onTap: door('students'),
         ),
         StatCard(
           value: '${counters.enrolled}',
           label: 'مسجَّلٌ في الدورة الجارية',
           icon: NzIcons.attendance,
+          // يفتح الطلابَ الذين لم يُسجَّلوا في حلقةٍ بعد: هم ما ينتظر المشرفَ من هذا الرقم.
+          onTap: door('students') != null
+              ? () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StudentsScreen(
+                        initialFilters: StudentFilters(circle: StudentFilters.noCircle),
+                      ),
+                    ),
+                  )
+              : null,
         ),
         StatCard(
           value: '${counters.circles}',
           label: 'حلقةٌ مفعّلة',
           icon: NzIcons.halaqa,
+          onTap: door('circles'),
         ),
         StatCard(
           value: '${counters.teachers}',
           label: 'أستاذاً',
           icon: NzIcons.user,
+          onTap: door('teachers'),
         ),
       ],
     );
@@ -248,6 +275,7 @@ class _TrendBar extends StatelessWidget {
   }
 }
 
+/// 🔄 1.1.0 — توزيعُ الحالات حلقةً دائرية ([AttendanceDonut]) بألوان الحالات ومفتاحها، لا قائمةَ أرقام.
 class _BreakdownCard extends StatelessWidget {
   const _BreakdownCard({required this.breakdown});
 
@@ -261,25 +289,17 @@ class _BreakdownCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
             Text('توزيعُ الحالات', style: theme.textTheme.titleMedium),
-            for (final status in AttendanceStatus.values)
-              Row(
-                children: [
-                  AttendanceStatusBadge(status: badgeOf(status)),
-                  const Spacer(),
-                  Text('${breakdown.countOf(status)}'),
-                ],
-              ),
-            const Divider(height: 8),
-            Row(
-              children: [
-                Text('المجموع', style: theme.textTheme.labelLarge),
-                const Spacer(),
-                Text('${breakdown.total}'),
-              ],
+            AttendanceDonut(
+              counts: {
+                NzAttendance.present: breakdown.countOf(AttendanceStatus.present),
+                NzAttendance.late: breakdown.countOf(AttendanceStatus.late),
+                NzAttendance.excused: breakdown.countOf(AttendanceStatus.excused),
+                NzAttendance.absent: breakdown.countOf(AttendanceStatus.absent),
+              },
             ),
           ],
         ),
@@ -319,30 +339,62 @@ class _StandingsCard extends StatelessWidget {
               'الترتيبُ داخلَ كل دوامٍ على حدة — حلقةُ الفجر لا تُقاس بحلقة العصر.',
               style: theme.textTheme.bodySmall,
             ),
-            if (context.isCompact)
-              // سبعةُ أعمدةٍ لا يسعها الهاتف: صفٌّ لكل حلقة، رتبتُها ونسبتُها على طرفيه.
-              for (final row in standings) _StandingTile(row: row)
-            else
-              SingleChildScrollView(
+            // 🔄 1.1.0 — كلُّ دوامٍ بعنوانه وجدولِه، لا جدولٌ واحد تختلط فيه رتبُ الدوامات.
+            for (final entry in _byShift().entries) ...[
+              const SizedBox(height: 8),
+              Row(
+                spacing: 8,
+                children: [
+                  NzTag(entry.key, bronze: true),
+                  Text(
+                    '${entry.value.length} حلقة',
+                    style: theme.textTheme.bodySmall?.copyWith(color: context.nz.inkMuted),
+                  ),
+                ],
+              ),
+              _shiftTable(context, entry.value),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// بترتيب الاستعلام (الدوامُ ثم الرتبة)، فيبقى ترتيبُ الدوامات كما في القائمة.
+  Map<String, List<CircleStanding>> _byShift() {
+    final shifts = <String, List<CircleStanding>>{};
+
+    for (final row in standings) {
+      shifts.putIfAbsent(row.shiftName, () => []).add(row);
+    }
+
+    return shifts;
+  }
+
+  Widget _shiftTable(BuildContext context, List<CircleStanding> rows) {
+    if (context.isCompact) {
+      // سبعةُ أعمدةٍ لا يسعها الهاتف: صفٌّ لكل حلقة، رتبتُها ونسبتُها على طرفيه.
+      return Column(children: [for (final row in rows) _StandingTile(row: row)]);
+    }
+
+    return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
                   columnSpacing: 28,
                   columns: const [
                     DataColumn(label: Text('#')),
                     DataColumn(label: Text('الحلقة')),
-                    DataColumn(label: Text('الدوام')),
                     DataColumn(label: Text('الأساتذة')),
                     DataColumn(label: Text('الطلاب')),
                     DataColumn(label: Text('الجلسات')),
                     DataColumn(label: Text('النسبة')),
                   ],
                   rows: [
-                    for (final row in standings)
+                    for (final row in rows)
                       DataRow(
                         cells: [
                           DataCell(Text(row.rank?.toString() ?? '—')),
                           DataCell(Text(row.circleName)),
-                          DataCell(Text(row.shiftName)),
                           DataCell(Text(row.teachersLabel)),
                           DataCell(Text('${row.studentsCount}')),
                           DataCell(Text('${row.sessionsCount}')),
@@ -359,11 +411,7 @@ class _StandingsCard extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
+              );
   }
 }
 
@@ -412,7 +460,6 @@ class _StandingTile extends StatelessWidget {
                 ),
                 Text(
                   [
-                    row.shiftName,
                     '${row.studentsCount} طالباً',
                     '${row.sessionsCount} جلسة',
                   ].join(' · '),

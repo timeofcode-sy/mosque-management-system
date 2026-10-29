@@ -183,6 +183,27 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('a home tile opens its door, and the hadith opens its page (1.1.0)',
+      (tester) async {
+    await boot(SeededRoles.admin);
+    await pumpShell(tester);
+    await tester.pumpAndSettle();
+
+    // البطاقةُ تفتح بابَها في القائمة لا شاشةً منفصلة.
+    await tester.tap(find.text('حلقةٌ مفعّلة'));
+    await tester.pumpAndSettle();
+    expect(find.text('حلقة جديدة'), findsOneWidget);
+
+    await tester.tap(find.text('الصفحة الرئيسية').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('الروايات والتخريج'));
+    await tester.pumpAndSettle();
+    expect(find.text('حديث نُزُلاً'), findsOneWidget);
+    expect(find.textContaining('رقم 662'), findsOneWidget);
+
+    await settle(tester);
+  });
+
   testWidgets('the institute name and running course head the sidebar',
       (tester) async {
     await boot(SeededRoles.supervisor);

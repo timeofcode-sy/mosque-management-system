@@ -10,6 +10,7 @@ import '../widgets/sign_out.dart';
 import '../widgets/sync_bar.dart';
 import 'destinations.dart';
 import 'phone_shell.dart';
+import 'shell_controller.dart';
 import 'sidebar_prefs.dart';
 
 /// هيكلُ النافذة: قائمةٌ جانبية دائمة على اليمين، والشاشةُ الجارية إلى جانبها،
@@ -82,8 +83,49 @@ class _DesktopShellState extends State<DesktopShell> {
     SidebarPrefs.saveCollapsed(_collapsed);
   }
 
+  /// 🔄 1.1.0 — يفتح باباً من داخل باب ([ShellController]). على الهاتف: لسانُه إن كان في الشريط، وإلا فوق «المزيد».
+  bool _open(String id) {
+    final sections = visibleSections(AppScope.of(context).session.snapshot);
+    final section = sections.where((s) => s.id == id).firstOrNull;
+
+    if (section == null) {
+      return false;
+    }
+
+    if (MediaQuery.sizeOf(context).width >= NzBreakpoint.medium) {
+      setState(() => _selectedId = id);
+
+      return true;
+    }
+
+    final tabs = splitPhoneTabs(sections);
+
+    if (tabs.primary.any((s) => s.id == id)) {
+      setState(() => _selectedId = id);
+
+      return true;
+    }
+
+    setState(() {
+      _selectedId = moreTabId;
+      _visited.add(moreTabId);
+    });
+
+    // بعد أن يُبنى لسانُ «المزيد» إن لم يكن قد بُني: يُفتح البابُ فوق قائمته.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final navigator = _navigatorOf(moreTabId).currentState;
+
+      navigator?.popUntil((route) => route.isFirst);
+      navigator?.push(MaterialPageRoute<void>(builder: section.builder));
+    });
+
+    return true;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ShellController(open: _open, child: _shell(context));
+
+  Widget _shell(BuildContext context) {
     final session = AppScope.of(context).session;
     final sections = visibleSections(session.snapshot);
 

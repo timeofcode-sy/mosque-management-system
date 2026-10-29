@@ -41,6 +41,25 @@ void main() {
       expect(overview.counters.enrolled, 3);
     });
 
+    test('a former teacher, a withdrawn student and a deactivated circle are not counted (1.1.0)',
+        () async {
+      final teacher = (await db.select(db.teachers).get()).first;
+      final student = (await db.select(db.students).get()).first;
+      await (db.update(db.teachers)..where((t) => t.id.equals(teacher.id)))
+          .write(const TeachersCompanion(status: Value('left')));
+      await (db.update(db.students)..where((t) => t.id.equals(student.id)))
+          .write(const StudentsCompanion(status: Value('withdrawn')));
+      final running = (await db.select(db.courseCircles).get()).first;
+      await (db.update(db.circles)..where((t) => t.id.equals(running.circleId)))
+          .write(const CirclesCompanion(isActive: Value(false)));
+
+      final counters = (await stats.loadOverview(today: today)).counters;
+
+      expect(counters.teachers, 1);
+      expect(counters.students, 2);
+      expect(counters.circles, 2);
+    });
+
     test('a session opened with nobody marked is not a hundred percent',
         () async {
       // 🔑 الحكمُ الأوّل: الخادمُ يزرع صفوفَ الطلاب عند الفتح، وقبل أن تصل
