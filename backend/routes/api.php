@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
+use App\Http\Controllers\Api\V1\Admin\ReportController;
 use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AppUpdateController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -166,6 +167,12 @@ Route::prefix('v1')->group(function (): void {
                 Route::delete('/traits/{uuid}', [InstituteContentController::class, 'destroyTrait']);
                 Route::post('/traits/reorder', [InstituteContentController::class, 'reorderTraits']);
                 Route::post('/custom-fields/reorder', [InstituteContentController::class, 'reorderFields']);
+            });
+
+            // 🔄 1.1.0 — التقاريرُ والإحصائياتُ بمحرّكَي اللوحة، لا من مخزن الجهاز.
+            Route::middleware('permission:reports.view')->group(function (): void {
+                Route::get('/reports', [ReportController::class, 'report']);
+                Route::get('/stats', [ReportController::class, 'stats']);
             });
 
             // ✅ م.6.5 — الفجوة المسمّاة منذ م.6.2: المناهج بلا نقطة.

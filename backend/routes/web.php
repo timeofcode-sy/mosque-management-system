@@ -172,6 +172,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:reports.view')->group(function () {
         Route::livewire('reports', 'pages::reports.index')->name('reports.index');
         Route::livewire('stats', 'pages::stats.index')->name('stats.index');
+        Route::livewire('reports/custom', 'pages::reports.custom')->name('reports.custom');
+        Route::get('reports/custom/print', [ReportPrintController::class, 'custom'])->name('reports.print.custom');
         Route::get('reports/circle/{courseCircle}/print', [ReportPrintController::class, 'circleDaily'])->name('reports.print.circle');
         Route::get('reports/circle/{courseCircle}/points/print', [ReportPrintController::class, 'circlePoints'])->name('reports.print.points');
         Route::get('reports/shift/{shift}/print', [ReportPrintController::class, 'shiftRanking'])->name('reports.print.shift');

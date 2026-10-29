@@ -9,6 +9,7 @@ use App\Models\CourseCircle;
 use App\Models\Shift;
 use App\Models\Student;
 use App\Queries\CircleRankingQuery;
+use App\Queries\ReportQuery;
 use App\Queries\StudentProfileQuery;
 use App\Support\DateRange;
 use App\Support\PanelScope;
@@ -51,6 +52,45 @@ class ReportPrintController extends Controller
         );
 
         return view('reports.circle-points', $report->handle($courseCircle, $range));
+    }
+
+    /**
+     * 🔄 1.1.0 — طباعةُ التقرير المخصّص بمعايير صفحته (`pages::reports.custom`)، للمعهد العامل ودورته الجارية.
+     */
+    public function custom(Request $request, ReportQuery $reports): View
+    {
+        $institute = PanelScope::resolve();
+        abort_if($institute === null, 404);
+
+        $course = $institute->currentCourse();
+        $range = DateRange::make(
+            $request->string('range')->toString() ?: DateRange::WEEK,
+            $course,
+            $request->string('from')->toString() ?: null,
+            $request->string('to')->toString() ?: null,
+        );
+
+        // الدوامُ والحلقةُ من دورة المعهد العامل وحدها: معرّفٌ من معهدٍ آخر لا يطابق شيئاً.
+        $shift = $course?->shifts()->whereKey($request->integer('shift') ?: 0)->first();
+        $courseCircle = $course?->courseCircles()->with('circle')->whereKey($request->integer('circle') ?: 0)->first();
+
+        $report = $reports->run($course, $range, [
+            'entity' => $request->string('entity')->toString(),
+            'type' => $request->string('type')->toString(),
+            'sort' => $request->string('sort')->toString(),
+            'group' => $request->string('group')->toString(),
+            'shift_id' => $request->filled('shift') ? ($shift?->id ?? 0) : null,
+            'course_circle_id' => $request->filled('circle') ? ($courseCircle?->id ?? 0) : null,
+        ]);
+
+        return view('reports.custom', [
+            'report' => $report,
+            'range' => $range,
+            'institute' => $institute,
+            'course' => $course,
+            'shiftName' => $shift?->name,
+            'circleName' => $courseCircle?->circle->name,
+        ]);
     }
 
     public function shiftRanking(Request $request, Shift $shift, CircleRankingQuery $ranking): View

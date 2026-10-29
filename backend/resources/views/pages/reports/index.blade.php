@@ -150,7 +150,11 @@ new #[Title('التقارير')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="التقارير" :subheading="$this->currentCourse?->name" />
+    <x-page-header heading="التقارير" :subheading="$this->currentCourse?->name">
+        <x-slot name="actions">
+            <flux:button :href="route('reports.custom')" wire:navigate icon="adjustments-horizontal" variant="primary" data-test="open-custom-report">تقرير مخصّص</flux:button>
+        </x-slot>
+    </x-page-header>
 
     @if ($this->currentCourse === null)
         <flux:callout icon="calendar-days" variant="warning">
