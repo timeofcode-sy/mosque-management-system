@@ -16,6 +16,26 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.8 - build 19 - 2026-10-29
+
+Commit `90bd95d` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- التفقّد: يُفتح ملف الطالب بالضغط على اسمه، فيبقى بجانب الاسم التسميع والنقاط والملاحظة وحدها، في تطبيق الأستاذ وبرنامج الإدارة
+- برنامج الإدارة: أُزيلت علامة ⓘ («قيمة مقترحة») من جانب اسم الطالب، وتبقى علامة «بانتظار المزامنة»
+- أعداد الحالات فوق كشف الحلقة وفي «سجل الجلسات»: أيقونة كل حالة ورقمها بلونها في سطر واحد بلا كلمات، ثم المجموع، ويرى الأستاذ «غائب بعذر» منفصلاً
+- الموقع: لا يتكرّر نصّ رابط في الرئيسية، ولكل صورة نصّ بديل، ومقدّمة الرئيسية تستعمل كلمات عنوانها
+- بعد كل نشر للموقع يُبلَّغ Bing وYandex بصفحاته عبر IndexNow فيزورانها من جديد
+
+English:
+
+- Attendance: the student profile opens from a tap on the name, so only recitation, points and note stay beside it, in the teacher app and the admin app
+- Admin app: the info mark ("suggested value") beside the student name is removed
+- the pending-sync mark stays
+- Status counts above the roll and in "Session log": each status as its icon and number in its colour on one line, without words, then the total
+- the teacher sees "absent with excuse" on its own
+- Site: no link text repeats on the home page, every image has alternative text, and the home lead uses the words of its heading
+- After every site deploy, Bing and Yandex are told about its pages through IndexNow, so they visit them again
+
 ### 1.0.7 - build 18 - 2026-10-29
 
 Commit `ece7a2d` - apps: mobile, admin_desktop, admin_android, mobile_play
