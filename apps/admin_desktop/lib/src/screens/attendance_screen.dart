@@ -113,6 +113,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     ];
 
     final dirty = _edits.isNotEmpty || _teacherEdits.isNotEmpty;
+    final names = RosterEntry.displayNames(roster);
 
     return Column(
       children: [
@@ -130,6 +131,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               for (final entry in roster)
                 _StudentRow(
                   entry: entry,
+                  name: names[entry.studentId] ?? entry.fullName,
                   editable: editable,
                   onStatus: (status) => _setStatus(entry, status, editable),
                   onProfile: () => _openProfile(entry),
@@ -767,6 +769,7 @@ class _Count extends StatelessWidget {
 class _StudentRow extends StatelessWidget {
   const _StudentRow({
     required this.entry,
+    required this.name,
     required this.editable,
     required this.onStatus,
     required this.onProfile,
@@ -779,6 +782,9 @@ class _StudentRow extends StatelessWidget {
   });
 
   final RosterEntry entry;
+
+  /// الاسمُ والكنية، أو الثلاثيُّ لمن شاركه فيهما غيرُه في الحلقة ([RosterEntry.displayNames]).
+  final String name;
   final bool editable;
   final ValueChanged<AttendanceStatus> onStatus;
   final VoidCallback onProfile;
@@ -813,13 +819,40 @@ class _StudentRow extends StatelessWidget {
           )
         : const SizedBox.shrink();
     final absent = entry.status.isAbsence;
-    final menu = _RowMenu(
-      editable: editable,
-      absent: absent,
-      onProfile: onProfile,
-      onRecitation: () => onRecitation(null),
-      onPoints: () => onPoint(null),
-      onNote: onNote,
+    // الأفعالُ أزرارٌ بنقرةٍ واحدة ما دام الاسمُ وهي يسعها سطر، وإلا اجتمعت في «إجراءات».
+    final nameRow = NameActionsRow(
+      name: name,
+      style: theme.textTheme.bodyLarge,
+      onNameTap: onProfile,
+      leading: StudentAvatar(photoPath: entry.photoPath, size: 32),
+      leadingWidth: 32,
+      badgeWidth: 16,
+      badge: switch (entry.origin) {
+        AttendanceOrigin.pending => Tooltip(
+            message: 'كتابةٌ لم تصل الخادم بعد',
+            child: NzIcon(NzIcons.upload, size: 16, color: theme.colorScheme.primary),
+          ),
+        AttendanceOrigin.suggested => Tooltip(
+            message: 'قيمةٌ مقترحة لم يؤكّدها أحد',
+            child: NzIcon(
+              NzIcons.informationCircle,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        _ => null,
+      },
+      actions: [
+        NameAction(icon: NzIcons.mushaf, label: 'تسجيل تسميع', onPressed: absent ? null : () => onRecitation(null)),
+        NameAction(icon: NzIcons.star, label: 'منح نقاط', onPressed: absent ? null : () => onPoint(null)),
+        NameAction(
+          icon: NzIcons.note,
+          label: 'ملاحظة',
+          onPressed: editable && !absent ? onNote : null,
+          color: noteColor,
+        ),
+        NameAction(icon: NzIcons.user, label: 'ملف الطالب', onPressed: onProfile),
+      ],
     );
 
     return Padding(
@@ -832,57 +865,22 @@ class _StudentRow extends StatelessWidget {
             children: [
               Expanded(
                 flex: 4,
-                child: InkWell(
-                  onTap: onProfile,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        StudentAvatar(photoPath: entry.photoPath, size: 32),
-                        Expanded(
-                          child: Text(
-                            entry.fullName,
-                            style: theme.textTheme.bodyLarge,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (entry.origin == AttendanceOrigin.pending)
-                          Tooltip(
-                            message: 'كتابةٌ لم تصل الخادم بعد',
-                            child: NzIcon(
-                              NzIcons.upload,
-                              size: 16,
-                              color: theme.colorScheme.primary,
-                            ),
-                          )
-                        else if (entry.origin == AttendanceOrigin.suggested)
-                          Tooltip(
-                            message: 'قيمةٌ مقترحة لم يؤكّدها أحد',
-                            child: NzIcon(
-                              NzIcons.informationCircle,
-                              size: 16,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: nameRow,
                 ),
               ),
-              // على الهاتف: الاسمُ والقائمةُ في سطر، والحالاتُ الأربع بعرض
+              // على الهاتف: الاسمُ وأفعالُه في سطر، والحالاتُ الأربع بعرض
               // الشاشة تحته — أهدافُ لمسٍ بعرض ربعها لا 60px.
-              if (compact) ...[
-                lateButton,
-                menu,
-              ] else ...[
+              if (compact)
+                lateButton
+              else ...[
                 _StatusPicker(
                   status: entry.status,
                   editable: editable,
                   onChanged: onStatus,
                 ),
                 SizedBox(width: 90, child: lateButton),
-                menu,
               ],
             ],
           ),
@@ -997,61 +995,6 @@ class _StatusPicker extends StatelessWidget {
       ],
       selected: {status},
       onSelectionChanged: editable ? (values) => onChanged(values.first) : null,
-    );
-  }
-}
-
-class _RowMenu extends StatelessWidget {
-  const _RowMenu({
-    required this.editable,
-    required this.absent,
-    required this.onProfile,
-    required this.onRecitation,
-    required this.onPoints,
-    required this.onNote,
-  });
-
-  final bool editable;
-
-  /// الغائبُ لا تسميعَ له في الجلسة ولا نقاطَ ولا ملاحظة.
-  final bool absent;
-
-  final VoidCallback onProfile;
-  final VoidCallback onRecitation;
-  final VoidCallback onPoints;
-  final VoidCallback onNote;
-
-  @override
-  Widget build(BuildContext context) {
-    return MenuAnchor(
-      menuChildren: [
-        MenuItemButton(
-          leadingIcon: const NzIcon(NzIcons.user, size: 18),
-          onPressed: onProfile,
-          child: const Text('ملف الطالب'),
-        ),
-        MenuItemButton(
-          leadingIcon: const NzIcon(NzIcons.mushaf, size: 18),
-          onPressed: absent ? null : onRecitation,
-          child: const Text('تسجيل تسميع'),
-        ),
-        MenuItemButton(
-          leadingIcon: const NzIcon(NzIcons.star, size: 18),
-          onPressed: absent ? null : onPoints,
-          child: const Text('منح نقاط'),
-        ),
-        MenuItemButton(
-          leadingIcon: const NzIcon(NzIcons.note, size: 18),
-          onPressed: editable && !absent ? onNote : null,
-          child: const Text('ملاحظة'),
-        ),
-      ],
-      builder: (context, controller, _) => IconButton(
-        tooltip: 'إجراءات',
-        icon: const NzIcon(NzIcons.more),
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-      ),
     );
   }
 }

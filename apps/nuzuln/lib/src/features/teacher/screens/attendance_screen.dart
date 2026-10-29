@@ -98,6 +98,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     ];
 
     final dirty = _edits.isNotEmpty;
+    final names = RosterEntry.displayNames(roster);
 
     return Column(
       children: [
@@ -121,6 +122,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         width: width,
                         child: _StudentTile(
                           entry: entry,
+                          name: names[entry.studentId] ?? entry.fullName,
                           editable: editable,
                           onStatus: (status) => _setStatus(session, entry, status, editable),
                           onOpenRecitation: () => _openRecitation(session, entry, null),
@@ -699,6 +701,7 @@ class _LockedBanner extends StatelessWidget {
 class _StudentTile extends StatelessWidget {
   const _StudentTile({
     required this.entry,
+    required this.name,
     required this.editable,
     required this.onStatus,
     required this.onOpenRecitation,
@@ -713,6 +716,9 @@ class _StudentTile extends StatelessWidget {
   });
 
   final RosterEntry entry;
+
+  /// الاسمُ والكنية، أو الثلاثيُّ لمن شاركه فيهما غيرُه في الحلقة ([RosterEntry.displayNames]).
+  final String name;
   final bool editable;
   final ValueChanged<AttendanceStatus> onStatus;
   final VoidCallback onOpenRecitation;
@@ -737,12 +743,6 @@ class _StudentTile extends StatelessWidget {
       null => null,
     };
 
-    Widget door(String icon, String tooltip, VoidCallback? onPressed, {Color? color}) => IconButton(
-          tooltip: tooltip,
-          visualDensity: VisualDensity.compact,
-          icon: NzIcon(icon, size: 20, color: onPressed == null ? null : color),
-          onPressed: onPressed,
-        );
 
     return Card(
       margin: EdgeInsets.zero,
@@ -751,49 +751,28 @@ class _StudentTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // الاسمُ وبجانبه الأبوابُ ما دام يسعه سطرٌ؛ فإن لم يسعه (خطٌّ مكبَّر أو اسمٌ طويل)
-            // أخذ سطرَه كاملاً ونزلت الأبوابُ تحته — بدل أن يلتفّ الاسمُ في زاويةٍ ضيّقة.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final pending = entry.origin == AttendanceOrigin.pending;
-                final name = Row(
-                  spacing: 6,
-                  children: [
-                    StudentAvatar(photoPath: entry.photoPath, size: 36),
-                    Flexible(
-                      child: Text(entry.fullName, style: theme.textTheme.titleSmall),
-                    ),
-                    if (pending)
-                      const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة'),
-                  ],
-                );
-                final doors = [
-                  door(NzIcons.mushaf, 'تسميع', absent ? null : onOpenRecitation),
-                  door(NzIcons.star, 'نقاط', absent ? null : onOpenPoints),
-                  door(
-                    NzIcons.note,
-                    entry.note == null ? 'ملاحظة' : 'تعديل الملاحظة',
-                    absent || !editable ? null : onNote,
-                    color: noteColor,
-                  ),
-                  door(NzIcons.user, 'ملف الطالب', onProfile),
-                ];
-
-                final nameRoom = constraints.maxWidth -
-                    36 - 6 - (pending ? 14 + 6 : 0) - doors.length * _doorWidth;
-
-                if (_fitsOneLine(context, entry.fullName, theme.textTheme.titleSmall, nameRoom)) {
-                  return Row(children: [Expanded(child: name), ...doors]);
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(padding: const EdgeInsets.only(top: 4), child: name),
-                    Row(mainAxisAlignment: MainAxisAlignment.end, children: doors),
-                  ],
-                );
-              },
+            // الأبوابُ أزرارٌ بنقرةٍ واحدة ما دام الاسمُ وهي يسعها سطر؛ فإن لم يسعها (خطٌّ
+            // مكبَّر واسمٌ طويل) اجتمعت في «إجراءات» حفاظاً على الصفّ (NameActionsRow).
+            NameActionsRow(
+              name: name,
+              style: theme.textTheme.titleSmall,
+              leading: StudentAvatar(photoPath: entry.photoPath, size: 36),
+              leadingWidth: 36,
+              badge: entry.origin == AttendanceOrigin.pending
+                  ? const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة')
+                  : null,
+              badgeWidth: 14,
+              actions: [
+                NameAction(icon: NzIcons.mushaf, label: 'تسميع', onPressed: absent ? null : onOpenRecitation),
+                NameAction(icon: NzIcons.star, label: 'نقاط', onPressed: absent ? null : onOpenPoints),
+                NameAction(
+                  icon: NzIcons.note,
+                  label: entry.note == null ? 'ملاحظة' : 'تعديل الملاحظة',
+                  onPressed: absent || !editable ? null : onNote,
+                  color: noteColor,
+                ),
+                NameAction(icon: NzIcons.user, label: 'ملف الطالب', onPressed: onProfile),
+              ],
             ),
             const SizedBox(height: 6),
             Padding(
@@ -886,27 +865,6 @@ class _StudentTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// عرضُ زرّ الباب: `IconButton` بكثافةٍ مضغوطة (48 − 8).
-  static const double _doorWidth = 40;
-
-  /// هل يسع الاسمَ سطرٌ واحدٌ في [room] بخطّ الجهاز الحاليّ؟
-  static bool _fitsOneLine(BuildContext context, String text, TextStyle? style, double room) {
-    if (room <= 0) {
-      return false;
-    }
-
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout(maxWidth: room);
-    final fits = !painter.didExceedMaxLines;
-    painter.dispose();
-
-    return fits;
   }
 
   static bool _mayTouch(BuildContext context, RecitationEntry recitation) {

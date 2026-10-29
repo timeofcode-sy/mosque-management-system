@@ -187,6 +187,7 @@ class RosterEntry {
     required this.studentId,
     required this.studentUuid,
     required this.fullName,
+    String? shortName,
     this.photoPath,
     required this.status,
     required this.origin,
@@ -197,11 +198,29 @@ class RosterEntry {
     required this.recordedAt,
     this.recitations = const [],
     this.points = const [],
-  });
+  }) : shortName = shortName ?? fullName;
 
   final int studentId;
   final String studentUuid;
   final String fullName;
+
+  /// الاسمُ والكنية بلا اسم الأب — ما يُعرض في كشف التفقّد ([displayNames]).
+  final String shortName;
+
+  /// الاسمُ المعروض لكلّ طالبٍ في الكشف: الاسمُ والكنية، إلا من شاركه فيهما غيرُه في
+  /// الحلقة نفسها فيُعرض ثلاثياً — فلا يلتبس أخوان أو ابنا عمّ في الكشف.
+  static Map<int, String> displayNames(Iterable<RosterEntry> roster) {
+    final seen = <String, int>{};
+    for (final entry in roster) {
+      seen.update(entry.shortName, (count) => count + 1, ifAbsent: () => 1);
+    }
+
+    return {
+      for (final entry in roster)
+        entry.studentId:
+            (seen[entry.shortName] ?? 0) > 1 ? entry.fullName : entry.shortName,
+    };
+  }
 
   /// مسارُ صورة الطالب على الخادم — `null` فتظهر الأيقونةُ الافتراضية.
   final String? photoPath;
@@ -256,6 +275,7 @@ class RosterEntry {
       studentId: studentId,
       studentUuid: studentUuid,
       fullName: fullName,
+      shortName: shortName,
       photoPath: photoPath,
       status: status ?? this.status,
       origin: origin ?? this.origin,

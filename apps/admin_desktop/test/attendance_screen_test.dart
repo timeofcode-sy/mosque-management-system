@@ -227,7 +227,7 @@ void main() {
     final circle = await seed();
     await pump(tester, circle);
 
-    expect(find.text('علي حسن الشامي'), findsOneWidget);
+    expect(find.text('علي الشامي'), findsOneWidget);
     expect(find.text('قفل نهائي'), findsOneWidget);
     expect(find.text('تفقّد الأساتذة'), findsOneWidget);
     expect(find.text('أحمد بن سعيد'), findsOneWidget);
@@ -242,7 +242,7 @@ void main() {
     final circle = await seed();
     await pump(tester, circle);
 
-    expect(find.text('علي حسن الشامي'), findsOneWidget);
+    expect(find.text('علي الشامي'), findsOneWidget);
     // لا زرٌّ معطَّل ولا رسالةُ «لا تملك الصلاحية» — لا يظهر أصلاً.
     expect(find.text('قفل نهائي'), findsNothing);
     expect(find.text('تفقّد الأساتذة'), findsNothing);

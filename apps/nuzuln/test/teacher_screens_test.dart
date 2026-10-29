@@ -288,7 +288,8 @@ void main() {
     final circle = await seed(sessionStatus: 'completed');
     await pump(tester, AttendanceScreen(circle: circle, date: day));
 
-    expect(find.text('علي حسن الشامي'), findsOneWidget);
+    // الاسمُ والكنية في الكشف: لا يشاركه فيهما أحدٌ في الحلقة.
+    expect(find.text('علي الشامي'), findsOneWidget);
     // لا زرَّ حفظٍ ولا إقفال: الجلسةُ مغلقةٌ في وجه من لا يملك `attendance.amend`.
     expect(find.text('حفظ التفقّد'), findsNothing);
     expect(find.text('إقفال'), findsNothing);
@@ -357,7 +358,7 @@ void main() {
     });
   }
 
-  testWidgets('the name keeps its line, and the doors go under it only when it would not fit', (tester) async {
+  testWidgets('the doors stay one tap away, and gather in a menu only when the name would not fit', (tester) async {
     // خطُّ الاختبار (Ahem) يرسم كلَّ حرفٍ مربّعاً كاملاً فيعرض الاسمَ أعرضَ منه على الهاتف:
     // السطرُ الواحد يُختبر على شاشةٍ أعرض (عمودٌ واحد ما دامت دون 720).
     phone(tester, 1, width: 700);
@@ -365,20 +366,27 @@ void main() {
     final circle = await seed(sessionStatus: 'draft');
     await pump(tester, AttendanceScreen(circle: circle, date: day));
 
-    final name = tester.getRect(find.text('علي حسن الشامي'));
+    final name = tester.getRect(find.text('علي الشامي'));
     final door = tester.getRect(find.byTooltip('تسميع'));
-    // بخطٍّ عاديّ: سطرٌ واحد — الاسمُ والأبوابُ متجاوران.
+    // يتّسع السطر: الأبوابُ الأربعة ظاهرةٌ بجانب الاسم، ولا قائمة.
     expect((name.center.dy - door.center.dy).abs(), lessThan(8));
+    for (final label in ['نقاط', 'ملاحظة', 'ملف الطالب']) {
+      expect(find.byTooltip(label), findsOneWidget);
+    }
+    expect(find.byTooltip('إجراءات'), findsNothing);
 
+    // هاتفٌ بخطٍّ مضاعف: لا يسع الاسمَ والأبوابَ سطرٌ، فتجتمع في «إجراءات».
     tester.view.physicalSize = const Size(393, 873);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     await tester.pump();
 
-    final bigName = tester.getRect(find.text('علي حسن الشامي'));
-    final bigDoor = tester.getRect(find.byTooltip('تسميع'));
-    // بخطٍّ مضاعف: الأبوابُ تحت الاسم، والاسمُ يأخذ عرضَ البطاقة لا ما تبقّى بجانبها.
-    expect(bigDoor.top, greaterThanOrEqualTo(bigName.bottom - 1));
-    expect(bigName.width, greaterThan(393 - 24 - 18 - 36 - 6 - 4 * 40));
+    expect(find.byTooltip('تسميع'), findsNothing);
+    expect(find.byTooltip('إجراءات'), findsOneWidget);
+    await tester.tap(find.byTooltip('إجراءات'));
+    await tester.pump();
+    for (final label in ['تسميع', 'نقاط', 'ملاحظة', 'ملف الطالب']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
     expect(tester.takeException(), isNull);
 
     await settle(tester);

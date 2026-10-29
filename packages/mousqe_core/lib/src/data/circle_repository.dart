@@ -310,6 +310,7 @@ class CircleRepository {
             studentId: student.id,
             studentUuid: student.uuid,
             fullName: _fullName(student),
+            shortName: _shortName(student),
             photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
@@ -339,6 +340,7 @@ class CircleRepository {
             studentId: student.id,
             studentUuid: student.uuid,
             fullName: _fullName(student),
+            shortName: _shortName(student),
             photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
@@ -360,6 +362,7 @@ class CircleRepository {
           studentId: student.id,
           studentUuid: student.uuid,
           fullName: _fullName(student),
+          shortName: _shortName(student),
           photoPath: student.photoPath,
           recitations: recitations[student.id] ?? const [],
           points: points[student.id] ?? const [],
@@ -1642,6 +1645,9 @@ class CircleRepository {
 
   static String _fullName(StudentRow student) =>
       '${student.firstName} ${student.fatherName} ${student.familyName}'.trim();
+
+  static String _shortName(StudentRow student) =>
+      '${student.firstName} ${student.familyName}'.trim();
 
   static AttendanceStatus _status(String value) =>
       AttendanceStatus.values.firstWhere(
