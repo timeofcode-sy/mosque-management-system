@@ -44,7 +44,7 @@ melos run test
 
 ```bash
 cd backend
-php artisan test --compact
+php artisan test --parallel --compact     # على كل الأنوية (paratest)؛ بدون --parallel إن احتجتَ ترتيباً ثابتاً
 vendor/bin/pint --dirty --format agent
 ```
 

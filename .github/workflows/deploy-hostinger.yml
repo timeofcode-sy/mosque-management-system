@@ -52,6 +52,16 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
+      - name: Composer cache directory
+        id: composer
+        run: echo "dir=$(composer config --global cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
       - name: Install
         run: |
           composer install --no-interaction --prefer-dist --no-progress
@@ -60,11 +70,13 @@ jobs:
           cp .env.example .env
           php artisan key:generate --no-interaction
 
-      - name: Tests
-        run: php artisan test --compact
-
+      # قبل الاختبارات: ثوانٍ تكفي لإسقاط التشغيل على تنسيقٍ قبل دقائقها.
       - name: Code style
         run: vendor/bin/pint --test
+
+      # على أنوية العدّاء كلها (paratest)، ولكل عمليةٍ قاعدتُها في الذاكرة.
+      - name: Tests
+        run: php artisan test --parallel --compact
 
   deploy:
     needs: test
@@ -146,6 +158,16 @@ jobs:
               echo "::error::تعذّر الاتصال بالسيرفر — السبب في السطر أعلاه." ;;
           esac
           exit 1
+
+      - name: Composer cache directory
+        id: composer
+        run: echo "dir=$(composer config --global cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
 
       - name: Build for production
         working-directory: backend
