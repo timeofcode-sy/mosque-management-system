@@ -80,6 +80,11 @@ class AppDependencies {
   /// جدولٌ لا يُزامَن، فما لا يصل في `sync/pull` يُقرأ من الشبكة.
   final StatsRepository stats;
 
+  /// 🔄 1.1.0 — التقريرُ المخصّص والإحصائياتُ من محرّك اللوحة على الخادم (متّصل). بلا حالة، فيُبنى من
+  /// [apiClient] حيث يُطلب.
+  ServerReportsRepository get reports =>
+      ServerReportsRepository(apiClient: apiClient);
+
   final ConflictRepository conflicts;
 
   /// صورُ الطلاب والأساتذة وشعارُ المعهد — تُكتب في الطابور كاستمارة الطالب، فتعمل أوف-لاين،

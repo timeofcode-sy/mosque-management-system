@@ -253,6 +253,15 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// 🔄 1.1.0 — التقريرُ المخصّص من محرّك اللوحة (`ReportQuery`): entity · type · range · from · to · sort ·
+  /// group · shift_uuid · course_circle_uuid.
+  @GET('/admin/reports')
+  Future<HttpResponse<dynamic>> adminReport(@Queries() Map<String, dynamic> criteria);
+
+  /// 🔄 1.1.0 — الإحصائيات: entity · metric · range · from · to · sort.
+  @GET('/admin/stats')
+  Future<HttpResponse<dynamic>> adminStats(@Queries() Map<String, dynamic> criteria);
+
   @GET('/admin/credentials')
   Future<HttpResponse<dynamic>> adminCredentials(
     @Query('role') String? role,

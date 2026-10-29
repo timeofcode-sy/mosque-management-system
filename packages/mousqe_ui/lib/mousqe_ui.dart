@@ -33,6 +33,7 @@ export 'src/widgets/sync_status_indicator.dart';
 export 'src/widgets/confirm_dialog.dart';
 export 'src/widgets/empty_state.dart';
 export 'src/widgets/snapshot_view.dart';
+export 'src/widgets/attendance_donut.dart';
 export 'src/widgets/attendance_trend_chart.dart';
 export 'src/widgets/login_form.dart';
 export 'src/update/app_update_info.dart';

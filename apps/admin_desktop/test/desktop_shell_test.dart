@@ -176,9 +176,10 @@ void main() {
     await boot(SeededRoles.admin);
     await pumpShell(tester);
 
-    expect(find.text('المستخدمون والأدوار'), findsOneWidget);
-    expect(find.text('بيانات المعهد'), findsOneWidget);
-    expect(find.text('المعاهد'), findsNothing);
+    // القائمةُ أطولُ من الشاشة منذ باب «الإحصائيات» (1.1.0): ما تحتها يُعدّ ولو لم يُرَ.
+    expect(find.text('المستخدمون والأدوار', skipOffstage: false), findsOneWidget);
+    expect(find.text('بيانات المعهد', skipOffstage: false), findsOneWidget);
+    expect(find.text('المعاهد', skipOffstage: false), findsNothing);
     await settle(tester);
   });
 

@@ -212,6 +212,106 @@ class ReportDocuments {
     return document;
   }
 
+  /// 🔄 1.1.0 — التقريرُ المخصّص من الخادم: جدولٌ واحد للمعهد كلّه، أو قسمٌ لكل حلقة بعنوانها عند التجميع.
+  /// والأعمدةُ أعمدةُ نوعه كما أعادها الخادم، وعمودُ الترتيب آخرُها مظلَّلاً — كصفحة الطباعة في اللوحة.
+  static Future<pw.Document> custom({
+    required CustomReport report,
+    required ReportFonts fonts,
+    required String instituteName,
+    pw.ImageProvider? instituteLogo,
+    String? institutePhone,
+    DateTime? generatedOn,
+  }) async {
+    final document = pw.Document(theme: fonts.theme);
+    final type = CustomReportCriteria.types[report.type] ?? report.type;
+    final entity = CustomReportCriteria.entities[report.entity] ?? report.entity;
+    final sortIndex = report.columns.indexWhere((column) => column.key == report.sortKey);
+    final leading = 2 + (report.showsCircle || report.showsShift ? 1 : 0);
+    final width = leading + report.columns.length;
+
+    // `TableHelper` يصفّ الأعمدةَ من اليسار ولو كانت الصفحةُ من اليمين، فتُقلب: «#» أوّلُها من اليمين كما يُقرأ،
+    // وعمودُ الترتيب آخرُها من اليسار.
+    List<String> rtl(List<String> cells) => cells.reversed.toList();
+    final sortColumn = width - 1 - (leading + sortIndex);
+    final nameColumn = width - 2;
+
+    pw.Widget table(ReportSection section) => pw.TableHelper.fromTextArray(
+          headerDecoration: const pw.BoxDecoration(color: _sunken),
+          border: pw.TableBorder.all(color: _line, width: 0.5),
+          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9, color: _inkMuted),
+          cellStyle: const pw.TextStyle(fontSize: 9),
+          cellAlignment: pw.Alignment.center,
+          cellAlignments: {nameColumn: pw.Alignment.centerRight},
+          columnWidths: {
+            for (var column = 0; column < width; column++) column: const pw.FlexColumnWidth(1),
+            nameColumn: const pw.FlexColumnWidth(2.6),
+            width - 1: const pw.FixedColumnWidth(24),
+          },
+          cellDecoration: (index, data, rowNum) => index == sortColumn && rowNum > 0
+              ? const pw.BoxDecoration(color: _sunken)
+              : const pw.BoxDecoration(),
+          headers: rtl([
+            '#',
+            report.entity == 'circles' ? 'الحلقة' : 'الطالب',
+            if (report.showsCircle) 'الحلقة',
+            if (report.showsShift) 'الدوام',
+            for (final column in report.columns) column.label,
+          ]),
+          data: [
+            for (final (index, row) in section.rows.indexed)
+              rtl([
+                '${index + 1}',
+                row.name,
+                if (report.showsCircle) row.circle ?? '—',
+                if (report.showsShift) row.shift ?? '—',
+                for (final column in report.columns)
+                  '${_number((row.values[column.key] ?? 0).toDouble())}${column.unit}',
+              ]),
+          ],
+        );
+
+    document.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        margin: const pw.EdgeInsets.fromLTRB(34, 34, 34, 20),
+        footer: (context) => _footer(instituteName: instituteName, institutePhone: institutePhone),
+        build: (context) => [
+          _header(
+            instituteName: instituteName,
+            instituteLogo: instituteLogo,
+            title: 'تقريرُ $type — $entity',
+            subtitle: [
+              ?report.course,
+              '${_date(report.from)} ← ${_date(report.to)}',
+              CustomReportCriteria.sorts[report.sort] ?? report.sort,
+              CustomReportCriteria.groups[report.group] ?? report.group,
+            ].join(' · '),
+            generatedOn: generatedOn ?? DateTime.now(),
+          ),
+          pw.SizedBox(height: 12),
+          if (report.isEmpty)
+            pw.Text('لا بياناتَ لهذه المعايير.', style: const pw.TextStyle(color: _inkMuted))
+          else
+            for (final section in report.sections) ...[
+              if (report.group == 'circle') ...[
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  section.shift == null ? section.title : '${section.title} · ${section.shift}',
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12),
+                ),
+                pw.SizedBox(height: 6),
+              ],
+              table(section),
+              pw.SizedBox(height: 8),
+            ],
+        ],
+      ),
+    );
+
+    return document;
+  }
+
   // ------------------------------------------------------------ القطع
 
   /// الورق الرسمي (`letterhead-a4` في الهوية): شعارُ نزلاً يمينَ الرأس وشعارُ المعهد يسارَه بالارتفاع نفسه، ثم خطٌّ

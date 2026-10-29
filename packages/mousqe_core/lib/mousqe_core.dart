@@ -42,6 +42,7 @@ export 'src/data/guardian_repository.dart';
 export 'src/data/institute_content_repository.dart';
 export 'src/data/labels.dart';
 export 'src/data/media_repository.dart';
+export 'src/data/server_reports.dart';
 export 'src/data/stats_repository.dart';
 export 'src/data/stats_views.dart';
 export 'src/data/snapshot_store.dart';

@@ -11,6 +11,7 @@ import 'package:mousqe_admin_desktop/src/screens/announcements_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/catalog_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/circles_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/institute_settings_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/stats_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/curricula_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/exams_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/excuses_screen.dart';
@@ -871,6 +872,60 @@ void main() {
         'very_good': 80,
         'good': 60,
       });
+
+      await settle(tester);
+    });
+
+    testWidgets(
+        'statistics come from the server: the ranking in the chosen order, the donut and the curve',
+        (tester) async {
+      await boot(SeededRoles.admin);
+      when(() => api.adminStats(any())).thenAnswer(
+        (invocation) async => _response({
+          'data': {
+            'from': '2026-10-24',
+            'to': '2026-10-30',
+            'unit': '%',
+            'rows': (invocation.positionalArguments.first as Map)['sort'] == 'asc'
+                ? [
+                    {'name': 'حلقة الصدّيق', 'value': 40.0},
+                    {'name': 'حلقة الفاروق', 'value': 95.5},
+                  ]
+                : [
+                    {'name': 'حلقة الفاروق', 'value': 95.5},
+                    {'name': 'حلقة الصدّيق', 'value': 40.0},
+                  ],
+            'breakdown': {'present': 12, 'absent': 3, 'late': 2, 'excused': 1},
+            'trend': [
+              {'date': '2026-10-29', 'rate': 80.0, 'sessions': 2},
+              {'date': '2026-10-30', 'rate': 0.0, 'sessions': 0},
+            ],
+          },
+        }),
+      );
+
+      await pump(tester, const StatsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('95.5%'), findsOneWidget);
+      expect(find.text('18'), findsOneWidget, reason: 'المجموعُ في وسط الحلقة الدائرية');
+      expect(find.text('منحنى الحضور في المدى'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('حلقة الفاروق')).dy,
+        lessThan(tester.getTopLeft(find.text('حلقة الصدّيق')).dy),
+      );
+
+      await tester.tap(find.text('الأعلى أولاً'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('الأدنى أولاً').last);
+      await tester.pumpAndSettle();
+
+      final query = verify(() => api.adminStats(captureAny())).captured.last as Map;
+      expect(query['sort'], 'asc');
+      expect(
+        tester.getTopLeft(find.text('حلقة الصدّيق')).dy,
+        lessThan(tester.getTopLeft(find.text('حلقة الفاروق')).dy),
+      );
 
       await settle(tester);
     });

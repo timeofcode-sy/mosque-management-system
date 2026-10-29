@@ -11,7 +11,7 @@ import '../reports/report_image.dart';
 import '../reports/report_logo.dart';
 import '../widgets/sync_bar.dart';
 
-/// التقاريرُ والطباعة — ✅ م.6.6، **من الجهاز لا من الخادم**.
+/// التقاريرُ والطباعة — ✅ م.6.6، **من الجهاز لا من الخادم**؛ و🔄 1.1.0 التقريرُ المخصّص وحده من الخادم.
 ///
 /// تقريران هما ما تطبعه اللوحةُ اليوم: **تفقّدُ يومٍ لحلقة**، و**نقاطُ حلقةٍ في
 /// مدى تواريخ**. وكلاهما يُبنى من [StatsRepository] — أي من drift — فيخرج
@@ -45,7 +45,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
         title: const Text('التقارير والطباعة'),
         actions: const [PhoneSyncAction()],
       ),
-      body: FutureBuilder<List<CircleStanding>>(
+      // 🔄 1.1.0 — التقريرُ المخصّص من الخادم بمعاييره، لا من حلقةٍ واحدة في الجهاز.
+      body: _kind == 'custom'
+          ? _CustomReportView(onKind: (value) => setState(() => _kind = value))
+          : FutureBuilder<List<CircleStanding>>(
         future: deps.stats.loadReportableCircles(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
@@ -139,15 +142,7 @@ class _Toolbar extends StatelessWidget {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          SegmentedButton<String>(
-            expandedInsets: compact ? EdgeInsets.zero : null,
-            segments: const [
-              ButtonSegment(value: 'daily', label: Text('تفقّدُ يوم')),
-              ButtonSegment(value: 'points', label: Text('النقاط')),
-            ],
-            selected: {kind},
-            onSelectionChanged: (value) => onKind(value.first),
-          ),
+          _KindSwitch(kind: kind, onKind: onKind),
           // الهاتف: كلُّ أداةٍ بعرض الشاشة في سطرها.
           SizedBox(
             width: compact ? double.infinity : 280,
@@ -366,4 +361,237 @@ class _Preview extends StatelessWidget {
     RecitationType.hifz: 'حفظ',
     RecitationType.tilawah: 'تلاوة',
   };
+}
+
+/// نوعُ التقرير: كشفُ اليوم ونقاطُ الحلقة من الجهاز، والمخصّصُ من الخادم.
+class _KindSwitch extends StatelessWidget {
+  const _KindSwitch({required this.kind, required this.onKind});
+
+  final String kind;
+  final ValueChanged<String> onKind;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<String>(
+      expandedInsets: context.isCompact ? EdgeInsets.zero : null,
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: 'daily', label: Text('تفقّدُ يوم')),
+        ButtonSegment(value: 'points', label: Text('النقاط')),
+        ButtonSegment(value: 'custom', label: Text('تقرير مخصّص')),
+      ],
+      selected: {kind},
+      onSelectionChanged: (value) => onKind(value.first),
+    );
+  }
+}
+
+/// 🔄 1.1.0 — التقريرُ المخصّص: الكيان والنوع والمدّة والترتيب والتجميع، ثم معاينةُ المستند نفسِه الذي يُطبع.
+///
+/// من محرّك اللوحة على الخادم (`GET /admin/reports`)، فرقمُه رقمُها؛ ويحتاج اتصالاً ويقول ذلك إن انقطع.
+class _CustomReportView extends StatefulWidget {
+  const _CustomReportView({required this.onKind});
+
+  final ValueChanged<String> onKind;
+
+  @override
+  State<_CustomReportView> createState() => _CustomReportViewState();
+}
+
+class _CustomReportViewState extends State<_CustomReportView> {
+  var _criteria = const CustomReportCriteria();
+  Future<CustomReport>? _report;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _report ??= _load();
+  }
+
+  Future<CustomReport> _load() =>
+      AppScope.of(context).reports.loadCustomReport(_criteria);
+
+  void _update(CustomReportCriteria next) {
+    setState(() {
+      _criteria = next;
+      _report = _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = context.isCompact;
+
+    Widget select(
+      String label,
+      String value,
+      Map<String, String> options,
+      ValueChanged<String> onChanged,
+    ) {
+      return SizedBox(
+        width: compact ? double.infinity : 180,
+        child: DropdownButtonFormField<String>(
+          // المفتاحُ بالقيمة: منسدلٌ أُلغي اختيارُه يعود إلى ما كان.
+          key: ValueKey('$label-$value'),
+          initialValue: value,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+            isDense: true,
+          ),
+          items: [
+            for (final entry in options.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: (next) => next == null ? null : onChanged(next),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _KindSwitch(kind: 'custom', onKind: widget.onKind),
+              select(
+                'الكيان',
+                _criteria.entity,
+                CustomReportCriteria.entities,
+                (value) => _update(_criteria.copyWith(entity: value)),
+              ),
+              select(
+                'نوع التقرير',
+                _criteria.type,
+                CustomReportCriteria.types,
+                (value) => _update(_criteria.copyWith(type: value)),
+              ),
+              select(
+                'المدّة',
+                _criteria.range,
+                CustomReportCriteria.ranges,
+                (value) => value == 'custom'
+                    ? _pickRange()
+                    : _update(_criteria.copyWith(range: value)),
+              ),
+              if (_criteria.range == 'custom' && _criteria.from != null)
+                OutlinedButton.icon(
+                  onPressed: _pickRange,
+                  icon: const NzIcon(NzIcons.calendar, size: 18),
+                  label: Text(
+                    '${_Toolbar._date(_criteria.from!)} ← ${_Toolbar._date(_criteria.to!)}',
+                  ),
+                ),
+              select(
+                'الترتيب',
+                _criteria.sort,
+                CustomReportCriteria.sorts,
+                (value) => _update(_criteria.copyWith(sort: value)),
+              ),
+              // الحلقاتُ صفوفُ التقرير نفسُها، فلا تُجمع بالحلقة.
+              if (_criteria.entity == 'students')
+                select(
+                  'التجميع',
+                  _criteria.group,
+                  CustomReportCriteria.groups,
+                  (value) => _update(_criteria.copyWith(group: value)),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: FutureBuilder<CustomReport>(
+            future: _report,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return EmptyState(
+                  message:
+                      '${messageFor(snapshot.error!)}\nالتقريرُ المخصّص يُبنى على الخادم، فيحتاج اتصالاً.',
+                  icon: NzIcons.offline,
+                  onRetry: () => _update(_criteria),
+                );
+              }
+
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              return _CustomPreview(
+                key: ValueKey(_criteria),
+                report: snapshot.data!,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      initialDateRange: _criteria.from == null
+          ? DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now)
+          : DateTimeRange(start: _criteria.from!, end: _criteria.to!),
+      firstDate: DateTime(2024),
+      lastDate: now.add(const Duration(days: 1)),
+    );
+
+    if (picked != null) {
+      _update(
+        _criteria.copyWith(range: 'custom', from: picked.start, to: picked.end),
+      );
+    } else if (mounted) {
+      // أُلغي الاختيار: تبقى المدّةُ السابقة، ويعود المنسدلُ إليها.
+      setState(() {});
+    }
+  }
+}
+
+class _CustomPreview extends StatelessWidget {
+  const _CustomPreview({super.key, required this.report});
+
+  final CustomReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final deps = AppScope.of(context);
+    final name = 'report-${report.type}-${report.entity}';
+
+    return PdfPreview(
+      canDebug: false,
+      canChangeOrientation: false,
+      canChangePageFormat: false,
+      pdfFileName: '$name.pdf',
+      actions: [
+        PdfPreviewAction(
+          icon: const NzIcon(NzIcons.image, semanticLabel: 'حفظ صورة'),
+          onPressed: (context, build, format) => ReportImage.export(
+            ScaffoldMessenger.of(context),
+            pdf: Future.value(build(format)),
+            baseName: name,
+          ),
+        ),
+      ],
+      build: (format) async {
+        final snapshot = deps.session.snapshot;
+        final document = await ReportDocuments.custom(
+          report: report,
+          fonts: await ReportFonts.load(),
+          instituteName: snapshot?.institute.name ?? 'المعهد',
+          institutePhone: snapshot?.institute.phone,
+          instituteLogo: await ReportLogo.of(deps.media, snapshot?.institute),
+        );
+
+        return document.save();
+      },
+    );
+  }
 }

@@ -18,6 +18,7 @@ import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
 import '../screens/registrations_screen.dart';
 import '../screens/reports_screen.dart';
+import '../screens/stats_screen.dart';
 import '../screens/server_backups_screen.dart';
 import '../screens/students_screen.dart';
 import '../screens/teachers_screen.dart';
@@ -92,6 +93,15 @@ const List<DesktopSection> desktopSections = [
     group: SectionGroup.overview,
     permissions: ['reports.view', 'reports.export'],
     builder: _reports,
+  ),
+  // 🔄 1.1.0 — نظيرُ «الإحصائيات» في اللوحة، من محرّكها على الخادم.
+  DesktopSection(
+    id: 'stats',
+    label: 'الإحصائيات',
+    icon: NzIcons.trend,
+    group: SectionGroup.overview,
+    permissions: ['reports.view'],
+    builder: _stats,
   ),
   DesktopSection(
     id: 'attendance',
@@ -259,6 +269,8 @@ List<DesktopSection> visibleSections(BootstrapSnapshot? snapshot) {
 Widget _dashboard(BuildContext context) => const DashboardScreen();
 
 Widget _reports(BuildContext context) => const ReportsScreen();
+
+Widget _stats(BuildContext context) => const StatsScreen();
 
 // ✅ م.6.4 — أوّلُ بابين تُملأ شاشاتُهما.
 Widget _attendance(BuildContext context) => const AttendanceHubScreen();
