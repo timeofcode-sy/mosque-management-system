@@ -641,31 +641,15 @@ class _Summary extends StatelessWidget {
     int count(AttendanceStatus status) =>
         roster.where((entry) => entry.status == status).length;
 
+    // سطرٌ واحد بأيقونة كل حالةٍ ورقمِها، كما في برنامج الإدارة و«سجل الجلسات» (AttendanceCounts).
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: StatCard(
-              value: '${count(AttendanceStatus.present)}',
-              label: 'حاضر',
-            ),
-          ),
-          Expanded(
-            // الغائبُ بعذرٍ مقبول غائبٌ هنا أيضاً: الأستاذُ لا يعلّمه، يأتي من عذرٍ قبلته الإدارة.
-            child: StatCard(
-              value: '${count(AttendanceStatus.absent) + count(AttendanceStatus.excused)}',
-              label: 'غائب',
-            ),
-          ),
-          Expanded(
-            child: StatCard(
-              value: '${count(AttendanceStatus.late)}',
-              label: 'متأخر',
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: AttendanceCounts(
+        present: count(AttendanceStatus.present),
+        absent: count(AttendanceStatus.absent),
+        late: count(AttendanceStatus.late),
+        excused: count(AttendanceStatus.excused),
+        total: roster.length,
       ),
     );
   }
@@ -694,7 +678,7 @@ class _LockedBanner extends StatelessWidget {
   }
 }
 
-/// بطاقةُ الطالب: اسمُه وبجانبه أبوابُه (تسميع · نقاط · ملاحظة · ملفّه)، ثم حالتُه بضغطة —
+/// بطاقةُ الطالب: اسمُه — ونقرتُه تفتح ملفَّه — وبجانبه أبوابُه (تسميع · نقاط · ملاحظة)، ثم حالتُه بضغطة —
 /// حاضر · غائب · متأخر — ودقائقُ التأخّر ظاهرةٌ تُصحَّح بنقرة.
 ///
 /// «غائب بعذر» ليس خياراً هنا: يصل من عذرٍ قبلته الإدارة، فيُعرض ولا يُختار.
@@ -756,6 +740,7 @@ class _StudentTile extends StatelessWidget {
             NameActionsRow(
               name: name,
               style: theme.textTheme.titleSmall,
+              onNameTap: onProfile,
               leading: StudentAvatar(photoPath: entry.photoPath, size: 36),
               leadingWidth: 36,
               badge: entry.origin == AttendanceOrigin.pending
@@ -771,7 +756,6 @@ class _StudentTile extends StatelessWidget {
                   onPressed: absent || !editable ? null : onNote,
                   color: noteColor,
                 ),
-                NameAction(icon: NzIcons.user, label: 'ملف الطالب', onPressed: onProfile),
               ],
             ),
             const SizedBox(height: 6),

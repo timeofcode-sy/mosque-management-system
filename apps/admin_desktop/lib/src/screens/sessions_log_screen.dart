@@ -133,14 +133,15 @@ class _SessionCard extends StatelessWidget {
       alignment: context.isCompact ? WrapAlignment.start : WrapAlignment.end,
       children: [
         _StatusChip(status: entry.status),
-        if (entry.present > 0)
-          _Badge(status: BadgeStatus.present, count: entry.present),
-        if (entry.absent > 0)
-          _Badge(status: BadgeStatus.absent, count: entry.absent),
-        if (entry.late > 0) _Badge(status: BadgeStatus.late, count: entry.late),
-        if (entry.excused > 0)
-          _Badge(status: BadgeStatus.excused, count: entry.excused),
-        Text('من ${entry.total}', style: theme.textTheme.labelMedium),
+        AttendanceCounts(
+          present: entry.present,
+          absent: entry.absent,
+          late: entry.late,
+          excused: entry.excused,
+          total: entry.total,
+          hideEmpty: true,
+          dense: true,
+        ),
       ],
     );
 
@@ -187,25 +188,6 @@ class _SessionCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.status, required this.count});
-
-  final BadgeStatus status;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        AttendanceStatusBadge(status: status),
-        Text('$count'),
-      ],
     );
   }
 }

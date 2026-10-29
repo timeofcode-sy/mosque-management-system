@@ -659,39 +659,18 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Count(
-                status: BadgeStatus.present,
-                count: _countOf(AttendanceStatus.present),
-              ),
-              _Count(
-                status: BadgeStatus.absent,
-                count: _countOf(AttendanceStatus.absent),
-              ),
-              _Count(
-                status: BadgeStatus.late,
-                count: _countOf(AttendanceStatus.late),
-              ),
-              _Count(
-                status: BadgeStatus.excused,
-                count: _countOf(AttendanceStatus.excused),
-              ),
-              Text(
-                'المجموع ${roster.length}',
-                style: theme.textTheme.labelLarge,
-              ),
-            ],
+          // سطرٌ واحد: أيقونةُ كل حالةٍ ورقمُها بلونها، ثم المجموع.
+          AttendanceCounts(
+            present: _countOf(AttendanceStatus.present),
+            absent: _countOf(AttendanceStatus.absent),
+            late: _countOf(AttendanceStatus.late),
+            excused: _countOf(AttendanceStatus.excused),
+            total: roster.length,
           ),
           if (session.locked || (session.completed && !editable))
             Padding(
@@ -742,25 +721,6 @@ class _Banner extends StatelessWidget {
       message,
       tone: accent ? StatusTone.success : StatusTone.info,
       icon: icon,
-    );
-  }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({required this.status, required this.count});
-
-  final BadgeStatus status;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        AttendanceStatusBadge(status: status),
-        Text('$count', style: Theme.of(context).textTheme.labelLarge),
-      ],
     );
   }
 }
@@ -827,21 +787,14 @@ class _StudentRow extends StatelessWidget {
       leading: StudentAvatar(photoPath: entry.photoPath, size: 32),
       leadingWidth: 32,
       badgeWidth: 16,
-      badge: switch (entry.origin) {
-        AttendanceOrigin.pending => Tooltip(
-            message: 'كتابةٌ لم تصل الخادم بعد',
-            child: NzIcon(NzIcons.upload, size: 16, color: theme.colorScheme.primary),
-          ),
-        AttendanceOrigin.suggested => Tooltip(
-            message: 'قيمةٌ مقترحة لم يؤكّدها أحد',
-            child: NzIcon(
-              NzIcons.informationCircle,
-              size: 16,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        _ => null,
-      },
+      // «بانتظار المزامنة» وحدها: علامةُ القيمة المقترحة (ⓘ) أُزيلت في 1.0.8 — كانت تتكرّر على كل
+      // صفٍّ لم يُؤكَّد بعد، ولا شيء يُفعل بها.
+      badge: entry.origin == AttendanceOrigin.pending
+          ? Tooltip(
+              message: 'كتابةٌ لم تصل الخادم بعد',
+              child: NzIcon(NzIcons.upload, size: 16, color: theme.colorScheme.primary),
+            )
+          : null,
       actions: [
         NameAction(icon: NzIcons.mushaf, label: 'تسجيل تسميع', onPressed: absent ? null : () => onRecitation(null)),
         NameAction(icon: NzIcons.star, label: 'منح نقاط', onPressed: absent ? null : () => onPoint(null)),
@@ -851,7 +804,6 @@ class _StudentRow extends StatelessWidget {
           onPressed: editable && !absent ? onNote : null,
           color: noteColor,
         ),
-        NameAction(icon: NzIcons.user, label: 'ملف الطالب', onPressed: onProfile),
       ],
     );
 

@@ -113,7 +113,7 @@
 | 3 | فتح الجلسة والتفقّد وإقفالها | `attendance_screen.dart` | drift — **مسودّةٌ محلية** فوق المتزامن فوق اقتراحٍ افتراضي | `attendance.session.open` (بـ`uuid` يولّده العميل) · `attendance.take` · `attendance.session.complete` | ✓ |
 | 4 | دقائق التأخير | نفسها | نظيرُ `LateMinutes` في `mousqe_core` — **عرضٌ مبكّر لا مصدرُ حقيقة**؛ الخادم يحسمها | تُترك فارغةً ليحسبها الخادم، وتُرسَل صراحةً إن صحّحها الأستاذ | ✓ |
 | 5 | سجل الجلسات | `sessions_log_screen.dart` | drift · الترشيحُ **صريح** بحلقات الأستاذ | — | ✓ |
-| 6 | ملف الطالب | `student_profile_screen.dart` | drift · النسبُ والمجاميعُ تُحسب محلياً ([SYNC-PROTOCOL.md §7](SYNC-PROTOCOL.md)) | — | ✓ |
+| 6 | ملف الطالب — 🔄 **1.0.8:** يُفتح بنقرة اسم الطالب في التفقّد، لا بزرٍّ بجانبه | `student_profile_screen.dart` | drift · النسبُ والمجاميعُ تُحسب محلياً ([SYNC-PROTOCOL.md §7](SYNC-PROTOCOL.md)) | — | ✓ |
 | 7 | تسجيل التسميع | `recitation_screen.dart` — المدى **مقيَّدٌ بالجزء** 🔄 م.5.4 | drift · مسودّةٌ في `local_recitations` تُعرض **بلا نقاط** لا بصفرٍ منتحل | `recitation.save` — والأسطرُ والنقاطُ **يحسبها الخادم ويجمّدها** | ✓ |
 | 8 | النقاط اليدوية | `points_screen.dart` | drift · مسودّةٌ في `local_points` | `points.award` | ✓ |
 | 9 | **تصحيحُ تسميعٍ أو منحةٍ وحذفُها** 🔄 م.5.4 | شارةٌ تحت اسم الطالب في `attendance_screen.dart` | drift · المسودّةُ تعلو المتزامنَ بمطابقة المعرّف | التصحيحُ **إعادةُ إرسالٍ بنفس `uuid`** يولّده العميل · والحذفُ `recitation.delete` و`points.delete` | ✓ |

@@ -10,6 +10,7 @@ import 'package:nuzuln/src/features/teacher/screens/announcements_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/attendance_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/circles_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/exams_screen.dart';
+import 'package:nuzuln/src/features/teacher/screens/student_profile_screen.dart';
 import 'package:nuzuln/src/features/teacher/screens/teacher_shell.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:retrofit/retrofit.dart';
@@ -317,14 +318,31 @@ void main() {
     expect(find.text('متأخر'), findsWidgets);
     // «غائب بعذر» يصل من عذرٍ قبلته الإدارة ولا يُختار هنا.
     expect(find.text('غائب بعذر'), findsNothing);
-    for (final door in ['تسميع', 'نقاط', 'ملاحظة', 'ملف الطالب']) {
+    for (final door in ['تسميع', 'نقاط', 'ملاحظة']) {
       expect(find.byTooltip(door), findsOneWidget);
     }
+    // ملفُّ الطالب من اسمه لا من زرٍّ رابع (1.0.8)، والأعدادُ أيقوناتٌ بلا كلماتها.
+    expect(find.byTooltip('ملف الطالب'), findsNothing);
+    expect(find.byType(AttendanceCounts), findsOneWidget);
 
     // «متأخر» تُظهر دقائقَه سطراً يُنقر للتصحيح اليدوي.
     await tester.tap(find.text('متأخر').last);
     await tester.pump();
     expect(find.textContaining('اضغط'), findsOneWidget);
+
+    await settle(tester);
+  });
+
+  testWidgets('tapping a student name opens his profile', (tester) async {
+    await boot();
+    final circle = await seed(sessionStatus: 'draft');
+    await pump(tester, AttendanceScreen(circle: circle, date: day));
+
+    await tester.tap(find.text('علي الشامي'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(StudentProfileScreen), findsOneWidget);
 
     await settle(tester);
   });
@@ -370,7 +388,7 @@ void main() {
     final door = tester.getRect(find.byTooltip('تسميع'));
     // يتّسع السطر: الأبوابُ الأربعة ظاهرةٌ بجانب الاسم، ولا قائمة.
     expect((name.center.dy - door.center.dy).abs(), lessThan(8));
-    for (final label in ['نقاط', 'ملاحظة', 'ملف الطالب']) {
+    for (final label in ['نقاط', 'ملاحظة']) {
       expect(find.byTooltip(label), findsOneWidget);
     }
     expect(find.byTooltip('إجراءات'), findsNothing);
@@ -384,7 +402,7 @@ void main() {
     expect(find.byTooltip('إجراءات'), findsOneWidget);
     await tester.tap(find.byTooltip('إجراءات'));
     await tester.pump();
-    for (final label in ['تسميع', 'نقاط', 'ملاحظة', 'ملف الطالب']) {
+    for (final label in ['تسميع', 'نقاط', 'ملاحظة']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     expect(tester.takeException(), isNull);
