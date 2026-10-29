@@ -294,6 +294,25 @@ jobs:
               --title "نزلاً $LABEL (build $BUILD)" --notes-file artifacts/notes.md "${flags[@]}"
           fi
 
+  # الموقعُ يُنشر من الوسم نفسه حين يخرج إصدارُه — فيرتبط كلُّ نشرٍ في Deployments بإصداره لا بـ main.
+  # بدفع الوسم وحده: إعادةُ بناء وسمٍ قديم (workflow_dispatch) لا تنشر، وإلا أعادت الموقعَ إلى كوده.
+  # والبيتا لا تنشر الموقع. وGITHUB_TOKEN يُطلق workflow_dispatch وحده من دون سائر الأحداث.
+  deploy-site:
+    needs: [version, github-release]
+    if: github.event_name == 'push' && needs.version.outputs.prerelease == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Deploy Hostinger from this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ needs.version.outputs.label }}
+        run: |
+          gh workflow run deploy-hostinger.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f release_name="v$LABEL-web"
+          echo "Deploy Hostinger: $TAG → v$LABEL-web" >> "$GITHUB_STEP_SUMMARY"
+
   play:
     needs: [version, test, android]
     runs-on: ubuntu-24.04

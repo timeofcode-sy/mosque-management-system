@@ -47,6 +47,29 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.0.8 (build 19) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.0.8:
+• ملف الطالب يُفتح بالضغط على اسمه في التفقّد
+• أعداد الحالات في سطر واحد: أيقونة كل حالة ورقمها بلونها، في التفقّد و«سجل الجلسات»
+• «غائب بعذر» يظهر منفصلاً عن «غائب»
+• كشف الحلقة يعرض اسم الطالب وكنيته، والاسم الثلاثي لمن تشابها في الحلقة
+• أيقونات التسميع والنقاط والملاحظة تجتمع في قائمة «إجراءات» حين لا تسعها البطاقة
+</ar>
+<en-US>
+Update 1.0.8:
+• A student's profile opens from a tap on the name in attendance
+• Status counts on one line, each as its icon and number in its colour, in attendance and "Session log"
+• "Absent with excuse" shows apart from "Absent"
+• The roll shows the student's name and family name, and the full name for students who share both
+• The recitation, points and note icons gather in an "Actions" menu when the card is too narrow
+</en-US>
+```
+
+> 1.0.7 (build 18) رُفعت إلى Play بلا قسمٍ هنا، فخرجت بلا «ما الجديد»؛ وما فيها للهاتف مذكورٌ في 1.0.8.
+
 ## ملاحظات الإصدار — 1.0.6 (build 17) (حدّها 500 محرف لكل لغة)
 
 ```text

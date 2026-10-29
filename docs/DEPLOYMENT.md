@@ -348,8 +348,12 @@ php artisan mousqe:purge-activity --before=2026-10-20 --sunset --force     # ا�
   shared/      .env · database.sqlite · storage/ · logs/deploy.log · previous-release
 ```
 
-**النشر:** GitHub ← Actions ← **Deploy Hostinger** ← Run workflow، باسمٍ للإصدار (`v1.0.0-beta.11-web` مثلاً)،
-أو بنشر Release على GitHub فيُؤخذ اسمُه من الوسم. ثم يجري وحده:
+**النشر:** 🔄 **منذ 1.0.8 يجري وحده مع كل إصدار:** حين يُدفع وسم `apps-v<الإصدار>` ويُخرج **Release apps** إصدارَه،
+يُطلق **Deploy Hostinger** على **الوسم نفسه** باسم `v<الإصدار>-web` — فيرتبط كلُّ نشرٍ في صفحة Deployments بإصداره
+لا بـ `main`. والبيتا وإعادةُ بناء وسمٍ قديم لا تنشران.
+
+ولنشرٍ يدويّ (تصحيحٌ للموقع بين إصدارين): GitHub ← Actions ← **Deploy Hostinger** ← Run workflow، و**اختر الوسم في
+«Use workflow from»** لا `main`، واسمُ الإصدار `v<الإصدار>-web`. ثم يجري وحده:
 
 1. **الاختبارات وفحص التنسيق.** إن فشل اختبارٌ واحد توقّف كلُّ شيء ولم يُرفع شيء.
 2. **بناء نسخة الإنتاج:** `composer --no-dev` و`npm run build`، ورفعُها إلى `releases/<الاسم>/` (بلا `.env` ولا القاعدة ولا `storage`).
