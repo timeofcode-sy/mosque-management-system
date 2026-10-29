@@ -234,7 +234,7 @@ class AdminSurfaceTest extends TestCase
         ]);
     }
 
-    public function test_capacity_cannot_drop_below_the_enrolled_students(): void
+    public function test_capacity_below_the_enrolled_students_is_only_a_notice(): void
     {
         $this->actingAsAdministrator($this->institute, 'admin');
 
@@ -245,7 +245,11 @@ class AdminSurfaceTest extends TestCase
             'course_uuid' => $courseCircle->course->uuid,
             'shift_uuid' => $courseCircle->shift->uuid,
             'capacity' => 2,
-        ])->assertStatus(422)->assertJsonPath('message', 'الطاقة الاستيعابية أقلّ من عدد المسجَّلين الآن (3).');
+        ])->assertOk();
+
+        // الطاقةُ تنبيهٌ لا قيد (1.1.0).
+        $this->assertSame(2, $courseCircle->refresh()->capacity);
+        $this->assertSame('تجاوزت الحلقةُ طاقتَها الاستيعابية: 3 من 2.', $courseCircle->capacityNotice());
     }
 
     public function test_catalog_writes_never_cross_the_institute_boundary(): void

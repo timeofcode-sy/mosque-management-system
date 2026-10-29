@@ -77,7 +77,11 @@ class AttendanceSessionQuery
     {
         return AbsenceExcuse::query()
             ->covering($date)
-            ->whereIn('student_id', $courseCircle->enrollments()->select('student_id'))
+            // من في كشفها ذلك اليوم وحده (RosterQuery) — لا كلُّ من مرّ بها.
+            ->whereIn('student_id', $courseCircle->enrollments()
+                ->where(fn ($query) => $query->whereNull('enrolled_on')->orWhereDate('enrolled_on', '<=', $date))
+                ->where(fn ($query) => $query->whereNull('left_on')->orWhereDate('left_on', '>=', $date))
+                ->select('student_id'))
             ->pluck('student_id')
             ->all();
     }

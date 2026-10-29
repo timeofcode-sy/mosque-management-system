@@ -40,6 +40,30 @@ class CurriculumItemsTest extends TestCase
         $this->assertModelExists($juz);
     }
 
+    public function test_the_quran_curriculum_cannot_be_deleted_and_its_parts_are_not_listed(): void
+    {
+        $quran = $this->curriculum('quran');
+        $firstJuz = $quran->items()->orderBy('sort_order')->first();
+
+        Livewire::test('pages::curricula.index')
+            ->assertSee('data-test="quran-fixed"', false)
+            ->assertDontSee($firstJuz->name)
+            ->call('delete', $quran->getRouteKey());
+
+        $this->assertModelExists($quran);
+        $this->assertSame(30, $quran->items()->count());
+    }
+
+    public function test_a_shared_curriculum_cannot_be_deleted_from_an_institute(): void
+    {
+        $hadith = $this->curriculum('hadith');
+        $this->assertNull($hadith->institute_id);
+
+        Livewire::test('pages::curricula.index')->call('delete', $hadith->getRouteKey());
+
+        $this->assertModelExists($hadith);
+    }
+
     public function test_a_mutun_item_is_added_with_its_line_count(): void
     {
         $mutun = $this->curriculum('mutun');

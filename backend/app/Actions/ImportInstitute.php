@@ -657,6 +657,7 @@ class ImportInstitute
                 continue;
             }
 
+            // الطاقةُ تنبيهٌ لا قيد (1.1.0): لا يُرفض المصنّفُ لحلقةٍ تجاوزتها.
             try {
                 $this->enrollStudent->handle($student, $courseCircles[$planned['circle']]);
                 $enrolled++;

@@ -156,7 +156,7 @@ new #[Title('الحلقات')] class extends Component {
                     $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
                 );
             } catch (RuntimeException $exception) {
-                $this->addError('capacity', $exception->getMessage());
+                $this->addError('shift_id', $exception->getMessage());
 
                 return;
             }

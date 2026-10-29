@@ -39,7 +39,8 @@ class SyncConflictApiTest extends TestCase
         $this->buildInstitute();
         $this->courseCircle = $this->makeCourseCircle();
         $this->student = Student::factory()->create(['institute_id' => $this->institute->id]);
-        Enrollment::factory()->create(['course_circle_id' => $this->courseCircle->id, 'student_id' => $this->student->id]);
+        // مسجَّلٌ قبل جلسة 2026-09-01: التفقّدُ لا يُكتب لمن ليس في الكشف يومَها (1.1.0).
+        Enrollment::factory()->create(['course_circle_id' => $this->courseCircle->id, 'student_id' => $this->student->id, 'enrolled_on' => '2026-08-01']);
 
         $teacher = $this->actingAsTeacher($this->institute);
         CourseCircleTeacher::create(['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main]);

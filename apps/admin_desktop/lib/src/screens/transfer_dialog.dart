@@ -53,7 +53,7 @@ class _TransferDialogState extends State<_TransferDialog> {
     // حلقتُه الحالية ليست وجهةً — نقلُ الطالب إلى حلقته نفسِها لا معنى له،
     // وعرضُها في القائمة دعوةٌ إلى عمليةٍ يرفضها الخادم.
     final targets = widget.circles
-        .where((circle) => circle.circleName != widget.student.circleName)
+        .where((circle) => circle.uuid != widget.student.courseCircleUuid)
         .toList();
 
     return AlertDialog(

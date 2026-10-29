@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Actions\AssignUserRole;
+use App\Enums\EnrollmentStatus;
 use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
@@ -63,7 +64,7 @@ class CredentialQuery
             ->tap(fn ($query) => ArabicSearch::constrain($query, $search, ['first_name', 'last_name', 'father_name', 'username', 'phone']))
             ->when($courseCircleId !== null, fn ($query) => $query->whereHas(
                 'student.enrollments',
-                fn ($enrollment) => $enrollment->where('course_circle_id', $courseCircleId),
+                fn ($enrollment) => $enrollment->where('course_circle_id', $courseCircleId)->where('status', EnrollmentStatus::Active),
             ))
             ->orderBy('first_name')
             ->orderBy('last_name')

@@ -325,7 +325,7 @@ class _Roster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final roster = students
-        .where((student) => student.circleName == circle.circleName)
+        .where((student) => student.courseCircleUuid == circle.uuid)
         .toList();
 
     return Column(

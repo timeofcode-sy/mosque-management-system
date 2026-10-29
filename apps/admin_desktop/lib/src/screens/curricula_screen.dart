@@ -16,7 +16,7 @@ import '../widgets/sync_bar.dart';
 ///
 /// | الحكم | كيف يظهر |
 /// |---|---|
-/// | أجزاءُ القرآن الثلاثون **ثابتة** | لا زرَّ إضافةٍ ولا حذفٍ في منهج القرآن — وتحريرُ اسم جزءٍ قائمٍ يبقى متاحاً |
+/// | أجزاءُ القرآن الثلاثون **ثابتة** | لا تُعرض بنوداً ولا يُضاف إليها ولا يُحرَّر اسمُ جزءٍ ولا يُحذف (1.1.0) — والخادمُ يرفض كلَّ ذلك (`FIXED_QURAN`) |
 /// | المنهجُ العامّ **يُرى ولا يُحرَّر وعاؤه** | وسمُ «عامّ» بلا زرِّ تحرير، وتُضاف إليه بنودٌ كما في اللوحة |
 /// | بندٌ عليه سجلُّ محفوظاتٍ **لا يُحذف** | الحذفُ يعود برسالته العربية من الخادم، فلا يُخفى الزرُّ بشرطٍ لا يعرفه الجهاز |
 class CurriculaScreen extends StatelessWidget {
@@ -118,7 +118,13 @@ class _CurriculumCard extends StatelessWidget {
           ],
         ),
         children: [
-          for (final item in curriculum.items)
+          // أجزاءُ القرآن الثلاثون ثابتةٌ لا تُعرض بنوداً ولا تُعدَّل (1.1.0) — كما في اللوحة.
+          if (curriculum.isFixedQuran)
+            const ListTile(
+              dense: true,
+              title: Text('ثلاثون جزءاً ثابتة، لا تُعدَّل ولا تُحذف.'),
+            ),
+          for (final item in curriculum.isFixedQuran ? const <CurriculumItemView>[] : curriculum.items)
             ListTile(
               dense: true,
               title: Text(item.name),
@@ -133,12 +139,11 @@ class _CurriculumCard extends StatelessWidget {
                     icon: const NzIcon(NzIcons.edit, size: 16),
                     onPressed: () => _editItem(context, curriculum, item),
                   ),
-                  if (!curriculum.isFixedQuran)
-                    IconButton(
-                      tooltip: 'حذف البند',
-                      icon: const NzIcon(NzIcons.trash, size: 16),
-                      onPressed: () => _deleteItem(context, item),
-                    ),
+                  IconButton(
+                    tooltip: 'حذف البند',
+                    icon: const NzIcon(NzIcons.trash, size: 16),
+                    onPressed: () => _deleteItem(context, item),
+                  ),
                 ],
               ),
             ),

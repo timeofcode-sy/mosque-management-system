@@ -22,6 +22,7 @@ class StudentListEntry {
     this.registrationNo,
     this.phone,
     this.circleName,
+    this.courseCircleUuid,
     this.pending = false,
     this.gender,
     this.gradeLevel,
@@ -51,6 +52,10 @@ class StudentListEntry {
 
   /// اسمُ حلقته في الدورة الجارية، أو `null` لطالبٍ غير مسجَّل بعد.
   final String? circleName;
+
+  /// معرّفُ تشغيل حلقته في الدورة الجارية — به تُطابَق الحلقة لا باسمها: حلقتان باسمٍ واحد في
+  /// دوامين كانتا تعرضان الطالبَ نفسه (1.1.0).
+  final String? courseCircleUuid;
 
   /// طالبٌ كُتب على هذا الجهاز ولم تصل عمليتُه الخادمَ بعد — يُعرَض بوسمه، وإلا
   /// بدا للمشرف أن حفظَه ضاع لأنه لا يجد صفَّه في الكشف.

@@ -299,6 +299,17 @@ new #[Title('المناهج')] class extends Component
     {
         PanelScope::ensureOwns($curriculum, shared: true);
 
+        // الزرُّ مخفيٌّ عنهما، والحارسُ هنا لأن الفعلَ يُستدعى بلا زرّ (1.1.0): القرآنُ ثابت، والمشتركُ لكل المعاهد.
+        if ($this->rejectFixedQuran($curriculum)) {
+            return;
+        }
+
+        if ($curriculum->institute_id === null) {
+            Flux::toast(variant: 'danger', text: 'المنهج العام مشتركٌ بين المعاهد ولا يُحذف من معهد.');
+
+            return;
+        }
+
         if ($curriculum->items()->whereHas('progress')->exists()) {
             Flux::toast(variant: 'danger', text: 'لا يمكن حذف منهج له بنود مرتبطة بسجل محفوظات.');
 
@@ -365,6 +376,10 @@ new #[Title('المناهج')] class extends Component
                     class="flex flex-wrap gap-2 p-4"
                     @if ($curriculum->type !== CurriculumType::Quran) wire:sort="reorderItem" @endif
                 >
+                    {{-- أجزاءُ القرآن الثلاثون ثابتةٌ لا تُعرض بنوداً ولا تُعدَّل (1.1.0): يكفي أنها ثلاثون. --}}
+                    @if ($curriculum->type === CurriculumType::Quran)
+                        <flux:text data-test="quran-fixed">ثلاثون جزءاً ثابتة، لا تُعدَّل ولا تُحذف.</flux:text>
+                    @else
                     @forelse ($curriculum->items as $item)
                         @php
                             $count = match ($curriculum->type) {
@@ -390,6 +405,7 @@ new #[Title('المناهج')] class extends Component
                     @empty
                         <flux:text>لا توجد بنود في هذا المنهج.</flux:text>
                     @endforelse
+                    @endif
                 </div>
             </div>
         @endforeach

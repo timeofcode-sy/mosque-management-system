@@ -67,7 +67,7 @@ class SyncPushPullTest extends TestCase
                 'type' => 'attendance.take',
                 'session_uuid' => $sessionUuid,
                 'attendances' => [
-                    ['student_uuid' => $student->uuid, 'status' => AttendanceStatus::Present->value],
+                    ['student_uuid' => $student->uuid, 'status' => AttendanceStatus::Absent->value],
                 ],
             ]],
         ]);
@@ -91,12 +91,14 @@ class SyncPushPullTest extends TestCase
         $attendanceUuid = $this->courseCircle->attendanceSessions()->first()
             ->attendances()->where('student_id', $student->id)->sole()->uuid;
 
+        // فتحُ الجلسة يزرع صفَّه «حاضراً» (الطالبُ في الكشف يومَها)، والتفقّدُ يجعله «غائباً»: آخرُ تغييرٍ تغييرُ التفقّد.
         $change = ChangeLog::query()
             ->where('table_name', 'attendances')
             ->where('row_uuid', $attendanceUuid)
-            ->sole();
+            ->latest('id')
+            ->first();
 
-        $this->assertSame(AttendanceStatus::Present->value, $change->payload['status']);
+        $this->assertSame(AttendanceStatus::Absent->value, $change->payload['status']);
         $this->assertSame($takeOp, $change->op_uuid);
     }
 

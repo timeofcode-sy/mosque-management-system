@@ -8,7 +8,6 @@ use App\Models\CourseCircle;
 use App\Models\Enrollment;
 use App\Models\Student;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Carbon;
 
 /**
  * @extends Factory<Enrollment>
@@ -28,7 +27,9 @@ class EnrollmentFactory extends Factory
                 )->institute_id,
             ])->id,
             'status' => EnrollmentStatus::Active,
-            'enrolled_on' => Carbon::today(),
+            // مسجَّلٌ منذ زمن: التفقّدُ لا يُكتب إلا لمن في الكشف يومَ الجلسة (RosterQuery)، والاختباراتُ تفتح
+            // جلساتٍ بتواريخ ثابتة ماضية. ومن يحتاج تاريخاً بعينه يمرّره.
+            'enrolled_on' => '2020-01-01',
         ];
     }
 }

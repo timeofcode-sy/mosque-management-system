@@ -55,7 +55,8 @@ class StudentRepository {
           photoPath: student.photoPath,
           registrationNo: student.registrationNo,
           phone: student.phone,
-          circleName: circles[student.id],
+          circleName: circles[student.id]?.name,
+          courseCircleUuid: circles[student.id]?.uuid,
           pending: pending.contains(student.uuid),
           gender: student.gender,
           gradeLevel: student.gradeLevel,
@@ -616,8 +617,8 @@ class StudentRepository {
     }
   }
 
-  /// اسمُ حلقة كل طالبٍ في الدورة الجارية — تسجيلٌ واحد فعّال لكل طالب.
-  Future<Map<int, String>> _currentCircleNames() async {
+  /// حلقةُ كل طالبٍ في الدورة الجارية، اسماً ومعرّفَ تشغيل — تسجيلٌ واحد فعّال لكل طالب.
+  Future<Map<int, ({String name, String uuid})>> _currentCircleNames() async {
     final rows =
         await (_db.select(_db.enrollments).join([
               innerJoin(
@@ -640,14 +641,17 @@ class StudentRepository {
 
     return {
       for (final row in rows)
-        row.readTable(_db.enrollments).studentId: row
-            .readTable(_db.circles)
-            .name,
+        row.readTable(_db.enrollments).studentId: (
+          name: row.readTable(_db.circles).name,
+          uuid: row.readTable(_db.courseCircles).uuid,
+        ),
     };
   }
 
+  /// تسجيلٌ فعّالٌ واحد لكل طالب في الدورة — والأوّلُ إن وصل اثنان لحظةً بين دفعٍ وسحب، بدل أن يرمي
+  /// `getSingleOrNull` فتسقط الشاشة.
   Future<String?> _currentCircleUuid(int studentId) async {
-    final row =
+    final rows =
         await (_db.select(_db.enrollments).join([
               innerJoin(
                 _db.courseCircles,
@@ -662,9 +666,9 @@ class StudentRepository {
                   _db.enrollments.status.equals('active') &
                   _db.courses.isCurrent.equals(true),
             ))
-            .getSingleOrNull();
+            .get();
 
-    return row?.readTable(_db.courseCircles).uuid;
+    return rows.firstOrNull?.readTable(_db.courseCircles).uuid;
   }
 
   /// معرّفاتُ الطلاب المكتوبين على هذا الجهاز ولم تصل عملياتُهم الخادمَ.

@@ -8,6 +8,7 @@ use App\Enums\SessionStatus;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\User;
+use App\Queries\RosterQuery;
 use App\Support\AttendanceSettings;
 use App\Support\LateMinutes;
 use Carbon\CarbonInterface;
@@ -20,9 +21,15 @@ use RuntimeException;
  *
  * الجلسة المقفلة لا تُعدَّل إطلاقاً. والمكتملة لا تُعدَّل إلا بتعديل صريح ($amend)
  * تحرسه الصلاحية attendance.amend في الواجهة — فالتصحيح الرجعي فعلٌ مقصود لا سهو.
+ *
+ * 🔄 1.1.0: ولا يُكتب إلا لمن في كشف الحلقة يومَ الجلسة (RosterQuery). كان يُقبل أيُّ طالبٍ في المعهد،
+ * فجهازٌ لم يستلم النقلَ بعد يكتب للطالب في حلقته القديمة فيظهر فيها وفي الجديدة معاً. والصفُّ الزائد
+ * يُسقَط ولا تُرفض الدفعةُ به، كملاحظة الغائب، فلا يعلق طابورُ جهازٍ قديم.
  */
 class TakeAttendance
 {
+    public function __construct(private readonly RosterQuery $roster) {}
+
     /**
      * @param  array<int, array{status?: string, late_minutes?: int|string|null, note?: string|null, note_polarity?: string|null, recorded_at?: string|null}>  $rows  مفهرسة بمعرّف الطالب؛ recorded_at اختياري يستعمله الدفع أوف-لاين ليبقى زمن الحدث الحقيقي كما وقع على الجهاز، لا وقت وصوله للخادم
      */
@@ -33,12 +40,17 @@ class TakeAttendance
         $grace = AttendanceSettings::for($session->courseCircle?->circle?->institute)->lateGraceMinutes();
 
         return DB::transaction(function () use ($session, $rows, $recordedBy, $grace): AttendanceSession {
-            $enrollmentIds = $session->attendances()->pluck('enrollment_id', 'student_id');
+            // صفٌّ قائمٌ يُعدَّل أبداً (حلُّ تعارضٍ مثلاً)؛ والجديدُ لا يُنشأ إلا لمن في الكشف.
+            $existing = $session->attendances()->pluck('enrollment_id', 'student_id');
+            $enrollmentIds = $this->roster
+                ->enrollmentsOn($session->courseCircle, $session->session_date->toDateString())
+                ->pluck('id', 'student_id');
 
             foreach ($rows as $studentId => $row) {
                 $status = AttendanceStatus::tryFrom((string) ($row['status'] ?? ''));
+                $onRoster = $enrollmentIds->has((int) $studentId);
 
-                if ($status === null) {
+                if ($status === null || (! $onRoster && ! $existing->has((int) $studentId))) {
                     continue;
                 }
 
@@ -53,7 +65,7 @@ class TakeAttendance
                 Attendance::updateOrCreate(
                     ['attendance_session_id' => $session->id, 'student_id' => (int) $studentId],
                     [
-                        'enrollment_id' => $enrollmentIds[(int) $studentId] ?? null,
+                        'enrollment_id' => $enrollmentIds[(int) $studentId] ?? $existing[(int) $studentId] ?? null,
                         'status' => $status,
                         'late_minutes' => $status === AttendanceStatus::Late
                             ? $this->lateMinutes($session, $row, $recordedAt, $grace)

@@ -178,7 +178,7 @@ new #[Title('الحلقة')] class extends Component {
         $this->reset('enrollStudentId', 'enrollSearch');
         unset($this->enrollments, $this->enrollableStudents, $this->enrollCandidates);
         Flux::modal('enroll-student')->close();
-        Flux::toast(variant: 'success', text: 'سُجِّل الطالب في الحلقة.');
+        $this->toastWithCapacity($this->courseCircle, 'سُجِّل الطالب في الحلقة.');
     }
 
     public function startTransfer(Student $student): void
@@ -213,7 +213,17 @@ new #[Title('الحلقة')] class extends Component {
 
         unset($this->enrollments);
         Flux::modal('transfer-student')->close();
-        Flux::toast(variant: 'success', text: 'نُقل الطالب — وسجل حضوره السابق محفوظ في الحلقة القديمة.');
+        $this->toastWithCapacity($target, 'نُقل الطالب — وسجل حضوره السابق محفوظ في الحلقة القديمة.');
+    }
+
+    /**
+     * الطاقةُ تنبيهٌ لا قيد (1.1.0): ينجح الفعلُ، ويُقال لصاحبه إن تجاوزت الحلقةُ طاقتها.
+     */
+    private function toastWithCapacity(CourseCircle $courseCircle, string $success): void
+    {
+        $notice = $courseCircle->capacityNotice();
+
+        Flux::toast(variant: $notice === null ? 'success' : 'warning', text: $notice === null ? $success : "{$success} {$notice}");
     }
 
     public function withdraw(Enrollment $enrollment): void
@@ -282,14 +292,14 @@ new #[Title('الحلقة')] class extends Component {
                 $validated['runCapacity'] === '' || $validated['runCapacity'] === null ? null : (int) $validated['runCapacity'],
             );
         } catch (\RuntimeException $exception) {
-            $this->addError('runCapacity', $exception->getMessage());
+            $this->addError('runShiftId', $exception->getMessage());
 
             return;
         }
 
         $this->courseCircle->load('shift.days');
         Flux::modal('edit-run')->close();
-        Flux::toast(variant: 'success', text: 'حُفظ تشغيل الحلقة.');
+        $this->toastWithCapacity($this->courseCircle, 'حُفظ تشغيل الحلقة.');
     }
 
     public function unassignTeacher(CourseCircleTeacher $assignment): void

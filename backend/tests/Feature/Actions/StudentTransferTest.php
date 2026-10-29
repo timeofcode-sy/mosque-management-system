@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Actions;
 
+use App\Actions\OpenAttendanceSession;
+use App\Actions\TakeAttendance;
 use App\Actions\TransferStudent;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
@@ -15,6 +17,7 @@ use App\Models\Shift;
 use App\Models\Student;
 use App\Models\StudentTransfer;
 use App\Models\User;
+use App\Queries\RosterQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -110,6 +113,69 @@ class StudentTransferTest extends TestCase
 
         $this->assertSame(1, $old->attendances()->count());
         $this->assertSame(1, $this->student->attendances()->count());
+    }
+
+    public function test_on_the_transfer_day_the_student_is_on_the_new_roster_only(): void
+    {
+        Enrollment::factory()->create([
+            'course_circle_id' => $this->from->id,
+            'student_id' => $this->student->id,
+            'enrolled_on' => Carbon::today()->subMonth(),
+        ]);
+
+        app(TransferStudent::class)->handle($this->student, $this->to);
+
+        $roster = app(RosterQuery::class);
+        $today = Carbon::today()->toDateString();
+        $yesterday = Carbon::yesterday()->toDateString();
+
+        $this->assertFalse($roster->enrollmentsOn($this->from, $today)->contains('student_id', $this->student->id));
+        $this->assertTrue($roster->enrollmentsOn($this->to, $today)->contains('student_id', $this->student->id));
+
+        // ويومُ أمس يبقى في كشف القديمة: التفقّدُ الرجعي يرى الحلقة كما كانت.
+        $this->assertTrue($roster->enrollmentsOn($this->from, $yesterday)->contains('student_id', $this->student->id));
+        $this->assertFalse($roster->enrollmentsOn($this->to, $yesterday)->contains('student_id', $this->student->id));
+    }
+
+    public function test_the_rows_seeded_in_the_old_circle_from_the_transfer_day_go_and_the_new_open_session_gets_one(): void
+    {
+        Enrollment::factory()->create([
+            'course_circle_id' => $this->from->id,
+            'student_id' => $this->student->id,
+            'enrolled_on' => Carbon::today()->subMonth(),
+        ]);
+
+        $today = Carbon::today()->toDateString();
+        $oldSession = app(OpenAttendanceSession::class)->handle($this->from, $today);
+        $past = app(OpenAttendanceSession::class)->handle($this->from, Carbon::yesterday()->toDateString());
+        $newSession = app(OpenAttendanceSession::class)->handle($this->to, $today);
+
+        $this->assertSame(1, $oldSession->attendances()->count());
+        $this->assertSame(0, $newSession->attendances()->count());
+
+        app(TransferStudent::class)->handle($this->student, $this->to);
+
+        $this->assertSame(0, $oldSession->attendances()->count());
+        $this->assertSame(1, $oldSession->attendances()->withTrashed()->count());
+        $this->assertSame(1, $past->attendances()->count(), 'حضورُ ما قبل النقل يبقى في القديمة.');
+        $this->assertSame(1, $newSession->attendances()->where('student_id', $this->student->id)->count());
+    }
+
+    public function test_attendance_for_a_student_who_is_not_on_the_roster_that_day_is_ignored(): void
+    {
+        Enrollment::factory()->create([
+            'course_circle_id' => $this->from->id,
+            'student_id' => $this->student->id,
+            'enrolled_on' => Carbon::today()->subMonth(),
+        ]);
+
+        app(TransferStudent::class)->handle($this->student, $this->to);
+
+        // جهازُ أستاذٍ لم يستلم النقلَ بعد يفتح القديمة ويكتب له فيها.
+        $session = app(OpenAttendanceSession::class)->handle($this->from, Carbon::today()->toDateString());
+        app(TakeAttendance::class)->handle($session, [$this->student->id => ['status' => 'absent']]);
+
+        $this->assertSame(0, $session->attendances()->where('student_id', $this->student->id)->count());
     }
 
     public function test_transferring_into_the_same_circle_is_rejected(): void

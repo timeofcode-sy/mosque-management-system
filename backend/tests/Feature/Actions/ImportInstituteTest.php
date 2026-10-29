@@ -162,7 +162,7 @@ class ImportInstituteTest extends TestCase
         $this->assertSame(0, Institute::query()->count());
     }
 
-    public function test_a_full_circle_rolls_the_whole_import_back(): void
+    public function test_a_circle_past_its_capacity_still_imports(): void
     {
         $workbook = $this->workbook();
         $workbook['الحلقات'][1][3] = '1';
@@ -170,9 +170,9 @@ class ImportInstituteTest extends TestCase
 
         $result = app(ImportInstitute::class)->handle($workbook);
 
-        $this->assertStringContainsString('بلغت طاقتها', $result['errors'][0]);
-        $this->assertSame(0, Institute::query()->count());
-        $this->assertSame(0, Guardian::query()->count());
+        // الطاقةُ تنبيهٌ لا قيد (1.1.0): لا يُرفض المصنّفُ لحلقةٍ تجاوزتها.
+        $this->assertSame([], $result['errors']);
+        $this->assertSame(1, Institute::query()->count());
     }
 
     public function test_an_existing_institute_is_never_merged_into(): void

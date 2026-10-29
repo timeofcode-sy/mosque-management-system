@@ -11,13 +11,14 @@ use RuntimeException;
 
 /**
  * تسجيل طالب في حلقة ضمن دورة. التسجيل الواحد لكل دورة — الحلقة الثانية تمرّ عبر TransferStudent.
+ *
+ * 🔄 1.1.0: الطاقةُ الاستيعابية لا تمنع التسجيل — تنبيهُها في CourseCircle::capacityNotice.
  */
 class EnrollStudent
 {
     public function handle(Student $student, CourseCircle $courseCircle, ?string $enrolledOn = null): Enrollment
     {
         $this->assertNotEnrolledInCourse($student, $courseCircle);
-        $this->assertHasRoom($courseCircle);
 
         return Enrollment::create([
             'course_circle_id' => $courseCircle->id,
@@ -37,17 +38,6 @@ class EnrollStudent
 
         if ($exists) {
             throw new RuntimeException('الطالب مسجَّل مسبقاً في حلقة ضمن هذه الدورة.');
-        }
-    }
-
-    private function assertHasRoom(CourseCircle $courseCircle): void
-    {
-        if ($courseCircle->capacity === null) {
-            return;
-        }
-
-        if ($courseCircle->activeEnrollments()->count() >= $courseCircle->capacity) {
-            throw new RuntimeException('الحلقة بلغت طاقتها الاستيعابية.');
         }
     }
 }

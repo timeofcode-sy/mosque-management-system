@@ -82,6 +82,25 @@ class CourseCircle extends Model implements Syncable
         return $this->enrollments()->where('status', EnrollmentStatus::Active);
     }
 
+    /**
+     * تنبيهُ الطاقة الاستيعابية حين يتجاوزها عددُ المسجَّلين — وإلا `null`.
+     *
+     * 🔄 1.1.0: الطاقةُ **تنبيهٌ لا قيد**: لا تمنع تسجيلاً ولا نقلاً ولا استيراداً ولا تعديلَ الحلقة، بل تُقال
+     * لمن أجرى الفعل (رسالةٌ في اللوحة، وشارة «n من الطاقة» في التطبيق).
+     */
+    public function capacityNotice(): ?string
+    {
+        if ($this->capacity === null) {
+            return null;
+        }
+
+        $enrolled = $this->activeEnrollments()->count();
+
+        return $enrolled > $this->capacity
+            ? "تجاوزت الحلقةُ طاقتَها الاستيعابية: {$enrolled} من {$this->capacity}."
+            : null;
+    }
+
     public function students(): BelongsToMany
     {
         return $this->belongsToMany(Student::class, 'enrollments')

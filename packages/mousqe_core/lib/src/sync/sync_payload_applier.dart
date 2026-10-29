@@ -62,8 +62,8 @@ class SyncPayloadApplier {
           uuid: payload['uuid'] as String,
           instituteId: _int(payload['institute_id'])!,
           name: payload['name'] as String,
-          startsOn: _date(payload['starts_on'])!,
-          endsOn: Value(_date(payload['ends_on'])),
+          startsOn: _day(payload['starts_on'])!,
+          endsOn: Value(_day(payload['ends_on'])),
           status: Value(payload['status'] as String? ?? 'draft'),
           isCurrent: Value(_bool(payload['is_current'], orElse: false)),
         ));
@@ -124,8 +124,8 @@ class SyncPayloadApplier {
           courseCircleId: _int(payload['course_circle_id'])!,
           teacherId: _int(payload['teacher_id'])!,
           role: Value(payload['role'] as String? ?? 'main'),
-          joinedOn: Value(_date(payload['joined_on'])),
-          leftOn: Value(_date(payload['left_on'])),
+          joinedOn: Value(_day(payload['joined_on'])),
+          leftOn: Value(_day(payload['left_on'])),
         ));
       case 'shift_days':
         await _put(_db.shiftDays, ShiftDaysCompanion.insert(
@@ -142,13 +142,13 @@ class SyncPayloadApplier {
           uuid: payload['uuid'] as String,
           instituteId: _int(payload['institute_id'])!,
           registrationNo: Value(payload['registration_no'] as String?),
-          registrationDate: Value(_date(payload['registration_date'])),
+          registrationDate: Value(_day(payload['registration_date'])),
           registrationDateHijri: Value(payload['registration_date_hijri'] as String?),
           photoPath: await _mediaColumn(MediaTarget.student, payload),
           firstName: payload['first_name'] as String,
           fatherName: payload['father_name'] as String,
           familyName: payload['family_name'] as String,
-          birthDate: Value(_date(payload['birth_date'])),
+          birthDate: Value(_day(payload['birth_date'])),
           birthPlace: Value(payload['birth_place'] as String?),
           gender: Value(payload['gender'] as String?),
           nationalId: Value(payload['national_id'] as String?),
@@ -244,8 +244,8 @@ class SyncPayloadApplier {
           percent: Value(_int(payload['percent']) ?? 0),
           score: Value(_int(payload['score'])),
           points: Value(_double(payload['points']) ?? 0),
-          completedOn: Value(_date(payload['completed_on'])),
-          achievedOn: Value(_date(payload['achieved_on'])),
+          completedOn: Value(_day(payload['completed_on'])),
+          achievedOn: Value(_day(payload['achieved_on'])),
           notes: Value(payload['notes'] as String?),
         ));
       case 'custom_fields':
@@ -279,15 +279,15 @@ class SyncPayloadApplier {
           courseCircleId: _int(payload['course_circle_id'])!,
           studentId: _int(payload['student_id'])!,
           status: Value(payload['status'] as String? ?? 'active'),
-          enrolledOn: Value(_date(payload['enrolled_on'])),
-          leftOn: Value(_date(payload['left_on'])),
+          enrolledOn: Value(_day(payload['enrolled_on'])),
+          leftOn: Value(_day(payload['left_on'])),
         ));
       case 'attendance_sessions':
         await _put(_db.attendanceSessions, AttendanceSessionsCompanion.insert(
           id: _id(payload),
           uuid: payload['uuid'] as String,
           courseCircleId: _int(payload['course_circle_id'])!,
-          sessionDate: _date(payload['session_date'])!,
+          sessionDate: _day(payload['session_date'])!,
           status: Value(payload['status'] as String? ?? 'draft'),
           completedAt: Value(_date(payload['completed_at'])),
         ));
@@ -322,7 +322,7 @@ class SyncPayloadApplier {
           courseCircleId: Value(_int(payload['course_circle_id'])),
           attendanceSessionId: Value(_int(payload['attendance_session_id'])),
           curriculumItemId: Value(_int(payload['curriculum_item_id'])),
-          date: _date(payload['date'])!,
+          date: _day(payload['date'])!,
           type: Value(payload['type'] as String? ?? 'hifz'),
           grade: Value(payload['grade'] as String?),
           fromSurah: Value(_int(payload['from_surah'])),
@@ -340,8 +340,8 @@ class SyncPayloadApplier {
           id: _id(payload),
           uuid: payload['uuid'] as String,
           studentId: _int(payload['student_id'])!,
-          fromDate: _date(payload['from_date'])!,
-          toDate: _date(payload['to_date'])!,
+          fromDate: _day(payload['from_date'])!,
+          toDate: _day(payload['to_date'])!,
           reason: payload['reason'] as String,
           attachmentPath: Value(payload['attachment_path'] as String?),
           status: Value(payload['status'] as String? ?? 'pending'),
@@ -357,7 +357,7 @@ class SyncPayloadApplier {
           points: _double(payload['points']) ?? 0,
           reason: payload['reason'] as String,
           note: Value(payload['note'] as String?),
-          awardedOn: _date(payload['awarded_on'])!,
+          awardedOn: _day(payload['awarded_on'])!,
         ));
       default:
         return;
@@ -485,6 +485,25 @@ class SyncPayloadApplier {
     if (value == null) return null;
 
     return DateTime.tryParse(value.toString());
+  }
+
+  /// عمودُ تاريخٍ بلا وقت: يومٌ محلّيٌّ عند منتصف ليله، لا لحظة.
+  ///
+  /// الخادمُ يرسل `"2026-10-29"`، أو ـ في سجلّ التغييرات القديم ـ منتصفَ ليل يومه بتوقيته مكتوباً UTC
+  /// (`"2026-10-28T21:00:00Z"` لدمشق). والأخيرُ كان يُقرأ لحظةً فيُطابق `DateTime(y, m, d)` على جهازٍ بتوقيت
+  /// الخادم وحده، فيُخطئ كشفُ الحلقة يومَ النقل على غيره. فيُقرَّب إلى أقرب منتصف ليلٍ UTC ويُعاد يوماً محلياً:
+  /// منتصفُ ليل أيِّ توقيتٍ بين ‎−12 و‎+12 يقع في نصف يومٍ من منتصف ليل يومه UTC.
+  static DateTime? _day(Object? value) {
+    if (value == null) return null;
+
+    final text = value.toString();
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return null;
+    if (text.length <= 10) return DateTime(parsed.year, parsed.month, parsed.day);
+
+    final noon = parsed.toUtc().add(const Duration(hours: 12));
+
+    return DateTime(noon.year, noon.month, noon.day);
   }
 
   /// عمودٌ عليه cast `'array'` يصل كائناً؛ فيُعاد ترميزه JSON لا `toString()` —

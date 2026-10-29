@@ -10,6 +10,7 @@ use App\Models\AttendanceSession;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
 use App\Models\User;
+use App\Queries\RosterQuery;
 use App\Support\SyncRecorder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -29,7 +30,10 @@ use Illuminate\Support\Facades\DB;
  */
 class OpenAttendanceSession
 {
-    public function __construct(private readonly SyncRecorder $recorder) {}
+    public function __construct(
+        private readonly SyncRecorder $recorder,
+        private readonly RosterQuery $roster,
+    ) {}
 
     public function handle(CourseCircle $courseCircle, ?string $date = null, ?User $openedBy = null, ?string $uuid = null): AttendanceSession
     {
@@ -62,19 +66,13 @@ class OpenAttendanceSession
 
     /**
      * التسجيلات القائمة في ذلك التاريخ — بما فيها ما أُغلق لاحقاً بنقل أو انسحاب،
-     * فالتفقّد الرجعي يجب أن يرى الحلقة كما كانت يومها.
+     * فالتفقّد الرجعي يجب أن يرى الحلقة كما كانت يومها (RosterQuery).
      *
      * @return Collection<int, Enrollment>
      */
     public function enrollmentsOn(CourseCircle $courseCircle, string $date): Collection
     {
-        return $courseCircle->enrollments()
-            ->with('student')
-            ->where(fn ($query) => $query->whereNull('enrolled_on')->orWhereDate('enrolled_on', '<=', $date))
-            ->where(fn ($query) => $query->whereNull('left_on')->orWhereDate('left_on', '>=', $date))
-            ->get()
-            ->sortBy(fn (Enrollment $enrollment) => $enrollment->student->full_name)
-            ->values();
+        return $this->roster->enrollmentsOn($courseCircle, $date);
     }
 
     /**

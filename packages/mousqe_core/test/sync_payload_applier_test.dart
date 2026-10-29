@@ -135,6 +135,28 @@ void main() {
     expect(row.leftOn, isNull);
   });
 
+  // سجلُّ التغييرات القديم يحمل منتصفَ ليل يوم الخادم مكتوباً UTC (دمشق: 21:00 من اليوم السابق). كان يُقرأ
+  // لحظةً فيُطابق اليومَ على جهازٍ بتوقيت الخادم وحده، فيُخطئ كشفُ الحلقة يومَ النقل على غيره (1.1.0).
+  test('a date-only column sent as a UTC midnight reads as its day, wherever the device is', () async {
+    await applier.apply(
+      tableName: 'enrollments',
+      operation: 'create',
+      rowUuid: 'enr-2',
+      payload: {
+        'uuid': 'enr-2',
+        'course_circle_id': 3,
+        'student_id': 7,
+        'status': 'transferred',
+        'enrolled_on': '2026-08-31T21:00:00.000000Z',
+        'left_on': '2026-10-28T21:00:00.000000Z',
+      },
+    );
+
+    final row = await db.select(db.enrollments).getSingle();
+    expect(row.enrolledOn, DateTime(2026, 9, 1));
+    expect(row.leftOn, DateTime(2026, 10, 29));
+  });
+
   test('a shift keeps its start time verbatim for LateMinutes', () async {
     await applier.apply(
       tableName: 'shifts',

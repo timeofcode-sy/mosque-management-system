@@ -70,7 +70,8 @@ class StudentPointsQuery
      */
     public function forCircle(CourseCircle $courseCircle, string $from, string $to): Collection
     {
-        $studentIds = $courseCircle->enrollments()->pluck('student_id')->unique()->values()->all();
+        // طلابُها اليوم — المنقولُ عنها والمنسحبُ لا تُحسب نقاطُه لها (1.1.0).
+        $studentIds = $courseCircle->activeEnrollments()->pluck('student_id')->unique()->values()->all();
 
         return $this->forStudents($studentIds, $from, $to, $courseCircle->circle->institute);
     }

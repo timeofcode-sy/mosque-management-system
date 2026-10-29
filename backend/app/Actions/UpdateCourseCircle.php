@@ -11,6 +11,8 @@ use RuntimeException;
  *
  * نظيرُ RunCircleInCourse بعد التشغيل — كانت هذه القيمُ تُكتب مرّةً عند التفعيل ولا تُصحَّح
  * بعده. الجلساتُ والتسجيلاتُ معلّقةٌ على الصفّ نفسه فلا يمسّها التعديل.
+ *
+ * 🔄 1.1.0: وتُقبل طاقةٌ دون عدد المسجَّلين الآن — الطاقةُ تنبيهٌ لا قيد (CourseCircle::capacityNotice).
  */
 class UpdateCourseCircle
 {
@@ -18,12 +20,6 @@ class UpdateCourseCircle
     {
         if ($shift->course_id !== $courseCircle->course_id) {
             throw new RuntimeException('الدوام المختار ليس من دورة هذه الحلقة.');
-        }
-
-        $enrolled = $courseCircle->activeEnrollments()->count();
-
-        if ($capacity !== null && $capacity < $enrolled) {
-            throw new RuntimeException("الطاقة الاستيعابية أقلّ من عدد المسجَّلين الآن ({$enrolled}).");
         }
 
         $courseCircle->update([

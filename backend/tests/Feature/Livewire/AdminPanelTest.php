@@ -298,7 +298,7 @@ class AdminPanelTest extends TestCase
         $this->assertNull($courseCircle->capacity);
     }
 
-    public function test_capacity_below_the_enrolled_count_is_refused_on_the_circle_screen(): void
+    public function test_capacity_below_the_enrolled_count_is_saved_with_a_notice_on_the_circle_screen(): void
     {
         $courseCircle = $this->makeCourseCircle();
         $courseCircle->update(['capacity' => 10]);
@@ -308,9 +308,11 @@ class AdminPanelTest extends TestCase
             ->call('editRun')
             ->set('runCapacity', '1')
             ->call('saveRun')
-            ->assertHasErrors('runCapacity');
+            ->assertHasNoErrors();
 
-        $this->assertSame(10, $courseCircle->refresh()->capacity);
+        // الطاقةُ تنبيهٌ لا قيد (1.1.0).
+        $this->assertSame(1, $courseCircle->refresh()->capacity);
+        $this->assertNotNull($courseCircle->capacityNotice());
     }
 
     /**
@@ -381,7 +383,7 @@ class AdminPanelTest extends TestCase
         $this->assertSame('مستوى أعلى', $transfer->reason);
     }
 
-    public function test_enrolling_beyond_capacity_is_refused(): void
+    public function test_enrolling_beyond_capacity_goes_through_with_a_notice(): void
     {
         $courseCircle = $this->makeCourseCircle();
         $courseCircle->update(['capacity' => 1]);
@@ -397,7 +399,9 @@ class AdminPanelTest extends TestCase
             ->set('enrollStudentId', $extra->id)
             ->call('enroll');
 
-        $this->assertSame(1, $courseCircle->activeEnrollments()->count());
+        // الطاقةُ تنبيهٌ لا قيد (1.1.0): يُسجَّل ويُقال إنها تجاوزت.
+        $this->assertSame(2, $courseCircle->activeEnrollments()->count());
+        $this->assertSame('تجاوزت الحلقةُ طاقتَها الاستيعابية: 2 من 1.', $courseCircle->capacityNotice());
     }
 
     public function test_withdrawing_a_student_keeps_the_enrollment_row(): void
