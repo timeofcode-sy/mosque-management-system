@@ -16,6 +16,28 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.0.7 - build 18 - 2026-10-29
+
+Commit `ece7a2d` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- الموقع: الشريط العلوي خمس صفحات مستقلة بدل أقسام الرئيسية (الرئيسية، حول التطبيق، تواصل معنا، سجّل مسجدك، حول المطوِّر)، وقائمة جانبية على الجوال
+- الرئيسية: أرقام حيّة من النظام، وعرض تفاعلي للتفقّد يجرّبه الزائر، و«لمن نزلاً» و«كيف تبدأ» والأسئلة الشائعة
+- «حول التطبيق»: مزايا النظام بالتفصيل، وتبويبات بما يقدّمه لكل دور: الأستاذ والمشرف ومدير المعهد ووليّ الأمر والطالب
+- «تواصل معنا»: استمارة تصل إلى «رسائل التواصل» في اللوحة عند المشرف الأعلى والمبرمج، وقنوات مباشرة مع زرّ نسخ، والأسئلة الشائعة كلها
+- الموقع مهيّأ لمحرّكات البحث: خريطة الموقع وبطاقات المشاركة والبيانات المنظّمة، وتحويل www إلى nuzuln.com، واللوحة وصفحات الدخول خارج نتائج البحث
+- التفقّد: كشف الحلقة يعرض اسم الطالب وكنيته، والاسم الثلاثي لمن تشابها في الحلقة، وتجتمع أيقونات التسميع والنقاط والملاحظة والملف في قائمة «إجراءات» حين لا تسعها البطاقة، في تطبيق الأستاذ وبرنامج الإدارة
+- تحديثات أمنية لمكتبتي Livewire وsymfony/mime
+
+English:
+
+- Site: the top bar is five separate pages instead of sections of the home page (Home, About the app, Contact us, Register your mosque, About the developer), with a side menu on phones
+- Home: live numbers from the system, an attendance demo the visitor can try, who Nuzuln is for, how to start, and frequently asked questions
+- About the app: the features in detail, and tabs with what the system offers each role: teacher, supervisor, institute manager, guardian and student
+- Contact us: a form that reaches "Contact messages" in the panel for the super admin and the developer, direct channels with a copy button, and every question
+- The site is ready for search engines: a sitemap, share cards, structured data, www redirected to nuzuln.com, and the panel and sign-in pages kept out of search results
+- Attendance: the roll shows the student's name and family name, the full three-part name only for students who share both in the circle, and the recitation, points, note and profile icons gather in one "Actions" menu when they do not fit, in the teacher app and the admin app
+- Security updates to Livewire and symfony/mime
+
 ### 1.0.6 - build 17 - 2026-10-29
 
 Commit `0465fbe` - apps: mobile, admin_desktop, admin_android, mobile_play
