@@ -9,6 +9,8 @@ use App\Models\Student;
 use App\Models\Teacher;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Concerns\BuildsApiActor;
 use Tests\Concerns\BuildsInstitute;
@@ -81,6 +83,29 @@ class InstituteContentApiTest extends TestCase
             'status' => 'active',
             'custom_fields' => [$field->uuid => ''],
         ])->assertOk()->assertJsonPath('data.custom_fields', []);
+    }
+
+    public function test_an_announcement_image_is_uploaded_after_saving_and_reaches_its_readers(): void
+    {
+        Storage::fake('public');
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $uuid = $this->postJson('/api/v1/admin/announcements', [
+            'title' => 'صورة',
+            'body' => 'نصّ.',
+            'scope' => 'all',
+            'audience' => ['students'],
+        ])->assertCreated()->assertJsonPath('data.image_path', null)->json('data.uuid');
+
+        $path = $this->post("/api/v1/admin/announcements/{$uuid}/image", [
+            'image' => UploadedFile::fake()->image('a.jpg', 800, 450),
+        ], ['Accept' => 'application/json'])->assertOk()->json('data.image_path');
+
+        Storage::disk('public')->assertExists($path);
+        $this->getJson('/api/v1/admin/announcements')->assertJsonPath('data.0.image_path', $path);
+
+        $this->deleteJson("/api/v1/admin/announcements/{$uuid}/image")->assertOk()->assertJsonPath('data.image_path', null);
+        Storage::disk('public')->assertMissing($path);
     }
 
     public function test_a_supervisor_cannot_manage_teachers(): void

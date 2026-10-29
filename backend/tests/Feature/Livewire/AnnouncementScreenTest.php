@@ -7,6 +7,8 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsInstitute;
 use Tests\TestCase;
@@ -210,5 +212,37 @@ class AnnouncementScreenTest extends TestCase
 
         // وما لا يُعرف من الفئات يُرفض.
         $component->set('audience', ['everyone'])->call('save')->assertHasErrors(['audience.0']);
+    }
+
+    public function test_an_announcement_takes_an_image_shows_as_a_card_and_opens_its_detail(): void
+    {
+        Storage::fake('public');
+
+        $component = Livewire::test('pages::announcements.index')
+            ->set('title', 'رحلة الحفّاظ')
+            ->set('body', 'رحلةٌ لمن أتمّ جزءاً هذا الشهر.')
+            ->set('scope', 'all')
+            ->set('publishNow', true)
+            ->set('image', UploadedFile::fake()->image('trip.jpg', 1600, 900))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $announcement = Announcement::query()->sole();
+        $this->assertNotNull($announcement->image_path);
+        Storage::disk('public')->assertExists($announcement->image_path);
+
+        $component
+            ->assertSee('رحلة الحفّاظ')
+            ->assertSee(Storage::url($announcement->image_path))
+            ->call('show', $announcement->uuid)
+            ->assertSet('viewingId', $announcement->id)
+            ->assertSee('رحلةٌ لمن أتمّ جزءاً هذا الشهر.');
+
+        // وحذفُها من الاستمارة يمحوها من القرص.
+        $path = $announcement->image_path;
+        $component->call('edit', $announcement->uuid)->set('removeImage', true)->call('save')->assertHasNoErrors();
+
+        $this->assertNull($announcement->refresh()->image_path);
+        Storage::disk('public')->assertMissing($path);
     }
 }

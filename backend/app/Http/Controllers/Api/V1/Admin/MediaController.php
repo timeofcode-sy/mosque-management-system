@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\ReplaceStoredImage;
 use App\Http\Controllers\Controller;
+use App\Models\Announcement;
 use App\Models\Institute;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -87,6 +88,31 @@ class MediaController extends Controller
     private function student(Request $request, string $uuid): Student
     {
         return Student::query()->where('institute_id', $this->institute($request)->id)->where('uuid', $uuid)->firstOrFail();
+    }
+
+    /**
+     * 🔄 1.1.0 — صورةُ الإعلان: تُرفع بعد حفظه (الإعلاناتُ متّصلة)، وتستبدل ما قبلها.
+     */
+    public function storeAnnouncementImage(Request $request, string $uuid, ReplaceStoredImage $images): JsonResponse
+    {
+        $announcement = $this->announcement($request, $uuid);
+        $validated = $request->validate(ReplaceStoredImage::rules(), attributes: ['image' => 'الصورة']);
+
+        $path = $images->store($announcement, 'image_path', 'announcements', $request->file('image'), $validated['upload_uuid'] ?? null);
+
+        return response()->json(['data' => ['image_path' => $path]]);
+    }
+
+    public function destroyAnnouncementImage(Request $request, string $uuid, ReplaceStoredImage $images): JsonResponse
+    {
+        $images->remove($this->announcement($request, $uuid), 'image_path');
+
+        return response()->json(['data' => ['image_path' => null]]);
+    }
+
+    private function announcement(Request $request, string $uuid): Announcement
+    {
+        return Announcement::query()->where('institute_id', $this->institute($request)->id)->where('uuid', $uuid)->firstOrFail();
     }
 
     private function teacher(Request $request, string $uuid): Teacher

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['institute_id', 'scope', 'scope_ids', 'audience', 'title', 'body', 'created_by', 'published_at'])]
+#[Fillable(['institute_id', 'scope', 'scope_ids', 'audience', 'title', 'body', 'image_path', 'created_by', 'published_at'])]
 class Announcement extends Model implements Syncable
 {
     use HasUuid, RecordsSyncChanges, SoftDeletes;

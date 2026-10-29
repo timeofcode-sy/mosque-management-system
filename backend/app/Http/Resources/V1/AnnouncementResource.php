@@ -26,6 +26,8 @@ class AnnouncementResource extends JsonResource
             'uuid' => $this->uuid,
             'title' => $this->title,
             'body' => $this->body,
+            // 🔄 1.1.0 — صورةُ الإعلان، مسارٌ يحلّه العميلُ إلى رابطٍ كصورة الطالب.
+            'image_path' => $this->image_path,
             // «لمن وُجِّه» لا «لمن وُجِّه بالضبط»: يعرف الطالبُ أن الإعلانَ لحلقته
             // أو للمعهد كلِّه، فيقدّر أهميّتَه بلا أن يعرف بقيّةَ المشمولين.
             'scope' => $this->scope,

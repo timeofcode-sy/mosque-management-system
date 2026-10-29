@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\PublishAnnouncement;
+use App\Actions\ReplaceStoredImage;
 use App\Concerns\InteractsWithInstitute;
 use App\Models\Announcement;
 use App\Models\CourseCircle;
@@ -11,6 +12,7 @@ use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * إعلاناتُ المعهد — ✅ م.8.1، **وهي الطرفُ الكاتب** الذي كان ينقص جدولاً قائماً
@@ -21,9 +23,19 @@ use Livewire\Component;
  * أعذار ولي الأمر بلا طاقمٍ يراجعها.
  */
 new #[Title('الإعلانات')] class extends Component {
-    use InteractsWithInstitute;
+    use InteractsWithInstitute, WithFileUploads;
 
     public ?int $editingId = null;
+
+    /** 🔄 1.1.0 — صورةُ الإعلان: تُرفع مع الحفظ، وتُحذف بزرّها. */
+    public $image = null;
+
+    public ?string $existingImagePath = null;
+
+    public bool $removeImage = false;
+
+    /** الإعلانُ المفتوح في صفحة التفاصيل. */
+    public ?int $viewingId = null;
 
     public string $title = '';
 
@@ -77,9 +89,25 @@ new #[Title('الإعلانات')] class extends Component {
             ->get();
     }
 
+    #[Computed]
+    public function viewing(): ?Announcement
+    {
+        return $this->viewingId === null ? null : $this->announcements->firstWhere('id', $this->viewingId);
+    }
+
+    public function show(Announcement $announcement): void
+    {
+        PanelScope::ensureOwns($announcement);
+
+        $this->viewingId = $announcement->id;
+        unset($this->viewing);
+
+        Flux::modal('announcement-detail')->show();
+    }
+
     public function create(): void
     {
-        $this->reset('editingId', 'title', 'body', 'scope', 'circleIds', 'publishNow', 'audience');
+        $this->reset('editingId', 'title', 'body', 'scope', 'circleIds', 'publishNow', 'audience', 'image', 'existingImagePath', 'removeImage');
         $this->publishNow = true;
         $this->audience = ['students'];
         $this->resetValidation();
@@ -98,8 +126,12 @@ new #[Title('الإعلانات')] class extends Component {
         $this->circleIds = array_map('intval', $announcement->scope_ids ?? []);
         $this->audience = $announcement->audience ?? ['students'];
         $this->publishNow = $announcement->published_at !== null;
+        $this->image = null;
+        $this->existingImagePath = $announcement->image_path;
+        $this->removeImage = false;
         $this->resetValidation();
 
+        Flux::modal('announcement-detail')->close();
         Flux::modal('announcement-form')->show();
     }
 
@@ -116,7 +148,9 @@ new #[Title('الإعلانات')] class extends Component {
             // فئةٌ واحدة على الأقل، وما يُعرف منها فقط: إعلانٌ بلا قرّاء لا يراه أحد.
             'audience' => ['required', 'array', 'min:1'],
             'audience.*' => ['in:'.implode(',', Announcement::AUDIENCES)],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:'.ReplaceStoredImage::MAX_KILOBYTES],
         ], attributes: [
+            'image' => 'الصورة',
             'title' => 'العنوان',
             'body' => 'النص',
             'scope' => 'النطاق',
@@ -124,7 +158,7 @@ new #[Title('الإعلانات')] class extends Component {
             'audience' => 'الفئات المستهدفة',
         ]);
 
-        app(PublishAnnouncement::class)->handle(
+        $announcement = app(PublishAnnouncement::class)->handle(
             $this->institute,
             [
                 'title' => $validated['title'],
@@ -138,6 +172,15 @@ new #[Title('الإعلانات')] class extends Component {
             $this->editingId === null ? null : $this->findOwned(Announcement::class, $this->editingId),
         );
 
+        $images = app(ReplaceStoredImage::class);
+
+        if ($this->image !== null) {
+            $images->store($announcement, 'image_path', 'announcements', $this->image);
+        } elseif ($this->removeImage) {
+            $images->remove($announcement, 'image_path');
+        }
+
+        $this->reset('image', 'removeImage');
         unset($this->announcements);
 
         Flux::modal('announcement-form')->close();
@@ -178,52 +221,25 @@ new #[Title('الإعلانات')] class extends Component {
             <flux:text>لا إعلاناتٍ بعد.</flux:text>
         </div>
     @else
-        <div class="overflow-hidden rounded-xl border border-line bg-raised">
-            <table class="w-full text-sm">
-                <thead class="border-b border-line text-right">
-                    <tr>
-                        <th class="p-3 font-medium">العنوان</th>
-                        <th class="p-3 font-medium">الفئات</th>
-                        <th class="p-3 font-medium">النطاق</th>
-                        <th class="p-3 font-medium">الحالة</th>
-                        <th class="p-3"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($this->announcements as $announcement)
-                        <tr class="border-b border-line last:border-0">
-                            <td class="p-3">
-                                <div class="font-medium">{{ $announcement->title }}</div>
-                                <flux:text size="sm">{{ Str::limit($announcement->body, 80) }}</flux:text>
-                            </td>
-                            <td class="p-3">
-                                <div class="flex flex-wrap gap-1">
-                                    @foreach ($announcement->audience ?? ['students'] as $audienceKey)
-                                        <flux:badge size="sm" color="zinc">{{ Announcement::AUDIENCE_LABELS[$audienceKey] ?? $audienceKey }}</flux:badge>
-                                    @endforeach
-                                </div>
-                            </td>
-                            <td class="p-3">
-                                {{ $announcement->scope === 'all' ? 'المعهد كلّه' : 'حلقات محدّدة (' . count($announcement->scope_ids ?? []) . ')' }}
-                            </td>
-                            <td class="latin-numerals p-3">
-                                @if ($announcement->published_at === null)
-                                    <flux:badge color="zinc" size="sm">مسودّة</flux:badge>
-                                @else
-                                    <flux:badge color="green" size="sm">منشور</flux:badge>
-                                    <div class="text-xs text-muted">{{ $announcement->published_at->format('Y-m-d H:i') }}</div>
-                                @endif
-                            </td>
-                            <td class="p-3 text-left">
-                                <flux:button wire:click="edit('{{ $announcement->uuid }}')" size="sm" variant="ghost" icon="pencil">تعديل</flux:button>
-                                @if ($announcement->published_at !== null)
-                                    <flux:button wire:click="unpublish('{{ $announcement->uuid }}')" size="sm" variant="ghost" icon="eye-slash">سحب</flux:button>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" data-test="announcement-cards">
+            @foreach ($this->announcements as $announcement)
+                <x-announcement-card
+                    :announcement="$announcement"
+                    wire:key="announcement-{{ $announcement->id }}"
+                    wire:click="show('{{ $announcement->uuid }}')"
+                    data-test="announcement-card"
+                >
+                    <x-slot name="actions">
+                        <flux:button wire:click="edit('{{ $announcement->uuid }}')" size="sm" variant="ghost" icon="pencil">تعديل</flux:button>
+                        @if ($announcement->published_at !== null)
+                            <flux:button wire:click="unpublish('{{ $announcement->uuid }}')" size="sm" variant="ghost" icon="eye-slash">سحب</flux:button>
+                        @endif
+                        <flux:text size="sm" class="ms-auto self-center">
+                            {{ $announcement->scope === 'all' ? 'المعهد كلّه' : 'حلقات محدّدة ('.count($announcement->scope_ids ?? []).')' }}
+                        </flux:text>
+                    </x-slot>
+                </x-announcement-card>
+            @endforeach
         </div>
     @endif
 
@@ -233,6 +249,18 @@ new #[Title('الإعلانات')] class extends Component {
 
             <flux:input wire:model="title" label="العنوان" data-test="announcement-title" />
             <flux:textarea wire:model="body" label="النص" rows="5" data-test="announcement-body" />
+
+            <x-image-upload
+                model="image"
+                label="صورة الإعلان (اختيارية)"
+                :existing-url="$existingImagePath && ! $removeImage ? Storage::url($existingImagePath) : null"
+                size="h-28 w-48"
+                hint="تظهر في بطاقة الإعلان بنسبة 16:9 — PNG أو JPG أو WebP، حتى 2 ميغابايت"
+                wire:key="announcement-image-{{ $editingId ?? 'new' }}"
+            />
+            @if ($existingImagePath && ! $removeImage && $image === null)
+                <flux:button wire:click="$set('removeImage', true)" size="sm" variant="ghost" icon="trash" class="self-start" data-test="remove-announcement-image">حذف الصورة</flux:button>
+            @endif
 
             <flux:checkbox.group wire:model="audience" label="الفئات المستهدفة" data-test="announcement-audience">
                 @foreach (Announcement::AUDIENCE_LABELS as $key => $label)
@@ -265,5 +293,41 @@ new #[Title('الإعلانات')] class extends Component {
                 <flux:button type="submit" variant="primary" data-test="save-announcement">حفظ</flux:button>
             </div>
         </form>
+    </flux:modal>
+
+    {{-- صفحةُ الإعلان: الصورةُ كاملة، ثم العنوانُ والنصّ والفئاتُ والتاريخ — نظيرُ AnnouncementDetailScreen. --}}
+    <flux:modal name="announcement-detail" class="w-full max-w-2xl">
+        @if ($viewing = $this->viewing)
+            <article class="flex flex-col gap-4" data-test="announcement-detail">
+                @if ($viewing->image_path)
+                    <img src="{{ Storage::url($viewing->image_path) }}" alt="" class="max-h-[60vh] w-full rounded-lg object-contain" />
+                @else
+                    <div class="nz-pattern-night flex aspect-video w-full items-center justify-center rounded-lg">
+                        <img src="{{ asset('brand/logos/nuzuln-mark-on-night.svg') }}" alt="" class="h-16 w-16" />
+                    </div>
+                @endif
+
+                <h2 class="font-display text-2xl text-ink">{{ $viewing->title }}</h2>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach ($viewing->audience ?? ['students'] as $audienceKey)
+                        <span class="nz-tag nz-tag--bronze">{{ Announcement::AUDIENCE_LABELS[$audienceKey] ?? $audienceKey }}</span>
+                    @endforeach
+                    <span class="text-sm text-muted">
+                        · {{ $viewing->scope === 'all' ? 'المعهد كلّه' : 'حلقات محدّدة' }}
+                    </span>
+                    <span class="latin-numerals ms-auto text-sm text-muted">
+                        {{ $viewing->published_at?->format('Y-m-d H:i') ?? 'مسودّة' }}
+                    </span>
+                </div>
+
+                <p class="whitespace-pre-line leading-8 text-ink">{{ $viewing->body }}</p>
+
+                <div class="flex justify-end gap-2 border-t border-line pt-4">
+                    <flux:button wire:click="edit('{{ $viewing->uuid }}')" variant="primary" icon="pencil">تعديل</flux:button>
+                    <flux:modal.close><flux:button variant="ghost">إغلاق</flux:button></flux:modal.close>
+                </div>
+            </article>
+        @endif
     </flux:modal>
 </div>

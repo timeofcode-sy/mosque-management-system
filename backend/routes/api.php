@@ -156,6 +156,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/announcements', [InstituteContentController::class, 'storeAnnouncement']);
                 Route::put('/announcements/{uuid}', [InstituteContentController::class, 'updateAnnouncement']);
                 Route::post('/announcements/{uuid}/unpublish', [InstituteContentController::class, 'unpublishAnnouncement']);
+                Route::post('/announcements/{uuid}/image', [MediaController::class, 'storeAnnouncementImage']);
+                Route::delete('/announcements/{uuid}/image', [MediaController::class, 'destroyAnnouncementImage']);
             });
 
             Route::middleware('permission:settings.manage')->group(function (): void {

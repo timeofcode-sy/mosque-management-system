@@ -430,6 +430,7 @@ class InstituteContentController extends Controller
             'uuid' => $announcement->uuid,
             'title' => $announcement->title,
             'body' => $announcement->body,
+            'image_path' => $announcement->image_path,
             'scope' => $announcement->scope,
             'scope_ids' => array_map('intval', $announcement->scope_ids ?? []),
             'audience' => $announcement->audience ?? ['students'],
