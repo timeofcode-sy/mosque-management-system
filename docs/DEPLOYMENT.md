@@ -381,6 +381,21 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 
 لا تنقل القاعدة إلى السيرفر مرّةً ثانية: هو مصدرُ البيانات، والقاعدة المحلية للتجربة فقط.
 
+### ب.9.1 محرّكات البحث (منذ 1.0.7)
+
+الموقعُ العام يكتب رابطَه القانونيّ وخريطتَه وبطاقاتِ المشاركة من **`APP_URL`** لا من الطلب، فيجب أن يكون في
+`shared/.env` بالضبط `APP_URL=https://nuzuln.com` (بلا `www` ولا شرطةٍ أخيرة). ومنه أيضاً يُحال `www.nuzuln.com`
+بـ 301 إلى `nuzuln.com` (`App\Http\Middleware\CanonicalHost`)، فلا حاجة إلى تحويلٍ في hPanel.
+
+| الرابط | ما فيه |
+|---|---|
+| `/sitemap.xml` | صفحاتُ `config/site.php` بعناوينها الرسمية — صفحةٌ عامة جديدة تُضاف هناك |
+| `/robots.txt` | ملفٌّ ثابت في `public/`، وفيه رابطُ الخريطة |
+| `/brand/og/nuzuln-og.png` | صورةُ المشاركة؛ تُعاد من `scripts/og-image.html` (الأمرُ في رأسه) |
+
+**بعد أول نشرٍ لـ 1.0.7 (مرّةً واحدة):** أضِف `nuzuln.com` إلى Google Search Console وأرسِل `https://nuzuln.com/sitemap.xml`،
+وجرّب صفحةً في [Rich Results Test](https://search.google.com/test/rich-results) (الأسئلةُ الشائعة والمسار)، ثم أعِد فحص Seobility.
+
 ### ب.10 التطبيقات
 
 لا إعداد إضافي: العنوان الافتراضي المبني فيها هو `https://nuzuln.com/api/v1`. ولتجربة النسخة الجديدة على خادم آخر من دون إعادة بناء، استعمل ثلاث نقرات على الشعار (§أ.4).

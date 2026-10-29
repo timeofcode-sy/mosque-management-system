@@ -291,6 +291,23 @@ institutes (معهد)
 
 ---
 
+## 6.6 رسائل التواصل 🆕 1.0.7
+
+`contact_messages` — ما يُرسَل من «تواصل معنا» في الموقع العام (`/contact`). **لا يُزامَن ولا يخصّ معهداً**، كطلبات
+التسجيل، ويقرؤه من يملك `institutes.manage` في «رسائل التواصل» (اللوحة وحدها).
+
+| العمود | المعنى |
+|---|---|
+| `name` | اسمُ المُرسِل |
+| `phone` · `email` | وسيلتا الرد، **ويكفي أحدهما** (`required_without`)؛ و`whatsappUrl()` يبني رابطَ `wa.me` من الهاتف بقاعدة `MosqueRegistration` |
+| `subject` | `inquiry` · `support` · `demo` · `partnership` · `suggestion` · `other` — `App\Enums\ContactSubject` |
+| `message` | نصُّ الرسالة (10–3000 حرف) |
+| `status` | `new` (جديدة) · `read` · `replied` — `ContactMessageStatus`؛ وفتحُ الرسالة الجديدة يجعلها مقروءة |
+| `handled_by` · `handled_at` | من تعامل معها ومتى؛ يُمحيان بالعودة إلى `new` |
+| `ip_address` | عنوانُ المُرسِل — والإرسالُ محدودٌ بخمسةٍ في الساعة لكلّ عنوان، مع حقل المصيدة نفسِه (`website`) |
+
+---
+
 ## 7. الأدوار والصلاحيات
 
 `spatie/laravel-permission` مع **وضع الفرق مفعّل** والمفتاح `institute_id` — أي أن إسناد الدور مرتبط
