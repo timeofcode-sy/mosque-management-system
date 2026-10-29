@@ -3,7 +3,6 @@
 use App\Actions\SaveStudentRegistration;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\CurriculumType;
-use App\Enums\CustomFieldType;
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
 use App\Enums\ProgressStatus;
@@ -554,38 +553,7 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
                 <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach ($this->customFieldDefinitions as $field)
                         <div wire:key="custom-field-{{ $field->id }}">
-                            @switch($field->type)
-                                @case(CustomFieldType::Textarea)
-                                    <flux:textarea wire:model="customFields.{{ $field->id }}" :label="$field->label" rows="3" />
-                                    @break
-                                @case(CustomFieldType::Number)
-                                    <flux:input wire:model="customFields.{{ $field->id }}" type="number" :label="$field->label" />
-                                    @break
-                                @case(CustomFieldType::Date)
-                                    <flux:input wire:model="customFields.{{ $field->id }}" type="date" :label="$field->label" />
-                                    @break
-                                @case(CustomFieldType::Boolean)
-                                    <flux:switch wire:model="customFields.{{ $field->id }}" :label="$field->label" />
-                                    @break
-                                @case(CustomFieldType::Select)
-                                @case(CustomFieldType::MultiSelect)
-                                    <flux:select
-                                        wire:model="customFields.{{ $field->id }}"
-                                        :label="$field->label"
-                                        :multiple="$field->type === CustomFieldType::MultiSelect"
-                                    >
-                                        @if ($field->type === CustomFieldType::Select)
-                                            {{-- خيارٌ فارغٌ حقيقي لا عنوان: الحقلُ اختياري، فمن اختار قيمةً يستطيع العودة عنها --}}
-                                            <flux:select.option value="">—</flux:select.option>
-                                        @endif
-                                        @foreach ($field->options ?? [] as $option)
-                                            <flux:select.option value="{{ $option }}">{{ $option }}</flux:select.option>
-                                        @endforeach
-                                    </flux:select>
-                                    @break
-                                @default
-                                    <flux:input wire:model="customFields.{{ $field->id }}" :label="$field->label" />
-                            @endswitch
+                            <x-custom-field-input :field="$field" model="customFields.{{ $field->id }}" />
                         </div>
                     @endforeach
                 </div>

@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
-import '../models/admin_user.dart';
 import '../models/juz_exam_entry.dart';
 import 'admin_views.dart';
 import 'snapshot_store.dart';
@@ -48,42 +47,57 @@ class InstituteContentRepository {
 
   Stream<List<TeacherEntry>> watchTeachers() => _watch(loadTeachers);
 
-  /// الحمولةُ الجزئية لا تمسح ما قبلها: الخادمُ يحدّث الحقولَ المرسَلة وحدها،
-  /// فما تحرّره اللوحةُ وحدها (المؤهّلُ والعنوان…) يبقى كما هو.
-  Future<void> saveTeacher({
-    String? uuid,
-    required String displayName,
-    String? phone,
-    required String status,
-    bool? canConductExams,
-    bool? canReciteHadith,
-    bool? canReciteMutun,
-  }) {
-    final body = <String, dynamic>{
-      'display_name': displayName,
-      'phone': phone,
-      'status': status,
-      'can_conduct_exams': ?canConductExams,
-      'can_recite_hadith': ?canReciteHadith,
-      'can_recite_mutun': ?canReciteMutun,
-    };
-
-    return uuid == null ? _api.storeTeacher(body) : _api.updateTeacher(uuid, body);
-  }
-
-  Future<void> deleteTeacher(String uuid) => _api.deleteTeacher(uuid);
-
-  /// حسابٌ لأستاذٍ بلا حساب — وكلمتُه تعود مرّةً واحدة.
-  Future<IssuedCredentials> generateTeacherAccount(String uuid) async {
-    final response = await _api.teacherAccount(uuid);
+  /// 🔄 1.1.0 — الأستاذُ بحقوله كلّها وواصفاته من الخادم: جدولُ الجهاز يحمل أعمدةَ القائمة وحدها، والاستمارةُ
+  /// الناقصة تمحو بحفظها ما لم يظهر فيها.
+  Future<TeacherForm> loadTeacherForm(String uuid) async {
+    final response = await _api.showTeacher(uuid);
     final body = response.data;
 
-    return IssuedCredentials.fromJson(
+    return TeacherForm.fromJson(
       Map<String, dynamic>.from(
-        (body is Map ? body['credentials'] : null) as Map? ?? const {},
+        (body is Map ? body['data'] : null) as Map? ?? const {},
       ),
     );
   }
+
+  /// واصفاتُ الأستاذ المخصّصة — تُقرأ صفوفاً وتُرسَم حقولاً كما في استمارة الطالب.
+  Future<List<CustomFieldView>> loadTeacherCustomFields() async {
+    final rows = await (_db.select(_db.customFields)
+          ..where((t) => t.entity.equals('teacher') & t.isActive.equals(true))
+          ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
+        .get();
+
+    return [
+      for (final row in rows)
+        CustomFieldView(
+          uuid: row.uuid,
+          label: row.label,
+          type: row.type,
+          isRequired: row.isRequired,
+          group: row.group,
+          options: CustomFieldView.parseOptions(row.options),
+        ),
+    ];
+  }
+
+  /// يحفظ الأستاذَ بحقوله كلّها ويعيد معرّفَه — فتُصفّ صورتُه الجديدة باسمه بعد الحفظ.
+  ///
+  /// [clearedCustomFields] واصفاتٌ أُفرغت في الاستمارة، تُرسَل فارغةً فتُمحى على الخادم.
+  Future<String> saveTeacher(
+    TeacherForm form, {
+    String? uuid,
+    Iterable<String> clearedCustomFields = const [],
+  }) async {
+    final body = form.toJson(clearedCustomFields: clearedCustomFields);
+    final response = uuid == null
+        ? await _api.storeTeacher(body)
+        : await _api.updateTeacher(uuid, body);
+    final data = response.data;
+
+    return ((data is Map ? data['data'] : null) as Map?)?['uuid'] as String? ?? uuid ?? '';
+  }
+
+  Future<void> deleteTeacher(String uuid) => _api.deleteTeacher(uuid);
 
   // ---------------------------------------------------------------- السبر
 
@@ -346,6 +360,111 @@ class TeacherEntry {
   final bool canConductExams;
   final bool canReciteHadith;
   final bool canReciteMutun;
+}
+
+/// استمارةُ الأستاذ (1.1.0) — حقولُ `SaveTeacher::rules` كلّها وواصفاتُه المخصّصة، كما في اللوحة.
+class TeacherForm {
+  const TeacherForm({
+    this.displayName = '',
+    this.phone,
+    this.nationalId,
+    this.birthDate,
+    this.specialization,
+    this.qualification,
+    this.address,
+    this.hiredOn,
+    this.status = 'active',
+    this.notes,
+    this.canConductExams = true,
+    this.canReciteHadith = false,
+    this.canReciteMutun = false,
+    this.customFields = const {},
+  });
+
+  factory TeacherForm.fromJson(Map<String, dynamic> json) {
+    final custom = json['custom_fields'];
+
+    return TeacherForm(
+      displayName: json['display_name'] as String? ?? '',
+      phone: json['phone'] as String?,
+      nationalId: json['national_id'] as String?,
+      birthDate: _date(json['birth_date']),
+      specialization: json['specialization'] as String?,
+      qualification: json['qualification'] as String?,
+      address: json['address'] as String?,
+      hiredOn: _date(json['hired_on']),
+      status: json['status'] as String? ?? 'active',
+      notes: json['notes'] as String?,
+      canConductExams: json['can_conduct_exams'] as bool? ?? true,
+      canReciteHadith: json['can_recite_hadith'] as bool? ?? false,
+      canReciteMutun: json['can_recite_mutun'] as bool? ?? false,
+      // القيمةُ مفكوكةٌ من JSON (نصّ أو رقم أو منطقيّ أو قائمة)، والحقلُ يعرضها نصّاً.
+      customFields: {
+        if (custom is Map)
+          for (final entry in custom.entries)
+            if (entry.value != null)
+              '${entry.key}': entry.value is List
+                  ? (entry.value as List).join('، ')
+                  : '${entry.value}',
+      },
+    );
+  }
+
+  final String displayName;
+  final String? phone;
+  final String? nationalId;
+  final DateTime? birthDate;
+  final String? specialization;
+  final String? qualification;
+  final String? address;
+  final DateTime? hiredOn;
+
+  /// `active` \| `left` — كما في `TeacherStatus`.
+  final String status;
+  final String? notes;
+  final bool canConductExams;
+  final bool canReciteHadith;
+  final bool canReciteMutun;
+
+  /// مفتاحُها uuid الواصفة.
+  final Map<String, String> customFields;
+
+  /// الحمولةُ كاملة: الحقلُ الفارغ يُرسَل `null` فيُمحى، فالاستمارةُ تحمل الحقولَ كلَّها. والواصفةُ المُفرَغة
+  /// تُرسَل فارغةً فتُمحى قيمتُها على الخادم.
+  Map<String, dynamic> toJson({Iterable<String> clearedCustomFields = const []}) => {
+    'display_name': displayName,
+    'phone': phone,
+    'national_id': nationalId,
+    'birth_date': _dateString(birthDate),
+    'specialization': specialization,
+    'qualification': qualification,
+    'address': address,
+    'hired_on': _dateString(hiredOn),
+    'status': status,
+    'notes': notes,
+    'can_conduct_exams': canConductExams,
+    'can_recite_hadith': canReciteHadith,
+    'can_recite_mutun': canReciteMutun,
+    'custom_fields': {
+      for (final uuid in clearedCustomFields) uuid: '',
+      ...customFields,
+    },
+  };
+
+  static DateTime? _date(Object? value) {
+    final parsed = value is String ? DateTime.tryParse(value) : null;
+
+    return parsed == null ? null : DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  static String? _dateString(DateTime? value) =>
+      value == null ? null : isoDate(value);
+
+  /// `2024-09-01` — صيغةُ الخادم، وبها يُعرض التاريخ في الاستمارة.
+  static String isoDate(DateTime value) =>
+      '${value.year.toString().padLeft(4, '0')}-'
+      '${value.month.toString().padLeft(2, '0')}-'
+      '${value.day.toString().padLeft(2, '0')}';
 }
 
 /// إعلانٌ كما تقرؤه الإدارة: منشوراً أو مسودّة.

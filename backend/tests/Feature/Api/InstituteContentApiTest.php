@@ -55,6 +55,34 @@ class InstituteContentApiTest extends TestCase
         $this->assertSoftDeleted($teacher);
     }
 
+    public function test_a_teacher_form_carries_every_field_and_its_custom_fields(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+        $field = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'teacher', 'type' => 'text']);
+        $studentField = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'student']);
+
+        $uuid = $this->postJson('/api/v1/admin/teachers', [
+            'display_name' => 'سعيد',
+            'national_id' => '010101',
+            'hired_on' => '2024-09-01',
+            'status' => 'active',
+            'custom_fields' => [$field->uuid => 'حافظ', $studentField->uuid => 'لا يُكتب'],
+        ])->assertCreated()->json('data.uuid');
+
+        $this->getJson("/api/v1/admin/teachers/{$uuid}")
+            ->assertOk()
+            ->assertJsonPath('data.national_id', '010101')
+            ->assertJsonPath('data.hired_on', '2024-09-01')
+            ->assertJsonPath('data.custom_fields', [$field->uuid => 'حافظ']);
+
+        // الإفراغُ يمحو القيمة.
+        $this->putJson("/api/v1/admin/teachers/{$uuid}", [
+            'display_name' => 'سعيد',
+            'status' => 'active',
+            'custom_fields' => [$field->uuid => ''],
+        ])->assertOk()->assertJsonPath('data.custom_fields', []);
+    }
+
     public function test_a_supervisor_cannot_manage_teachers(): void
     {
         $this->actingAsAdministrator($this->institute, 'supervisor');

@@ -1,23 +1,28 @@
 <?php
 
-use App\Actions\GenerateAccount;
+use App\Actions\ReplaceStoredImage;
 use App\Actions\SaveTeacher;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\TeacherStatus;
+use App\Models\CustomField;
 use App\Models\Teacher;
 use App\Queries\InstituteCatalogQuery;
+use App\Queries\StudentFormQuery;
 use App\Support\PanelScope;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 new #[Title('الأساتذة')] class extends Component {
-    use InteractsWithInstitute, WithPagination;
+    use InteractsWithInstitute, WithFileUploads, WithPagination;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -51,13 +56,18 @@ new #[Title('الأساتذة')] class extends Component {
 
     public bool $can_recite_mutun = false;
 
+    /** 🔄 1.1.0 — الصورةُ داخل الاستمارة لا إجراءً منفصلاً. */
+    public $photo = null;
+
+    /** صورةُ الأستاذ المحفوظة — لمعاينتها في الاستمارة. */
+    public ?string $existingPhotoPath = null;
+
     /**
-     * بيانات دخول الأستاذ بعد توليدها — تُعرض مرّةً هنا، وتبقى بعدها في شاشة
-     * «بيانات الدخول» لمن يملك رؤيتها.
+     * 🔄 1.1.0 — واصفاتُ الأستاذ المخصّصة، مفتاحُها معرّفُ الواصفة.
      *
-     * @var array{username: ?string, password: string}|null
+     * @var array<int, mixed>
      */
-    public ?array $issuedCredentials = null;
+    public array $customFields = [];
 
     public function mount(): void
     {
@@ -78,9 +88,18 @@ new #[Title('الأساتذة')] class extends Component {
         return app(InstituteCatalogQuery::class)->teachers($this->institute, $this->currentCourse, $this->search);
     }
 
+    /**
+     * @return Collection<int, CustomField>
+     */
+    #[Computed]
+    public function customFieldDefinitions(): Collection
+    {
+        return app(StudentFormQuery::class)->customFieldDefinitions($this->institute, 'teacher');
+    }
+
     public function create(): void
     {
-        $this->reset('editingId', 'display_name', 'phone', 'national_id', 'birth_date', 'specialization', 'qualification', 'address', 'hired_on', 'notes');
+        $this->reset('editingId', 'display_name', 'phone', 'national_id', 'birth_date', 'specialization', 'qualification', 'address', 'hired_on', 'notes', 'photo', 'existingPhotoPath', 'customFields');
         $this->status = TeacherStatus::Active->value;
         $this->can_conduct_exams = true;
         $this->can_recite_hadith = false;
@@ -108,6 +127,12 @@ new #[Title('الأساتذة')] class extends Component {
         $this->can_conduct_exams = (bool) $teacher->can_conduct_exams;
         $this->can_recite_hadith = (bool) $teacher->can_recite_hadith;
         $this->can_recite_mutun = (bool) $teacher->can_recite_mutun;
+        $this->photo = null;
+        $this->existingPhotoPath = $teacher->photo_path;
+        $this->customFields = $teacher->customFieldValues()
+            ->get()
+            ->mapWithKeys(fn ($value) => [$value->custom_field_id => $value->value])
+            ->all();
         $this->resetValidation();
 
         Flux::modal('teacher-form')->show();
@@ -116,13 +141,24 @@ new #[Title('الأساتذة')] class extends Component {
     public function save(): void
     {
         // القواعدُ والكتابةُ نفسُها في برنامج الإدارة (`/admin/teachers`).
-        $validated = $this->validate(SaveTeacher::rules(), attributes: ['display_name' => 'اسم الأستاذ']);
+        $validated = $this->validate(
+            // الواصفاتُ هنا في `customFields` بمعرّفاتها لا في حقل `custom_fields` الذي يرسله البرنامج.
+            [...Arr::except(SaveTeacher::rules(), 'custom_fields'), 'photo' => ['nullable', 'image', 'max:2048']],
+            attributes: ['display_name' => 'اسم الأستاذ', 'photo' => 'الصورة'],
+        );
+        unset($validated['photo']);
 
-        app(SaveTeacher::class)->handle(
+        $teacher = app(SaveTeacher::class)->handle(
             $this->institute,
             $validated,
             $this->editingId === null ? null : $this->findOwned(Teacher::class, $this->editingId),
+            $this->customFields,
         );
+
+        if ($this->photo !== null) {
+            app(ReplaceStoredImage::class)->store($teacher, 'photo_path', 'teachers', $this->photo);
+            $this->photo = null;
+        }
 
         unset($this->teachers);
         Flux::modal('teacher-form')->close();
@@ -137,35 +173,6 @@ new #[Title('الأساتذة')] class extends Component {
 
         unset($this->teachers);
         Flux::toast(variant: 'success', text: 'حُذف الأستاذ.');
-    }
-
-    /**
-     * توليد حساب لأستاذٍ لا حساب له.
-     *
-     * الحسابُ يولَّد تلقائياً مع السجلّ في TeacherObserver، فهذا الزرّ لسجلّات سبقت
-     * التوليد الآلي أو فُصل حسابُها — ولذلك لا يظهر إلا عند غياب الحساب.
-     */
-    public function generateAccount(Teacher $teacher): void
-    {
-        PanelScope::ensureOwns($teacher);
-
-        $result = app(GenerateAccount::class)->handle($teacher);
-
-        if ($result === null) {
-            Flux::toast(variant: 'danger', text: 'لهذا الأستاذ حسابٌ أصلاً.');
-
-            return;
-        }
-
-        $this->issuedCredentials = [
-            'username' => $result['user']->username,
-            'password' => $result['password'],
-        ];
-
-        unset($this->teachers);
-
-        Flux::modal('teacher-account')->show();
-        Flux::toast(variant: 'success', text: 'وُلّد حساب الأستاذ.');
     }
 }; ?>
 
@@ -206,12 +213,6 @@ new #[Title('الأساتذة')] class extends Component {
                                     <flux:menu>
                                         <flux:menu.item wire:click="edit('{{ $teacher->uuid }}')" icon="pencil">تعديل</flux:menu.item>
 
-                                        @can('credentials.manage')
-                                            @if ($teacher->user_id === null)
-                                                <flux:menu.item wire:click="generateAccount('{{ $teacher->uuid }}')" icon="key">توليد حساب دخول</flux:menu.item>
-                                            @endif
-                                        @endcan
-
                                         <flux:menu.separator />
                                         <flux:menu.item wire:click="delete('{{ $teacher->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
                                     </flux:menu>
@@ -227,6 +228,15 @@ new #[Title('الأساتذة')] class extends Component {
     <flux:modal name="teacher-form" class="w-full max-w-2xl">
         <form wire:submit="save" class="space-y-6">
             <flux:heading size="lg">{{ $editingId ? 'تعديل بيانات الأستاذ' : 'أستاذ جديد' }}</flux:heading>
+
+            <x-image-upload
+                model="photo"
+                label="الصورة الشخصية"
+                shape="circle"
+                :existing-url="$existingPhotoPath ? Storage::url($existingPhotoPath) : null"
+                hint="PNG أو JPG، حتى 2 ميغابايت"
+                wire:key="teacher-photo-{{ $editingId ?? 'new' }}"
+            />
 
             <div class="grid gap-6 sm:grid-cols-2">
                 <flux:input wire:model="display_name" label="اسم الأستاذ" required />
@@ -247,6 +257,20 @@ new #[Title('الأساتذة')] class extends Component {
 
             <flux:textarea wire:model="notes" label="ملاحظات" rows="2" />
 
+            @if ($this->customFieldDefinitions->isNotEmpty())
+                <div class="space-y-4 rounded-lg border border-line p-4" data-test="teacher-custom-fields">
+                    <flux:heading size="sm">الواصفات المخصّصة</flux:heading>
+
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        @foreach ($this->customFieldDefinitions as $field)
+                            <div wire:key="teacher-field-{{ $field->id }}">
+                                <x-custom-field-input :field="$field" model="customFields.{{ $field->id }}" />
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             {{-- إذنُ المعهد لهذا الأستاذ وحده، والمشرفُ فما فوق يملكها بدوره --}}
             <div class="space-y-3 rounded-lg border border-line p-4">
                 <flux:heading size="sm">الصلاحيات</flux:heading>
@@ -261,25 +285,5 @@ new #[Title('الأساتذة')] class extends Component {
                 <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>
             </div>
         </form>
-    </flux:modal>
-
-    <flux:modal name="teacher-account" class="w-full max-w-lg">
-        <div class="space-y-6">
-            <flux:heading size="lg">حساب الأستاذ</flux:heading>
-
-            @if ($issuedCredentials)
-                <flux:callout icon="key" variant="success">
-                    <flux:callout.heading>وُلّد الحساب ورُبط بسجلّ الأستاذ</flux:callout.heading>
-                    <flux:callout.text>سلّمه هذه البيانات — وتبقى متاحةً في شاشة «بيانات الدخول».</flux:callout.text>
-
-                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-                        <flux:input readonly label="اسم المستخدم" :value="$issuedCredentials['username']" class="latin-numerals" data-test="teacher-username" />
-                        <flux:input readonly label="كلمة المرور" :value="$issuedCredentials['password']" class="latin-numerals" data-test="teacher-password" />
-                    </div>
-                </flux:callout>
-
-                <flux:modal.close><flux:button variant="primary">تمّ</flux:button></flux:modal.close>
-            @endif
-        </div>
     </flux:modal>
 </div>

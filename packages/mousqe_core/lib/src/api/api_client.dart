@@ -451,8 +451,9 @@ abstract class ApiClient {
   @DELETE('/admin/teachers/{uuid}')
   Future<HttpResponse<dynamic>> deleteTeacher(@Path('uuid') String uuid);
 
-  @POST('/admin/teachers/{uuid}/account')
-  Future<HttpResponse<dynamic>> teacherAccount(@Path('uuid') String uuid);
+  /// 🔄 1.1.0 — الأستاذُ بحقوله كلّها وواصفاته، لاستمارة التعديل.
+  @GET('/admin/teachers/{uuid}')
+  Future<HttpResponse<dynamic>> showTeacher(@Path('uuid') String uuid);
 
   @GET('/admin/announcements')
   Future<HttpResponse<dynamic>> adminAnnouncements();

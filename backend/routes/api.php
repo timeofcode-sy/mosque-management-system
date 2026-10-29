@@ -135,6 +135,7 @@ Route::prefix('v1')->group(function (): void {
             // ما كان في اللوحة وحدها: الأساتذة والإعلانات والواصفات المخصّصة والصفات —
             // بحرّاس شاشاتها في اللوحة نفسِها.
             Route::middleware('permission:teachers.manage')->group(function (): void {
+                Route::get('/teachers/{uuid}', [InstituteContentController::class, 'showTeacher']);
                 Route::post('/teachers', [InstituteContentController::class, 'storeTeacher']);
                 Route::put('/teachers/{uuid}', [InstituteContentController::class, 'updateTeacher']);
                 Route::delete('/teachers/{uuid}', [InstituteContentController::class, 'destroyTeacher']);

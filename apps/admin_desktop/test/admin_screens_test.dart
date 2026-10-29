@@ -753,6 +753,72 @@ void main() {
       await settle(tester);
     });
 
+    testWidgets(
+        'a teacher opens in one form with every field and custom fields, and no account button',
+        (tester) async {
+      await boot(SeededRoles.admin);
+      await seed();
+      await db.into(db.teachers).insert(TeachersCompanion.insert(
+            uuid: 'tch-1',
+            instituteId: 1,
+            displayName: 'أحمد المصري',
+          ));
+      await db.into(db.customFields).insert(CustomFieldsCompanion.insert(
+            uuid: 'cf-1',
+            instituteId: 1,
+            entity: 'teacher',
+            key: 'ijaza',
+            label: 'الإجازة',
+          ));
+      when(() => api.showTeacher('tch-1')).thenAnswer(
+        (_) async => _response({
+          'data': {
+            'uuid': 'tch-1',
+            'display_name': 'أحمد المصري',
+            'qualification': 'إجازة في القراءات',
+            'hired_on': '2024-09-01',
+            'status': 'active',
+            'can_conduct_exams': true,
+            'can_recite_hadith': false,
+            'can_recite_mutun': false,
+            'custom_fields': {'cf-1': 'حفص'},
+          },
+        }),
+      );
+      when(() => api.updateTeacher('tch-1', any())).thenAnswer(
+        (_) async => _response({'data': {'uuid': 'tch-1'}}),
+      );
+      when(() => api.syncPull(any(), any(), any())).thenAnswer(
+        (_) async => _response({'server_seq': 0, 'changes': <dynamic>[]}),
+      );
+
+      await pump(tester, const TeachersScreen());
+      await tester.pump();
+
+      expect(find.byTooltip('إنشاء حساب دخول'), findsNothing);
+      expect(find.byTooltip('الصورة'), findsNothing);
+
+      await tester.tap(find.text('أحمد المصري'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('الصورة الشخصية'), findsOneWidget);
+      expect(find.text('إجازة في القراءات'), findsOneWidget);
+      expect(find.text('2024-09-01'), findsOneWidget);
+      expect(find.text('حفص'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+      await tester.pumpAndSettle();
+
+      final body = verify(() => api.updateTeacher('tch-1', captureAny()))
+          .captured
+          .single as Map<String, dynamic>;
+      expect(body['qualification'], 'إجازة في القراءات');
+      expect(body['hired_on'], '2024-09-01');
+      expect(body['custom_fields'], {'cf-1': 'حفص'});
+
+      await settle(tester);
+    });
+
     testWidgets('announcements read from the server, drafts marked as such',
         (tester) async {
       await boot(SeededRoles.admin);

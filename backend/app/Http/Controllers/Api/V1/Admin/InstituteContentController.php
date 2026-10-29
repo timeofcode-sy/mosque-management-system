@@ -39,6 +39,17 @@ class InstituteContentController extends Controller
 {
     // ---------------------------------------------------------------- الأساتذة
 
+    /**
+     * 🔄 1.1.0 — الأستاذُ بحقوله كلّها وواصفاته لاستمارة التعديل: جدولُ الجهاز يحمل ما يُعرض في القائمة
+     * وحده (الاسم والحالة والصورة)، فلا تُفتح الاستمارةُ ناقصةً فيُمحى بحفظها ما لم يظهر فيها.
+     */
+    public function showTeacher(Request $request, string $uuid): JsonResponse
+    {
+        $teacher = Teacher::query()->where('institute_id', $this->institute($request)->id)->where('uuid', $uuid)->firstOrFail();
+
+        return response()->json(['data' => self::teacherPayload($teacher)]);
+    }
+
     public function storeTeacher(Request $request, SaveTeacher $save): JsonResponse
     {
         $teacher = $save->handle($this->institute($request), $request->validate(SaveTeacher::rules()));
@@ -65,6 +76,9 @@ class InstituteContentController extends Controller
 
     /**
      * حسابٌ لأستاذٍ بلا حساب — وكلمتُه تعود مرّةً واحدة.
+     *
+     * 🔄 1.1.0 — لا يدعوه برنامجُ الإدارة بعد (الحسابُ يُنشأ مع الأستاذ وتديره «بيانات الدخول»)، ويبقى
+     * لنسخه الأقدم.
      */
     public function teacherAccount(Request $request, string $uuid, GenerateAccount $generate): JsonResponse
     {
@@ -380,14 +394,30 @@ class InstituteContentController extends Controller
      */
     private static function teacherPayload(Teacher $teacher): array
     {
+        $teacher->loadMissing('customFieldValues.customField');
+
         return [
             'uuid' => $teacher->uuid,
             'display_name' => $teacher->display_name,
+            'phone' => $teacher->phone,
+            'national_id' => $teacher->national_id,
+            'birth_date' => $teacher->birth_date?->toDateString(),
+            'specialization' => $teacher->specialization,
+            'qualification' => $teacher->qualification,
+            'address' => $teacher->address,
+            'hired_on' => $teacher->hired_on?->toDateString(),
+            'notes' => $teacher->notes,
+            'photo_path' => $teacher->photo_path,
             'status' => $teacher->status?->value,
             'has_account' => $teacher->user_id !== null,
             'can_conduct_exams' => (bool) $teacher->can_conduct_exams,
             'can_recite_hadith' => (bool) $teacher->can_recite_hadith,
             'can_recite_mutun' => (bool) $teacher->can_recite_mutun,
+            // مفتاحُها uuid الواصفة — كما تُرسَل في الحفظ.
+            'custom_fields' => $teacher->customFieldValues
+                ->filter(fn ($value) => $value->customField !== null)
+                ->mapWithKeys(fn ($value) => [$value->customField->uuid => $value->value])
+                ->all(),
         ];
     }
 

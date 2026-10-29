@@ -23,6 +23,8 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Support\ShiftSchedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Concerns\BuildsInstitute;
 use Tests\TestCase;
@@ -450,6 +452,28 @@ class AdminPanelTest extends TestCase
             ->call('unassignTeacher', $assignment);
 
         $this->assertNotNull($assignment->refresh()->left_on);
+    }
+
+    public function test_the_teacher_form_takes_the_photo_and_custom_fields_and_offers_no_account_button(): void
+    {
+        Storage::fake('public');
+        $field = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'teacher', 'type' => 'text']);
+
+        Livewire::test('pages::teachers.index')
+            ->call('create')
+            ->assertSee('الواصفات المخصّصة')
+            ->set('display_name', 'الأستاذ ياسر')
+            ->set('photo', UploadedFile::fake()->image('t.jpg'))
+            ->set("customFields.{$field->id}", 'مُجاز')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDontSee('توليد حساب دخول');
+
+        $teacher = Teacher::query()->where('display_name', 'الأستاذ ياسر')->sole();
+
+        $this->assertNotNull($teacher->photo_path);
+        Storage::disk('public')->assertExists($teacher->photo_path);
+        $this->assertSame('مُجاز', $teacher->customFieldValues()->sole()->value);
     }
 
     public function test_a_custom_field_generates_its_key_from_the_label(): void
