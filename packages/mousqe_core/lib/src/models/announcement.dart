@@ -16,6 +16,10 @@ abstract class Announcement with _$Announcement {
     required String title,
     required String body,
     @Default('all') String scope,
+
+    /// 🔄 1.1.0 — صورةُ الإعلان (مسارٌ على الخادم)، والفئاتُ المستهدفة. وخادمٌ أقدم لا يبعثهما.
+    String? imagePath,
+    @Default(['students']) List<String> audience,
     String? publishedAt,
   }) = _Announcement;
 

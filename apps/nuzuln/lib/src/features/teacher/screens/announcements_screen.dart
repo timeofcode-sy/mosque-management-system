@@ -34,6 +34,8 @@ class AnnouncementsScreen extends StatelessWidget {
                 title: announcement.title,
                 body: announcement.body,
                 publishedAt: announcement.publishedAt,
+                imagePath: announcement.imagePath,
+                audience: announcement.audience,
                 circleBadge: announcement.isForMyCircle ? 'لحلقتي' : null,
               ),
           ],

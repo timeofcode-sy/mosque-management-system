@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart' show DioMediaType, MultipartFile;
 import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../media/image_preparation.dart';
 import '../models/juz_exam_entry.dart';
 import 'admin_views.dart';
 import 'snapshot_store.dart';
@@ -154,7 +156,9 @@ class InstituteContentRepository {
     required List<String> audience,
     List<int> circleIds = const [],
     bool publish = true,
-  }) {
+    PreparedImage? image,
+    bool removeImage = false,
+  }) async {
     final payload = <String, dynamic>{
       'title': title,
       'body': body,
@@ -164,9 +168,31 @@ class InstituteContentRepository {
       'publish': publish,
     };
 
-    return uuid == null
-        ? _api.storeAnnouncement(payload)
-        : _api.updateAnnouncement(uuid, payload);
+    final response = uuid == null
+        ? await _api.storeAnnouncement(payload)
+        : await _api.updateAnnouncement(uuid, payload);
+    final data = response.data;
+    final saved = ((data is Map ? data['data'] : null) as Map?)?['uuid'] as String? ?? uuid;
+
+    // 🔄 1.1.0 — الصورةُ بعد الحفظ: إعلانٌ جديد لا معرّفَ له قبله.
+    if (saved == null) {
+      return;
+    }
+
+    if (image != null) {
+      final png = image.extension == 'png';
+
+      await _api.uploadAnnouncementImage(
+        saved,
+        MultipartFile.fromBytes(
+          image.bytes,
+          filename: png ? 'image.png' : 'image.jpg',
+          contentType: DioMediaType('image', png ? 'png' : 'jpeg'),
+        ),
+      );
+    } else if (removeImage) {
+      await _api.deleteAnnouncementImage(saved);
+    }
   }
 
   Future<void> unpublishAnnouncement(String uuid) => _api.unpublishAnnouncement(uuid);
@@ -476,6 +502,7 @@ class AdminAnnouncement {
     required this.scope,
     required this.scopeIds,
     required this.audience,
+    this.imagePath,
     this.publishedAt,
     this.author,
   });
@@ -491,6 +518,7 @@ class AdminAnnouncement {
         audience: [
           for (final value in json['audience'] as List? ?? const ['students']) '$value',
         ],
+        imagePath: json['image_path'] as String?,
         publishedAt: DateTime.tryParse(json['published_at'] as String? ?? '')?.toLocal(),
         author: json['author'] as String?,
       );
@@ -505,6 +533,9 @@ class AdminAnnouncement {
 
   /// `students` · `guardians` · `teachers`.
   final List<String> audience;
+
+  /// 🔄 1.1.0 — صورةُ الإعلان على الخادم.
+  final String? imagePath;
 
   /// `null` ⇒ مسودّةٌ أو سُحب.
   final DateTime? publishedAt;

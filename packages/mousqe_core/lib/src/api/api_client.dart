@@ -192,6 +192,17 @@ abstract class ApiClient {
   @DELETE('/admin/students/{uuid}/photo')
   Future<HttpResponse<dynamic>> deleteStudentPhoto(@Path('uuid') String uuid);
 
+  /// 🔄 1.1.0 — صورةُ الإعلان، تُرفع بعد حفظه مباشرةً (الإعلاناتُ متّصلة لا تمرّ بالطابور).
+  @POST('/admin/announcements/{uuid}/image')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> uploadAnnouncementImage(
+    @Path('uuid') String uuid,
+    @Part(name: 'image') MultipartFile image,
+  );
+
+  @DELETE('/admin/announcements/{uuid}/image')
+  Future<HttpResponse<dynamic>> deleteAnnouncementImage(@Path('uuid') String uuid);
+
   @POST('/admin/teachers/{uuid}/photo')
   @MultiPart()
   Future<HttpResponse<dynamic>> uploadTeacherPhoto(

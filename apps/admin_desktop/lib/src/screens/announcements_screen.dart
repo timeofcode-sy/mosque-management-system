@@ -4,8 +4,10 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../config.dart';
 import '../di/app_scope.dart';
+import '../media/image_picking.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/connected_action.dart';
+import '../widgets/photo_field.dart';
 import '../widgets/sync_bar.dart';
 
 /// الإعلانات — كانت في لوحة الويب وحدها، خلف `announcements.manage`.
@@ -114,57 +116,29 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     );
   }
 
+  /// 🔄 1.1.0 — البطاقةُ المشتركة بهوية نزلاً ([AnnouncementCard]): الصورةُ أو نقشُ الليل، والعنوانُ بالكوفي،
+  /// والفئاتُ بالشطف؛ وتحتها حالتُه ونطاقُه وأزرارُه. وتُفتح بلمسةٍ في صفحته، ومنها يُعدَّل.
   Widget _card(BuildContext context, AdminAnnouncement announcement) {
     final theme = Theme.of(context);
     final nz = context.nz;
-    final audience = [
-      for (final key in announcement.audience) AnnouncementsScreen.audiences[key] ?? key,
-    ].join('، ');
 
-    return Card(
+    return AnnouncementCard(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(announcement.title, style: theme.textTheme.titleMedium),
-                ),
-                StatusBadge(
-                  announcement.isPublished ? 'منشور' : 'مسودّة',
-                  tone: announcement.isPublished ? StatusTone.success : StatusTone.neutral,
-                ),
-                RowActionsMenu(
-                  actions: [
-                    RowAction(
-                      icon: NzIcons.edit,
-                      label: 'تحرير',
-                      onPressed: () => _edit(context, announcement),
-                    ),
-                    if (announcement.isPublished)
-                      RowAction(
-                        icon: NzIcons.eyeSlash,
-                        label: 'سحب النشر',
-                        destructive: true,
-                        onPressed: () => _unpublish(context, announcement),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            Text(
-              announcement.body,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium,
-            ),
-            Text(
+      title: announcement.title,
+      body: announcement.body,
+      imagePath: announcement.imagePath,
+      audience: announcement.audience,
+      onTap: () => _open(context, announcement),
+      trailing: Row(
+        spacing: 8,
+        children: [
+          StatusBadge(
+            announcement.isPublished ? 'منشور' : 'مسودّة',
+            tone: announcement.isPublished ? StatusTone.success : StatusTone.neutral,
+          ),
+          Expanded(
+            child: Text(
               [
-                'إلى: $audience',
                 if (announcement.scope == 'circle')
                   '${announcement.scopeIds.length} حلقة'
                 else
@@ -172,7 +146,48 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 if (announcement.publishedAt != null) formatLongDate(announcement.publishedAt!, withWeekday: false),
                 if (announcement.author != null) announcement.author!,
               ].join(' · '),
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(color: nz.inkMuted),
+            ),
+          ),
+          RowActionsMenu(
+            actions: [
+              RowAction(
+                icon: NzIcons.edit,
+                label: 'تحرير',
+                onPressed: () => _edit(context, announcement),
+              ),
+              if (announcement.isPublished)
+                RowAction(
+                  icon: NzIcons.eyeSlash,
+                  label: 'سحب النشر',
+                  destructive: true,
+                  onPressed: () => _unpublish(context, announcement),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, AdminAnnouncement announcement) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => AnnouncementDetailScreen(
+          title: announcement.title,
+          body: announcement.body,
+          imagePath: announcement.imagePath,
+          audience: announcement.audience,
+          publishedAt: announcement.publishedAt?.toIso8601String(),
+          actions: [
+            IconButton(
+              tooltip: 'تحرير',
+              icon: const NzIcon(NzIcons.edit),
+              onPressed: () {
+                Navigator.of(pageContext).pop();
+                _edit(context, announcement);
+              },
             ),
           ],
         ),
@@ -206,6 +221,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
         audience: result.audience,
         circleIds: result.circleIds,
         publish: result.publish,
+        image: result.image,
+        removeImage: result.removeImage,
       ),
       success: result.publish ? 'نُشر الإعلان.' : 'حُفظ الإعلان مسودّة.',
     );
@@ -249,6 +266,8 @@ class _Draft {
     required this.audience,
     required this.circleIds,
     required this.publish,
+    this.image,
+    this.removeImage = false,
   });
 
   final String title;
@@ -256,6 +275,10 @@ class _Draft {
   final List<String> audience;
   final List<int> circleIds;
   final bool publish;
+
+  /// 🔄 1.1.0 — صورةٌ جديدة، أو حذفُ القائمة.
+  final PreparedImage? image;
+  final bool removeImage;
 }
 
 class _AnnouncementDialog extends StatefulWidget {
@@ -277,6 +300,10 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
   };
   late bool _allCircles = widget.announcement?.scope != 'circle';
   String? _error;
+
+  PreparedImage? _image;
+  bool _removeImage = false;
+  bool _pickingImage = false;
 
   @override
   void initState() {
@@ -322,7 +349,79 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
         ],
         circleIds: _allCircles ? const [] : _circles.toList(),
         publish: publish,
+        image: _image,
+        removeImage: _removeImage,
       ),
+    );
+  }
+
+  Future<void> _pickImage() async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _pickingImage = true);
+
+    try {
+      // بقياس الشعار (ضلعٌ أقصاه 1024): تُعرض بعرض البطاقة وكاملةً في صفحة الإعلان.
+      final image = await pickImage(context, MediaTarget.institute, dialogTitle: 'اختر صورة الإعلان');
+
+      if (image != null && mounted) {
+        setState(() {
+          _image = image;
+          _removeImage = false;
+        });
+      }
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(imageErrorMessage(error))));
+    } finally {
+      if (mounted) {
+        setState(() => _pickingImage = false);
+      }
+    }
+  }
+
+  Widget _imageField(BuildContext context) {
+    final existing = _removeImage ? null : widget.announcement?.imagePath;
+    final hasImage = _image != null || existing != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(NzRadius.sm),
+          child: SizedBox(
+            width: 240,
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: _image != null
+                  ? Image.memory(_image!.bytes, fit: BoxFit.cover)
+                  : AnnouncementImage(imagePath: existing),
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _pickingImage ? null : _pickImage,
+              icon: _pickingImage
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const NzIcon(NzIcons.upload, size: 18),
+              label: Text(hasImage ? 'تغيير الصورة' : 'إضافة صورة'),
+            ),
+            if (hasImage)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _image = null;
+                  _removeImage = widget.announcement?.imagePath != null;
+                }),
+                style: TextButton.styleFrom(foregroundColor: context.nz.danger),
+                icon: NzIcon(NzIcons.trash, size: 18, color: context.nz.danger),
+                label: const Text('حذف الصورة'),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -358,6 +457,8 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
                 alignLabelWithHint: true,
               ),
             ),
+            Text('صورة الإعلان (اختيارية)', style: theme.textTheme.titleSmall),
+            _imageField(context),
             Text('يصل إلى', style: theme.textTheme.titleSmall),
             Wrap(
               spacing: 8,

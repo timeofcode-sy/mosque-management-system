@@ -12,7 +12,9 @@ import 'windows_file_dialog.dart';
 /// على الهاتف يسأل أولاً: الكاميرا أم المعرض؛ وعلى ويندوز حوارُ «فتح ملف». والتجهيزُ هنا لا عند
 /// الحفظ: ملفٌّ لا يُقرأ صورةً يُرفض لحظةَ اختياره ([FormatException])، والمعاينةُ تعرض الصورةَ
 /// كما ستُرفع — مصغّرةً ومعدولةَ الاتجاه.
-Future<PreparedImage?> pickImage(BuildContext context, MediaTarget target) async {
+///
+/// و[dialogTitle] عنوانُ حوار ويندوز لصورةٍ ليست شخصيةً ولا شعاراً (صورةُ الإعلان).
+Future<PreparedImage?> pickImage(BuildContext context, MediaTarget target, {String? dialogTitle}) async {
   final String? path;
 
   if (DeviceImagePicker.supported) {
@@ -45,7 +47,7 @@ Future<PreparedImage?> pickImage(BuildContext context, MediaTarget target) async
     path = await const DeviceImagePicker().pick(source);
   } else if (Platform.isWindows) {
     path = await openImageFileDialog(
-      title: target == MediaTarget.institute ? 'اختر شعار المعهد' : 'اختر الصورة',
+      title: dialogTitle ?? (target == MediaTarget.institute ? 'اختر شعار المعهد' : 'اختر الصورة'),
     );
   } else {
     throw UnsupportedError('اختيارُ الصور على أندرويد وويندوز وحدهما.');

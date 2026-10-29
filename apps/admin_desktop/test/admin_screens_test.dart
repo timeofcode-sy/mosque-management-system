@@ -962,11 +962,20 @@ void main() {
       await pump(tester, const AnnouncementsScreen());
       await tester.pumpAndSettle();
 
+      // 🔄 1.1.0 — بطاقةٌ بصورةٍ (أو نقش) بنسبة 16:9، فالثانيةُ تحت حافّة الشاشة: تُعدّ ولو لم تُرَ.
       expect(find.text('عطلة الجمعة'), findsOneWidget);
-      expect(find.text('منشور'), findsOneWidget);
-      expect(find.text('مسودّة'), findsOneWidget);
-      expect(find.textContaining('إلى: الطلاب، أولياء الأمور'), findsOneWidget);
-      expect(find.textContaining('1 حلقة'), findsOneWidget);
+      expect(find.text('منشور', skipOffstage: false), findsOneWidget);
+      expect(find.text('مسودّة', skipOffstage: false), findsOneWidget);
+      // الفئاتُ شاراتٌ بالشطف لا سطرُ «إلى:».
+      expect(find.widgetWithText(NzTag, 'الطلاب'), findsOneWidget);
+      expect(find.widgetWithText(NzTag, 'أولياء الأمور'), findsOneWidget);
+      expect(find.textContaining('1 حلقة', skipOffstage: false), findsOneWidget);
+
+      // وتُفتح البطاقةُ في صفحة الإعلان بنصّه كلِّه.
+      await tester.tap(find.text('عطلة الجمعة'));
+      await tester.pumpAndSettle();
+      expect(find.text('الإعلان'), findsOneWidget);
+      expect(find.byTooltip('تحرير'), findsOneWidget);
 
       await settle(tester);
     });
