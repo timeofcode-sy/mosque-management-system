@@ -11,6 +11,8 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Support\ApiScope;
 use App\Support\InstituteTheme;
+use App\Support\PointsSettings;
+use App\Support\SabrSettings;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsApiActor;
@@ -119,6 +121,32 @@ class AdminSurfaceTest extends TestCase
         $this->institute->refresh();
         $this->assertSame('#7d0a0a', InstituteTheme::for($this->institute)->toArray()['primary']);
         $this->assertSame('معهد النور', $this->institute->name);
+    }
+
+    public function test_the_institute_settings_are_read_from_the_server_and_saved_back(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $this->getJson('/api/v1/admin/institute')
+            ->assertOk()
+            ->assertJsonPath('data.sabr.pass_mark', SabrSettings::for($this->institute)->passMark())
+            ->assertJsonPath('data.points.attendance.present', 2);
+
+        $this->putJson('/api/v1/admin/institute', [
+            'name' => $this->institute->name,
+            'sabr' => ['pass_mark' => 70],
+            'points' => [
+                ...PointsSettings::DEFAULTS,
+                'quran_hifz_per_page' => 12,
+                'grade_multiplier' => ['excellent' => 100, 'very_good' => 75, 'good' => 50],
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.sabr.pass_mark', 70)
+            ->assertJsonPath('data.points.quran_hifz_per_page', 12)
+            ->assertJsonPath('data.points.grade_multiplier.very_good', 75);
+
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+        $this->getJson('/api/v1/admin/institute')->assertForbidden();
     }
 
     public function test_creating_an_institute_is_withheld_from_an_institute_admin_and_open_to_a_developer(): void

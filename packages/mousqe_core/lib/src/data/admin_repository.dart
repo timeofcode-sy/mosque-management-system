@@ -198,6 +198,17 @@ class AdminRepository {
   Future<void> updateInstitute(Map<String, dynamic> body) =>
       _api.updateInstitute(body);
 
+  /// 🔄 1.1.0 — المعهدُ العامل كما على الخادم الآن (`GET /admin/institute`) — بالشكل نفسِه الذي يُرسل به
+  /// الحفظ. النقاطُ وعلامةُ السبر ومهلةُ التأخير إعداداتٌ حسّاسة لا تُحرَّر على لقطةٍ قديمة في الجهاز.
+  Future<Map<String, dynamic>> loadInstituteSettings() async {
+    final response = await _api.adminInstitute();
+    final body = response.data;
+
+    return Map<String, dynamic>.from(
+      (body is Map ? body['data'] : null) as Map? ?? const {},
+    );
+  }
+
   /// إنشاءُ معهد — لحاملِ `institutes.manage` وحده، وهي **منزوعةٌ من `admin`**
   /// عمداً: مديرُ المعهد يدير معهدَه لا شبكةَ المعاهد.
   Future<void> createInstitute(Map<String, dynamic> body) =>

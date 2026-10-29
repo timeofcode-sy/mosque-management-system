@@ -10,6 +10,7 @@ import 'package:mousqe_admin_desktop/src/di/app_scope.dart';
 import 'package:mousqe_admin_desktop/src/screens/announcements_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/catalog_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/circles_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/institute_settings_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/curricula_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/exams_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/excuses_screen.dart';
@@ -815,6 +816,61 @@ void main() {
       expect(body['qualification'], 'إجازة في القراءات');
       expect(body['hired_on'], '2024-09-01');
       expect(body['custom_fields'], {'cf-1': 'حفص'});
+
+      await settle(tester);
+    });
+
+    testWidgets(
+        'institute settings are read from the server and saved whole, points and exam included',
+        (tester) async {
+      await boot(SeededRoles.admin);
+      when(() => api.adminInstitute()).thenAnswer(
+        (_) async => _response({
+          'data': {
+            'name': 'معهد النور',
+            'short_name': 'النور',
+            'address': 'دمشق',
+            'attendance': {'late_grace_minutes': 10},
+            'sabr': {'pass_mark': 80},
+            'points': {
+              'quran_hifz_per_page': 10.0,
+              'quran_tilawah_per_page': 5.0,
+              'hadith_per_item': 5.0,
+              'mutun_per_bayt': 1.0,
+              'quran_exam_per_juz': 20.0,
+              'attendance': {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
+              'grade_multiplier': {'excellent': 100.0, 'very_good': 80.0, 'good': 60.0},
+            },
+          },
+        }),
+      );
+      when(() => api.updateInstitute(any()))
+          .thenAnswer((_) async => _response({'data': <String, dynamic>{}}));
+
+      await pump(tester, const InstituteSettingsScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('دمشق'), findsOneWidget);
+      expect(find.text('سبر الأجزاء'), findsOneWidget);
+      expect(find.text('معامل التقدير'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'علامة النجاح · من 100'),
+        '70',
+      );
+      await tester.tap(find.text('حفظ').first);
+      await tester.pumpAndSettle();
+
+      final body = verify(() => api.updateInstitute(captureAny()))
+          .captured
+          .single as Map<String, dynamic>;
+      expect(body['sabr'], {'pass_mark': 70});
+      expect(body['short_name'], 'النور');
+      expect((body['points'] as Map)['grade_multiplier'], {
+        'excellent': 100,
+        'very_good': 80,
+        'good': 60,
+      });
 
       await settle(tester);
     });

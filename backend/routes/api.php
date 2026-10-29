@@ -66,6 +66,7 @@ Route::prefix('v1')->group(function (): void {
          */
         Route::prefix('/admin')->group(function (): void {
             Route::middleware('permission:settings.manage')->group(function (): void {
+                Route::get('/institute', [InstituteAdminController::class, 'showCurrent']);
                 Route::put('/institute', [InstituteAdminController::class, 'updateCurrent']);
                 Route::post('/institute/logo', [MediaController::class, 'storeLogo']);
                 Route::delete('/institute/logo', [MediaController::class, 'destroyLogo']);

@@ -12,25 +12,36 @@ import '../widgets/form_section.dart';
 import '../widgets/photo_field.dart';
 import '../widgets/sync_bar.dart';
 
-/// بياناتُ المعهد ومهلةُ التأخير — ✅ م.6.5، فوق `PUT /admin/institute`.
+/// بياناتُ المعهد وإعداداتُه — فوق `GET`/`PUT /admin/institute`.
 ///
-/// 🔄 أُزيلت ألوانُ المعهد الثلاثة من هذه الشاشة: لم تعد تصبغ التطبيقاتِ ولا اللوحة (`MousqeTheme`)،
-/// فحقلٌ يُعدَّل ولا يغيّر شيئاً يُضلّل صاحبَه. ولا تُرسل في الحمولة، فيبقى ما في الخادم كما هو.
+/// 🔄 1.1.0 — **كلُّ ما في نموذج اللوحة** (`InstituteForm`): البياناتُ الأساسية، ومهلةُ التأخير، وعلامةُ النجاح في
+/// السبر ونقاطُ سبر الجزء، ونقاطُ الحفظ والتلاوة والحديث والمتون، ونقاطُ الحضور لكل حالة، ومعاملُ التقدير. وكانت
+/// الشاشةُ تحمل البياناتِ ومهلةَ التأخير وحدها.
 ///
-/// **والقيمُ تُقرأ من اللقطة لا من الشبكة**: `institutes` جدولٌ يُزامَن، ولقطةُ
-/// `/bootstrap` تحمل المعهدَ أصلاً — ولذلك لا `GET` في
-/// `InstituteAdminController`. وما ينقص هو الكتابةُ وحدها.
+/// **وتُقرأ من الخادم لا من اللقطة**: هذه إعداداتٌ حسّاسة تحسب النقاطَ والنجاح لكل طالب، فتُحرَّر متّصلةً على آخر
+/// ما حُفظ — لا على لقطةٍ قديمة في الجهاز يكتب حفظُها فوق ما غيّره غيرُه. وبلا اتصالٍ لا تُفتح، وتقول ذلك. وبعد
+/// الحفظ تُعاد اللقطةُ فوراً فيعمل الجهازُ بالقيم الجديدة.
 ///
-/// **والحمولةُ الجزئية لا تمسح ما قبلها**: قواعدُ `InstituteForm` تطلب الألوانَ
-/// والتفقّدَ والنقاطَ كاملةً لأن اللوحة ترسل النموذج كلَّه، وهذه الشاشةُ ترسل
-/// بابين. فبدل تليين القاعدة تُكمَّل الحمولةُ على الخادم من الحالة المخزَّنة قبل
-/// التحقّق ([CHECKPOINT-PHASE-6.2.MD §3.4](../../../../../docs/checkpoints/CHECKPOINT-PHASE-6.2.MD)).
+/// وألوانُ المعهد ليست هنا: لم تعد تصبغ التطبيقاتِ ولا اللوحة (`MousqeTheme`)، ولا تُرسل فيبقى ما في الخادم.
 ///
-/// **والشعارُ بابٌ مستقلٌّ عن «حفظ»** — يُكتب لحظةَ اختياره في الطابور لا في `PUT`:
-/// يعمل أوف-لاين، ويُرفع multipart بعد الدفعة ([MediaRepository]). وكان خارجَ الشاشة
-/// منذ م.6.2 لأن عقدَ الرفع لم يكن مفتوحاً في الـ API ([API.md §3.10.7]).
+/// **والشعارُ بابٌ مستقلٌّ عن «حفظ»** — يُكتب لحظةَ اختياره في الطابور لا في `PUT`: يعمل أوف-لاين، ويُرفع
+/// multipart بعد الدفعة ([MediaRepository]).
 class InstituteSettingsScreen extends StatefulWidget {
   const InstituteSettingsScreen({super.key});
+
+  /// حالاتُ الحضور ومعاملاتُ التقدير بترتيب اللوحة (`AttendanceStatus` و`RecitationGrade`).
+  static const attendanceLabels = {
+    'present': 'حاضر',
+    'late': 'متأخّر',
+    'excused': 'غائب بعذر',
+    'absent': 'غائب',
+  };
+
+  static const gradeLabels = {
+    'excellent': 'ممتاز',
+    'very_good': 'جيد جداً',
+    'good': 'جيد',
+  };
 
   @override
   State<InstituteSettingsScreen> createState() =>
@@ -38,48 +49,108 @@ class InstituteSettingsScreen extends StatefulWidget {
 }
 
 class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
-  final _name = TextEditingController();
-  final _shortName = TextEditingController();
-  final _phone = TextEditingController();
-  final _email = TextEditingController();
-  final _address = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _controllers = <String, TextEditingController>{};
 
-  late int _grace;
-
-  bool _ready = false;
+  bool _loading = true;
+  String? _loadError;
   bool _saving = false;
   bool _pickingLogo = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fill());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
   @override
   void dispose() {
-    for (final controller in [_name, _shortName, _phone, _email, _address]) {
+    for (final controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  void _fill() {
-    final snapshot = AppScope.of(context).session.snapshot;
-    final institute = snapshot?.institute;
+  TextEditingController _c(String key) =>
+      _controllers.putIfAbsent(key, TextEditingController.new);
 
-    _name.text = institute?.name ?? '';
-    _phone.text = institute?.phone ?? '';
-    _email.text = institute?.email ?? '';
-    _grace = snapshot?.lateGraceMinutes ?? 0;
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
 
-    setState(() => _ready = true);
+    try {
+      final data = await AppScope.of(context).admin.loadInstituteSettings();
+
+      if (!mounted) {
+        return;
+      }
+
+      final points = (data['points'] as Map?) ?? const {};
+
+      for (final key in ['name', 'short_name', 'phone', 'email', 'address']) {
+        _c(key).text = data[key] as String? ?? '';
+      }
+
+      _c('attendance.late_grace_minutes').text = _number(
+        (data['attendance'] as Map?)?['late_grace_minutes'],
+      );
+      _c('sabr.pass_mark').text = _number((data['sabr'] as Map?)?['pass_mark']);
+
+      for (final key in [
+        'quran_hifz_per_page',
+        'quran_tilawah_per_page',
+        'hadith_per_item',
+        'mutun_per_bayt',
+        'quran_exam_per_juz',
+      ]) {
+        _c('points.$key').text = _number(points[key]);
+      }
+
+      for (final status in InstituteSettingsScreen.attendanceLabels.keys) {
+        _c('points.attendance.$status').text = _number(
+          (points['attendance'] as Map?)?[status],
+        );
+      }
+
+      for (final grade in InstituteSettingsScreen.gradeLabels.keys) {
+        _c('points.grade_multiplier.$grade').text = _number(
+          (points['grade_multiplier'] as Map?)?[grade],
+        );
+      }
+
+      setState(() => _loading = false);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _loadError = messageFor(error));
+      }
+    }
+  }
+
+  /// `10.0` تُعرض `10`، و`2.5` كما هي.
+  static String _number(Object? value) {
+    if (value is! num) {
+      return '';
+    }
+
+    return value == value.roundToDouble() ? value.toInt().toString() : '$value';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('بيانات المعهد')),
+        body: _loadError == null
+            ? const Center(child: CircularProgressIndicator())
+            : EmptyState(
+                message:
+                    '$_loadError\nإعداداتُ المعهد تُقرأ من الخادم وتُحفظ فيه مباشرةً، فتحتاج اتصالاً.',
+                icon: NzIcons.offline,
+                onRetry: _load,
+              ),
+      );
     }
 
     return Scaffold(
@@ -96,46 +167,193 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.all(context.gutter(24)),
-        children: [
-          FormSection(
-            title: 'البيانات الأساسية',
-            children: [
-              _field(_name, 'اسم المعهد', width: 380),
-              _field(_shortName, 'الاسم المختصر'),
-              _field(_phone, 'الهاتف'),
-              _field(_email, 'البريد الإلكتروني'),
-              _field(_address, 'العنوان', width: 640),
-            ],
-          ),
-          FormSection(
-            title: 'التفقّد',
-            children: [
-              SizedBox(
-                width: 300,
-                child: TextFormField(
-                  initialValue: _grace.toString(),
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'مهلة التأخير بالدقائق',
-                    helperText: 'بعدها يُحسب الحاضرُ متأخّراً',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  onChanged: (value) => _grace = int.tryParse(value) ?? _grace,
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: EdgeInsets.all(context.gutter(24)),
+          children: [
+            FormSection(
+              title: 'البيانات الأساسية',
+              children: [
+                _text('name', 'اسم المعهد', width: 380, required: true),
+                _text('short_name', 'الاسم المختصر'),
+                _text('phone', 'الهاتف'),
+                _text('email', 'البريد الإلكتروني'),
+                _text('address', 'العنوان', width: 640),
+              ],
+            ),
+            FormSection(
+              title: 'شعار المعهد',
+              child: _logo(context),
+            ),
+            FormSection(
+              title: 'التفقّد',
+              children: [
+                _numeric(
+                  'attendance.late_grace_minutes',
+                  'فترة السماح · دقائق',
+                  min: 0,
+                  max: 240,
+                  integer: true,
+                  helper: 'يُحسب التأخيرُ من بداية الدوام بعد هذه الدقائق.',
                 ),
-              ),
-            ],
-          ),
-          FormSection(
-            title: 'شعار المعهد',
-            child: _logo(context),
-          ),
-        ],
+              ],
+            ),
+            FormSection(
+              title: 'سبر الأجزاء',
+              children: [
+                _numeric(
+                  'sabr.pass_mark',
+                  'علامة النجاح · من 100',
+                  min: 0,
+                  max: 100,
+                  integer: true,
+                  helper: 'ينجح في سبر الجزء من بلغ هذه العلامة.',
+                ),
+                _numeric(
+                  'points.quran_exam_per_juz',
+                  'نقاط سبر الجزء',
+                  min: 0,
+                  max: 1000,
+                  helper: 'تُضرب في علامة السبر، ولا نقاط لمن لم ينجح.',
+                ),
+              ],
+            ),
+            FormSection(
+              title: 'النقاط',
+              children: [
+                _numeric(
+                  'points.quran_hifz_per_page',
+                  'القرآن · نقاط صفحة الحفظ',
+                  min: 0,
+                  max: 1000,
+                ),
+                _numeric(
+                  'points.quran_tilawah_per_page',
+                  'القرآن · نقاط صفحة التلاوة',
+                  min: 0,
+                  max: 1000,
+                ),
+                _numeric(
+                  'points.hadith_per_item',
+                  'الحديث · لكل حديث',
+                  min: 0,
+                  max: 1000,
+                ),
+                _numeric(
+                  'points.mutun_per_bayt',
+                  'المتون · لكل بيت',
+                  min: 0,
+                  max: 1000,
+                ),
+              ],
+            ),
+            FormSection(
+              title: 'نقاط الحضور',
+              children: [
+                for (final entry
+                    in InstituteSettingsScreen.attendanceLabels.entries)
+                  _numeric(
+                    'points.attendance.${entry.key}',
+                    entry.value,
+                    min: -100,
+                    max: 100,
+                    width: 150,
+                  ),
+              ],
+            ),
+            FormSection(
+              title: 'معامل التقدير',
+              children: [
+                for (final entry in InstituteSettingsScreen.gradeLabels.entries)
+                  _numeric(
+                    'points.grade_multiplier.${entry.key}',
+                    '${entry.value} %',
+                    min: 0,
+                    max: 200,
+                    width: 150,
+                  ),
+                Text(
+                  'نسبةٌ مئوية تُضرب في نقاط التسميع.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _text(
+    String key,
+    String label, {
+    double width = 300,
+    bool required = false,
+  }) {
+    return SizedBox(
+      width: width,
+      child: TextFormField(
+        controller: _c(key),
+        decoration: InputDecoration(
+          labelText: required ? '$label *' : label,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        validator: required
+            ? (value) => (value ?? '').trim().isEmpty ? 'حقلٌ مطلوب' : null
+            : null,
+      ),
+    );
+  }
+
+  /// حقلٌ رقميّ بحدود `InstituteForm::rules` نفسِها — فيُقال الخطأ هنا قبل أن يرفضه الخادم.
+  Widget _numeric(
+    String key,
+    String label, {
+    required num min,
+    required num max,
+    bool integer = false,
+    String? helper,
+    double width = 300,
+  }) {
+    return SizedBox(
+      width: width,
+      child: TextFormField(
+        controller: _c(key),
+        keyboardType: TextInputType.numberWithOptions(
+          decimal: !integer,
+          signed: min < 0,
+        ),
+        textDirection: TextDirection.ltr,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: helper,
+          helperMaxLines: 2,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        validator: (value) {
+          final parsed = num.tryParse((value ?? '').trim());
+
+          if (parsed == null || (integer && parsed is! int)) {
+            return integer ? 'رقمٌ صحيح' : 'رقمٌ مطلوب';
+          }
+
+          if (parsed < min || parsed > max) {
+            return 'من ${_number(min)} إلى ${_number(max)}';
+          }
+
+          return null;
+        },
+      ),
+    );
+  }
+
+  num _value(String key) => num.parse(_c(key).text.trim());
+
+  String? _optional(String key) =>
+      _c(key).text.trim().isEmpty ? null : _c(key).text.trim();
 
   /// يُعرض في رأس البرنامج وفي رأس التقارير المطبوعة — ويُحفظ لحظةَ اختياره، لا مع «حفظ».
   Widget _logo(BuildContext context) {
@@ -214,51 +432,53 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
     unawaited(deps.sync.syncNow());
   }
 
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    double width = 300,
-  }) {
-    return SizedBox(
-      width: width,
-      child: TextField(
-        controller: controller,
-        decoration: InputDecoration(
-          labelText: label,
-          isDense: true,
-          border: const OutlineInputBorder(),
-        ),
-      ),
-    );
-  }
-
   Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
     setState(() => _saving = true);
 
     final deps = AppScope.of(context);
 
     await runConnected(context, () async {
+      // النموذجُ كلُّه في كل حفظ كما في اللوحة: قُرئ من الخادم قبل لحظة، فلا يمحو حقلاً لم يظهر فيه.
       await deps.admin.updateInstitute({
-        'name': _name.text.trim(),
-        // الهاتفُ والبريد يُملآن من اللقطة فيُرسلان دائماً (وتفريغُهما مقصود). أما الاسمُ المختصر
-        // والعنوان فليسا في اللقطة: يُرسلان إن كُتبا، وإلا غابا عن الحمولة فبقي ما في الخادم —
-        // وكانا يُرسلان فارغَين فيمحوان القيمةَ المحفوظة عند كل حفظ.
-        'short_name': ?_text(_shortName),
-        'phone': _text(_phone),
-        'email': _text(_email),
-        'address': ?_text(_address),
-        'attendance': {'late_grace_minutes': _grace},
+        'name': _c('name').text.trim(),
+        'short_name': _optional('short_name'),
+        'phone': _optional('phone'),
+        'email': _optional('email'),
+        'address': _optional('address'),
+        'attendance': {
+          'late_grace_minutes': _value('attendance.late_grace_minutes'),
+        },
+        'sabr': {'pass_mark': _value('sabr.pass_mark')},
+        'points': {
+          for (final key in [
+            'quran_hifz_per_page',
+            'quran_tilawah_per_page',
+            'hadith_per_item',
+            'mutun_per_bayt',
+            'quran_exam_per_juz',
+          ])
+            key: _value('points.$key'),
+          'attendance': {
+            for (final status in InstituteSettingsScreen.attendanceLabels.keys)
+              status: _value('points.attendance.$status'),
+          },
+          'grade_multiplier': {
+            for (final grade in InstituteSettingsScreen.gradeLabels.keys)
+              grade: _value('points.grade_multiplier.$grade'),
+          },
+        },
       });
 
-      // اللقطةُ تُعاد قراءتُها فيظهر الاسمُ والهاتفُ الجديدان في مكانهما — في الرأس و«حول التطبيق».
+      // اللقطةُ تُعاد فوراً فيحسب الجهازُ بالقيم الجديدة، ويظهر الاسمُ الجديد في الرأس و«حول التطبيق».
       await deps.session.refreshSnapshot();
-    }, success: 'حُفظت بيانات المعهد.');
+    }, success: 'حُفظت بيانات المعهد وإعداداته.');
 
     if (mounted) {
       setState(() => _saving = false);
     }
   }
-
-  static String? _text(TextEditingController controller) =>
-      controller.text.trim().isEmpty ? null : controller.text.trim();
 }

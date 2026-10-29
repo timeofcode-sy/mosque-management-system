@@ -33,6 +33,16 @@ use Illuminate\Support\Facades\Validator;
 class InstituteAdminController extends Controller
 {
     /**
+     * 🔄 1.1.0 — **المعهد العامل** بإعداداته كلّها من الخادم لا من اللقطة: النقاطُ وعلامةُ السبر ومهلةُ التأخير
+     * إعداداتٌ حسّاسة يُحرّرها برنامجُ الإدارة متّصلاً على آخر ما حُفظ، فلا يكتب فوقها بقيمٍ قديمة من جهازه.
+     * والاسمُ المختصر والعنوانُ ليسا في اللقطة أصلاً.
+     */
+    public function showCurrent(Request $request): JsonResponse
+    {
+        return response()->json(['data' => self::payload(ApiScope::for($request->user())->institute())]);
+    }
+
+    /**
      * تحرير **المعهد العامل** — خلف `settings.manage`.
      */
     public function updateCurrent(Request $request): JsonResponse

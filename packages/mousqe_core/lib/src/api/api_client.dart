@@ -158,6 +158,10 @@ abstract class ApiClient {
   // وما يُكتب في المسجد بلا شبكة (تسجيلُ طالب، والتسجيلُ في حلقة، والنقل، ومراجعةُ
   // الأعذار) يمرّ بـ[SyncEngine.enqueue] لا هنا.
 
+  /// 🔄 1.1.0 — المعهدُ العامل بإعداداته كلّها، لتحريرها متّصلاً على آخر ما حُفظ.
+  @GET('/admin/institute')
+  Future<HttpResponse<dynamic>> adminInstitute();
+
   @PUT('/admin/institute')
   Future<HttpResponse<dynamic>> updateInstitute(@Body() Map<String, dynamic> body);
 
