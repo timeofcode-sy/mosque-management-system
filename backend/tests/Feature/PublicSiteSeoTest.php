@@ -170,6 +170,58 @@ class PublicSiteSeoTest extends TestCase
         $this->getJson('/api/v1/auth/me')->assertUnauthorized()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    public function test_every_image_on_a_public_page_has_alternative_text(): void
+    {
+        foreach ($this->pages() as $route => $url) {
+            preg_match_all('#<img\s[^>]*>#', $this->get($url)->getContent(), $images);
+
+            foreach ($images[0] as $image) {
+                $this->assertMatchesRegularExpression('#\salt="[^"]+"#', $image, "{$route}: صورةٌ بلا نصٍّ بديل: {$image}");
+            }
+        }
+    }
+
+    public function test_the_home_page_does_not_repeat_a_link_text_or_a_bold_text(): void
+    {
+        $html = $this->get(route('home'))->assertOk()->getContent();
+        $body = substr($html, strpos($html, '<body'));
+
+        // قائمةُ الجوال تُملأ من الشريط في site.js، فلا تحمل روابطَ في HTML.
+        $this->assertMatchesRegularExpression('#<nav [^>]*data-menu-links></nav>#', $body);
+
+        preg_match_all('#<a\s[^>]*>(.*?)</a>#s', $body, $links);
+        $texts = collect($links[1])
+            ->map(fn (string $inner) => trim(preg_replace('/\s+/u', ' ', strip_tags($inner))))
+            ->filter()
+            ->countBy()
+            ->filter(fn (int $count) => $count > 1);
+
+        $this->assertSame([], $texts->all(), 'نصوص روابط مكرّرة في الرئيسية.');
+
+        preg_match_all('#<(b|strong)\b[^>]*>(.*?)</\1>#s', $body, $bold);
+        $this->assertSame(count($bold[2]), count(array_unique($bold[2])), 'نصٌّ عريضٌ مكرّر في الرئيسية.');
+    }
+
+    public function test_the_words_of_the_home_heading_appear_in_its_text(): void
+    {
+        $html = $this->get(route('home'))->assertOk()->getContent();
+
+        preg_match('#<h1[^>]*>(.*?)</h1>#s', $html, $heading);
+        $text = strip_tags(substr($html, strpos($html, '</h1>')));
+
+        foreach (['تحتاجه', 'حلقتك', 'الحضور', 'الإجازة'] as $word) {
+            $this->assertStringContainsString($word, strip_tags($heading[1]));
+            $this->assertStringContainsString($word, $text, "«{$word}» من العنوان لا يرد في نصّ الصفحة.");
+        }
+    }
+
+    public function test_the_indexnow_key_is_published_at_the_site_root(): void
+    {
+        $key = trim(file_get_contents(public_path('indexnow.txt')));
+
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $key);
+    }
+
     public function test_robots_txt_allows_the_site_and_points_to_the_sitemap(): void
     {
         $robots = file_get_contents(public_path('robots.txt'));

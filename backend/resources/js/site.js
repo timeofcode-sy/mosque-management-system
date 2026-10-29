@@ -131,7 +131,47 @@ function menu() {
         return;
     }
 
+    // الروابطُ من الشريط العلوي نفسه، تُبنى مرّةً عند أول فتح.
+    const fill = () => {
+        const links = dialog.querySelector('[data-menu-links]');
+
+        if (!links || links.children.length > 0) {
+            return;
+        }
+
+        const chevron = dialog.querySelector('[data-menu-chevron] svg');
+
+        document.querySelectorAll('[data-test="site-nav"] a').forEach((source, index) => {
+            const link = document.createElement('a');
+            link.href = source.href;
+            link.className = source.classList.contains('is-current') ? 'site-drawer__link is-current' : 'site-drawer__link';
+            link.style.setProperty('--i', String(index));
+
+            if (source.hasAttribute('aria-current')) {
+                link.setAttribute('aria-current', 'page');
+            }
+
+            link.append(source.textContent.trim());
+
+            if (chevron) {
+                link.append(chevron.cloneNode(true));
+            }
+
+            links.append(link);
+        });
+
+        const account = document.querySelector('[data-site-header] .nz-btn');
+
+        if (account) {
+            const button = account.cloneNode(true);
+            button.classList.remove('nz-btn--sm');
+            button.classList.add('w-full');
+            dialog.querySelector('[data-menu-account]')?.append(button);
+        }
+    };
+
     opener.addEventListener('click', () => {
+        fill();
         dialog.showModal();
         opener.setAttribute('aria-expanded', 'true');
     });

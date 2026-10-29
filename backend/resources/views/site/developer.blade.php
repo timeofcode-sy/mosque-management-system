@@ -69,7 +69,7 @@
     <section class="py-16 sm:py-20" aria-labelledby="product-title">
         <div class="nz-container flex flex-wrap items-center justify-between gap-6 site-card p-6 sm:p-8" data-reveal>
             <div class="flex items-center gap-5">
-                <img src="/brand/logos/nuzuln-mark.svg" alt="" class="h-16 w-auto" width="45" height="64" loading="lazy">
+                <img src="/brand/logos/nuzuln-mark.svg" alt="شعار نزلاً" class="h-16 w-auto" width="45" height="64" loading="lazy">
                 <div>
                     <h2 id="product-title" class="text-[19px] font-semibold">نزلاً، من أعمالنا</h2>
                     <p class="text-muted">نظامٌ لإدارة حلقات تحفيظ القرآن الكريم في المساجد والمعاهد.</p>

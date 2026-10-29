@@ -27,7 +27,7 @@
                     {{ $aside }}
                 @else
                     <div class="site-mark">
-                        <img src="/brand/logos/nuzuln-mark.svg" alt="" class="w-[min(220px,60%)]" width="220" height="313" fetchpriority="high">
+                        <img src="/brand/logos/nuzuln-mark.svg" alt="شعار نزلاً" class="w-[min(220px,60%)]" width="220" height="313" fetchpriority="high">
                     </div>
                 @endisset
             </div>

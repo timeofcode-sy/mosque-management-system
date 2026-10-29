@@ -16,6 +16,17 @@ return [
         'developer' => 'حول المطوِّر',
     ],
 
+    /**
+     * الصفحاتُ نفسها في التذييل بنصوصٍ غير نصوص الشريط: محرّكُ البحث يحسب الرابطَ المكرّرَ بنصّه مرّتين.
+     */
+    'footer' => [
+        'home' => 'الصفحة الرئيسية',
+        'about' => 'عن تطبيق نزلاً',
+        'contact' => 'راسل فريق نزلاً',
+        'mosque-registration.create' => 'طلب تسجيل مسجد',
+        'developer' => 'الشركة المطوِّرة',
+    ],
+
     'pages' => [
         'home' => ['view' => 'welcome', 'priority' => '1.0', 'changefreq' => 'weekly'],
         'about' => ['view' => 'site.about', 'priority' => '0.9', 'changefreq' => 'monthly'],

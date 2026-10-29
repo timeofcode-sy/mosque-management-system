@@ -203,6 +203,18 @@ jobs:
           echo "::error::الموقع لا يجيب بعد التبديل"
           exit 1
 
+      - name: Tell search engines (IndexNow)
+        # Bing وYandex وغيرهما تعيد زيارة صفحات الخريطة بعد كل نشر بدل أن تنتظر دورتها. المفتاحُ عامٌّ بطبعه
+        # (public/indexnow.txt، docs/DEPLOYMENT.md §ب.9.1)، وفشلُ الإبلاغ لا يُسقط النشر.
+        continue-on-error: true
+        run: |
+          key="$(tr -d '[:space:]' < backend/public/indexnow.txt)"
+          urls="$(curl -fsS --max-time 20 "$SITE_URL/sitemap.xml" | grep -o '<loc>[^<]*' | sed 's/<loc>//' | jq -R . | jq -sc .)"
+          body="$(jq -nc --arg host "${SITE_URL#https://}" --arg key "$key" --arg loc "$SITE_URL/indexnow.txt" --argjson urls "$urls"             '{host: $host, key: $key, keyLocation: $loc, urlList: $urls}')"
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H 'Content-Type: application/json; charset=utf-8'             -d "$body" https://api.indexnow.org/indexnow || true)"
+          echo "IndexNow: $code لـ $(jq length <<< "$urls") صفحات"
+          case "$code" in 200|202) ;; *) echo "::warning::IndexNow أجاب $code — الصفحاتُ تُزار في دورتها المعتادة." ;; esac
+
       - name: Update the demo (demo.nuzuln.com)
         id: demo
         working-directory: backend

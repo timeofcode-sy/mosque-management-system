@@ -34,7 +34,7 @@
     >
         <x-slot:aside>
             <div class="site-mark">
-                <img src="/brand/logos/nuzuln-mark.svg" alt="" class="w-[min(200px,60%)]" width="200" height="285" fetchpriority="high">
+                <img src="/brand/logos/nuzuln-mark.svg" alt="شعار نزلاً" class="w-[min(200px,60%)]" width="200" height="285" fetchpriority="high">
             </div>
         </x-slot:aside>
     </x-site.page-hero>
@@ -150,7 +150,7 @@
                 <div class="site-card bg-bronze-soft! p-5" data-reveal>
                     <div class="font-semibold">تريد تسجيل مسجدك؟</div>
                     <p class="mt-1 text-muted">للتسجيل استمارةٌ خاصّة أسرع، نتواصل بعدها معك لنجهّز معهدك.</p>
-                    <a href="{{ route('mosque-registration.create') }}" class="site-link mt-3 inline-flex items-center gap-1">سجّل مسجدك <flux:icon icon="arrow-left" variant="micro" class="size-4" /></a>
+                    <a href="{{ route('mosque-registration.create') }}" class="site-link mt-3 inline-flex items-center gap-1">إلى استمارة التسجيل <flux:icon icon="arrow-left" variant="micro" class="size-4" /></a>
                 </div>
             </aside>
         </div>

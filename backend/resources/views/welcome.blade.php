@@ -49,11 +49,11 @@
                     كلّ ما تحتاجه حلقتك، <span class="site-hero__accent">من الحضور إلى الإجازة</span>
                 </h1>
                 <p class="mb-8 max-w-[34em] text-[17px] leading-[1.95] text-[#D9E2DD] sm:text-[19px]">
-                    نزلاً نظامٌ لإدارة حلقات تحفيظ القرآن الكريم: يسجّل الأستاذ الحضور والتسميع بنقرةٍ لكل طالب، ويتابع المشرف الحلقات كلَّها من لوحةٍ واحدة، ويطمئنّ وليّ الأمر على حفظ ابنه، على الجوال والحاسوب، حتى دون اتصال.
+                    نزلاً يجمع كلّ ما تحتاجه حلقتك في نظامٍ واحد لإدارة حلقات تحفيظ القرآن الكريم، من تفقّد الحضور إلى الختم ونيل الإجازة: يسجّل الأستاذ الحضور والتسميع بنقرةٍ لكل طالب، ويتابع المشرف الحلقات كلَّها من لوحةٍ واحدة، ويطمئنّ وليّ الأمر على حفظ ابنه، على الجوال والحاسوب، حتى دون اتصال.
                 </p>
                 <div class="flex flex-wrap gap-3">
                     <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">
-                        سجّل مسجدك
+                        ابدأ بتسجيل مسجدك
                         <flux:icon icon="arrow-left" variant="mini" class="size-5" />
                     </a>
                     <a href="{{ route('about') }}" class="nz-btn site-btn-ghost">تعرّف على النظام</a>
@@ -67,7 +67,7 @@
 
             <div class="relative grid place-items-center py-6" data-reveal style="--reveal-delay: 150ms" aria-hidden="true">
                 <div class="site-mark">
-                    <img src="/brand/logos/nuzuln-mark.svg" alt="" class="w-[min(190px,48vw)] lg:w-[min(300px,70%)]" width="300" height="427" fetchpriority="high">
+                    <img src="/brand/logos/nuzuln-mark.svg" alt="شعار نزلاً: مسجدٌ بهلالٍ ونجمتين" class="w-[min(190px,48vw)] lg:w-[min(300px,70%)]" width="300" height="427" fetchpriority="high">
                 </div>
                 <div class="site-chip site-chip--a"><span class="nz-badge nz-badge--present"><flux:icon icon="check" variant="micro" />حاضر</span> عبدالرحمن</div>
                 <div class="site-chip site-chip--b"><flux:icon icon="book-open-text" variant="mini" class="size-4 text-bronze" /> سورة الملك 1–15 · ممتاز</div>
@@ -121,7 +121,7 @@
                         </div>
                         <div class="flex flex-wrap gap-1.5 text-xs" aria-live="polite" data-attendance-summary>
                             @foreach ($statuses as $key => $label)
-                                <span class="nz-badge nz-badge--{{ $key }}">{{ $label }} <b class="latin-numerals" data-count-of="{{ $key }}">{{ collect($students)->where('status', $key)->count() }}</b></span>
+                                <span class="nz-badge nz-badge--{{ $key }}">{{ $label }} <span class="latin-numerals font-bold" data-count-of="{{ $key }}">{{ collect($students)->where('status', $key)->count() }}</span></span>
                             @endforeach
                         </div>
                     </div>
@@ -144,7 +144,7 @@
             <div class="grid gap-6 lg:pt-28">
                 <article class="nz nz-card site-card-float" aria-label="مثال على بطاقة طالب" data-reveal style="--reveal-delay: 150ms">
                     <div class="nz-card__head">
-                        <div class="nz-avatar" aria-hidden="true"><x-app-logo-icon :small="true" class="size-5 opacity-60" alt="" /></div>
+                        <div class="nz-avatar" aria-hidden="true"><x-app-logo-icon :small="true" class="size-5 opacity-60" alt="نزلاً" /></div>
                         <div class="nz-card__who">
                             <div class="nz-card__name">عبدالرحمن</div>
                             <div class="nz-card__meta">حلقة أبيّ بن كعب · حضر اليوم</div>
@@ -162,7 +162,7 @@
                     <div class="nz-card__task"><span>التسميع القادم</span>سورة الملك 1–15</div>
                 </article>
                 <p class="text-muted leading-[1.9]" data-reveal style="--reveal-delay: 250ms">
-                    ثلاثون خطّاً بزاوية الشعار تختصر رحلة الطالب مع القرآن: ما حُفظ، وما يُحفظ الآن، وما بقي. يراها الأستاذ ووليّ الأمر والطالب نفسه.
+                    ثلاثون خطّاً بزاوية الشعار تختصر رحلة الطالب مع القرآن: ما حُفظ، وما يُحفظ الآن، وما بقي حتى الختم والإجازة. يراها الأستاذ ووليّ الأمر والطالب نفسه.
                 </p>
             </div>
         </div>
@@ -190,7 +190,7 @@
         <div class="nz-container grid items-start gap-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
             <div class="lg:sticky lg:top-28">
                 <x-site.section-heading eyebrow="كيف تبدأ؟" id="steps-title" title="من الطلب إلى أول تفقّد، في أربع خطوات" lead="لا تحتاج إلى خبرةٍ تقنية: نرافقك من أول رسالةٍ حتى يعمل معهدك كاملاً على النظام." class="mb-6!" />
-                <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--primary" data-reveal>سجّل مسجدك الآن</a>
+                <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--primary" data-reveal>أرسل طلب التسجيل</a>
             </div>
             <x-site.steps :steps="config('site.steps')" />
         </div>
@@ -201,7 +201,7 @@
             <x-site.section-heading eyebrow="الأسئلة الشائعة" id="faq-title" title="أسئلةٌ تصلنا كثيراً" :center="true" />
             <x-site.faq :items="$faqs" />
             <p class="mt-8 text-center text-muted" data-reveal>
-                لم تجد جوابك؟ <a href="{{ route('contact') }}" class="site-link">تواصل معنا</a> أو اقرأ <a href="{{ route('contact') }}#faq" class="site-link">كلّ الأسئلة</a>.
+                لم تجد جوابك؟ <a href="{{ route('contact') }}" class="site-link">اسألنا مباشرةً</a> أو اقرأ <a href="{{ route('contact') }}#faq" class="site-link">كلّ الأسئلة</a>.
             </p>
         </div>
     </section>
@@ -219,8 +219,8 @@
                 <p class="mt-2 text-[#D9E2DD]">أرسل طلبك اليوم، ونتواصل معك لنجهّز معهدك.</p>
             </div>
             <div class="flex flex-wrap gap-3">
-                <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">سجّل مسجدك</a>
-                <a href="{{ route('contact') }}" class="nz-btn site-btn-ghost">تواصل معنا</a>
+                <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">سجّل مسجدك اليوم</a>
+                <a href="{{ route('contact') }}" class="nz-btn site-btn-ghost">تحدّث إلينا</a>
             </div>
         </div>
     </section>

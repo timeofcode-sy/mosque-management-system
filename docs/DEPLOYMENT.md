@@ -392,8 +392,9 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 | `/sitemap.xml` | صفحاتُ `config/site.php` بعناوينها الرسمية — صفحةٌ عامة جديدة تُضاف هناك |
 | `/robots.txt` | ملفٌّ ثابت في `public/`، وفيه رابطُ الخريطة |
 | `/brand/og/nuzuln-og.png` | صورةُ المشاركة؛ تُعاد من `scripts/og-image.html` (الأمرُ في رأسه) |
+| `/indexnow.txt` | مفتاحُ [IndexNow](https://www.indexnow.org/): بعد كل نشرٍ يُبلغ Deploy Hostinger محرّكاتِ Bing وYandex بصفحات الخريطة فتزورها من جديد. المفتاحُ عامٌّ لا سرّ |
 
-**بعد أول نشرٍ لـ 1.0.7 (مرّةً واحدة):** أضِف `nuzuln.com` إلى Google Search Console وأرسِل `https://nuzuln.com/sitemap.xml`،
+**بعد أول نشرٍ لـ 1.0.7 (مرّةً واحدة):** أضِف `nuzuln.com` إلى Google Search Console وإلى Bing Webmaster Tools (يستورد من Google بنقرة) وأرسِل `https://nuzuln.com/sitemap.xml`،
 وجرّب صفحةً في [Rich Results Test](https://search.google.com/test/rich-results) (الأسئلةُ الشائعة والمسار)، ثم أعِد فحص Seobility.
 
 ### ب.10 التطبيقات

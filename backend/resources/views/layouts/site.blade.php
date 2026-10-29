@@ -89,29 +89,22 @@
             </div>
         </header>
 
-        {{-- قائمةُ الجوال: <dialog> يحبس التركيز ويُغلق بـ Esc وحده؛ ومن غير JS فالتذييلُ يحمل الروابطَ نفسها. --}}
+        {{--
+            قائمةُ الجوال: <dialog> يحبس التركيز ويُغلق بـ Esc وحده. روابطُها تُنسخ من الشريط العلوي عند أول فتح
+            (site.js) فلا تتكرّر في HTML ويراها محرّكُ البحث مرّةً واحدة؛ ومن غير JS فالتذييلُ يحمل الصفحاتِ نفسها.
+        --}}
         <dialog id="site-menu" class="site-drawer" aria-label="صفحات الموقع" data-menu>
             <div class="flex items-center justify-between gap-4 border-b border-line p-4">
-                <img class="nz-only-light h-10 w-auto" src="/brand/logos/nuzuln-lockup-horizontal-night.svg" alt="" width="75" height="40">
-                <img class="nz-only-dark h-10 w-auto" src="/brand/logos/nuzuln-lockup-horizontal-bronze.svg" alt="" width="75" height="40">
+                <img class="nz-only-light h-10 w-auto" src="/brand/logos/nuzuln-lockup-horizontal-night.svg" alt="نزلاً" width="75" height="40">
+                <img class="nz-only-dark h-10 w-auto" src="/brand/logos/nuzuln-lockup-horizontal-bronze.svg" alt="نزلاً" width="75" height="40">
                 <button type="button" class="site-menu-button" data-menu-close>
                     <flux:icon icon="x-mark" class="size-6" />
                     <span class="sr-only">إغلاق القائمة</span>
                 </button>
             </div>
-            <nav aria-label="صفحات الموقع" class="grid gap-1 p-4">
-                @foreach (config('site.nav') as $route => $label)
-                    <a href="{{ route($route) }}" @class(['site-drawer__link', 'is-current' => request()->routeIs($route)]) style="--i: {{ $loop->index }}" @if (request()->routeIs($route)) aria-current="page" @endif>
-                        {{ $label }}
-                        <flux:icon icon="chevron-left" variant="mini" class="size-5 opacity-50" />
-                    </a>
-                @endforeach
-            </nav>
-            <div class="mt-auto border-t border-line p-4">
-                <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="nz-btn nz-btn--primary w-full">
-                    {{ auth()->check() ? 'حسابي' : 'تسجيل الدخول' }}
-                </a>
-            </div>
+            <nav aria-label="صفحات الموقع" class="grid gap-1 p-4" data-menu-links></nav>
+            <div class="mt-auto border-t border-line p-4" data-menu-account></div>
+            <span hidden data-menu-chevron><flux:icon icon="chevron-left" variant="mini" class="size-5 opacity-50" /></span>
         </dialog>
 
         <main id="main-content" tabindex="-1">

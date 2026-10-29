@@ -228,7 +228,7 @@
             </div>
             <div class="flex flex-wrap gap-3">
                 <a href="{{ route('developer') }}" class="nz-btn nz-btn--secondary">حول المطوِّر</a>
-                <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--primary">سجّل مسجدك</a>
+                <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--primary">سجّل مسجدك الآن</a>
             </div>
         </div>
     </section>
