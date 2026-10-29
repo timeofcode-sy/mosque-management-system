@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\Circle;
+use App\Models\CourseCircle;
+use App\Models\Enrollment;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\BuildsApiActor;
+use Tests\Concerns\BuildsInstitute;
+use Tests\TestCase;
+
+/**
+ * 🔄 1.1.0: الحلقةُ في نموذجٍ واحد — هويّتُها وتشغيلُها في الدورة الجارية بطلبٍ واحد (SaveCircleWithRun)،
+ * ومستوياتُها من الخادم.
+ */
+class CircleFormTest extends TestCase
+{
+    use BuildsApiActor, BuildsInstitute, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $this->buildInstitute();
+        $this->actingAsAdministrator($this->institute, 'admin');
+    }
+
+    public function test_a_new_circle_is_created_and_run_in_the_current_course_at_once(): void
+    {
+        $response = $this->postJson('/api/v1/admin/circles', [
+            'name' => 'حلقة الفرقان',
+            'level' => 'ابتدائي',
+            'shift_uuid' => $this->shift->uuid,
+            'room' => 'القاعة 3',
+            'capacity' => 12,
+        ])->assertCreated();
+
+        $circle = Circle::query()->where('name', 'حلقة الفرقان')->sole();
+        $run = CourseCircle::query()->where('circle_id', $circle->id)->sole();
+
+        $this->assertSame($this->course->id, $run->course_id);
+        $this->assertSame('القاعة 3', $run->room);
+        $this->assertSame(12, $run->capacity);
+        $this->assertSame($run->uuid, $response->json('data.run.uuid'));
+        $this->assertNull($response->json('data.capacity_notice'));
+    }
+
+    public function test_editing_saves_the_identity_and_the_run_together_and_capacity_only_warns(): void
+    {
+        $courseCircle = $this->makeCourseCircle('حلقة قديمة');
+        Enrollment::factory()->count(3)->create(['course_circle_id' => $courseCircle->id]);
+
+        $response = $this->putJson("/api/v1/admin/circles/{$courseCircle->circle->uuid}", [
+            'name' => 'حلقة الإمام النووي',
+            'level' => 'إعدادي',
+            'shift_uuid' => $this->shift->uuid,
+            'room' => 'المصلّى',
+            'capacity' => 2,
+        ])->assertOk();
+
+        $this->assertSame('حلقة الإمام النووي', $courseCircle->circle->refresh()->name);
+        $this->assertSame('المصلّى', $courseCircle->refresh()->room);
+        $this->assertSame(2, $courseCircle->capacity);
+        $this->assertSame('تجاوزت الحلقةُ طاقتَها الاستيعابية: 3 من 2.', $response->json('data.capacity_notice'));
+    }
+
+    public function test_an_identity_only_save_still_works_for_older_apps(): void
+    {
+        $courseCircle = $this->makeCourseCircle();
+
+        $this->putJson("/api/v1/admin/circles/{$courseCircle->circle->uuid}", ['name' => 'اسمٌ فقط'])->assertOk();
+
+        $this->assertSame('اسمٌ فقط', $courseCircle->circle->refresh()->name);
+        $this->assertSame($this->shift->id, $courseCircle->refresh()->shift_id);
+    }
+
+    public function test_the_bootstrap_carries_the_circle_levels(): void
+    {
+        $this->getJson('/api/v1/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('institute.circle_levels', Circle::LEVELS);
+    }
+}

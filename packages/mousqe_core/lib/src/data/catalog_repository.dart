@@ -247,25 +247,38 @@ class CatalogRepository {
     }
   }
 
-  Future<void> saveCircle({
+  /// الحلقةُ في نموذجٍ واحد (1.1.0): هويّتُها وتشغيلُها في الدورة الجارية بطلبٍ واحد — [shiftUuid] يشغّلها أو
+  /// يعدّل تشغيلَها (القاعةُ الفارغة تُمحى، والطاقةُ الفارغة «بلا حدّ»)، وبدونه تُحفظ الهويّةُ وحدها.
+  ///
+  /// ويعود بتنبيه الطاقة إن تجاوزها المسجَّلون — تنبيهٌ لا قيد.
+  Future<String?> saveCircle({
     String? uuid,
     required String name,
     String? level,
     String? color,
     bool isActive = true,
+    String? shiftUuid,
+    String? room,
+    int? capacity,
   }) async {
     final body = <String, dynamic>{
       'name': name,
       if (level != null) 'level': level,
       if (color != null) 'color': color,
       'is_active': isActive,
+      if (shiftUuid != null) ...{
+        'shift_uuid': shiftUuid,
+        'room': room == null || room.trim().isEmpty ? null : room.trim(),
+        'capacity': capacity,
+      },
     };
 
-    if (uuid == null) {
-      await _api.createCircle(body);
-    } else {
-      await _api.updateCircle(uuid, body);
-    }
+    final response = uuid == null
+        ? await _api.createCircle(body)
+        : await _api.updateCircle(uuid, body);
+    final data = response.data is Map ? response.data['data'] : null;
+
+    return data is Map ? data['capacity_notice'] as String? : null;
   }
 
   /// حذفُ الحلقة: تختفي من الدورة الجارية ويبقى سجلُّها — وحلقةٌ فيها طلابٌ

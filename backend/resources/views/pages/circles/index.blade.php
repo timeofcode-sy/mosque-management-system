@@ -3,8 +3,7 @@
 use App\Actions\DeleteCircle;
 use App\Actions\ReorderRecords;
 use App\Actions\RunCircleInCourse;
-use App\Actions\SaveCircle;
-use App\Actions\UpdateCourseCircle;
+use App\Actions\SaveCircleWithRun;
 use App\Concerns\InteractsWithInstitute;
 use App\Models\Circle;
 use App\Models\CourseCircle;
@@ -147,45 +146,31 @@ new #[Title('الحلقات')] class extends Component {
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
         ], attributes: ['shift_id' => 'الدوام', 'capacity' => 'الطاقة الاستيعابية']);
 
-        if ($run !== null && ! $creating) {
-            try {
-                app(UpdateCourseCircle::class)->handle(
-                    $this->findOwned(CourseCircle::class, $this->editingCourseCircleId),
-                    $this->findOwned(Shift::class, $run['shift_id']),
-                    $run['room'] ?: null,
-                    $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
-                );
-            } catch (RuntimeException $exception) {
-                $this->addError('shift_id', $exception->getMessage());
+        // 🔄 1.1.0: الهويّةُ والتشغيلُ في معاملةٍ واحدة (SaveCircleWithRun) — كما يحفظها التطبيق. والجديدةُ في آخر
+        // القائمة؛ ويُعاد ترتيبُها بالسحب.
+        try {
+            $saved = app(SaveCircleWithRun::class)->handle(
+                $this->institute,
+                $creating ? [...$validated, 'sort_order' => $this->circles->count()] : $validated,
+                $this->currentCourse,
+                $run === null ? null : [
+                    'shift' => $this->findOwned(Shift::class, $run['shift_id']),
+                    'room' => $run['room'] ?: null,
+                    'capacity' => $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
+                ],
+                $creating ? null : $this->findOwned(Circle::class, $this->editingId),
+            );
+        } catch (RuntimeException $exception) {
+            $this->addError('shift_id', $exception->getMessage());
 
-                return;
-            }
+            return;
         }
 
-        // الجديدةُ في آخر القائمة؛ ويُعاد ترتيبُها بالسحب.
-        $circle = app(SaveCircle::class)->handle(
-            $this->institute,
-            $creating ? [...$validated, 'sort_order' => $this->circles->count()] : $validated,
-            $creating ? null : $this->findOwned(Circle::class, $this->editingId),
-        );
-
-        if ($run !== null && $creating) {
-            try {
-                app(RunCircleInCourse::class)->handle(
-                    $this->currentCourse,
-                    $circle,
-                    $this->findOwned(Shift::class, $run['shift_id']),
-                    $run['room'] ?: null,
-                    $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
-                );
-            } catch (RuntimeException $exception) {
-                Flux::toast(variant: 'danger', text: $exception->getMessage());
-            }
-        }
+        $notice = $saved['run']?->capacityNotice();
 
         unset($this->circles);
         Flux::modal('circle-form')->close();
-        Flux::toast(variant: 'success', text: 'حُفظت الحلقة.');
+        Flux::toast(variant: $notice === null ? 'success' : 'warning', text: $notice === null ? 'حُفظت الحلقة.' : "حُفظت الحلقة. {$notice}");
     }
 
     /** السحبُ والإفلات: الحلقةُ [$key] إلى الموضع [$position]. */
@@ -339,32 +324,31 @@ new #[Title('الحلقات')] class extends Component {
         <form wire:submit="save" class="space-y-6">
             <flux:heading size="lg">{{ $editingId ? 'تعديل الحلقة' : 'حلقة جديدة' }}</flux:heading>
 
-            <flux:input wire:model="name" label="اسم الحلقة" required />
+            {{-- 🔄 1.1.0: قسمٌ واحد — الهويّةُ والتشغيلُ في الدورة الجارية معاً، كما في التطبيق. --}}
+            <div class="grid gap-6 sm:grid-cols-2" data-test="circle-form-fields">
+                <flux:input wire:model="name" label="اسم الحلقة" required />
 
-            <flux:select wire:model="level" label="المستوى" placeholder="اختر المستوى" data-test="circle-level">
-                @foreach ($this->levels as $option)
-                    <flux:select.option :value="$option">{{ $option }}</flux:select.option>
-                @endforeach
-            </flux:select>
+                <flux:select wire:model="level" label="المستوى" placeholder="اختر المستوى" data-test="circle-level">
+                    @foreach ($this->levels as $option)
+                        <flux:select.option :value="$option">{{ $option }}</flux:select.option>
+                    @endforeach
+                </flux:select>
 
-            <flux:switch wire:model="is_active" label="حلقة فعّالة" />
-
-            @if ($editingCourseCircleId || ($editingId === null && $this->runsOnCreate))
-                <div class="space-y-6 border-t border-line pt-6">
-                    <flux:heading>في الدورة الجارية</flux:heading>
-
+                @if ($editingCourseCircleId || ($editingId === null && $this->runsOnCreate))
                     <flux:select wire:model="shift_id" label="الدوام" placeholder="اختر الدوام" data-test="circle-run-shift">
                         @foreach ($this->shifts as $shift)
                             <flux:select.option value="{{ $shift->id }}">{{ $shift->name }}</flux:select.option>
                         @endforeach
                     </flux:select>
 
-                    <div class="grid gap-6 sm:grid-cols-2">
-                        <flux:input wire:model="room" label="القاعة" data-test="circle-run-room" />
-                        <flux:input wire:model="capacity" type="number" label="الطاقة الاستيعابية" min="1" class="latin-numerals" data-test="circle-run-capacity" />
-                    </div>
-                </div>
-            @endif
+                    <flux:input wire:model="room" label="القاعة" data-test="circle-run-room" />
+
+                    <flux:input wire:model="capacity" type="number" label="الطاقة الاستيعابية" min="1" class="latin-numerals" data-test="circle-run-capacity"
+                        description="تنبيهٌ لا قيد: يُقبل من تجاوزها ويُقال لك." />
+                @endif
+            </div>
+
+            <flux:switch wire:model="is_active" label="حلقة فعّالة" />
 
             <div class="flex gap-2">
                 <flux:button type="submit" variant="primary" data-test="save-circle">حفظ</flux:button>

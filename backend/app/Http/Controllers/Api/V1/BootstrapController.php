@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\CourseCircleResource;
+use App\Models\Circle;
 use App\Models\Course;
 use App\Models\CourseCircle;
 use App\Models\User;
@@ -73,6 +74,8 @@ class BootstrapController extends Controller
                 // منطقةُ المواقيت: الدوامُ المربوط بالصلاة يتبدّل كل يوم، والجهازُ بلا شبكة يحسب بدايتَه
                 // (ومنها دقائقُ التأخير) بمعادلة PrayerTimes نفسِها — فتصله قيمُها لا جدولُ مواقيت.
                 'prayer_zone' => PrayerTimes::zone($institute),
+                // 🔄 1.1.0: مستوياتُ الحلقة قائمةٌ منسدلة في التطبيق كما في اللوحة — من الخادم لا من نسخةٍ في Dart.
+                'circle_levels' => Circle::LEVELS,
             ],
             'course' => $course === null ? null : [
                 'uuid' => $course->uuid,

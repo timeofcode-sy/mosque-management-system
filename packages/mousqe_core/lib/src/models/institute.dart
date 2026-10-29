@@ -8,6 +8,9 @@ import 'prayer_zone.dart';
 part 'institute.freezed.dart';
 part 'institute.g.dart';
 
+/// نظيرُ `Circle::LEVELS` على الخادم — لخادمٍ أقدم لا يبعث `circle_levels`.
+const defaultCircleLevels = ['تمهيدي', 'ابتدائي', 'إعدادي', 'ثانوي', 'جامعي', 'كبار'];
+
 /// `institute` في `GET /bootstrap` — [API.md §3.4](../../../../docs/API.md).
 @freezed
 abstract class Institute with _$Institute {
@@ -30,6 +33,10 @@ abstract class Institute with _$Institute {
     /// منطقةُ المواقيت — منها يحسب الجهازُ بلا شبكة بدايةَ الدوام المربوط بالصلاة (ودقائقَ التأخير).
     /// وخادمٌ أقدم لا يبعثها فتبقى دمشق، وهي المنطقةُ الوحيدة حتى الآن.
     @Default(PrayerZone.damascus) PrayerZone prayerZone,
+
+    /// 🔄 1.1.0 — مستوياتُ الحلقة كما في اللوحة (`Circle::LEVELS`)، قائمةً منسدلة لا نصّاً حرّاً. وخادمٌ أقدم لا
+    /// يبعثها فتبقى القائمةُ نفسُها.
+    @Default(defaultCircleLevels) List<String> circleLevels,
   }) = _Institute;
 
   factory Institute.fromJson(Map<String, dynamic> json) =>

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_admin_desktop/src/app.dart';
 import 'package:mousqe_admin_desktop/src/di/app_scope.dart';
+import 'package:mousqe_admin_desktop/src/screens/circles_screen.dart';
 import 'package:mousqe_admin_desktop/src/shell/desktop_shell.dart';
 import 'package:mousqe_admin_desktop/src/shell/destinations.dart';
 import 'package:mousqe_admin_desktop/src/shell/phone_shell.dart';
@@ -642,14 +643,14 @@ void main() {
     await tester.tap(find.text('الحلقات'));
     await idle(tester);
 
-    expect(find.text('حلقات المعهد'), findsOneWidget);
+    expect(find.byType(CirclesScreen), findsOneWidget);
 
     // زرُّ الرجوع في أندرويد يغلق البابَ ولا يُخرج من التطبيق.
     await tester.binding.handlePopRoute();
     await idle(tester);
 
     expect(find.byType(MoreScreen), findsOneWidget);
-    expect(find.text('حلقات المعهد'), findsNothing);
+    expect(find.byType(CirclesScreen), findsNothing);
     await settle(tester);
   });
 

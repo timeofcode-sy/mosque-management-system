@@ -40,6 +40,8 @@ class CircleView {
     required this.capacity,
     required this.status,
     required this.studentsCount,
+    this.circleUuid,
+    this.level,
     this.teachers = const [],
     this.shiftRule,
     this.prayerZone = PrayerZone.damascus,
@@ -47,7 +49,13 @@ class CircleView {
 
   final int id;
   final String uuid;
+
+  /// معرّفُ الحلقة نفسِها (هويّتُها عبر الدورات) لا تشغيلِها — به يُطابَق صفُّ الإدارة (1.1.0).
+  final String? circleUuid;
   final String circleName;
+
+  /// مستوى الحلقة — من قائمة اللوحة (`Circle::LEVELS`).
+  final String? level;
   final String shiftName;
 
   /// `HH:MM:SS` — عمودُ البداية كما في الصفّ. للدوام المربوط بالصلاة وقتُ يوم الحفظ؛ والمرجعُ الصحيح لكل يوم

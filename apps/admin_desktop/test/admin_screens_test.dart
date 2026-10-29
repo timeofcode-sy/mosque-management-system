@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_admin_desktop/src/di/app_scope.dart';
 import 'package:mousqe_admin_desktop/src/screens/announcements_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/catalog_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/circles_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/curricula_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/exams_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/excuses_screen.dart';
@@ -497,7 +498,8 @@ void main() {
 
       expect(find.text('الدورات'), findsOneWidget);
       expect(find.text('أوقات الدوام'), findsOneWidget);
-      expect(find.text('الحلقات'), findsOneWidget);
+      // الحلقاتُ انتقلت إلى بابها (1.1.0).
+      expect(find.text('الحلقات'), findsNothing);
       expect(find.text('دورة 1447'), findsOneWidget);
 
       await settle(tester);
@@ -516,8 +518,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets('a shift reads its weekdays, and a circle says it is idle',
-        (tester) async {
+    testWidgets('a shift reads its weekdays', (tester) async {
       await boot(SeededRoles.admin);
       await seed();
       await pump(tester, const CatalogScreen());
@@ -528,11 +529,47 @@ void main() {
 
       expect(find.textContaining('الاثنين'), findsOneWidget);
 
-      await tester.tap(find.text('الحلقات'));
+      await settle(tester);
+    });
+  });
+
+  // 🔄 1.1.0: «الحلقات» إدارةٌ للحلقات كما في اللوحة — مقسّمةً حسب الدوام، وما لا يعمل في الدورة في قسمه.
+  group('the circles door', () {
+    testWidgets('circles are grouped by shift and an idle one has its own section', (tester) async {
+      await boot(SeededRoles.admin);
+      await seed();
+      await db.into(db.circles).insert(
+            CirclesCompanion.insert(id: const Value(2), uuid: 'crc-2', instituteId: 1, name: 'حلقة النووي'),
+          );
+      await pump(tester, const CirclesScreen());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('الدوام الصباحي'), findsOneWidget);
+      expect(find.text('حلقة الفرقان'), findsOneWidget);
+      expect(find.text('لا تعمل في الدورة الجارية'), findsOneWidget);
+      expect(find.text('حلقة النووي'), findsOneWidget);
+      expect(find.text('حلقة جديدة'), findsWidgets);
+
+      await settle(tester);
+    });
+
+    testWidgets('the circle form is one section with the level from a list', (tester) async {
+      await boot(SeededRoles.admin);
+      await seed();
+      await pump(tester, const CirclesScreen());
+      await tester.pump();
+
+      await tester.tap(find.text('حلقة جديدة').first);
       await tester.pumpAndSettle();
 
-      // الحلقةُ مشغَّلةٌ في هذا المعهد، فتُقال حالتُها لا تُترك للحدس.
-      expect(find.textContaining('تعمل في'), findsOneWidget);
+      for (final label in ['اسم الحلقة', 'المستوى', 'الدوام في الدورة الجارية', 'حلقة فعّالة']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+
+      await tester.tap(find.text('بلا مستوى'));
+      await tester.pumpAndSettle();
+      expect(find.text('ابتدائي'), findsWidgets);
 
       await settle(tester);
     });

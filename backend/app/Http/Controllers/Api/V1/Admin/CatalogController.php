@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Actions\ActivateCourse;
 use App\Actions\DeleteCircle;
 use App\Actions\RunCircleInCourse;
-use App\Actions\SaveCircle;
+use App\Actions\SaveCircleWithRun;
 use App\Actions\SaveCourse;
 use App\Actions\SaveShift;
 use App\Actions\UpdateCourseCircle;
@@ -98,24 +98,59 @@ class CatalogController extends Controller
         return response()->json(['data' => self::shiftPayload($saveShift->handle($course, $attributes, $weekdays, $shift))]);
     }
 
-    public function storeCircle(Request $request, SaveCircle $saveCircle): JsonResponse
+    /**
+     * 🔄 1.1.0: والتشغيلُ في الدورة الجارية معها اختيارياً (`shift_uuid` · `room` · `capacity`) — النموذجُ الواحد
+     * في التطبيق واللوحة (SaveCircleWithRun). والقديمُ بلا هذه الحقول يحفظ الهويّةَ وحدها كما كان.
+     */
+    public function storeCircle(Request $request, SaveCircleWithRun $save): JsonResponse
     {
-        $institute = $this->institute($request);
-
-        $circle = $saveCircle->handle($institute, $this->circleAttributes($request));
-
-        return response()->json(['data' => self::circlePayload($circle)], 201);
+        return $this->saveCircleWithRun($request, $save, null, 201);
     }
 
-    public function updateCircle(Request $request, string $uuid, SaveCircle $saveCircle): JsonResponse
+    public function updateCircle(Request $request, string $uuid, SaveCircleWithRun $save): JsonResponse
+    {
+        $circle = Circle::query()->where('uuid', $uuid)->where('institute_id', $this->institute($request)->id)->firstOrFail();
+
+        return $this->saveCircleWithRun($request, $save, $circle, 200);
+    }
+
+    private function saveCircleWithRun(Request $request, SaveCircleWithRun $save, ?Circle $circle, int $status): JsonResponse
     {
         $institute = $this->institute($request);
+        $identity = $this->circleAttributes($request);
 
-        $circle = Circle::query()->where('uuid', $uuid)->where('institute_id', $institute->id)->firstOrFail();
+        $validated = $request->validate([
+            'course_uuid' => ['nullable', 'uuid'],
+            'shift_uuid' => ['nullable', 'uuid'],
+            'room' => ['nullable', 'string', 'max:255'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ]);
 
-        $circle = $saveCircle->handle($institute, $this->circleAttributes($request), $circle);
+        $course = filled($validated['shift_uuid'] ?? null) || filled($validated['course_uuid'] ?? null)
+            ? $this->courseOrCurrent($validated['course_uuid'] ?? null, $institute)
+            : Course::query()->where('institute_id', $institute->id)->where('is_current', true)->first();
 
-        return response()->json(['data' => self::circlePayload($circle)]);
+        $run = ! filled($validated['shift_uuid'] ?? null) ? null : [
+            'shift' => Shift::query()->where('uuid', $validated['shift_uuid'])->where('course_id', $course->id)->firstOrFail(),
+            'room' => $validated['room'] ?? null,
+            'capacity' => isset($validated['capacity']) ? (int) $validated['capacity'] : null,
+        ];
+
+        try {
+            $saved = $save->handle($institute, $identity, $course, $run, $circle);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $courseCircle = $saved['run']?->loadMissing('circle', 'shift')->loadCount('activeEnrollments');
+
+        return response()->json([
+            'data' => [
+                ...self::circlePayload($saved['circle']),
+                'run' => $courseCircle === null ? null : new CourseCircleResource($courseCircle),
+                'capacity_notice' => $courseCircle?->capacityNotice(),
+            ],
+        ], $status);
     }
 
     /**

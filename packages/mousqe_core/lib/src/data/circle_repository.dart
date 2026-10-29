@@ -118,7 +118,9 @@ class CircleRepository {
         CircleView(
           id: courseCircle.id,
           uuid: courseCircle.uuid,
+          circleUuid: row.readTable(_db.circles).uuid,
           circleName: row.readTable(_db.circles).name,
+          level: row.readTable(_db.circles).level,
           shiftName: shift.name,
           shiftStartsAt: shift.startsAt,
           shiftRule: ShiftRule(
