@@ -463,6 +463,19 @@ abstract class ApiClient {
 
   // ---------------------------------------------------------------- ما كان في اللوحة وحدها
 
+  /// 🔄 1.1.0 — إسنادُ أستاذٍ إلى الحلقة العاملة (`course_circles`) أو تغييرُ دوره، وإنهاءُ إسناده.
+  @POST('/admin/course-circles/{uuid}/teachers')
+  Future<HttpResponse<dynamic>> assignCircleTeacher(
+    @Path('uuid') String courseCircleUuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/course-circles/{uuid}/teachers/{teacher}')
+  Future<HttpResponse<dynamic>> unassignCircleTeacher(
+    @Path('uuid') String courseCircleUuid,
+    @Path('teacher') String teacherUuid,
+  );
+
   @POST('/admin/teachers')
   Future<HttpResponse<dynamic>> storeTeacher(@Body() Map<String, dynamic> body);
 

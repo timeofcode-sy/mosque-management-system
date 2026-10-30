@@ -436,6 +436,23 @@ class CatalogRepository {
     }
   }
 
+  /// 🔄 1.1.0 — إسنادُ أستاذٍ إلى الحلقة العاملة أو تغييرُ دوره (`main` · `assistant`). متّصلٌ كسائر الكتالوج، ويعود
+  /// أثرُه في `sync/pull` فيظهر في صفحة الحلقة وكشفها.
+  Future<void> assignCircleTeacher({
+    required String courseCircleUuid,
+    required String teacherUuid,
+    required String role,
+  }) => _api.assignCircleTeacher(courseCircleUuid, {
+    'teacher_uuid': teacherUuid,
+    'role': role,
+  });
+
+  /// إنهاءُ إسناد الأستاذ اليوم — ويبقى تفقّدُه السابق منسوباً إليه.
+  Future<void> unassignCircleTeacher({
+    required String courseCircleUuid,
+    required String teacherUuid,
+  }) => _api.unassignCircleTeacher(courseCircleUuid, teacherUuid);
+
   /// `08:00:00` ⇒ `08:00` — الخادم يتحقّق بـ`date_format:H:i`.
   static String _hhmm(String value) => value.split(':').take(2).join(':');
 

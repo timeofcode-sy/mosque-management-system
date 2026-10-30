@@ -448,6 +448,12 @@ class AdminPanelTest extends TestCase
         $this->assertSame($teacher->id, $assignment->teacher_id);
         $this->assertNull($assignment->left_on);
 
+        // تبديلُ الدور يُبقي الإسنادَ نفسَه (1.1.0).
+        Livewire::test('pages::circles.show', ['courseCircle' => $courseCircle])
+            ->call('switchTeacherRole', $assignment->uuid);
+        $this->assertSame(TeacherRole::Assistant, $assignment->refresh()->role);
+        $this->assertNull($assignment->left_on);
+
         Livewire::test('pages::circles.show', ['courseCircle' => $courseCircle])
             ->call('unassignTeacher', $assignment);
 

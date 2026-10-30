@@ -132,6 +132,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::delete('/circles/{uuid}', [CatalogController::class, 'destroyCircle']);
                 Route::post('/circles/{uuid}/run', [CatalogController::class, 'runCircle']);
                 Route::put('/circles/{uuid}/run', [CatalogController::class, 'updateRun']);
+                Route::post('/course-circles/{uuid}/teachers', [CatalogController::class, 'assignTeacher']);
+                Route::delete('/course-circles/{uuid}/teachers/{teacherUuid}', [CatalogController::class, 'unassignTeacher']);
             });
 
             // ما كان في اللوحة وحدها: الأساتذة والإعلانات والواصفات المخصّصة والصفات —

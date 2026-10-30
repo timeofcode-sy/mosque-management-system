@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\ActivateCourse;
+use App\Actions\AssignCircleTeacher;
 use App\Actions\DeleteCircle;
 use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircleWithRun;
@@ -10,13 +11,16 @@ use App\Actions\SaveCourse;
 use App\Actions\SaveShift;
 use App\Actions\UpdateCourseCircle;
 use App\Enums\CourseStatus;
+use App\Enums\TeacherRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\CourseCircleResource;
 use App\Models\Circle;
 use App\Models\Course;
 use App\Models\CourseCircle;
+use App\Models\CourseCircleTeacher;
 use App\Models\Institute;
 use App\Models\Shift;
+use App\Models\Teacher;
 use App\Support\ApiScope;
 use App\Support\ShiftForm;
 use Illuminate\Http\JsonResponse;
@@ -212,6 +216,61 @@ class CatalogController extends Controller
      * تعديلُ تشغيل الحلقة في دورتها (الدوام · القاعة · الطاقة) — الحلقةُ تعمل مرّةً في الدورة،
      * فالصفُّ يُعرف بالحلقة والدورة معاً.
      */
+    /**
+     * 🔄 1.1.0 — إسنادُ أستاذٍ إلى الحلقة العاملة (`{uuid}` تشغيلُها `course_circles`) أو تغييرُ دوره فيها.
+     */
+    public function assignTeacher(Request $request, string $uuid, AssignCircleTeacher $assign): JsonResponse
+    {
+        $institute = $this->institute($request);
+        $validated = $request->validate([
+            'teacher_uuid' => ['required', 'uuid'],
+            'role' => ['required', Rule::enum(TeacherRole::class)],
+        ]);
+
+        $courseCircle = $this->courseCircleOf($institute, $uuid);
+        $teacher = Teacher::query()->where('institute_id', $institute->id)->where('uuid', $validated['teacher_uuid'])->firstOrFail();
+
+        try {
+            $assignment = $assign->handle($courseCircle, $teacher, TeacherRole::from($validated['role']));
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json(['data' => [
+            'uuid' => $assignment->uuid,
+            'teacher_uuid' => $teacher->uuid,
+            'role' => $assignment->role->value,
+            'joined_on' => $assignment->joined_on?->toDateString(),
+        ]]);
+    }
+
+    /**
+     * 🔄 1.1.0 — إنهاءُ إسناد الأستاذ اليوم؛ ويبقى تفقّدُه السابق منسوباً إليه.
+     */
+    public function unassignTeacher(Request $request, string $uuid, string $teacherUuid, AssignCircleTeacher $assign): JsonResponse
+    {
+        $institute = $this->institute($request);
+        $courseCircle = $this->courseCircleOf($institute, $uuid);
+
+        $assignment = CourseCircleTeacher::query()
+            ->where('course_circle_id', $courseCircle->id)
+            ->whereNull('left_on')
+            ->whereHas('teacher', fn ($query) => $query->where('uuid', $teacherUuid))
+            ->firstOrFail();
+
+        $assign->end($assignment);
+
+        return response()->json(['deleted' => true]);
+    }
+
+    private function courseCircleOf(Institute $institute, string $uuid): CourseCircle
+    {
+        return CourseCircle::query()
+            ->where('uuid', $uuid)
+            ->whereHas('course', fn ($query) => $query->where('institute_id', $institute->id))
+            ->firstOrFail();
+    }
+
     public function updateRun(Request $request, string $uuid, UpdateCourseCircle $updateCourseCircle): JsonResponse
     {
         $institute = $this->institute($request);

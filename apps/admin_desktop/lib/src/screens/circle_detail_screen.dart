@@ -83,6 +83,9 @@ class CircleDetailScreen extends StatelessWidget {
                       children: [
                         _Summary(circle: circle),
                         const SizedBox(height: 16),
+                        // 🔄 1.1.0 — أساتذةُ الحلقة كما في صفحتها في اللوحة: إسنادٌ وتبديلُ دورٍ وإنهاء.
+                        _TeachersSection(circle: circle, canManage: canManage),
+                        const SizedBox(height: 16),
                         Row(
                           children: [
                             Expanded(
@@ -242,12 +245,6 @@ class _Summary extends StatelessWidget {
         'الطلاب',
         CapacityLabel(count: circle.studentsCount, capacity: circle.capacity),
       ),
-      (
-        'الأساتذة',
-        Text(
-          circle.teachers.isEmpty ? 'بلا أستاذ مسنَد' : circle.teachersLabel,
-        ),
-      ),
     ];
 
     return Card(
@@ -273,6 +270,227 @@ class _Summary extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// أساتذةُ الحلقة: كلٌّ بدوره (رئيسيّ أو مساعد)، ومعه تبديلُ الدور وإنهاءُ الإسناد؛ وزرُّ «إسناد أستاذ» لمن ليس فيها.
+///
+/// الكتابةُ متّصلة (`/admin/course-circles/{uuid}/teachers`) ويعود أثرُها في المزامنة فتتحدّث القائمة.
+class _TeachersSection extends StatelessWidget {
+  const _TeachersSection({required this.circle, required this.canManage});
+
+  final CircleView circle;
+  final bool canManage;
+
+  static const roles = {'main': 'رئيسي', 'assistant': 'مساعد'};
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'الأساتذة (${circle.teachers.length})',
+                style: NzType.title.copyWith(color: context.nz.ink),
+              ),
+            ),
+            if (canManage)
+              TextButton.icon(
+                icon: const NzIcon(NzIcons.userPlus, size: 18),
+                label: const Text('إسناد أستاذ'),
+                onPressed: () => _assign(context),
+              ),
+          ],
+        ),
+        if (circle.teachers.isEmpty)
+          Text(
+            'لا أستاذ مسنَد بعد.',
+            style: NzType.body.copyWith(color: context.nz.inkMuted),
+          )
+        else
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (final (index, teacher) in circle.teachers.indexed) ...[
+                  if (index > 0) const Divider(height: 1),
+                  ListTile(
+                    leading: const NzIcon(NzIcons.user),
+                    title: Text(teacher.fullName),
+                    subtitle: Text(roles[teacher.role] ?? teacher.role),
+                    trailing: canManage
+                        ? RowActionsMenu(
+                            actions: [
+                              RowAction(
+                                icon: NzIcons.review,
+                                label: teacher.role == 'main' ? 'اجعله مساعداً' : 'اجعله رئيسياً',
+                                onPressed: () => _save(
+                                  context,
+                                  teacherUuid: teacher.uuid,
+                                  role: teacher.role == 'main' ? 'assistant' : 'main',
+                                  success: 'تغيّر دورُ ${teacher.fullName}.',
+                                ),
+                              ),
+                              RowAction(
+                                icon: NzIcons.userMinus,
+                                label: 'إنهاء الإسناد',
+                                destructive: true,
+                                onPressed: () => _end(context, teacher),
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _assign(BuildContext context) async {
+    final deps = AppScope.of(context);
+    final assigned = {for (final teacher in circle.teachers) teacher.uuid};
+    final candidates = (await deps.content.loadTeachers())
+        .where((teacher) => teacher.status == 'active' && !assigned.contains(teacher.uuid))
+        .toList();
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا أستاذ مستمرّ غيرُ مسنَدٍ إلى هذه الحلقة.')),
+      );
+
+      return;
+    }
+
+    final picked = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => _AssignDialog(circleName: circle.circleName, teachers: candidates),
+    );
+
+    if (picked == null || !context.mounted) {
+      return;
+    }
+
+    await _save(context, teacherUuid: picked.$1, role: picked.$2, success: 'أُسند الأستاذ إلى الحلقة.');
+  }
+
+  Future<void> _save(
+    BuildContext context, {
+    required String teacherUuid,
+    required String role,
+    required String success,
+  }) async {
+    final deps = AppScope.of(context);
+
+    final ok = await runConnected(
+      context,
+      () => deps.catalog.assignCircleTeacher(
+        courseCircleUuid: circle.uuid,
+        teacherUuid: teacherUuid,
+        role: role,
+      ),
+      success: success,
+    );
+
+    if (ok) {
+      await deps.sync.syncNow();
+    }
+  }
+
+  Future<void> _end(BuildContext context, TeacherView teacher) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'إنهاء الإسناد',
+      message: 'لن يبقى «${teacher.fullName}» أستاذاً لـ«${circle.circleName}» من اليوم.\n'
+          'ويبقى تفقّدُه السابق فيها منسوباً إليه.',
+      confirmLabel: 'إنهاء',
+      destructive: true,
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final deps = AppScope.of(context);
+
+    final ok = await runConnected(
+      context,
+      () => deps.catalog.unassignCircleTeacher(courseCircleUuid: circle.uuid, teacherUuid: teacher.uuid),
+      success: 'أُنهي إسنادُ ${teacher.fullName}.',
+    );
+
+    if (ok) {
+      await deps.sync.syncNow();
+    }
+  }
+}
+
+class _AssignDialog extends StatefulWidget {
+  const _AssignDialog({required this.circleName, required this.teachers});
+
+  final String circleName;
+  final List<TeacherEntry> teachers;
+
+  @override
+  State<_AssignDialog> createState() => _AssignDialogState();
+}
+
+class _AssignDialogState extends State<_AssignDialog> {
+  String? _teacher;
+  String _role = 'main';
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('إسناد أستاذ إلى ${widget.circleName}'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _teacher,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'الأستاذ', border: OutlineInputBorder()),
+              items: [
+                for (final teacher in widget.teachers)
+                  DropdownMenuItem(value: teacher.uuid, child: Text(teacher.displayName)),
+              ],
+              onChanged: (value) => setState(() => _teacher = value),
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: _role,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'الدور', border: OutlineInputBorder()),
+              items: [
+                for (final entry in _TeachersSection.roles.entries)
+                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+              ],
+              onChanged: (value) => setState(() => _role = value ?? _role),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('إلغاء')),
+        FilledButton(
+          onPressed: _teacher == null ? null : () => Navigator.of(context).pop((_teacher!, _role)),
+          child: const Text('إسناد'),
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AssignCircleTeacher;
 use App\Actions\EnrollStudent;
 use App\Actions\TransferStudent;
 use App\Actions\UpdateCourseCircle;
@@ -11,6 +12,7 @@ use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Shift;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Queries\CircleQuery;
 use App\Queries\JuzProgressQuery;
 use App\Support\ArabicSearch;
@@ -246,9 +248,11 @@ new #[Title('الحلقة')] class extends Component {
             'teacherRole' => ['required', Rule::enum(TeacherRole::class)],
         ], attributes: ['teacherId' => 'الأستاذ']);
 
-        CourseCircleTeacher::updateOrCreate(
-            ['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $validated['teacherId']],
-            ['role' => $validated['teacherRole'], 'joined_on' => Carbon::today()->toDateString(), 'left_on' => null],
+        // الفعلُ نفسُه الذي يكتب به برنامجُ الإدارة (1.1.0).
+        app(AssignCircleTeacher::class)->handle(
+            $this->courseCircle,
+            $this->findOwned(Teacher::class, $validated['teacherId']),
+            TeacherRole::from($validated['teacherRole']),
         );
 
         $this->reset('teacherId');
@@ -302,9 +306,25 @@ new #[Title('الحلقة')] class extends Component {
         $this->toastWithCapacity($this->courseCircle, 'حُفظ تشغيل الحلقة.');
     }
 
+    /**
+     * 🔄 1.1.0 — تبديلُ دور الأستاذ في الحلقة (رئيسيّ ↔ مساعد) دون إنهاء إسناده.
+     */
+    public function switchTeacherRole(CourseCircleTeacher $assignment): void
+    {
+        abort_unless($assignment->course_circle_id === $this->courseCircle->id, 404);
+
+        $role = $assignment->role === TeacherRole::Main ? TeacherRole::Assistant : TeacherRole::Main;
+        app(AssignCircleTeacher::class)->handle($this->courseCircle, $assignment->teacher, $role);
+
+        unset($this->assignments);
+        Flux::toast(variant: 'success', text: 'صار '.$assignment->teacher->display_name.' '.$role->label().'.');
+    }
+
     public function unassignTeacher(CourseCircleTeacher $assignment): void
     {
-        $assignment->update(['left_on' => Carbon::today()->toDateString()]);
+        abort_unless($assignment->course_circle_id === $this->courseCircle->id, 404);
+
+        app(AssignCircleTeacher::class)->end($assignment);
 
         unset($this->assignments, $this->assignableTeachers);
         Flux::toast(variant: 'success', text: 'أُنهي إسناد الأستاذ.');
@@ -342,7 +362,8 @@ new #[Title('الحلقة')] class extends Component {
         <div class="flex flex-wrap gap-2 p-4">
             @forelse ($this->assignments as $assignment)
                 <flux:badge wire:key="assignment-{{ $assignment->id }}" color="zinc">
-                    {{ $assignment->teacher?->display_name ?? '—' }} · {{ $assignment->role->label() }}
+                    {{ $assignment->teacher?->display_name ?? '—' }} ·
+                    <button type="button" class="underline decoration-dotted underline-offset-4" wire:click="switchTeacherRole('{{ $assignment->uuid }}')" title="تبديل الدور" data-test="switch-teacher-role">{{ $assignment->role->label() }}</button>
                     <flux:badge.close wire:click="unassignTeacher('{{ $assignment->uuid }}')" />
                 </flux:badge>
             @empty

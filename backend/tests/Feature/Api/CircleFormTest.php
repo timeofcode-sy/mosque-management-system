@@ -4,7 +4,9 @@ namespace Tests\Feature\Api;
 
 use App\Models\Circle;
 use App\Models\CourseCircle;
+use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
+use App\Models\Teacher;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsApiActor;
@@ -82,5 +84,29 @@ class CircleFormTest extends TestCase
         $this->getJson('/api/v1/bootstrap')
             ->assertOk()
             ->assertJsonPath('institute.circle_levels', Circle::LEVELS);
+    }
+
+    public function test_a_teacher_is_assigned_switched_and_ended_on_a_running_circle(): void
+    {
+        $courseCircle = $this->makeCourseCircle('حلقة الفجر');
+        $teacher = Teacher::factory()->create(['institute_id' => $this->institute->id]);
+        $stranger = Teacher::factory()->create();
+
+        $this->postJson("/api/v1/admin/course-circles/{$courseCircle->uuid}/teachers", ['teacher_uuid' => $teacher->uuid, 'role' => 'main'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'main');
+
+        // تغييرُ الدور لا يفتح إسناداً ثانياً.
+        $this->postJson("/api/v1/admin/course-circles/{$courseCircle->uuid}/teachers", ['teacher_uuid' => $teacher->uuid, 'role' => 'assistant'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'assistant');
+        $this->assertSame(1, CourseCircleTeacher::query()->where('course_circle_id', $courseCircle->id)->count());
+
+        // أستاذٌ من معهدٍ آخر لا يُسند.
+        $this->postJson("/api/v1/admin/course-circles/{$courseCircle->uuid}/teachers", ['teacher_uuid' => $stranger->uuid, 'role' => 'main'])
+            ->assertNotFound();
+
+        $this->deleteJson("/api/v1/admin/course-circles/{$courseCircle->uuid}/teachers/{$teacher->uuid}")->assertOk();
+        $this->assertNotNull(CourseCircleTeacher::query()->sole()->left_on);
     }
 }
