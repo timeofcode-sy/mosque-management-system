@@ -156,6 +156,7 @@ class _AttendanceHubScreenState extends State<AttendanceHubScreen> {
 
                     Widget tile(CircleView circle) => _CircleTile(
                       circle: circle,
+                      date: _date,
                       status: byStatus[circle.id],
                       onOpen: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -248,11 +249,15 @@ class _AttendanceHubScreenState extends State<AttendanceHubScreen> {
 class _CircleTile extends StatelessWidget {
   const _CircleTile({
     required this.circle,
+    required this.date,
     required this.status,
     required this.onOpen,
   });
 
   final CircleView circle;
+
+  /// اليومُ المعروض — بدايةُ الدوام المربوط بالصلاة تتبدّل معه، فلا تُحسب لليوم الجاري (1.1.0).
+  final DateTime date;
   final String? status;
   final VoidCallback onOpen;
 
@@ -267,7 +272,7 @@ class _CircleTile extends StatelessWidget {
         leading: NzIcon(_icon, color: _color(theme)),
         title: Text(circle.circleName, style: theme.textTheme.titleMedium),
         subtitle: Text(
-          '${circle.shiftName} · ${circle.shiftStartsAtLabel} — '
+          '${circle.shiftName} · ${circle.shiftStartsOn(date)} — '
           '${circle.studentsCount} طالباً'
           '${circle.teachers.isEmpty ? '' : ' — ${circle.teachersLabel}'}',
         ),

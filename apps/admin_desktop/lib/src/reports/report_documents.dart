@@ -168,6 +168,13 @@ class ReportDocuments {
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10, color: _inkMuted),
             cellStyle: const pw.TextStyle(fontSize: 10),
             cellAlignment: pw.Alignment.center,
+            // 🔄 1.1.0 — الأعمدةُ مقلوبة: «#» و«الطالب» من اليمين، والمجموعُ آخرُها من اليسار.
+            cellAlignments: {6: pw.Alignment.centerRight},
+            columnWidths: {
+              for (var column = 0; column < 8; column++) column: const pw.FlexColumnWidth(1),
+              6: const pw.FlexColumnWidth(2.6),
+              7: const pw.FixedColumnWidth(24),
+            },
             headers: const [
               '#',
               'الطالب',
@@ -177,7 +184,7 @@ class ReportDocuments {
               'الحضور',
               'يدوية',
               'المجموع',
-            ],
+            ].reversed.toList(),
             data: [
               for (final row in report.rows)
                 [
@@ -189,7 +196,7 @@ class ReportDocuments {
                   _number(row.attendance),
                   _number(row.manual),
                   _number(row.total),
-                ],
+                ].reversed.toList(),
             ],
           ),
           pw.SizedBox(height: 12),
@@ -456,7 +463,7 @@ class ReportDocuments {
     const bodyStyle = pw.TextStyle(fontSize: 9, color: _ink);
 
     pw.Widget cell(pw.Widget child) => pw.Container(
-      alignment: pw.Alignment.centerLeft,
+      alignment: pw.Alignment.centerRight,
       padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
       child: child,
     );
@@ -474,15 +481,21 @@ class ReportDocuments {
 
     final sorted = [...rows]..sort((a, b) => a.name.compareTo(b.name));
 
+    // 🔄 1.1.0 — `pw.Table` يصفّ الأعمدةَ من اليسار ولو كانت الصفحةُ من اليمين، فتُقلب الأعمدةُ وعروضُها: «#» ثم
+    // «الطالب» من اليمين كما يُقرأ، والملاحظةُ آخرُها من اليسار.
+    const widths = [
+      pw.FixedColumnWidth(22),
+      pw.FlexColumnWidth(3),
+      pw.FixedColumnWidth(52),
+      pw.FlexColumnWidth(3),
+      pw.FixedColumnWidth(36),
+      pw.FlexColumnWidth(2.6),
+    ];
+
     return pw.Table(
       border: pw.TableBorder.all(color: _line, width: 0.5),
-      columnWidths: const {
-        0: pw.FixedColumnWidth(22),
-        1: pw.FlexColumnWidth(3),
-        2: pw.FixedColumnWidth(52),
-        3: pw.FlexColumnWidth(3),
-        4: pw.FixedColumnWidth(36),
-        5: pw.FlexColumnWidth(2.6),
+      columnWidths: {
+        for (var i = 0; i < widths.length; i++) i: widths[widths.length - 1 - i],
       },
       children: [
         pw.TableRow(
@@ -494,12 +507,12 @@ class ReportDocuments {
             head('التسميعات'),
             head('النقاط'),
             head('ملاحظة'),
-          ],
+          ].reversed.toList(),
         ),
         for (var i = 0; i < sorted.length; i++)
           pw.TableRow(
             verticalAlignment: pw.TableCellVerticalAlignment.middle,
-            children: [
+            children: <pw.Widget>[
               cell(pw.Text('${i + 1}', style: bodyStyle)),
               cell(pw.Text(sorted[i].name, style: bodyStyle)),
               cell(
@@ -512,7 +525,7 @@ class ReportDocuments {
                 sorted[i].recitations.isEmpty
                     ? pw.Text('—', style: bodyStyle)
                     : pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        crossAxisAlignment: pw.CrossAxisAlignment.end,
                         children: [
                           for (final line in sorted[i].recitations)
                             pw.Text(line, style: const pw.TextStyle(fontSize: 8.5, color: _ink)),
@@ -528,7 +541,7 @@ class ReportDocuments {
                 ),
               ),
               cell(pw.Text((sorted[i].note ?? '').isEmpty ? '—' : sorted[i].note!, style: bodyStyle)),
-            ],
+            ].reversed.toList(),
           ),
       ],
     );

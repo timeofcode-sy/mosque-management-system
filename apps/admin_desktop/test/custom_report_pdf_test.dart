@@ -69,4 +69,76 @@ void main() {
       File(out).writeAsBytesSync(bytes);
     }
   });
+
+  test('the daily and points reports build right to left (1.1.0)', () async {
+    final fonts = await ReportFonts.load();
+    final day = DateTime(2026, 10, 29);
+
+    final daily = await ReportDocuments.daily(
+      report: CircleDailyReport(
+        circleName: 'حلقة زيد بن ثابت',
+        shiftName: 'الدوام الصباحي',
+        room: 'القاعة 2',
+        teachersLabel: 'الأستاذ إبراهيم الأحمد',
+        date: day,
+        sessionStatus: 'completed',
+        names: const {
+          AttendanceStatus.absent: ['حمزة سامر الخطيب'],
+          AttendanceStatus.late: ['أحمد سامر الأحمد'],
+        },
+        breakdown: const StatusBreakdown(present: 2, absent: 1, late: 1, excused: 0),
+        rate: 75,
+        rank: 1,
+        cumulativeRate: 92.9,
+        sessionsCount: 6,
+      ),
+      fonts: fonts,
+      instituteName: 'معهد النور',
+      rows: const [
+        DailySheetRow(name: 'أحمد سامر الأحمد', status: AttendanceStatus.late, points: 1, note: 'تأخّر  30 دقيقة'),
+        DailySheetRow(
+          name: 'أنس فادي القاسم',
+          status: AttendanceStatus.present,
+          recitations: ['حفظ: النبأ 1–40'],
+          points: 6,
+        ),
+        DailySheetRow(name: 'حمزة سامر الخطيب', status: AttendanceStatus.absent),
+      ],
+    );
+
+    final points = await ReportDocuments.points(
+      report: PointsReport(
+        circleName: 'حلقة زيد بن ثابت',
+        shiftName: 'الدوام الصباحي',
+        from: DateTime(2026, 10, 1),
+        to: day,
+        rows: const [
+          PointsReportRow(
+            studentId: 1,
+            studentName: 'أنس فادي القاسم',
+            quran: 120,
+            hadith: 10,
+            mutun: 4.5,
+            attendance: 20,
+            manual: 0,
+            rank: 1,
+          ),
+        ],
+      ),
+      fonts: fonts,
+      instituteName: 'معهد النور',
+    );
+
+    final dailyBytes = await daily.save();
+    final pointsBytes = await points.save();
+
+    expect(dailyBytes.length, greaterThan(1000));
+    expect(pointsBytes.length, greaterThan(1000));
+
+    final out = Platform.environment['REPORT_PDF_OUT'];
+    if (out != null) {
+      File(out.replaceFirst('.pdf', '-daily.pdf')).writeAsBytesSync(dailyBytes);
+      File(out.replaceFirst('.pdf', '-points.pdf')).writeAsBytesSync(pointsBytes);
+    }
+  });
 }
