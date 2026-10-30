@@ -16,6 +16,16 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.1.0 - build 20 - 2026-10-30
+
+Commit `86305ae` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- تقارير وإحصائيات مخصّصة من الخادم، إدارة الحلقات وأساتذتها، صلاحيات المستخدمين الجديدة، توليد كلمات المرور الناقصة، صور الإعلانات، صفحة الحديث، الواصفات المخصّصة بأنواعها، وإصلاح نقل الطالب ومواقيت الدوام.
+
+English:
+
+- Server-side custom reports and statistics, circle and teacher management, new user permissions, issuing missing passwords, announcement images, hadith page, typed custom fields, and fixes for student transfer and prayer-based shift times.
+
 ### 1.0.8 - build 19 - 2026-10-29
 
 Commit `90bd95d` - apps: mobile, admin_desktop, admin_android, mobile_play
