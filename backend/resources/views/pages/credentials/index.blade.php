@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\ChangeUserPassword;
+use App\Actions\IssueMissingPasswords;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\PanelRole;
 use App\Models\CourseCircle;
@@ -155,7 +156,7 @@ new #[Title('بيانات الدخول')] class extends Component {
             return 0;
         }
 
-        return app(CredentialQuery::class)->rows($this->institute, auth()->user())->where('pending', true)->count();
+        return app(IssueMissingPasswords::class)->pending(auth()->user(), $this->institute);
     }
 
     /**
@@ -167,17 +168,13 @@ new #[Title('بيانات الدخول')] class extends Component {
             return;
         }
 
-        $issued = 0;
+        // الفعلُ نفسُه الذي يدعوه برنامجُ الإدارة (1.1.0).
+        try {
+            $issued = app(IssueMissingPasswords::class)->handle(auth()->user(), $this->institute);
+        } catch (RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
 
-        foreach (app(CredentialQuery::class)->rows($this->institute, auth()->user())->where('pending', true) as $row) {
-            try {
-                app(ChangeUserPassword::class)->handle(auth()->user(), User::findOrFail($row['id']));
-                $issued++;
-            } catch (RuntimeException $exception) {
-                Flux::toast(variant: 'danger', text: $exception->getMessage());
-
-                return;
-            }
+            return;
         }
 
         unset($this->rows, $this->pagedRows, $this->pendingCount);
@@ -224,7 +221,8 @@ new #[Title('بيانات الدخول')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <x-page-header heading="بيانات الدخول" subheading="أسماء المستخدمين وكلمات المرور للطباعة والتوزيع">
         <x-slot name="actions">
-            @can('credentials.manage')
+            {{-- 🔄 1.1.0: يظهر حين يكون في المعهد من لا كلمةَ له، ويغيب حين لا يبقى أحد. --}}
+            @if (auth()->user()->can('credentials.manage') && $this->pendingCount > 0)
                 <flux:button
                     wire:click="issueMissingPasswords"
                     wire:confirm="تُصدَر كلمةُ مرور جديدة لكل حسابٍ لم تُصدَر له كلمة بعد. متابعة؟"
@@ -232,8 +230,8 @@ new #[Title('بيانات الدخول')] class extends Component {
                     variant="filled"
                     :disabled="$this->pendingCount === 0"
                     data-test="issue-missing-passwords"
-                >توليد كلمات المرور لمن لا كلمة له@if ($this->pendingCount > 0) ({{ $this->pendingCount }})@endif</flux:button>
-            @endcan
+                >توليد كلمات المرور لمن لا كلمة له ({{ $this->pendingCount }})</flux:button>
+            @endif
 
             <flux:button
                 :href="route('credentials.print', $this->exportParameters)"

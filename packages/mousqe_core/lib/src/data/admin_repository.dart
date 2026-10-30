@@ -11,9 +11,13 @@ class AdminPage<T> {
     required this.page,
     required this.perPage,
     required this.total,
+    this.pending = 0,
   });
 
   final List<T> items;
+
+  /// 🔄 1.1.0 — في «بيانات الدخول»: من لم تُصدَر له كلمةٌ بعد في المعهد كلِّه (`meta.pending`).
+  final int pending;
 
   /// رقمُ الصفحة من 1 كما يعدّها الخادم.
   final int page;
@@ -35,6 +39,7 @@ class AdminPage<T> {
       page: (meta['current_page'] as num?)?.toInt() ?? 1,
       perPage: (meta['per_page'] as num?)?.toInt() ?? fallbackPerPage,
       total: (meta['total'] as num?)?.toInt() ?? items.length,
+      pending: (meta['pending'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -208,6 +213,14 @@ class AdminRepository {
     );
 
     return AdminPage.fromBody(response.data, CredentialCard.fromJson, 25);
+  }
+
+  /// 🔄 1.1.0 — كلمةٌ لكلّ من لا كلمةَ له في المعهد العامل، كزرّ اللوحة. ويعود بعدد ما أُصدر.
+  Future<int> issueMissingPasswords() async {
+    final response = await _api.issueMissingPasswords();
+    final body = response.data;
+
+    return body is Map ? (body['issued'] as num?)?.toInt() ?? 0 : 0;
   }
 
   // ------------------------------------------------------------- المعهد

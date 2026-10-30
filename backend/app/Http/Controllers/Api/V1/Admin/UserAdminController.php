@@ -6,6 +6,7 @@ use App\Actions\AssignUserRole;
 use App\Actions\ChangeUserPassword;
 use App\Actions\DeleteUser;
 use App\Actions\InviteUser;
+use App\Actions\IssueMissingPasswords;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
 use App\Actions\UpdateUser;
@@ -312,8 +313,24 @@ class UserAdminController extends Controller
                 'last_page' => $page->lastPage(),
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
+                // 🔄 1.1.0 — من لم تُصدَر له كلمةٌ بعد في المعهد كلِّه، فيظهر زرُّ «توليد كلمات المرور» حين يوجد أحد.
+                'pending' => $request->user()->can('credentials.manage')
+                    ? app(IssueMissingPasswords::class)->pending($request->user(), $institute)
+                    : 0,
             ],
         ]);
+    }
+
+    /**
+     * 🔄 1.1.0 — كلمةٌ لكلّ من لا كلمةَ له في المعهد العامل (IssueMissingPasswords) — كزرّ اللوحة.
+     */
+    public function issueMissingPasswords(Request $request, IssueMissingPasswords $issue): JsonResponse
+    {
+        $institute = ApiScope::for($request->user())->institute();
+
+        $issued = $this->attempt(fn (): int => $issue->handle($request->user(), $institute));
+
+        return $issued instanceof JsonResponse ? $issued : response()->json(['issued' => $issued]);
     }
 
     /**

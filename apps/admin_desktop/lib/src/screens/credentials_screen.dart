@@ -38,6 +38,10 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   /// 🔄 1.1.0: صفحاتٌ يقطّعها الخادم (من 0 هنا ومن 1 هناك) — كانت الحساباتُ كلُّها تُجلب في كل فتح.
   int _page = 0;
 
+  /// 🔄 1.1.0 — من لا كلمةَ له بعد في المعهد كلِّه: الزرُّ يظهر حين يوجد أحدٌ ويغيب حين لا يبقى.
+  int _pending = 0;
+  bool _issuing = false;
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +67,45 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       _future = future;
     });
 
-    return future.then((_) {}, onError: (_) {});
+    return future.then((page) {
+      if (mounted && page.pending != _pending) {
+        setState(() => _pending = page.pending);
+      }
+    }, onError: (_) {});
+  }
+
+  /// كزرّ اللوحة: كلمةٌ (ثمانية أرقام) لكلّ من لا كلمةَ له، ولا يمسّ من صدرت له كلمة.
+  Future<void> _issueMissing() async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'توليد كلمات المرور',
+      message: 'تُصدَر كلمةُ مرور جديدة لـ$_pending حساباً لم تُصدَر له كلمة بعد، وتظهر هنا للطباعة.',
+      confirmLabel: 'توليد',
+    );
+
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final deps = AppScope.of(context);
+
+    setState(() => _issuing = true);
+
+    final ok = await runConnected(
+      context,
+      deps.admin.issueMissingPasswords,
+      success: 'أُصدرت كلماتُ المرور، وهي في القائمة للطباعة.',
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => _issuing = false);
+
+    if (ok) {
+      await _reload();
+    }
   }
 
   @override
@@ -81,6 +123,14 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
               tooltip: 'تحديث',
               icon: const NzIcon(NzIcons.review),
               onPressed: _reload,
+            ),
+          if (canReset && _pending > 0)
+            AdaptiveAction(
+              icon: NzIcons.key,
+              label: 'توليد كلمات المرور لمن لا كلمة له ($_pending)',
+              filled: true,
+              busy: _issuing,
+              onPressed: _issuing ? null : _issueMissing,
             ),
           const SizedBox(width: 8),
         ],

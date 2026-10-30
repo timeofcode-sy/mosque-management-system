@@ -133,4 +133,23 @@ class AdminAccountsTest extends TestCase
         $circle = $this->getJson("/api/v1/admin/credentials?course_circle_uuid={$courseCircle->uuid}")->assertOk();
         $this->assertSame(1, $circle->json('meta.total'));
     }
+
+    public function test_missing_passwords_are_counted_and_issued_from_the_app(): void
+    {
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        $student->user->forceFill(['generated_password' => null])->save();
+
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $this->getJson('/api/v1/admin/credentials')->assertOk()->assertJsonPath('meta.pending', 1);
+
+        $this->postJson('/api/v1/admin/credentials/issue-missing')->assertOk()->assertJsonPath('issued', 1);
+
+        $this->getJson('/api/v1/admin/credentials')->assertJsonPath('meta.pending', 0);
+        $this->assertNotNull($student->user->refresh()->generated_password);
+
+        // والأستاذُ لا يبلغ النقطة.
+        $this->actingAsTeacher($this->institute);
+        $this->postJson('/api/v1/admin/credentials/issue-missing')->assertForbidden();
+    }
 }

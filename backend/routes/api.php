@@ -117,6 +117,9 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:credentials.manage')
                 ->post('/users/{user}/password', [UserAdminController::class, 'resetPassword']);
 
+            Route::middleware('permission:credentials.manage')
+                ->post('/credentials/issue-missing', [UserAdminController::class, 'issueMissingPasswords']);
+
             Route::middleware('permission:credentials.export')
                 ->get('/credentials', [UserAdminController::class, 'credentials']);
 

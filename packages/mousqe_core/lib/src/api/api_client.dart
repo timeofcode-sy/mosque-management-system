@@ -277,6 +277,10 @@ abstract class ApiClient {
   @GET('/admin/stats')
   Future<HttpResponse<dynamic>> adminStats(@Queries() Map<String, dynamic> criteria);
 
+  /// 🔄 1.1.0 — كلمةٌ لكلّ من لا كلمةَ له في المعهد العامل.
+  @POST('/admin/credentials/issue-missing')
+  Future<HttpResponse<dynamic>> issueMissingPasswords();
+
   @GET('/admin/credentials')
   Future<HttpResponse<dynamic>> adminCredentials(
     @Query('role') String? role,
