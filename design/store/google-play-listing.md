@@ -47,6 +47,25 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.1.0 (build 20) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.1.0:
+• الإعلانات بطاقاتٌ بصورة، وتُفتح بلمسة في صفحة بالنص كاملاً
+• حديث «نُزُلاً» في الرئيسية يُفتح بروايتيه في الصحيحين وتخريجهما وغريبه
+• الطالب المنقول يظهر في حلقته الجديدة وحدها من يوم نقله، ولا يبقى في كشف حلقته القديمة
+• تواريخ التسجيل تُقرأ يوماً كما على الخادم، فلا تنزاح يوماً
+</ar>
+<en-US>
+Update 1.1.0:
+• Announcements are cards with an image, and open with a tap on a page with the full text
+• The «Nuzulan» hadith on the home screen opens with its two narrations in the Sahihs, their sources and its words explained
+• A transferred student shows in the new circle alone from the transfer day, not in the old circle's roll
+• Enrollment dates read as days, as on the server, so they no longer shift by one
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.0.8 (build 19) (حدّها 500 محرف لكل لغة)
 
 ```text

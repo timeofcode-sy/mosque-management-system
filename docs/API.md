@@ -92,27 +92,30 @@
 | `GET` | `/guardian/announcements` ✅ م.10 | إعلاناتُ المعهد وحلقاتِ أبنائه الموجَّهة إلى أولياء الأمور | `role:guardian` |
 | `GET` | `/teacher/announcements` ✅ م.10 | إعلاناتُ المعهد وحلقاتِه الموجَّهة إلى الأساتذة | `role:teacher` |
 | **سطحُ الإدارة ✅ م.6.2** — كلُّها تحت `/admin` (§3.10) | | | |
+| `GET` | `/admin/institute` 🔄 1.1.0 | المعهدُ العامل بإعداداته كلّها كما على الخادم الآن — يحرّرها البرنامج متّصلاً (§3.13) | `permission:settings.manage` |
 | `PUT` | `/admin/institute` | بياناتُ المعهد العامل وألوانُه وإعداداتُه | `permission:settings.manage` |
 | `POST` | `/admin/institutes` | إنشاءُ معهد ومعه دورةٌ أولى مسودّة | `permission:institutes.manage` |
 | `PUT` | `/admin/institutes/{uuid}` | تحريرُ معهدٍ بعينه | `permission:institutes.manage` |
 | `GET` | `/admin/exams` ✅ 2026-10-26 | سجلُّ سبر المعهد: آخرُ 50، أو سجلُّ طالبٍ بـ`?student_uuid=` (§3.12) | `permission:progress.manage` |
 | `POST` | `/admin/exams` ✅ 2026-10-26 | سبرُ جزءٍ لأيّ طالبٍ في المعهد — بجسم `POST /teacher/exams` نفسه (§3.12) | `permission:progress.manage` + `exams.conduct` |
 | `GET` | `/admin/roles` | كتالوجُ الأدوار: ما يُسنده هذا الحساب وما يُنشئه | `permission:users.manage` |
-| `GET` | `/admin/users` | مستخدمو المعهد وأدوارُهم عبر المعاهد | `permission:users.manage` |
+| `GET` | `/admin/users` 🔄 1.1.0 | أصحابُ الأدوار الإدارية وحدهم (لا طالبٌ ولا وليٌّ ولا أستاذ)، صفحةً صفحة بـ`?page=` و`meta` (§3.13) | `permission:users.manage` |
 | `POST` | `/admin/users` | إنشاءُ حسابٍ إداري ⇐ كلمةُ المرور مرّةً واحدة | `permission:users.invite` |
+| `PUT` | `/admin/users/{id}` 🔄 1.1.0 | تعديلُ الاسم والبريد والهاتف — لمن يعلوه دوراً | `permission:users.manage` |
 | `POST` | `/admin/users/{id}/roles` | إسنادُ دور | `permission:users.manage` |
 | `DELETE` | `/admin/users/{id}/roles` | سحبُ دور | `permission:users.manage` |
 | `POST` | `/admin/users/{id}/activation` | إقفالُ حسابٍ أو فتحُه | `permission:users.manage` |
 | `POST` | `/admin/users/{id}/password` | تبديلُ كلمة مرور ⇐ الجديدةُ مرّةً واحدة | `permission:credentials.manage` |
-| `GET` | `/admin/credentials` | بطاقاتُ الدخول جاهزةً للطباعة | `permission:credentials.export` |
+| `GET` | `/admin/credentials` 🔄 1.1.0 | بطاقاتُ الدخول — 25 في الصفحة بـ`?page=` و`meta`، ومرشّحُ `course_circle_uuid`، وتُفكّ كلماتُ الصفحة وحدها | `permission:credentials.export` |
 | `POST` · `PUT` | `/admin/courses` · `/admin/courses/{uuid}` | دورةٌ جديدة أو تحريرُها | `permission:courses.manage` |
 | `POST` | `/admin/courses/{uuid}/activate` | «اجعلها الدورة الجارية» | `permission:courses.manage` |
 | `POST` · `PUT` | `/admin/shifts` · `/admin/shifts/{uuid}` | دوامٌ وأيامُه الأسبوعية | `permission:shifts.manage` |
-| `POST` · `PUT` | `/admin/circles` · `/admin/circles/{uuid}` | حلقةٌ — هويّتُها الثابتة عبر الدورات | `permission:circles.manage` |
+| `POST` · `PUT` | `/admin/circles` · `/admin/circles/{uuid}` | حلقةٌ — هويّتُها، و🔄 1.1.0 تشغيلُها في الدورة الجارية في الطلب نفسه (`shift_uuid` · `room` · `capacity`)، ويعود `capacity_notice` إن تجاوزت الطاقة (§3.13) | `permission:circles.manage` |
 | `POST` | `/admin/circles/{uuid}/run` | تشغيلُ الحلقة في دورةٍ ودوام | `permission:circles.manage` |
 | **ما كان في اللوحة وحدها ✅ beta.7** — §3.10.6 | | | |
-| `POST` · `PUT` · `DELETE` | `/admin/teachers` · `/admin/teachers/{uuid}` | أستاذٌ — بأفعال اللوحة نفسِها (`SaveTeacher`) | `permission:teachers.manage` |
-| `POST` | `/admin/teachers/{uuid}/account` | حسابُ دخولٍ لأستاذٍ بلا حساب ⇐ الكلمةُ مرّةً واحدة | `permission:teachers.manage` |
+| `GET` | `/admin/teachers/{uuid}` 🔄 1.1.0 | الأستاذُ بحقوله كلّها وواصفاته المخصّصة — لاستمارة التعديل (§3.13) | `permission:teachers.manage` |
+| `POST` · `PUT` · `DELETE` | `/admin/teachers` · `/admin/teachers/{uuid}` | أستاذٌ — بأفعال اللوحة نفسِها (`SaveTeacher`)، و🔄 1.1.0 `custom_fields` | `permission:teachers.manage` |
+| `POST` | `/admin/teachers/{uuid}/account` | حسابُ دخولٍ لأستاذٍ بلا حساب ⇐ الكلمةُ مرّةً واحدة. 🔄 1.1.0 لا يدعوه البرنامج (يُنشأ الحساب مع الأستاذ)، ويبقى للنسخ الأقدم | `permission:teachers.manage` |
 | `GET` · `POST` · `PUT` | `/admin/announcements` · `/admin/announcements/{uuid}` | الإعلاناتُ منشورةً ومسودّة، ونشرُها وتحريرُها | `permission:announcements.manage` |
 | `POST` | `/admin/announcements/{uuid}/unpublish` | سحبُ النشر — إخفاءٌ لا حذف | `permission:announcements.manage` |
 | `POST` · `PUT` · `DELETE` | `/admin/custom-fields` · `/admin/custom-fields/{uuid}` | الواصفاتُ الإضافية (`SaveCustomField`) | `permission:settings.manage` |
@@ -121,6 +124,10 @@
 | `POST` · `DELETE` | `/admin/students/{uuid}/photo` | صورةُ الطالب: رفعٌ واستبدالٌ وحذف | `permission:students.manage` |
 | `POST` · `DELETE` | `/admin/teachers/{uuid}/photo` | صورةُ الأستاذ | `permission:teachers.manage` |
 | `POST` · `DELETE` | `/admin/institute/logo` | شعارُ المعهد العامل | `permission:settings.manage` |
+| `POST` · `DELETE` | `/admin/announcements/{uuid}/image` 🔄 1.1.0 | صورةُ الإعلان (2MB، JPEG/PNG/WebP) — تُرفع بعد حفظه | `permission:announcements.manage` |
+| **التقاريرُ والإحصائيات 🔄 1.1.0** — §3.13 | | | |
+| `GET` | `/admin/reports` | التقريرُ المخصّص بمحرّك اللوحة (`ReportQuery`)، صفوفُه كلّها | `permission:reports.view` |
+| `GET` | `/admin/stats` | الإحصائيات (`StatsQuery`): الترتيبُ كاملاً، وتوزيعُ الحالات، ومنحنى الحضور | `permission:reports.view` |
 | **المناهج ✅ م.6.5** — §3.10.5 | | | |
 | `POST` | `/admin/curricula` | إنشاءُ منهج | `permission:curricula.manage` |
 | `PUT` | `/admin/curricula/{uuid}` | تحريرُ منهج — والعامُّ يُرفض 422 | `permission:curricula.manage` |
@@ -790,6 +797,56 @@ Dart، فيفترق السطحان عند أوّل تعديل — وهو الق�
 فإعادةُ سبر الجزء تستبدل نقاطَه لا تضيف إليها، وتغييرُ الإعداد لا يمسّ ما سُبر قبله.
 
 ---
+
+### 3.13 إضافاتُ 1.1.0 — برنامجُ الإدارة بمستوى اللوحة
+
+**التقريرُ المخصّص `GET /admin/reports`** — المحرّكُ نفسُه الذي تطبع به اللوحة (`pages::reports.custom`):
+
+| المعيار | القيم | الافتراضي |
+|---|---|---|
+| `entity` | `students` · `circles` | `students` |
+| `type` | `attendance` · `points` · `manners` · `recitation` | `attendance` |
+| `range` | `week` · `month` · `course` · `custom` (ومعه `from` و`to` إلزاماً) | `week` |
+| `sort` | `desc` · `asc` | `desc` |
+| `group` | `institute` · `circle` (الحلقاتُ صفوفٌ فتُجمع بالمعهد وحده) | `institute` |
+| `shift_uuid` · `course_circle_uuid` | مرشّحان اختياريان من الدورة الجارية | — |
+
+```json
+{"data": {
+  "entity": "students", "type": "points", "sort": "desc", "group": "circle",
+  "from": "2026-09-01", "to": "2026-12-31", "range": "course", "course": "دورة 2026",
+  "columns": [{"key": "quran", "label": "القرآن"}, "…", {"key": "total", "label": "المجموع"}],
+  "sort_key": "total",
+  "groups": [{"title": "حلقة أبي بن كعب", "shift": "الدوام الصباحي",
+              "rows": [{"name": "…", "circle": "…", "shift": "…", "values": {"quran": 35.45, "total": 396.6}}]}]
+}}
+```
+
+وأعمدةُ كل نوع: الحضور `present · late · excused · absent · rate(%)`، والنقاط `quran · hadith · mutun · attendance ·
+manual · total`، والأدب `positive · negative · net`، والتسميع `records · excellent · very_good · good · lines`. وآخرُ
+عمودٍ هو عمودُ الترتيب. والطلابُ طلابُ الدورة الجارية النشطون، كلٌّ في حلقته اليوم.
+
+**الإحصائيات `GET /admin/stats`** — `entity` (`circles` · `students`) و`metric` (`attendance` · `recitation` · `points` ·
+`manners`) و`range` و`sort`، ويعود `{from, to, unit, rows: [{name, value}], breakdown: {present, absent, late, excused},
+trend: [{date, rate, sessions}]}` — والترتيبُ كاملاً لا رأسَه وذيلَه.
+
+**بياناتُ المعهد `GET /admin/institute`** — بشكل `institute` في `/bootstrap` ومعه `short_name` و`address` و`sabr`:
+النقاطُ وعلامةُ السبر ومهلةُ التأخير إعداداتٌ حسّاسة يحرّرها البرنامج متّصلاً على آخر ما حُفظ، ثم يحفظ النموذجَ كلَّه
+بـ`PUT` ويعيد قراءة اللقطة.
+
+**الأستاذ `GET /admin/teachers/{uuid}`** — `display_name · phone · national_id · birth_date · specialization · qualification ·
+address · hired_on · notes · photo_path · status · can_* · custom_fields{uuid: value}`. و`custom_fields` في `POST`/`PUT`
+بالشكل نفسه: واصفاتُ الأستاذ في معهده وحدها تُكتب، والقيمةُ الفارغة تمحو المحفوظة.
+
+**الحلقة `POST`/`PUT /admin/circles`** — الهويّةُ والتشغيلُ في معاملةٍ واحدة (`SaveCircleWithRun`): بلا `shift_uuid` تُحفظ
+الحلقةُ دون أن تعمل في الدورة الجارية. والطاقةُ **تنبيهٌ لا قيد**: يُقبل التسجيلُ والنقلُ فوقها، ويعود
+`capacity_notice` نصّاً إن تجاوزها المسجَّلون. و`circle_levels` في `/bootstrap` قائمةُ المستويات.
+
+**الإعلانات** — `image_path` في حمولة الإدارة وفي ما يقرؤه الطالب ووليّ الأمر والأستاذ، مسارٌ يحلّه العميلُ إلى رابط.
+
+**النقل (إصلاح)** — `TransferStudent` يغلق التسجيلَ القديم في اليوم السابق للنقل (`left_on = date − 1`)، فلا يكون الطالبُ في
+حلقتين يوماً واحداً؛ ويسحب صفوفَه من جلسات الحلقة القديمة غير المقفلة من يوم النقل، و`attendance.take` يتجاهل طالباً
+ليس في الحلقة بتاريخ الجلسة.
 
 ## 4. قواعد النطاق — `App\Support\ApiScope`
 
