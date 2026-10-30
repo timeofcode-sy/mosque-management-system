@@ -131,9 +131,18 @@ class AnnouncementImage extends StatelessWidget {
   final String? imagePath;
   final BoxFit fit;
 
+  /// صورةُ الإعلان من رابطها مباشرةً: الإعلاناتُ محتوىً متّصل لا صورةٌ تُصفّ في الطابور، ومخزنُ الصور
+  /// ([MediaScope.load]) لطلابٍ وأساتذةٍ يُعرضون بلا شبكة. وجُرّب على المحاكي أن أوّلَ تحميلٍ عبر المخزن بعد الرفع
+  /// قد يعلق في كاش الصور فيبقى الإطارُ فارغاً حتى يُعاد تشغيلُ التطبيق.
+  static ImageProvider? providerOf(BuildContext context, String? path) {
+    final url = MediaScope.urlOf(context, path);
+
+    return url == null ? MediaScope.imageOf(context, path) : NetworkImage(url);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final image = MediaScope.imageOf(context, imagePath);
+    final image = providerOf(context, imagePath);
     const placeholder = NzPattern(
       child: Center(
         child: NzMark(height: 56, ribbons: NzBrand.bronze, lights: NzBrand.star, semanticLabel: null),
@@ -149,6 +158,9 @@ class AnnouncementImage extends StatelessWidget {
       child: Image(
         image: image,
         fit: fit,
+        // النقشُ إلى أن تصل الصورة، لا إطارٌ فارغ؛ وكذلك إن تعذّرت.
+        frameBuilder: (_, child, frame, synchronous) =>
+            frame == null && !synchronous ? placeholder : child,
         errorBuilder: (_, _, _) => placeholder,
       ),
     );

@@ -245,6 +245,8 @@ class ReportDocuments {
           columnWidths: {
             for (var column = 0; column < width; column++) column: const pw.FlexColumnWidth(1),
             nameColumn: const pw.FlexColumnWidth(2.6),
+            // الحلقةُ أو الدوامُ اسمٌ لا رقم: عرضُ عمود الأرقام يكسره سطرين أو ثلاثة.
+            if (report.showsCircle || report.showsShift) width - 3: const pw.FlexColumnWidth(2),
             width - 1: const pw.FixedColumnWidth(24),
           },
           cellDecoration: (index, data, rowNum) => index == sortColumn && rowNum > 0
@@ -265,7 +267,7 @@ class ReportDocuments {
                 if (report.showsCircle) row.circle ?? '—',
                 if (report.showsShift) row.shift ?? '—',
                 for (final column in report.columns)
-                  '${_number((row.values[column.key] ?? 0).toDouble())}${column.unit}',
+                  '${_trimmed((row.values[column.key] ?? 0).toDouble())}${column.unit}',
               ]),
           ],
         );
@@ -629,6 +631,13 @@ class ReportDocuments {
   );
 
   static String _percent(double? value) => value == null ? '—' : '${value.toStringAsFixed(1)}%';
+
+  /// «66.7» لا «66.70»، و«4.5» لا «4.50» — أرقامُ التقرير المخصّص كما تعرضها اللوحة.
+  static String _trimmed(double value) {
+    final fixed = _number(value);
+
+    return fixed.contains('.') ? fixed.replaceFirst(RegExp(r'\.?0+$'), '') : fixed;
+  }
 
   static String _number(double value) =>
       value == value.roundToDouble() ? '${value.round()}' : value.toStringAsFixed(2);

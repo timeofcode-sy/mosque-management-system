@@ -429,7 +429,8 @@ class _CustomReportViewState extends State<_CustomReportView> {
       ValueChanged<String> onChanged,
     ) {
       return SizedBox(
-        width: compact ? double.infinity : 180,
+        // الهاتف: اثنان في السطر — أربعةُ معايير بعرض الشاشة كانت تأخذ نصفَها.
+        width: compact ? (MediaQuery.sizeOf(context).width - 44) / 2 : 180,
         child: DropdownButtonFormField<String>(
           // المفتاحُ بالقيمة: منسدلٌ أُلغي اختيارُه يعود إلى ما كان.
           key: ValueKey('$label-$value'),

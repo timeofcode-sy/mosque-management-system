@@ -68,7 +68,8 @@ class _StatsScreenState extends State<StatsScreen> {
 
     Widget select(String label, String value, Map<String, String> options, ValueChanged<String> onChanged) {
       return SizedBox(
-        width: compact ? double.infinity : 170,
+        // الهاتف: اثنان في السطر — أربعةُ معايير بعرض الشاشة كانت تأخذ نصفَها.
+        width: compact ? (MediaQuery.sizeOf(context).width - 44) / 2 : 170,
         child: DropdownButtonFormField<String>(
           initialValue: value,
           isExpanded: true,
@@ -195,9 +196,12 @@ class _Board extends StatelessWidget {
     );
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(context.gutter(), 16, context.gutter(), 24),
+      // بلا هامشٍ جانبي: منحنى الحضور يحمل هامشَه (16)، والبطاقتان فوقه بهامش الصفحة نفسِه.
+      padding: const EdgeInsets.only(top: 16, bottom: 24),
       children: [
-        LayoutBuilder(
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: context.gutter()),
+          child: LayoutBuilder(
           builder: (context, constraints) => constraints.maxWidth >= 900
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,6 +212,7 @@ class _Board extends StatelessWidget {
                   ],
                 )
               : Column(spacing: 16, children: [ranking, breakdownCard]),
+          ),
         ),
         AttendanceTrendChart(days: board.trend, heading: 'منحنى الحضور في المدى'),
       ],
