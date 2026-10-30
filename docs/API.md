@@ -848,6 +848,34 @@ address · hired_on · notes · photo_path · status · can_* · custom_fields{u
 حلقتين يوماً واحداً؛ ويسحب صفوفَه من جلسات الحلقة القديمة غير المقفلة من يوم النقل، و`attendance.take` يتجاهل طالباً
 ليس في الحلقة بتاريخ الجلسة.
 
+**أساتذةُ الحلقة** (`circles.manage`) — `POST /admin/course-circles/{uuid}/teachers` بـ`{teacher_uuid, role}` (`role`:
+`primary` · `assistant`) يُسند أستاذاً أو يبدّل دورَه، و`DELETE /admin/course-circles/{uuid}/teachers/{teacherUuid}` يُنهي
+إسنادَه (`AssignCircleTeacher`). وهما ما تفعله صفحةُ الحلقة في اللوحة.
+
+**واصفاتُ الحلقة** — `custom_fields{uuid: value}` في `POST`/`PUT /admin/circles` وفي حمولتها، كما في الأستاذ. وكلُّ قيمةٍ
+تُردّ إلى نوع واصفتها (`SyncCustomFieldValues::normalize`): `bool` منطقيّ، و`multi_select` قائمةٌ (والنصُّ يُقسم على «،»
+و«,» والسطر)، والفارغةُ تُمحى.
+
+**المستخدمون — مصفوفةُ الإدارة** (`App\Support\AccountAdministration`، في اللوحة والبرنامج معاً):
+
+| من يشاهد | يرى | يدير (إضافة · تعديل · حذف) |
+|---|---|---|
+| المشرف | المشرفين والمدراء في معهده | لا شيء (`users.view` وحدها) |
+| مدير المعهد | المشرفين والمدراء في معهده | المشرفين في معهده |
+| مشرف المعاهد | الكلَّ إلا المبرمج، في معاهده | المدراءَ والمشرفين في معاهده — إن كان `manages_institutes` |
+| المبرمج | الكلّ | الكلّ، إلا الحسابَ الأساسي (`nuzuln.primary_developer`، افتراضاً `dev1000`) فلا يُحذف |
+
+- `GET /admin/users` و`/admin/users/roles` خلف `users.view|users.manage`، وكلُّ صفٍّ يحمل `can_manage · can_delete ·
+  is_primary · manages_institutes`، والأدوارُ `can_manage · grants_institute_management`.
+- `DELETE /admin/users/{id}` (`DeleteUser`) لمن يديره المشاهد.
+- `manages_institutes` (عمودٌ على `users`، افتراضاً `true`) يحرّره المبرمج وحده في `PUT /admin/users/{id}`: إن كان
+  `false` صار مشرفُ المعاهد مشاهداً فقط في معاهده (`AppServiceProvider::configureRegionViewers`).
+
+**بياناتُ الدخول** — `meta.pending` في `GET /admin/credentials` عددُ من لا كلمة له، و`POST /admin/credentials/issue-missing`
+(`IssueMissingPasswords`) يولّد لهم كلماتٍ ويعيد عددهم. والزرُّ لا يظهر في الطرفين إلا و`pending > 0`.
+
+**الأرقامُ العامة** — `PublicStats` (رئيسيّةُ nuzuln.com) لا يعدّ المعهدَ التجريبي (`TrialInstituteSeeder`) بشيء.
+
 ## 4. قواعد النطاق — `App\Support\ApiScope`
 
 النطاق يُحسم **من الحساب لا من الطلب**؛ لا معامل `institute_id` في أي مسار ولا في أي جسم:

@@ -20,11 +20,37 @@
 
 Commit `86305ae` - apps: mobile, admin_desktop, admin_android, mobile_play
 
-- تقارير وإحصائيات مخصّصة من الخادم، إدارة الحلقات وأساتذتها، صلاحيات المستخدمين الجديدة، توليد كلمات المرور الناقصة، صور الإعلانات، صفحة الحديث، الواصفات المخصّصة بأنواعها، وإصلاح نقل الطالب ومواقيت الدوام.
+- التقارير: تقرير مخصّص من الخادم (طلاب أو حلقات · حضور أو نقاط أو أدب أو تسميع · أسبوع أو شهر أو الدورة أو مدة مخصّصة · مجمّع بالمعهد أو بكل حلقة) يُطبع PDF بالعربية من اليمين، وعمود الطالب في اليمين في كل التقارير
+- باب «الإحصائيات» الجديد: الترتيب كاملاً، والمخطّط الدائري للحضور، ومنحنى النسبة
+- باب «الحلقات» صار إدارة للحلقات: نموذج واحد بالهوية والدوام والقاعة والسعة والواصفات، وصفحة الحلقة تُسند الأساتذة وتبدّل أدوارهم وتنهيها كما في الموقع
+- السعة تنبيه لا منع: يُقبل التسجيل والنقل فوقها مع رسالة
+- إصلاح نقل الطالب: لا يظهر في حلقتين في يوم النقل، ولا يُكتب له حضور في حلقته القديمة
+- مواقيت الدوام المرتبطة بالصلاة تُحسب لتاريخ الجلسة لا ليوم اليوم
+- الأساتذة: نموذج كامل بالصورة والواصفات المخصّصة، والحساب يُنشأ وحده
+- المستخدمون: يرى كلٌّ ويدير بحسب دوره (المشرف يرى فقط، والمدير يدير المشرفين، ومشرف المعاهد يدير معاهده أو يشاهدها بحسب ما يختاره المبرمج، والحساب الأساسي dev1000 لا يُحذف)، مع التعديل والحذف
+- بيانات الدخول: زر «توليد كلمة مرور لمن لا كلمة له» يظهر حين يوجد من لا كلمة له، في الموقع والبرنامج
+- الإعلانات: بطاقات بصورة وصفحة تفاصيل في التطبيقين والموقع
+- الرئيسية: البطاقات تفتح أبوابها، وصفحة الحديث بتخريجه، وترتيب الحلقات مفصول بالدوام، والعدّادات تعدّ النشطين وحدهم
+- بيانات المعهد كاملة في البرنامج (النقاط والسبر والألوان والمنطقة) وتُحفظ متّصلاً
+- الواصفات المخصّصة بأنواعها (نعم/لا، خيارات متعدّدة، تاريخ، رقم) في استمارات الطالب والأستاذ والحلقة، وتُعرض في ملف الطالب وصفحة الحلقة
+- أرقام الصفحة الرئيسية في nuzuln.com لا تعدّ المعهد التجريبي
 
 English:
 
-- Server-side custom reports and statistics, circle and teacher management, new user permissions, issuing missing passwords, announcement images, hadith page, typed custom fields, and fixes for student transfer and prayer-based shift times.
+- Reports: a server-side custom report (students or circles; attendance, points, manners or recitation; week, month, course or a custom range; whole institute or per circle) printed as right-to-left Arabic PDF; the student column sits on the right in every report
+- New Statistics section: full rankings, an attendance donut and a rate trend
+- The Circles section now manages circles: one form for identity, shift, room, capacity and custom fields; the circle page assigns, re-roles and ends teachers like the website
+- Capacity is a warning, not a block
+- Student transfer fixed: never in two circles on the transfer day, and no attendance written in the old circle
+- Prayer-anchored shift times are computed for the session date, not today
+- Teachers: a full form with photo and custom fields; the account is created automatically
+- Users: each role sees and manages by rank (supervisors view only, admins manage supervisors, region supervisors manage or only view their institutes as the developer chooses, the primary dev1000 account cannot be deleted), with edit and delete
+- Credentials: an "issue passwords to those without" button, shown only when someone has none, on the website and in the app
+- Announcements: image cards and a detail page in both apps and on the website
+- Home: tiles open their sections, a hadith page with its sources, circle standings grouped by shift, counters count active records only
+- Full institute settings in the admin app (points, exams, colours, prayer zone), saved online
+- Typed custom fields (yes/no, multiple choice, date, number) in the student, teacher and circle forms, shown on the student profile and circle page
+- The nuzuln.com home-page numbers leave out the trial institute
 
 ### 1.0.8 - build 19 - 2026-10-29
 
