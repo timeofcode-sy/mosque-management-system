@@ -5,6 +5,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/connected_action.dart';
+import '../widgets/custom_field_input.dart';
 import '../widgets/sync_bar.dart';
 import 'circle_form.dart';
 import 'transfer_dialog.dart';
@@ -83,6 +84,12 @@ class CircleDetailScreen extends StatelessWidget {
                       children: [
                         _Summary(circle: circle),
                         const SizedBox(height: 16),
+                        if (circle.circleUuid != null)
+                          CustomFieldEntriesCard(
+                            entity: 'circle',
+                            ownerUuid: circle.circleUuid!,
+                            load: deps.content.loadCustomFieldEntries,
+                          ),
                         // 🔄 1.1.0 — أساتذةُ الحلقة كما في صفحتها في اللوحة: إسنادٌ وتبديلُ دورٍ وإنهاء.
                         _TeachersSection(circle: circle, canManage: canManage),
                         const SizedBox(height: 16),

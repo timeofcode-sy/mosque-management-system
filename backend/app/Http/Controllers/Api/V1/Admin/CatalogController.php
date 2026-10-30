@@ -9,6 +9,7 @@ use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircleWithRun;
 use App\Actions\SaveCourse;
 use App\Actions\SaveShift;
+use App\Actions\SyncCustomFieldValues;
 use App\Actions\UpdateCourseCircle;
 use App\Enums\CourseStatus;
 use App\Enums\TeacherRole;
@@ -128,6 +129,8 @@ class CatalogController extends Controller
             'shift_uuid' => ['nullable', 'uuid'],
             'room' => ['nullable', 'string', 'max:255'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:500'],
+            // 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة، مفتاحُها uuid الواصفة.
+            'custom_fields' => ['sometimes', 'array'],
         ]);
 
         $course = filled($validated['shift_uuid'] ?? null) || filled($validated['course_uuid'] ?? null)
@@ -141,7 +144,7 @@ class CatalogController extends Controller
         ];
 
         try {
-            $saved = $save->handle($institute, $identity, $course, $run, $circle);
+            $saved = $save->handle($institute, $identity, $course, $run, $circle, (array) ($validated['custom_fields'] ?? []));
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -450,6 +453,7 @@ class CatalogController extends Controller
     {
         return [
             'uuid' => $circle->uuid,
+            'custom_fields' => SyncCustomFieldValues::valuesOf($circle),
             'name' => $circle->name,
             'level' => $circle->level,
             'color' => $circle->color,

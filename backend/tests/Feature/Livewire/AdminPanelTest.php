@@ -482,6 +482,27 @@ class AdminPanelTest extends TestCase
         $this->assertSame('مُجاز', $teacher->customFieldValues()->sole()->value);
     }
 
+    public function test_the_circle_form_writes_its_custom_fields(): void
+    {
+        $field = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'circle', 'type' => 'text']);
+
+        Livewire::test('pages::circles.index')
+            ->call('create')
+            ->assertSee('الواصفات المخصّصة')
+            ->set('name', 'حلقة المغرب')
+            ->set('shift_id', $this->shift->id)
+            ->set("customFields.{$field->id}", 'الطابق الثاني')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $circle = Circle::query()->where('name', 'حلقة المغرب')->sole();
+        $this->assertSame('الطابق الثاني', $circle->customFieldValues()->sole()->value);
+
+        Livewire::test('pages::circles.index')
+            ->call('edit', $circle->uuid)
+            ->assertSet("customFields.{$field->id}", 'الطابق الثاني');
+    }
+
     public function test_a_custom_field_generates_its_key_from_the_label(): void
     {
         Livewire::test('pages::custom-fields.index')

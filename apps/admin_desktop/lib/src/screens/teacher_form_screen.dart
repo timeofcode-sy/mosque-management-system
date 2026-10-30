@@ -7,6 +7,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import '../di/app_scope.dart';
 import '../media/image_picking.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/custom_field_input.dart';
 import '../widgets/form_section.dart';
 import '../widgets/photo_field.dart';
 
@@ -425,56 +426,13 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
   }
 
   /// حقلٌ لواصفةٍ عرّفها المشرف — نوعُه من الصفّ لا من الشيفرة، كما في استمارة الطالب.
-  Widget _customField(CustomFieldView field) {
-    final label = field.isRequired ? '${field.label} *' : field.label;
-    final value = _form.customFields[field.uuid];
-
-    if (field.type == 'select' && field.options.isNotEmpty) {
-      return SizedBox(
-        width: 300,
-        child: DropdownButtonFormField<String?>(
-          initialValue: field.options.contains(value) ? value : null,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: label,
-            isDense: true,
-            border: const OutlineInputBorder(),
-          ),
-          items: [
-            const DropdownMenuItem<String?>(value: null, child: Text('—')),
-            for (final option in field.options)
-              DropdownMenuItem<String?>(value: option, child: Text(option)),
-          ],
-          onChanged: (next) => setState(() => _setCustomField(field.uuid, next)),
-        ),
-      );
-    }
-
-    if (field.type == 'boolean') {
-      return SizedBox(
-        width: 300,
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(field.label),
-          value: value == 'true' || value == '1',
-          onChanged: (next) =>
-              setState(() => _setCustomField(field.uuid, next.toString())),
-        ),
-      );
-    }
-
-    return _text(
-      'custom_${field.uuid}',
-      field.label,
-      value,
-      required: field.isRequired,
-      lines: field.type == 'textarea' ? 3 : 1,
-      keyboardType: field.type == 'number'
-          ? TextInputType.number
-          : TextInputType.text,
-      onChanged: (next) => _setCustomField(field.uuid, next),
-    );
-  }
+  /// 🔄 1.1.0 — الحقلُ المشترك بنوع الواصفة ([CustomFieldInput]): قائمة · خياراتٌ متعدّدة · نعم أو لا · تاريخ · رقم.
+  Widget _customField(CustomFieldView field) => CustomFieldInput(
+    key: ValueKey('custom_${field.uuid}'),
+    field: field,
+    value: _form.customFields[field.uuid],
+    onChanged: (value) => setState(() => _setCustomField(field.uuid, value)),
+  );
 
   void _setCustomField(String uuid, String? value) {
     final next = Map<String, String>.from(_form.customFields);

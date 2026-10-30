@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
+use App\Enums\CustomFieldType;
 use App\Support\SyncScope;
 use Database\Factories\CustomFieldValueFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -37,6 +38,27 @@ class CustomFieldValue extends Model implements Syncable
     public function entity(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * 🔄 1.1.0 — القيمةُ كما تُقرأ: «نعم»/«لا» للمنطقيّة (من اللوحة `true` ومن التطبيق `"true"`)، والمتعدّدةُ بفواصل،
+     * والفارغةُ شرطة — في صفحات الطالب والأستاذ والحلقة جميعاً.
+     */
+    public function displayValue(): string
+    {
+        $value = $this->value;
+
+        if ($this->customField?->type === CustomFieldType::Boolean) {
+            return in_array($value, [true, 1, '1', 'true'], true) ? 'نعم' : 'لا';
+        }
+
+        if (is_array($value)) {
+            return $value === [] ? '—' : implode('، ', array_map('strval', $value));
+        }
+
+        $text = trim((string) $value);
+
+        return $text === '' ? '—' : $text;
     }
 
     /**

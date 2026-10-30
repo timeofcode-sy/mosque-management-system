@@ -5,6 +5,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/custom_field_input.dart';
 import '../widgets/sync_bar.dart';
 import 'exam_dialog.dart';
 import 'exams_screen.dart';
@@ -113,6 +114,13 @@ class _Body extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 20),
+        // 🔄 1.1.0 — الواصفاتُ المخصّصة كما في صفحة الطالب في اللوحة.
+        CustomFieldEntriesCard(
+          entity: 'student',
+          ownerUuid: profile.uuid,
+          load: AppScope.of(context).content.loadCustomFieldEntries,
+          bottom: 20,
+        ),
         // عمودان على الشاشة العريضة، وعمودٌ واحد على الهاتف.
         Flex(
           direction: context.isCompact ? Axis.vertical : Axis.horizontal,

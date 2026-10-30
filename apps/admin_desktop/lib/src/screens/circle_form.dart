@@ -4,6 +4,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/connected_action.dart';
+import '../widgets/custom_field_input.dart';
 
 /// نموذجُ الحلقة في قسمٍ واحد (1.1.0) — الاسمُ والمستوى (قائمةٌ منسدلة كما في اللوحة)، ثم الدوامُ والقاعةُ والطاقة
 /// في الدورة الجارية، ثم التفعيل. كانت نافذتين في باب «الدورات»: الهويّةُ في واحدة والتشغيلُ في أخرى.
@@ -18,6 +19,11 @@ Future<bool> showCircleForm(
 }) async {
   final deps = AppScope.of(context);
   final shifts = await deps.catalog.loadShifts();
+  // 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة وقيمُها المحفوظة (من مخزن الجهاز؛ والحفظُ متّصل).
+  final fields = await deps.content.loadEntityCustomFields('circle');
+  final values = circle == null
+      ? const <String, String>{}
+      : await deps.content.loadOwnerCustomFieldValues(entity: 'circle', ownerUuid: circle.uuid);
 
   if (!context.mounted) {
     return false;
@@ -34,8 +40,13 @@ Future<bool> showCircleForm(
 
   final result = await showDialog<_CircleForm>(
     context: context,
-    builder: (_) =>
-        _CircleFormDialog(circle: circle, levels: levels, shifts: shifts),
+    builder: (_) => _CircleFormDialog(
+      circle: circle,
+      levels: levels,
+      shifts: shifts,
+      fields: fields,
+      values: values,
+    ),
   );
 
   if (result == null || !context.mounted) {
@@ -53,6 +64,7 @@ Future<bool> showCircleForm(
       shiftUuid: result.shiftUuid,
       room: result.room,
       capacity: result.capacity,
+      customFields: fields.isEmpty ? null : result.customFields,
     );
   }, success: 'حُفظت الحلقة.');
 
@@ -72,6 +84,7 @@ class _CircleForm {
     required this.shiftUuid,
     required this.room,
     required this.capacity,
+    this.customFields = const {},
   });
 
   final String name;
@@ -80,6 +93,9 @@ class _CircleForm {
   final String? shiftUuid;
   final String? room;
   final int? capacity;
+
+  /// الواصفاتُ كلّها (مفتاحُها uuid)، والمُفرَغةُ نصٌّ فارغ فتُمحى على الخادم.
+  final Map<String, String> customFields;
 }
 
 class _CircleFormDialog extends StatefulWidget {
@@ -87,11 +103,15 @@ class _CircleFormDialog extends StatefulWidget {
     required this.circle,
     required this.levels,
     required this.shifts,
+    this.fields = const [],
+    this.values = const {},
   });
 
   final CircleDefinitionView? circle;
   final List<String> levels;
   final List<ShiftView> shifts;
+  final List<CustomFieldView> fields;
+  final Map<String, String> values;
 
   @override
   State<_CircleFormDialog> createState() => _CircleFormDialogState();
@@ -105,6 +125,7 @@ class _CircleFormDialogState extends State<_CircleFormDialog> {
   );
   late String? _level = widget.circle?.level;
   late bool _isActive = widget.circle?.isActive ?? true;
+  late final Map<String, String> _custom = {...widget.values};
 
   /// لا يُختار دوامٌ نيابةً عن المشرف: بلا دوامٍ تُحفظ الحلقةُ دون أن تعمل في الدورة الجارية.
   late String? _shift =
@@ -210,6 +231,17 @@ class _CircleFormDialogState extends State<_CircleFormDialog> {
                   ),
                 ),
               ],
+              if (widget.fields.isNotEmpty) ...[
+                Text('الواصفات المخصّصة', style: Theme.of(context).textTheme.titleSmall),
+                for (final field in widget.fields)
+                  CustomFieldInput(
+                    key: ValueKey('circle_field_${field.uuid}'),
+                    field: field,
+                    value: _custom[field.uuid],
+                    width: 440,
+                    onChanged: (value) => setState(() => _custom[field.uuid] = value ?? ''),
+                  ),
+              ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('حلقة فعّالة'),
@@ -236,6 +268,7 @@ class _CircleFormDialogState extends State<_CircleFormDialog> {
                     shiftUuid: _shift,
                     room: _room.text.trim(),
                     capacity: capacity,
+                    customFields: {for (final field in widget.fields) field.uuid: _custom[field.uuid] ?? ''},
                   ),
                 ),
           child: const Text('حفظ'),

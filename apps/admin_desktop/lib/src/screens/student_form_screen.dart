@@ -5,6 +5,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 import '../di/app_scope.dart';
 import '../media/image_picking.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/custom_field_input.dart';
 import '../widgets/form_section.dart';
 import '../widgets/photo_field.dart';
 import '../widgets/sync_bar.dart';
@@ -673,42 +674,13 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   }
 
   /// حقلٌ لواصفةٍ عرّفها المشرف — نوعُه يأتي من الصفّ لا من الشيفرة.
-  Widget _customField(CustomFieldView field) {
-    if (field.type == 'select' && field.options.isNotEmpty) {
-      return _dropdown(
-        label: field.label,
-        value: _form.customFields[field.uuid],
-        options: {for (final option in field.options) option: option},
-        allowEmpty: !field.isRequired,
-        onChanged: (value) =>
-            setState(() => _setCustomField(field.uuid, value)),
-      );
-    }
-
-    if (field.type == 'boolean') {
-      return SizedBox(
-        width: 300,
-        child: SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(field.label),
-          value: _form.customFields[field.uuid] == 'true',
-          onChanged: (value) =>
-              setState(() => _setCustomField(field.uuid, value.toString())),
-        ),
-      );
-    }
-
-    return _text(
-      'custom_${field.uuid}',
-      field.isRequired ? '${field.label} *' : field.label,
-      _form.customFields[field.uuid],
-      lines: field.type == 'textarea' ? 3 : 1,
-      keyboardType: field.type == 'number'
-          ? TextInputType.number
-          : TextInputType.text,
-      onChanged: (value) => _setCustomField(field.uuid, value),
-    );
-  }
+  /// 🔄 1.1.0 — الحقلُ المشترك بنوع الواصفة ([CustomFieldInput]): قائمة · خياراتٌ متعدّدة · نعم أو لا · تاريخ · رقم.
+  Widget _customField(CustomFieldView field) => CustomFieldInput(
+    key: ValueKey('custom_${field.uuid}'),
+    field: field,
+    value: _form.customFields[field.uuid],
+    onChanged: (value) => setState(() => _setCustomField(field.uuid, value)),
+  );
 
   void _syncFatherFullName() {
     _controller('father_full_name', null).text = _form.fatherFullName;

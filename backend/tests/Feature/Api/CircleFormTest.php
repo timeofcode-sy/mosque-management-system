@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Models\Circle;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
+use App\Models\CustomField;
 use App\Models\Enrollment;
 use App\Models\Teacher;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -108,5 +109,25 @@ class CircleFormTest extends TestCase
 
         $this->deleteJson("/api/v1/admin/course-circles/{$courseCircle->uuid}/teachers/{$teacher->uuid}")->assertOk();
         $this->assertNotNull(CourseCircleTeacher::query()->sole()->left_on);
+    }
+
+    public function test_a_circle_carries_its_custom_fields_through_the_api_and_shows_them_on_its_page(): void
+    {
+        $field = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'circle', 'type' => 'bool', 'label' => 'فيها مكيّف']);
+        $studentField = CustomField::factory()->create(['institute_id' => $this->institute->id, 'entity' => 'student']);
+        $courseCircle = $this->makeCourseCircle('حلقة الفجر');
+
+        $this->putJson("/api/v1/admin/circles/{$courseCircle->circle->uuid}", [
+            'name' => 'حلقة الفجر',
+            'custom_fields' => [$field->uuid => 'true', $studentField->uuid => 'لا يُكتب'],
+        ])->assertOk()->assertJsonPath('data.custom_fields', [$field->uuid => true]);
+
+        $this->assertSame(1, $courseCircle->circle->customFieldValues()->count());
+
+        $this->actingAs($this->admin)
+            ->get(route('circles.show', $courseCircle))
+            ->assertOk()
+            ->assertSee('فيها مكيّف')
+            ->assertSee('نعم');
     }
 }

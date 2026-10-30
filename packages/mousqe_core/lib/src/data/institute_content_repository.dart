@@ -63,9 +63,82 @@ class InstituteContentRepository {
   }
 
   /// واصفاتُ الأستاذ المخصّصة — تُقرأ صفوفاً وتُرسَم حقولاً كما في استمارة الطالب.
-  Future<List<CustomFieldView>> loadTeacherCustomFields() async {
+  Future<List<CustomFieldView>> loadTeacherCustomFields() => loadEntityCustomFields('teacher');
+
+  /// 🔄 1.1.0 — قيمُ الواصفات لصاحبها جاهزةً للعرض (تسميةٌ وقيمة) بترتيب الواصفات الفعّالة — لصفحة الطالب والحلقة.
+  ///
+  /// [entity] `student` · `teacher` · `circle`، و[ownerUuid] معرّفُ صاحبها. والقيمةُ كما تقرؤها اللوحة: «نعم»/«لا»،
+  /// والمتعدّدةُ بفواصل.
+  Future<List<({String label, String value})>> loadCustomFieldEntries({
+    required String entity,
+    required String ownerUuid,
+  }) async {
+    final ownerId = await _ownerId(entity, ownerUuid);
+
+    if (ownerId == null) {
+      return const [];
+    }
+
+    final values = await loadCustomFieldValues(entity: entity, ownerId: ownerId);
+    final fields = await loadEntityCustomFields(entity);
+
+    return [
+      for (final field in fields)
+        if ((values[field.uuid] ?? '').isNotEmpty)
+          (label: field.label, value: field.display(values[field.uuid])),
+    ];
+  }
+
+  /// قيمُ الواصفات لصاحبها بمعرّفه (uuid) — لاستمارة الحلقة.
+  Future<Map<String, String>> loadOwnerCustomFieldValues({
+    required String entity,
+    required String ownerUuid,
+  }) async {
+    final ownerId = await _ownerId(entity, ownerUuid);
+
+    return ownerId == null ? const {} : loadCustomFieldValues(entity: entity, ownerId: ownerId);
+  }
+
+  /// قيمُ الواصفات المحفوظة لصاحبها: مفتاحُها uuid الواصفة، وقيمتُها نصّاً كما يحرّره الحقل.
+  Future<Map<String, String>> loadCustomFieldValues({
+    required String entity,
+    required int ownerId,
+  }) async {
+    final rows =
+        await (_db.select(_db.customFieldValues).join([
+                innerJoin(
+                  _db.customFields,
+                  _db.customFields.id.equalsExp(_db.customFieldValues.customFieldId),
+                ),
+              ])
+              ..where(
+                _db.customFieldValues.entityId.equals(ownerId) &
+                    _db.customFieldValues.entityType.like('%\\${_class[entity]}') &
+                    _db.customFields.entity.equals(entity),
+              ))
+            .get();
+
+    return {
+      for (final row in rows)
+        row.readTable(_db.customFields).uuid: CustomFieldView.plain(row.readTable(_db.customFieldValues).value),
+    };
+  }
+
+  /// معرّفُ صاحب الواصفات في مخزن الجهاز.
+  Future<int?> _ownerId(String entity, String uuid) async => switch (entity) {
+    'student' => (await (_db.select(_db.students)..where((t) => t.uuid.equals(uuid))).getSingleOrNull())?.id,
+    'teacher' => (await (_db.select(_db.teachers)..where((t) => t.uuid.equals(uuid))).getSingleOrNull())?.id,
+    'circle' => (await (_db.select(_db.circles)..where((t) => t.uuid.equals(uuid))).getSingleOrNull())?.id,
+    _ => null,
+  };
+
+  /// صنفُ صاحب القيمة في `entity_type` (اسمُ صنف PHP) — بالشرطة المائلة قبله، فلا تطابق `Circle` صنفَ `CourseCircle`.
+  static const _class = {'student': 'Student', 'teacher': 'Teacher', 'circle': 'Circle'};
+
+  /// واصفاتُ كيانٍ فعّالةً بترتيبها — `student` · `teacher` · `circle`.
+  Future<List<CustomFieldView>> loadEntityCustomFields(String entity) async {
     final rows = await (_db.select(_db.customFields)
-          ..where((t) => t.entity.equals('teacher') & t.isActive.equals(true))
+          ..where((t) => t.entity.equals(entity) & t.isActive.equals(true))
           ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
         .get();
 

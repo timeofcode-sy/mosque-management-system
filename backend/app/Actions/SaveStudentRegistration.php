@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\GuardianRelation;
 use App\Enums\ProgressStatus;
 use App\Models\CourseCircle;
+use App\Models\CustomField;
 use App\Models\CustomFieldValue;
 use App\Models\Guardian;
 use App\Models\GuardianStudent;
@@ -216,7 +217,14 @@ class SaveStudentRegistration
      */
     private function syncCustomFieldValues(Student $student, array $customFieldValues): void
     {
+        $fields = CustomField::query()->whereKey(array_keys($customFieldValues))->get()->keyBy('id');
+
         foreach ($customFieldValues as $customFieldId => $value) {
+            // 🔄 1.1.0 — بشكل نوعها: «نعم/لا» منطقيّةً والمتعدّدةُ قائمةً، كما تُكتب من اللوحة (SyncCustomFieldValues).
+            if (($field = $fields->get((int) $customFieldId)) !== null) {
+                $value = SyncCustomFieldValues::normalize($field, $value);
+            }
+
             CustomFieldValue::updateOrCreate(
                 [
                     'custom_field_id' => (int) $customFieldId,

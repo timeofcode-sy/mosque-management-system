@@ -351,6 +351,14 @@ new #[Title('الحلقة')] class extends Component {
         <x-stat-card label="القاعة" :value="$courseCircle->room ?: '—'" tone="gold" />
     </div>
 
+    {{-- 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة، وتُحرَّر من نموذج الحلقة. --}}
+    @if ($courseCircle->circle->customFieldValues()->exists())
+        <div class="rounded-xl border border-line bg-raised p-4">
+            <flux:heading size="lg">الواصفات المخصّصة</flux:heading>
+            <x-custom-field-values :owner="$courseCircle->circle" class="mt-4" />
+        </div>
+    @endif
+
     <div class="rounded-xl border border-line bg-raised">
         <div class="flex items-center justify-between border-b border-line p-4">
             <flux:heading size="lg">الأساتذة</flux:heading>

@@ -603,19 +603,7 @@ class StudentRepository {
 
   /// قيمةُ الواصفة تصل نصَّ JSON (`"نصّ"` أو `12` أو `true`) — والمعروضُ في الحقل
   /// ما بداخلها لا ترميزُها.
-  static String _plainValue(String? raw) {
-    if (raw == null || raw.isEmpty) {
-      return '';
-    }
-
-    try {
-      final decoded = jsonDecode(raw);
-
-      return decoded == null ? '' : decoded.toString();
-    } on FormatException {
-      return raw;
-    }
-  }
+  static String _plainValue(String? raw) => CustomFieldView.plain(raw);
 
   /// حلقةُ كل طالبٍ في الدورة الجارية، اسماً ومعرّفَ تشغيل — تسجيلٌ واحد فعّال لكل طالب.
   Future<Map<int, ({String name, String uuid})>> _currentCircleNames() async {

@@ -3,8 +3,6 @@
 namespace App\Actions;
 
 use App\Enums\TeacherStatus;
-use App\Models\CustomField;
-use App\Models\CustomFieldValue;
 use App\Models\Institute;
 use App\Models\Teacher;
 use Illuminate\Support\Facades\DB;
@@ -67,48 +65,9 @@ class SaveTeacher
                 $teacher = Teacher::create([...$attributes, 'institute_id' => $institute->id]);
             }
 
-            $this->syncCustomFieldValues($institute, $teacher, $customFieldValues);
+            app(SyncCustomFieldValues::class)->handle($institute, $teacher, 'teacher', $customFieldValues);
 
             return $teacher->refresh();
         });
-    }
-
-    /**
-     * واصفاتُ الأستاذ في معهده وحدها تُكتب: معرّفٌ لواصفة طالب أو لمعهدٍ آخر يُتجاهل. والقيمةُ الفارغة تمحو
-     * القيمةَ المحفوظة، فمن أفرغ الحقلَ لا يجده ممتلئاً بعد الحفظ.
-     *
-     * @param  array<int|string, mixed>  $values
-     */
-    private function syncCustomFieldValues(Institute $institute, Teacher $teacher, array $values): void
-    {
-        if ($values === []) {
-            return;
-        }
-
-        $fields = CustomField::query()
-            ->where('institute_id', $institute->id)
-            ->where('entity', 'teacher')
-            ->get(['id', 'uuid']);
-
-        $ids = $fields->pluck('id', 'uuid')->union($fields->pluck('id', 'id'));
-
-        foreach ($values as $key => $value) {
-            $id = $ids->get($key);
-
-            if ($id === null) {
-                continue;
-            }
-
-            $owner = ['custom_field_id' => $id, 'entity_type' => $teacher->getMorphClass(), 'entity_id' => $teacher->id];
-
-            if ($value === '' || $value === null || $value === []) {
-                // واحدةً واحدة لا حذفاً جماعياً — فيصل الحذفُ الأجهزةَ عبر سجلّ التغييرات.
-                CustomFieldValue::query()->where($owner)->get()->each->delete();
-
-                continue;
-            }
-
-            CustomFieldValue::updateOrCreate($owner, ['value' => $value]);
-        }
     }
 }

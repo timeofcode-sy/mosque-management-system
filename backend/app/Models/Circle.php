@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -64,5 +65,13 @@ class Circle extends Model implements Syncable
     public function syncInstituteId(): ?int
     {
         return $this->institute_id;
+    }
+
+    /**
+     * 🔄 1.1.0 — قيمُ واصفات الحلقة المخصّصة (SaveCustomField::ENTITIES).
+     */
+    public function customFieldValues(): MorphMany
+    {
+        return $this->morphMany(CustomFieldValue::class, 'entity');
     }
 }

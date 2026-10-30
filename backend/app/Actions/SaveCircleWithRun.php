@@ -27,12 +27,16 @@ class SaveCircleWithRun
     /**
      * @param  array<string, mixed>  $identity  name · level? · color? · sort_order? · is_active? · notes?
      * @param  array{shift: Shift, room?: ?string, capacity?: ?int}|null  $run
+     * @param  array<int|string, mixed>  $customFieldValues  🔄 1.1.0 — واصفاتُ الحلقة، مفتاحُها معرّفُ الواصفة أو uuid
      * @return array{circle: Circle, run: CourseCircle|null}
      */
-    public function handle(Institute $institute, array $identity, ?Course $course, ?array $run, ?Circle $circle = null): array
+    public function handle(Institute $institute, array $identity, ?Course $course, ?array $run, ?Circle $circle = null, array $customFieldValues = []): array
     {
-        return DB::transaction(function () use ($institute, $identity, $course, $run, $circle): array {
+        return DB::transaction(function () use ($institute, $identity, $course, $run, $circle, $customFieldValues): array {
             $circle = $this->saveCircle->handle($institute, $identity, $circle);
+
+            // الواصفاتُ للحلقة نفسِها (هويّتِها عبر الدورات) لا لتشغيلها.
+            app(SyncCustomFieldValues::class)->handle($institute, $circle, 'circle', $customFieldValues);
 
             if ($run === null || $course === null) {
                 return ['circle' => $circle, 'run' => $course === null ? null : $this->runIn($course, $circle)];

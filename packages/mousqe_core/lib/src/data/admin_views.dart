@@ -588,12 +588,50 @@ class CustomFieldView {
   final String uuid;
   final String label;
 
-  /// `text` \| `textarea` \| `number` \| `date` \| `boolean` \| `select`.
+  /// `text` \| `textarea` \| `number` \| `date` \| `bool` \| `select` \| `multi_select` — `CustomFieldType` على الخادم.
   final String type;
 
   final bool isRequired;
   final String? group;
   final List<String> options;
+
+  /// 🔄 1.1.0 — «نعم أو لا». والخادمُ يسمّيه `bool`؛ وكانت الاستمارةُ تقارن بـ`boolean` فترسمه حقلَ نصّ.
+  bool get isBoolean => type == 'bool' || type == 'boolean';
+
+  bool get isMultiSelect => type == 'multi_select';
+
+  /// فاصلُ المتعدّدة في الحقل النصّي — والخادمُ يقسمها قائمةً (SyncCustomFieldValues::normalize).
+  static const multiSeparator = '، ';
+
+  /// القيمةُ كما تُقرأ: «نعم»/«لا» للمنطقيّة، والمتعدّدةُ بفواصل، والفارغةُ شرطة.
+  String display(String? value) {
+    final text = (value ?? '').trim();
+
+    if (isBoolean) {
+      return text == 'true' || text == '1' ? 'نعم' : 'لا';
+    }
+
+    return text.isEmpty ? '—' : text;
+  }
+
+  /// قيمةُ الواصفة تصل نصَّ JSON (`"نصّ"` أو `12` أو `true` أو `["أ","ب"]`) — والحقلُ يعرض ما بداخلها لا ترميزَها.
+  static String plain(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      return '';
+    }
+
+    try {
+      final decoded = jsonDecode(raw);
+
+      return switch (decoded) {
+        null => '',
+        final List<dynamic> list => list.map((item) => '$item').join(multiSeparator),
+        _ => '$decoded',
+      };
+    } on FormatException {
+      return raw;
+    }
+  }
 
   /// `options` تصل نصَّ JSON كما خُزّنت — قائمةً أو كائناً أو `null`.
   static List<String> parseOptions(String? raw) {

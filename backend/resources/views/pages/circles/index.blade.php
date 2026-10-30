@@ -42,6 +42,22 @@ new #[Title('الحلقات')] class extends Component {
 
     public string $capacity = '';
 
+    /**
+     * 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة، مفتاحُها معرّفُ الواصفة.
+     *
+     * @var array<int, mixed>
+     */
+    public array $customFields = [];
+
+    /**
+     * @return Collection<int, App\Models\CustomField>
+     */
+    #[Computed]
+    public function customFieldDefinitions(): Collection
+    {
+        return app(App\Queries\StudentFormQuery::class)->customFieldDefinitions($this->institute, 'circle');
+    }
+
     public function mount(): void
     {
         $this->requireInstitute();
@@ -88,7 +104,7 @@ new #[Title('الحلقات')] class extends Component {
 
     public function create(): void
     {
-        $this->reset('editingId', 'editingCourseCircleId', 'name', 'level', 'storedLevel', 'shift_id', 'room', 'capacity');
+        $this->reset('editingId', 'editingCourseCircleId', 'name', 'level', 'storedLevel', 'shift_id', 'room', 'capacity', 'customFields');
         $this->is_active = true;
         $this->resetValidation();
 
@@ -110,6 +126,10 @@ new #[Title('الحلقات')] class extends Component {
         $this->shift_id = $running?->shift_id;
         $this->room = (string) $running?->room;
         $this->capacity = (string) $running?->capacity;
+        $this->customFields = $circle->customFieldValues()
+            ->get()
+            ->mapWithKeys(fn ($value) => [$value->custom_field_id => $value->value])
+            ->all();
 
         $this->resetValidation();
 
@@ -159,6 +179,7 @@ new #[Title('الحلقات')] class extends Component {
                     'capacity' => $run['capacity'] === '' || $run['capacity'] === null ? null : (int) $run['capacity'],
                 ],
                 $creating ? null : $this->findOwned(Circle::class, $this->editingId),
+                $this->customFields,
             );
         } catch (RuntimeException $exception) {
             $this->addError('shift_id', $exception->getMessage());
@@ -347,6 +368,20 @@ new #[Title('الحلقات')] class extends Component {
                         description="تنبيهٌ لا قيد: يُقبل من تجاوزها ويُقال لك." />
                 @endif
             </div>
+
+            @if ($this->customFieldDefinitions->isNotEmpty())
+                <div class="space-y-4 rounded-lg border border-line p-4" data-test="circle-custom-fields">
+                    <flux:heading size="sm">الواصفات المخصّصة</flux:heading>
+
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        @foreach ($this->customFieldDefinitions as $field)
+                            <div wire:key="circle-field-{{ $field->id }}">
+                                <x-custom-field-input :field="$field" model="customFields.{{ $field->id }}" />
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             <flux:switch wire:model="is_active" label="حلقة فعّالة" />
 

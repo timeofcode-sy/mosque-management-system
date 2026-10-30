@@ -68,7 +68,7 @@ new #[Title('ملف الطالب')] class extends Component
             ->sortBy(fn ($entry) => $entry->customField->sort_order)
             ->map(fn ($entry) => [
                 'label' => $entry->customField->label,
-                'value' => is_array($entry->value) ? implode('، ', $entry->value) : (string) ($entry->value ?? '—'),
+                'value' => $entry->displayValue(),
             ])
             ->values();
     }

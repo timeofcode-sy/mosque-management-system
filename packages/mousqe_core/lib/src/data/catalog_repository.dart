@@ -260,6 +260,7 @@ class CatalogRepository {
     String? shiftUuid,
     String? room,
     int? capacity,
+    Map<String, String>? customFields,
   }) async {
     final body = <String, dynamic>{
       'name': name,
@@ -271,6 +272,8 @@ class CatalogRepository {
         'room': room == null || room.trim().isEmpty ? null : room.trim(),
         'capacity': capacity,
       },
+      // 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة؛ والمُفرَغةُ تُرسَل فارغةً فتُمحى.
+      if (customFields != null) 'custom_fields': customFields,
     };
 
     final response = uuid == null
