@@ -189,7 +189,7 @@ const List<DesktopSection> desktopSections = [
     label: 'المستخدمون والأدوار',
     icon: NzIcons.badge,
     group: SectionGroup.institute,
-    permissions: ['users.manage', 'users.invite'],
+    permissions: ['users.view', 'users.manage', 'users.invite'],
     builder: _users,
   ),
   DesktopSection(

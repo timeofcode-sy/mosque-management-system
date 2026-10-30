@@ -129,7 +129,7 @@
                     </flux:sidebar.group>
                 @endcanany
 
-                @canany(['institutes.manage', 'institutes.overview', 'users.manage'])
+                @canany(['institutes.manage', 'institutes.overview', 'users.manage', 'users.view'])
                     <flux:sidebar.group heading="الإدارة العليا" class="grid">
                         @can('institutes.manage')
                             <flux:sidebar.item icon="building-office-2" :href="route('institutes.index')" :current="request()->routeIs('institutes.index') || request()->routeIs('institutes.create') || request()->routeIs('institutes.edit')" wire:navigate>
@@ -157,11 +157,11 @@
                             </flux:sidebar.item>
                         @endcan
 
-                        @can('users.manage')
+                        @canany(['users.view', 'users.manage'])
                             <flux:sidebar.item icon="shield-check" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
                                 المستخدمون
                             </flux:sidebar.item>
-                        @endcan
+                        @endcanany
                     </flux:sidebar.group>
                 @endcanany
 

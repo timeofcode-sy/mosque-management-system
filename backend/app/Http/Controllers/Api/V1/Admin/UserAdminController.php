@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\AssignUserRole;
 use App\Actions\ChangeUserPassword;
+use App\Actions\DeleteUser;
 use App\Actions\InviteUser;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
@@ -15,6 +16,7 @@ use App\Models\Institute;
 use App\Models\User;
 use App\Queries\CredentialQuery;
 use App\Queries\UserAdminQuery;
+use App\Support\AccountAdministration;
 use App\Support\ApiScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,6 +68,9 @@ class UserAdminController extends Controller
         return response()->json([
             'assignable' => $administrative,
             'creatable' => $administrative,
+            // 🔄 1.1.0 — هل يُنشئ ويُدير أصلاً؟ (المشرفُ ومشرفُ المعاهد بلا إذنٍ يطّلعان فقط)، وهل يمنح إذنَ المعاهد.
+            'can_manage' => $administrative !== [] && $actor->can('users.manage'),
+            'grants_institute_management' => AccountAdministration::topRole($actor) === PanelRole::Developer,
         ]);
     }
 
@@ -99,13 +104,23 @@ class UserAdminController extends Controller
             'scope' => ['nullable', 'in:institute,all'],
         ]);
 
-        $institute = ApiScope::for($request->user())->institute();
-        $scope = $validated['scope'] ?? 'institute';
+        $actor = $request->user();
+        $institute = ApiScope::for($actor)->institute();
 
-        // «كلُّ المعاهد» لحاملِ الدور العابر وحده — وهو من يرى المعاهد كلَّها أصلاً.
-        $instituteId = $scope === 'all' && $request->user()->hasGlobalRole() ? null : $institute->id;
+        // 🔄 1.1.0 — مَن يُرى بقاعدة AccountAdministration: المعهدُ العامل للمدير والمشرف، ومعاهدُ مشرف المعاهد، والكلُّ
+        // للدور العابر ما لم يطلب `scope=institute`.
+        $institutes = AccountAdministration::visibleInstitutes($actor, $institute);
 
-        $users = $query->list($validated['q'] ?? '', $validated['role'] ?? '', $instituteId);
+        if ($institutes === null && ($validated['scope'] ?? 'all') === 'institute') {
+            $institutes = [$institute->id];
+        }
+
+        $users = $query->list(
+            $validated['q'] ?? '',
+            $validated['role'] ?? '',
+            $institutes,
+            visible: array_map(fn (PanelRole $role): string => $role->value, AccountAdministration::visibleRoles($actor)),
+        );
         $assignments = $query->roleAssignments($users->getCollection()->modelKeys());
 
         return response()->json([
@@ -208,6 +223,16 @@ class UserAdminController extends Controller
         ));
 
         return $failure instanceof JsonResponse ? $failure : $this->show($user);
+    }
+
+    /**
+     * 🔄 1.1.0 — حذفُ حسابٍ إداري (DeleteUser): من يديره وحده، ولا الحسابَ الأساسيّ للمبرمج.
+     */
+    public function destroy(Request $request, User $user, DeleteUser $delete): JsonResponse
+    {
+        $failure = $this->attempt(fn () => $delete->handle($request->user(), $user));
+
+        return $failure instanceof JsonResponse ? $failure : response()->json(['deleted' => true]);
     }
 
     /**
@@ -349,6 +374,11 @@ class UserAdminController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'is_active' => (bool) $user->is_active,
+            // 🔄 1.1.0 — ما يملكه الفاعلُ على هذا الحساب، فلا تعرض الواجهةُ زرّاً يرفضه الخادم.
+            'can_manage' => ($actor = request()->user()) !== null && AccountAdministration::canManage($actor, $user),
+            'can_delete' => $actor !== null && AccountAdministration::canDelete($actor, $user),
+            'is_primary' => AccountAdministration::isPrimary($user),
+            'manages_institutes' => (bool) $user->manages_institutes,
             'roles' => array_map(fn (array $row): array => [
                 'role' => $row['role'],
                 'label' => PanelRole::labelOf($row['role']),

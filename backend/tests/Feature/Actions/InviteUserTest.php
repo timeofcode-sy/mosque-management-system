@@ -96,23 +96,23 @@ class InviteUserTest extends TestCase
     }
 
     /**
-     * مدير المعهد يرى «مدير معهد» و«مشرف» لا غير في قائمة الإنشاء.
+     * 🔄 1.1.0 — مدير المعهد يُنشئ المشرفين وحدهم (AccountAdministration).
      */
-    public function test_an_admin_may_only_create_admins_and_supervisors(): void
+    public function test_an_admin_may_only_create_supervisors(): void
     {
         $names = array_map(fn (PanelRole $role) => $role->value, AssignUserRole::creatableRoles($this->admin));
 
-        $this->assertSame(['admin', 'supervisor'], $names);
+        $this->assertSame(['supervisor'], $names);
     }
 
-    public function test_a_super_admin_may_also_create_super_admins(): void
+    public function test_a_super_admin_creates_the_roles_below_his_own(): void
     {
         $superAdmin = User::factory()->create();
         $superAdmin->assignGlobalRole('super_admin');
 
         $names = array_map(fn (PanelRole $role) => $role->value, AssignUserRole::creatableRoles($superAdmin));
 
-        $this->assertSame(['super_admin', 'region_supervisor', 'admin', 'supervisor'], $names);
+        $this->assertSame(['region_supervisor', 'admin', 'supervisor'], $names);
     }
 
     public function test_an_admin_cannot_grant_a_role_above_his_own(): void

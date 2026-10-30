@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\User;
+use App\Support\AccountAdministration;
 use App\Support\Demo;
 use RuntimeException;
 
@@ -27,7 +28,11 @@ class ToggleUserActivation
             throw new RuntimeException('لا يمكنك إقفال حسابك.');
         }
 
-        if (! AssignUserRole::outranks($actor, $user)) {
+        $allowed = $user->isAdministrative()
+            ? AccountAdministration::canManage($actor, $user) && ! AccountAdministration::isPrimary($user)
+            : AssignUserRole::outranks($actor, $user);
+
+        if (! $allowed) {
             throw new RuntimeException('لا تملك إقفال هذا الحساب.');
         }
 

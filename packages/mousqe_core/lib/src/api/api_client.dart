@@ -237,6 +237,10 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// 🔄 1.1.0 — حذفُ حسابٍ إداري يديره صاحبُ الجلسة.
+  @DELETE('/admin/users/{id}')
+  Future<HttpResponse<dynamic>> deleteUser(@Path('id') int id);
+
   @POST('/admin/users')
   Future<HttpResponse<dynamic>> inviteUser(@Body() Map<String, dynamic> body);
 

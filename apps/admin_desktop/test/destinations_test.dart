@@ -48,8 +48,9 @@ void main() {
         'credentials', 'conflicts', 'dashboard', 'reports',
       ]),
     );
-    // وهذا هو الفرقُ الذي يميّزه من مدير المعهد — صلاحياتٌ لا نسخةُ برنامج.
-    expect(ids, isNot(contains('users')));
+    // وهذا هو الفرقُ الذي يميّزه من مدير المعهد — صلاحياتٌ لا نسخةُ برنامج. و🔄 1.1.0 يرى «المستخدمون» (users.view)
+    // ولا يدير فيه شيئاً (AccountAdministration على الخادم).
+    expect(ids, contains('users'));
     expect(ids, isNot(contains('settings')));
     expect(ids, isNot(contains('institutes')));
     expect(ids, isNot(contains('catalog')));

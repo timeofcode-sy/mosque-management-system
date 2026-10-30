@@ -98,10 +98,15 @@ Route::prefix('v1')->group(function (): void {
                     ->where('name', 'mousqe-\d{4}-\d{2}-\d{2}_\d{6}\.zip');
             });
 
-            Route::middleware('permission:users.manage')->group(function (): void {
+            // 🔄 1.1.0: المشرفُ يرى (users.view) ولا يدير؛ وما يُدار ومَن يُرى في AccountAdministration.
+            Route::middleware('permission:users.view|users.manage')->group(function (): void {
                 Route::get('/roles', [UserAdminController::class, 'roles']);
                 Route::get('/users', [UserAdminController::class, 'index']);
+            });
+
+            Route::middleware('permission:users.manage')->group(function (): void {
                 Route::put('/users/{user}', [UserAdminController::class, 'update']);
+                Route::delete('/users/{user}', [UserAdminController::class, 'destroy']);
                 Route::post('/users/{user}/roles', [UserAdminController::class, 'assignRole']);
                 Route::delete('/users/{user}/roles', [UserAdminController::class, 'revokeRole']);
                 Route::post('/users/{user}/activation', [UserAdminController::class, 'activation']);

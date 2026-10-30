@@ -36,7 +36,7 @@ class RolesAndPermissionsSeeder extends Seeder
         'reports.view', 'reports.export',
         'customfields.manage', 'tags.manage',
         'announcements.view', 'announcements.manage',
-        'settings.manage', 'users.manage', 'users.invite',
+        'settings.manage', 'users.view', 'users.manage', 'users.invite',
         'credentials.export', 'credentials.manage',
         'sync.pull', 'sync.push', 'conflicts.review',
         'system.debug',
@@ -61,6 +61,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'reports.view', 'reports.export', 'announcements.view', 'announcements.manage',
             'credentials.export', 'credentials.manage',
             'sync.pull', 'sync.push', 'conflicts.review',
+            // 🔄 1.1.0: يرى المشرفين ومديري معهده في «المستخدمون والأدوار» ولا يديرهم (AccountAdministration).
+            'users.view',
         ],
         'teacher' => [
             'circles.view', 'students.view', 'attendance.view', 'attendance.take',

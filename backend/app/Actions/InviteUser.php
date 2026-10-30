@@ -30,11 +30,11 @@ class InviteUser
      */
     public function handle(User $actor, array $attributes, PanelRole $role, ?Institute $institute = null): array
     {
-        AssignUserRole::assertAssignable($actor, $role);
-
         if (! $role->isAdministrative()) {
             throw new RuntimeException("حسابات «{$role->label()}» يولّدها النظام مع سجلّها ولا تُنشأ من هنا.");
         }
+
+        AssignUserRole::assertAssignable($actor, $role);
 
         if (! $role->isGlobal() && $institute === null) {
             throw new RuntimeException('الدور المرتبط بمعهد يحتاج تحديد المعهد.');

@@ -65,7 +65,8 @@ class PanelAccessTest extends TestCase
             'لوحة المعاهد' => ['institutes.overview', ['super_admin', 'developer']],
             /** طلباتُ «سجّل مسجدك» عند من يُنشئ المعاهد: الطلبُ يسبق المعهد. */
             'طلبات التسجيل' => ['registrations.index', ['super_admin', 'developer']],
-            'المستخدمون' => ['users.index', ['admin', 'super_admin', 'developer']],
+            /** 🔄 1.1.0: المشرفُ يرى المشرفين ومديري معهده ولا يديرهم (users.view). */
+            'المستخدمون' => ['users.index', ['admin', 'supervisor', 'super_admin', 'developer']],
             /** 🔄 2026-09-07: خرجت من أدوات المبرمج إلى conflicts.review — يملكها المشرف ومدير المعهد */
             'تعارضات المزامنة' => ['system.conflicts', ['admin', 'supervisor', 'super_admin', 'developer']],
             'الأجهزة' => ['system.devices', ['developer']],

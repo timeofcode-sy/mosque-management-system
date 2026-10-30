@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
+use App\Support\AccountAdministration;
 use Illuminate\Support\Facades\App;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
@@ -27,6 +28,11 @@ class RevokeUserRole
         }
 
         AssignUserRole::assertReaches($actor, $user);
+        AccountAdministration::assertManages($actor, $user);
+
+        if (AccountAdministration::isPrimary($user) && $role === PanelRole::Developer) {
+            throw new RuntimeException('الحسابُ الأساسيّ للمبرمج لا يُنزع منه دورُه.');
+        }
 
         if ($role->isGlobal()) {
             $user->removeGlobalRole($role->value);

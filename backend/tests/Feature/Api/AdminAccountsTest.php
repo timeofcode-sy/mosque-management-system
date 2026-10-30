@@ -63,7 +63,7 @@ class AdminAccountsTest extends TestCase
         $this->actingAsAdministrator($this->institute, 'admin');
 
         $roles = $this->getJson('/api/v1/admin/roles')->assertOk();
-        $this->assertEqualsCanonicalizing(['admin', 'supervisor'], collect($roles->json('assignable'))->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['supervisor'], collect($roles->json('assignable'))->pluck('name')->all());
 
         $user = User::factory()->create();
         $this->assignInstituteRole($user, $this->institute, 'supervisor');

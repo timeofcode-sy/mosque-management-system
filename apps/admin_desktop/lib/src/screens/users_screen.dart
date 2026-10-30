@@ -32,6 +32,10 @@ class _UsersScreenState extends State<UsersScreen> {
   final _search = TextEditingController();
 
   Future<(AdminPage<AdminUser>, List<RoleOption>)>? _future;
+
+  /// 🔄 1.1.0 — هل يُنشئ ويُدير (لا المشرفُ ولا مشرفُ المعاهد المطّلع)، وهل يمنح مشرفَ المعاهد إذنَ الإدارة.
+  bool _canManage = false;
+  bool _grantsInstituteManagement = false;
   String _query = '';
 
   /// الصفحةُ من 0 كما يعدّها PaginationBar، والخادمُ يعدّها من 1.
@@ -54,13 +58,20 @@ class _UsersScreenState extends State<UsersScreen> {
 
     setState(() {
       _future = () async {
-        final roles = await deps.admin.loadRoles();
+        final policy = await deps.admin.loadAccountPolicy();
         final users = await deps.admin.loadUsers(
           search: _query.isEmpty ? null : _query,
           page: _page + 1,
         );
 
-        return (users, roles);
+        if (mounted) {
+          setState(() {
+            _canManage = policy.canManage && deps.session.can('users.manage');
+            _grantsInstituteManagement = policy.grantsInstituteManagement;
+          });
+        }
+
+        return (users, policy.roles);
       }();
     });
   }
@@ -94,7 +105,7 @@ class _UsersScreenState extends State<UsersScreen> {
               icon: const NzIcon(NzIcons.review),
               onPressed: _reload,
             ),
-          if (deps.session.can('users.invite'))
+          if (deps.session.can('users.invite') && _canManage)
             AdaptiveAction(
               icon: NzIcons.userPlus,
               label: 'حساب جديد',
@@ -161,6 +172,8 @@ class _UsersScreenState extends State<UsersScreen> {
                           itemBuilder: (context, index) => _UserRow(
                             user: users.items[index],
                             roles: roles,
+                            canManage: _canManage,
+                            grantsInstituteManagement: _grantsInstituteManagement,
                             onChanged: _reload,
                           ),
                         ),
@@ -233,6 +246,7 @@ class UserFormResult {
     this.email,
     this.phone,
     this.role,
+    this.managesInstitutes,
   });
 
   final String firstName;
@@ -240,6 +254,9 @@ class UserFormResult {
   final String? email;
   final String? phone;
   final String? role;
+
+  /// 🔄 1.1.0 — `null` حين لا يُسأل عنه (غيرُ المبرمج، أو حسابٌ ليس مشرفَ معاهد).
+  final bool? managesInstitutes;
 }
 
 /// نموذجُ الحساب نفسه في الإنشاء والتعديل، كنافذتَي اللوحة: الاسمُ والكنية والبريد والجوال، والدورُ عند الإنشاء.
@@ -247,7 +264,9 @@ Future<UserFormResult?> showUserForm(
   BuildContext context, {
   List<RoleOption>? roles,
   AdminUser? editing,
+  bool offerInstituteManagement = false,
 }) {
+  var managesInstitutes = editing?.managesInstitutes ?? true;
   final first = TextEditingController(text: editing?.firstName ?? '');
   final last = TextEditingController(text: editing?.lastName ?? '');
   final email = TextEditingController(text: editing?.email ?? '');
@@ -323,6 +342,14 @@ Future<UserFormResult?> showUserForm(
                     ],
                     onChanged: (value) => setDialogState(() => role = value),
                   ),
+                if (offerInstituteManagement)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('يدير المعاهد التي يشرف عليها'),
+                    subtitle: const Text('إضافةٌ وتعديلٌ وحذف في معاهده. وإطفاؤه يجعله يطّلع فقط.'),
+                    value: managesInstitutes,
+                    onChanged: (value) => setDialogState(() => managesInstitutes = value),
+                  ),
                 if (editing == null)
                   Text(
                     'حساباتُ الأساتذة وأولياء الأمور والطلاب يولّدها النظامُ مع سجلّاتها، وتُدار من «بيانات الدخول».',
@@ -355,6 +382,7 @@ Future<UserFormResult?> showUserForm(
                       email: email.text.trim(),
                       phone: phone.text.trim(),
                       role: role,
+                      managesInstitutes: offerInstituteManagement ? managesInstitutes : null,
                     ),
                   ),
             child: Text(editing == null ? 'إنشاء' : 'حفظ'),
@@ -369,11 +397,17 @@ class _UserRow extends StatelessWidget {
   const _UserRow({
     required this.user,
     required this.roles,
+    required this.canManage,
+    required this.grantsInstituteManagement,
     required this.onChanged,
   });
 
   final AdminUser user;
   final List<RoleOption> roles;
+
+  /// هل يدير صاحبُ الجلسة الحساباتِ أصلاً؟ وما يملكه على هذا الحساب في [AdminUser.canManage].
+  final bool canManage;
+  final bool grantsInstituteManagement;
   final VoidCallback onChanged;
 
   @override
@@ -381,7 +415,8 @@ class _UserRow extends StatelessWidget {
     final deps = AppScope.of(context);
     final theme = Theme.of(context);
 
-    final canManage = deps.session.can('users.manage');
+    // 🔄 1.1.0 — الحسابُ نفسُه يقول ما يُفعل به (AccountAdministration على الخادم): المديرُ يرى نظيرَه ولا يديره.
+    final canManage = this.canManage && user.canManage && deps.session.can('users.manage');
     final revocable = [
       for (final role in user.roles)
         if (role.isAdministrative) role,
@@ -416,6 +451,13 @@ class _UserRow extends StatelessWidget {
           label: user.isActive ? 'إقفال الحساب' : 'فتح الحساب',
           destructive: user.isActive,
           onPressed: () => _toggleActivation(context),
+        ),
+      if (canManage && user.canDelete)
+        RowAction(
+          icon: NzIcons.trash,
+          label: 'حذف الحساب',
+          destructive: true,
+          onPressed: () => _delete(context),
         ),
     ];
 
@@ -454,7 +496,11 @@ class _UserRow extends StatelessWidget {
   }
 
   Future<void> _edit(BuildContext context) async {
-    final form = await showUserForm(context, editing: user);
+    final form = await showUserForm(
+      context,
+      editing: user,
+      offerInstituteManagement: grantsInstituteManagement && user.isRegionSupervisor,
+    );
 
     if (form == null || !context.mounted) {
       return;
@@ -468,8 +514,34 @@ class _UserRow extends StatelessWidget {
         lastName: form.lastName,
         email: form.email,
         phone: form.phone,
+        managesInstitutes: form.managesInstitutes,
       ),
       success: 'حُفظت بيانات الحساب.',
+    );
+
+    if (ok) {
+      onChanged();
+    }
+  }
+
+  /// 🔄 1.1.0 — حذفُ الحساب نهائياً؛ ويبقى ما كتبه في السجلّ بلا اسمه.
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'حذف الحساب',
+      message: 'سيُحذف حسابُ «${user.name}» نهائياً.\nويبقى ما كتبه في السجلّ بلا اسمه.',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final ok = await runConnected(
+      context,
+      () => AppScope.of(context).admin.deleteUser(user.id),
+      success: 'حُذف الحساب.',
     );
 
     if (ok) {

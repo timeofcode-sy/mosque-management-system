@@ -19,7 +19,9 @@ import 'package:mousqe_admin_desktop/src/screens/fields_traits_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/student_form_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/students_screen.dart';
 import 'package:mousqe_admin_desktop/src/screens/teachers_screen.dart';
+import 'package:mousqe_admin_desktop/src/screens/users_screen.dart';
 import 'package:mousqe_admin_desktop/src/state/institute_switcher.dart';
+import 'package:mousqe_admin_desktop/src/widgets/adaptive.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:retrofit/retrofit.dart';
@@ -718,6 +720,42 @@ void main() {
   });
 
   group('institute content', () {
+    testWidgets(
+        'users: a supervisor sees the accounts with no action, an admin acts only on what the server lets him (1.1.0)',
+        (tester) async {
+      Map<String, dynamic> row(int id, String name, {required bool manage}) => {
+            'id': id,
+            'name': name,
+            'username': 'u$id',
+            'is_active': true,
+            'can_manage': manage,
+            'can_delete': manage,
+            'roles': [
+              {'role': 'admin', 'label': 'مدير معهد', 'institute': 'معهد النور', 'is_global': false},
+            ],
+          };
+
+      await boot(SeededRoles.supervisor);
+      when(() => api.adminRoles()).thenAnswer(
+        (_) async => _response({'assignable': <dynamic>[], 'creatable': <dynamic>[], 'can_manage': false}),
+      );
+      when(() => api.adminUsers(any(), any(), any(), any())).thenAnswer(
+        (_) async => _response({
+          'data': [row(1, 'مدير المعهد', manage: false)],
+          'meta': {'current_page': 1, 'last_page': 1, 'total': 1},
+        }),
+      );
+
+      await pump(tester, const UsersScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.text('مدير المعهد'), findsOneWidget);
+      expect(find.text('حساب جديد'), findsNothing);
+      expect(find.byType(RowActionsMenu), findsNothing);
+
+      await settle(tester);
+    });
+
     testWidgets('a teacher is deleted only after the confirmation',
         (tester) async {
       await boot(SeededRoles.admin);

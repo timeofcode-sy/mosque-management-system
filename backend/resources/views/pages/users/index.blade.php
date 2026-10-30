@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\AssignUserRole;
+use App\Actions\DeleteUser;
 use App\Actions\InviteUser;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
@@ -9,6 +10,7 @@ use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
 use App\Queries\UserAdminQuery;
+use App\Support\AccountAdministration;
 use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -75,6 +77,9 @@ new #[Title('المستخدمون')] class extends Component {
     /** تعديل حسابٍ قائم */
     public ?int $editingUserId = null;
 
+    /** 🔄 1.1.0 — إذنُ مشرف المعاهد بإدارة معاهده، يمنحه المبرمج من نموذج التعديل. */
+    public bool $manages_institutes = true;
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -86,22 +91,46 @@ new #[Title('المستخدمون')] class extends Component {
     #[Computed]
     public function users(): LengthAwarePaginator
     {
+        $visible = AccountAdministration::visibleInstitutes(auth()->user(), PanelScope::resolve());
+
         return app(UserAdminQuery::class)->list(
             $this->search,
             $this->role,
-            $this->institute === '' ? $this->visibleInstituteIds() : (int) $this->institute,
+            $this->institute !== '' && ($visible === null || in_array((int) $this->institute, $visible, true))
+                ? (int) $this->institute
+                : $visible,
+            visible: array_map(fn (PanelRole $role): string => $role->value, AccountAdministration::visibleRoles(auth()->user())),
         );
     }
 
     /**
-     * «كل المعاهد» تعني كلَّها لحامل الدور العابر، ومعاهدَ صاحب اللوحة وحدها لغيره —
-     * فلا يرى مديرُ معهدٍ أو مشرفُ معاهدٍ حساباتِ معاهد لا يعمل فيها.
-     *
-     * @return array<int, int>|null
+     * 🔄 1.1.0 — هل يُنشئ ويُدير أصلاً؟ المشرفُ ومشرفُ المعاهد بلا إذنٍ يطّلعان فقط.
      */
-    private function visibleInstituteIds(): ?array
+    #[Computed]
+    public function canManageAccounts(): bool
     {
-        return auth()->user()->hasGlobalRole() ? null : $this->institutes->modelKeys();
+        return auth()->user()->can('users.manage') && AccountAdministration::manageableRoles(auth()->user()) !== [];
+    }
+
+    #[Computed]
+    public function grantsInstituteManagement(): bool
+    {
+        return AccountAdministration::topRole(auth()->user()) === PanelRole::Developer;
+    }
+
+    public function manages(User $user): bool
+    {
+        return AccountAdministration::canManage(auth()->user(), $user);
+    }
+
+    public function deletes(User $user): bool
+    {
+        return AccountAdministration::canDelete(auth()->user(), $user);
+    }
+
+    public function isRegionSupervisor(?int $userId): bool
+    {
+        return $userId !== null && in_array(PanelRole::RegionSupervisor->value, User::find($userId)?->allRoleNames() ?? [], true);
     }
 
     /**
@@ -176,7 +205,11 @@ new #[Title('المستخدمون')] class extends Component {
     #[Computed]
     public function institutes(): Collection
     {
-        return PanelScope::institutesFor(auth()->user());
+        // 🔄 1.1.0 — مديرُ المعهد ومشرفُه في معهدهما وحده.
+        $visible = AccountAdministration::visibleInstitutes(auth()->user(), PanelScope::resolve());
+
+        return PanelScope::institutesFor(auth()->user())
+            ->when($visible !== null, fn (Collection $all) => $all->whereIn('id', $visible)->values());
     }
 
     public function invite(): void
@@ -303,6 +336,7 @@ new #[Title('المستخدمون')] class extends Component {
         $this->last_name = (string) $user->last_name;
         $this->email = (string) $user->email;
         $this->phone = (string) $user->phone;
+        $this->manages_institutes = (bool) $user->manages_institutes;
         $this->resetValidation();
 
         Flux::modal('edit-user')->show();
@@ -315,6 +349,13 @@ new #[Title('المستخدمون')] class extends Component {
         $validated = $this->validate(UpdateUser::rules($user), attributes: [
             'first_name' => 'الاسم', 'last_name' => 'الكنية', 'email' => 'البريد', 'phone' => 'الجوال',
         ]);
+
+        // إذنُ مشرف المعاهد يُرسل من المبرمج لحساب مشرف معاهد وحده.
+        if ($this->grantsInstituteManagement && $this->isRegionSupervisor($user->id)) {
+            $validated['manages_institutes'] = $this->manages_institutes;
+        } else {
+            unset($validated['manages_institutes']);
+        }
 
         try {
             app(UpdateUser::class)->handle(auth()->user(), $user, $validated);
@@ -343,6 +384,23 @@ new #[Title('المستخدمون')] class extends Component {
         Flux::toast(variant: 'success', text: $active ? 'فُتح الحساب.' : 'أُقفل الحساب.');
     }
 
+    /**
+     * 🔄 1.1.0 — حذفُ حسابٍ إداري (DeleteUser).
+     */
+    public function deleteUser(int $userId): void
+    {
+        try {
+            app(DeleteUser::class)->handle(auth()->user(), User::findOrFail($userId));
+        } catch (RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->users, $this->assignments);
+        Flux::toast(variant: 'success', text: 'حُذف الحساب.');
+    }
+
     public function linkedRecordOf(User $user): ?string
     {
         return match (true) {
@@ -356,9 +414,11 @@ new #[Title('المستخدمون')] class extends Component {
 
 <div class="flex w-full flex-col gap-6">
     <x-page-header heading="المستخدمون" subheading="حسابات الدخول وأدوارها في المعاهد">
-        <x-slot name="actions">
-            <flux:button wire:click="invite" variant="primary" icon="plus" data-test="new-user">حساب جديد</flux:button>
-        </x-slot>
+        @if ($this->canManageAccounts)
+            <x-slot name="actions">
+                <flux:button wire:click="invite" variant="primary" icon="plus" data-test="new-user">حساب جديد</flux:button>
+            </x-slot>
+        @endif
     </x-page-header>
 
     <div class="flex flex-wrap items-end gap-4">
@@ -367,7 +427,7 @@ new #[Title('المستخدمون')] class extends Component {
         <flux:select wire:model.live="role" placeholder="كل الأدوار" class="sm:max-w-40">
             <flux:select.option value="">كل الأدوار</flux:select.option>
             @foreach (\App\Enums\PanelRole::cases() as $panelRole)
-                @continue(! $panelRole->isAdministrative())
+                @continue(! in_array($panelRole, \App\Support\AccountAdministration::visibleRoles(auth()->user()), true))
                 <flux:select.option value="{{ $panelRole->value }}">{{ $panelRole->label() }}</flux:select.option>
             @endforeach
         </flux:select>
@@ -428,6 +488,7 @@ new #[Title('المستخدمون')] class extends Component {
                                 </flux:badge>
                             </flux:table.cell>
                             <flux:table.cell>
+                                @if ($this->manages($user))
                                 <flux:dropdown position="bottom" align="end">
                                     <flux:button icon="ellipsis-horizontal" size="sm" variant="subtle" />
                                     <flux:menu>
@@ -451,8 +512,22 @@ new #[Title('المستخدمون')] class extends Component {
                                                 سحب «{{ \App\Enums\PanelRole::labelOf($assignment['role']) }}»
                                             </flux:menu.item>
                                         @endforeach
+
+                                        @if ($this->deletes($user))
+                                            <flux:menu.separator />
+                                            <flux:menu.item
+                                                wire:click="deleteUser({{ $user->id }})"
+                                                wire:confirm="سيُحذف حسابُ {{ $user->name }} نهائياً، ويبقى ما كتبه في السجلّ بلا اسمه. أتتابع؟"
+                                                icon="trash"
+                                                variant="danger"
+                                                data-test="delete-user"
+                                            >
+                                                حذف الحساب
+                                            </flux:menu.item>
+                                        @endif
                                     </flux:menu>
                                 </flux:dropdown>
+                                @endif
                             </flux:table.cell>
                         </flux:table.row>
                     @endforeach
@@ -526,6 +601,15 @@ new #[Title('المستخدمون')] class extends Component {
                 <flux:input wire:model="email" type="email" label="البريد الإلكتروني" />
                 <flux:input wire:model="phone" label="الجوال" />
             </div>
+
+            @if ($this->grantsInstituteManagement && $this->isRegionSupervisor($editingUserId))
+                <flux:switch
+                    wire:model="manages_institutes"
+                    label="يدير المعاهد التي يشرف عليها"
+                    description="إضافةٌ وتعديلٌ وحذف في معاهده. وإطفاؤه يجعله يطّلع فقط."
+                    data-test="manages-institutes"
+                />
+            @endif
 
             <flux:text size="sm" class="text-muted">كلمةُ المرور تُدار من شاشة «بيانات الدخول».</flux:text>
 

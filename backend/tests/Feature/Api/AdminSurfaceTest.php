@@ -78,13 +78,15 @@ class AdminSurfaceTest extends TestCase
         ])->assertStatus(422);
     }
 
-    public function test_a_supervisor_cannot_reach_the_accounts_surface_at_all(): void
+    public function test_a_supervisor_sees_the_accounts_but_manages_none(): void
     {
-        // الفرقُ بين المشرف ومديرِ المعهد صلاحياتٌ لا نسخةُ برنامج: المشرف يبلغ
-        // البطاقاتِ ولا يبلغ إنشاءَ الحسابات ولا بنيةَ الدورة.
+        // الفرقُ بين المشرف ومديرِ المعهد صلاحياتٌ لا نسخةُ برنامج: المشرف يبلغ البطاقاتِ، و🔄 1.1.0 يرى المشرفين
+        // ومديري معهده، ولا يُنشئ حساباً ولا يدير بنيةَ الدورة.
         $this->actingAsAdministrator($this->institute, 'supervisor');
 
-        $this->getJson('/api/v1/admin/users')->assertForbidden();
+        $this->getJson('/api/v1/admin/users')->assertOk();
+        $this->getJson('/api/v1/admin/roles')->assertOk()->assertJsonPath('can_manage', false)->assertJsonPath('creatable', []);
+        $this->postJson('/api/v1/admin/users', ['first_name' => 'x', 'last_name' => 'y', 'role' => 'supervisor'])->assertForbidden();
         $this->postJson('/api/v1/admin/courses', ['name' => 'دورة', 'starts_on' => '2026-01-01', 'status' => 'draft'])->assertForbidden();
         $this->putJson('/api/v1/admin/institute', ['name' => 'محاولة'])->assertForbidden();
 
@@ -99,9 +101,9 @@ class AdminSurfaceTest extends TestCase
 
         $creatable = collect($response->json('creatable'))->pluck('name')->all();
 
-        $this->assertSame(['admin', 'supervisor'], $creatable);
+        $this->assertSame(['supervisor'], $creatable);
         $this->assertNotContains('teacher', $creatable, 'حساباتُ الأستاذ يولّدها النظام مع سجلّه.');
-        $this->assertSame('مدير معهد', $response->json('creatable.0.label'));
+        $this->assertSame('مشرف', $response->json('creatable.0.label'));
     }
 
     public function test_an_admin_edits_their_institute_colours_and_the_untouched_settings_survive(): void

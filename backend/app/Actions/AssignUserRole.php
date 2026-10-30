@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
+use App\Support\AccountAdministration;
 use Illuminate\Support\Facades\App;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
@@ -23,6 +24,11 @@ class AssignUserRole
         self::assertAdministrative($role);
         self::assertAssignable($actor, $role);
         self::assertReaches($actor, $user, allowUnassigned: true);
+
+        // حسابٌ يحمل دوراً لا يديره الفاعل لا يُسند إليه شيء — وإلا رفع مديرٌ رتبةَ نظيرٍ له.
+        if ($user->exists && $user->allRoleNames() !== [] && ! AccountAdministration::canManage($actor, $user)) {
+            throw new RuntimeException('لا تملك إدارة هذا الحساب.');
+        }
 
         if ($role->isGlobal()) {
             $user->assignGlobalRole($role->value);
@@ -57,12 +63,9 @@ class AssignUserRole
      */
     public static function assignableRoles(User $actor): array
     {
-        $rank = self::rankOf($actor);
-
-        return array_values(array_filter(
-            PanelRole::cases(),
-            fn (PanelRole $role): bool => $role->rank() >= $rank,
-        ));
+        // 🔄 1.1.0 — بقاعدة AccountAdministration لا بالرتبة وحدها: المديرُ يدير المشرفين وحدهم، والمشرفُ لا شيء،
+        // ومشرفُ المعاهد بإذن المبرمج.
+        return AccountAdministration::manageableRoles($actor);
     }
 
     /**
@@ -126,6 +129,12 @@ class AssignUserRole
         $institutes = $target->instituteIds();
 
         if ($allowUnassigned && $institutes === [] && ! $target->hasGlobalRole()) {
+            return;
+        }
+
+        // 🔄 1.1.0 — مشرفُ المعاهد يبلغ حساباتِ معاهده كلّها لا المعهدَ العامل وحده.
+        if (AccountAdministration::topRole($actor) === PanelRole::RegionSupervisor
+            && array_intersect($institutes, $actor->instituteIds()) !== []) {
             return;
         }
 

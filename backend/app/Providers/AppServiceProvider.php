@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use App\Contracts\PushNotifier;
+use App\Enums\PanelRole;
 use App\Models\PersonalAccessToken;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
+use App\Support\AccountAdministration;
 use App\Support\Demo;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
@@ -36,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SyncRecorder::class);
 
         $this->bindPushNotifier();
+
+        // 🔄 1.1.0 — قبل إقلاع مزوّدات الحزم: فحصُ Spatie (Gate::before) يمنح الصلاحيةَ بالدور ويُنهي الفحص، فلا بدّ أن
+        // يسبقه منعُ مشرف المعاهد المطّلع.
+        $this->app->booting(fn () => $this->configureRegionViewers());
     }
 
     /**
@@ -198,4 +204,32 @@ class AppServiceProvider extends ServiceProvider
             return null;
         });
     }
+
+    /**
+     * 🔄 1.1.0 — مشرفُ معاهد لم يأذن له المبرمج بالإدارة يطّلع ولا يكتب: صلاحياتُ القراءة وحدها في معاهده — في اللوحة
+     * والـAPI وما يصل التطبيقاتِ في `user.permissions`. و`false` تنهي الفحص عمداً — منعٌ لا «لا رأي لي».
+     */
+    protected function configureRegionViewers(): void
+    {
+        Gate::before(function (User $user, string $ability): ?bool {
+            if ($user->manages_institutes === false
+                && ! in_array($ability, self::READ_ONLY_ABILITIES, true)
+                && AccountAdministration::topRole($user) === PanelRole::RegionSupervisor) {
+                return false;
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * ما يبقى لمشرف المعاهد في وضع الاطّلاع: القراءةُ والتقاريرُ وطباعةُ البطاقات وسحبُ المزامنة.
+     *
+     * @var array<int, string>
+     */
+    public const READ_ONLY_ABILITIES = [
+        'institutes.view', 'institutes.overview', 'courses.view', 'circles.view', 'students.view', 'teachers.view',
+        'guardians.view', 'attendance.view', 'progress.view', 'evaluations.view', 'reports.view', 'reports.export',
+        'announcements.view', 'users.view', 'credentials.export', 'sync.pull',
+    ];
 }

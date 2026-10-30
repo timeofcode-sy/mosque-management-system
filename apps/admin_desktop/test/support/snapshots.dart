@@ -29,7 +29,7 @@ class SeededRoles {
     'reports.view', 'reports.export',
     'customfields.manage', 'tags.manage',
     'announcements.view', 'announcements.manage',
-    'settings.manage', 'users.manage', 'users.invite',
+    'settings.manage', 'users.view', 'users.manage', 'users.invite',
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
     'system.debug',
@@ -61,6 +61,7 @@ class SeededRoles {
     'reports.export', 'announcements.view', 'announcements.manage',
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
+    'users.view',
   ];
 
   static const List<String> teacher = [

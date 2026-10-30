@@ -79,6 +79,25 @@ class AdminRepository {
     ];
   }
 
+  /// 🔄 1.1.0 — ما يملكه صاحبُ الجلسة في «المستخدمون والأدوار»: الأدوارُ التي يُنشئها ويُسندها، وهل يدير أصلاً (المشرفُ
+  /// ومشرفُ المعاهد المطّلع يرون فقط)، وهل يمنح مشرفَ المعاهد إذنَ الإدارة (المبرمج وحده).
+  Future<({List<RoleOption> roles, bool canManage, bool grantsInstituteManagement})> loadAccountPolicy() async {
+    final response = await _api.adminRoles();
+    final body = response.data;
+    final rows = body is Map ? (body['assignable'] ?? body['data']) : null;
+    final roles = [
+      if (rows is List)
+        for (final row in rows)
+          if (row is Map) RoleOption.fromJson(Map<String, dynamic>.from(row)),
+    ];
+
+    return (
+      roles: roles,
+      canManage: body is Map && body['can_manage'] is bool ? body['can_manage'] as bool : roles.isNotEmpty,
+      grantsInstituteManagement: body is Map && body['grants_institute_management'] == true,
+    );
+  }
+
   /// صفحةٌ من الحسابات الإدارية — [page] من 1، والخادمُ يقطّعها عشرين عشرين.
   Future<AdminPage<AdminUser>> loadUsers({
     String? search,
@@ -98,12 +117,17 @@ class AdminRepository {
     required String lastName,
     String? email,
     String? phone,
+    bool? managesInstitutes,
   }) => _api.updateUser(userId, {
     'first_name': firstName.trim(),
     'last_name': lastName.trim(),
     'email': email == null || email.trim().isEmpty ? null : email.trim(),
     'phone': phone == null || phone.trim().isEmpty ? null : phone.trim(),
+    'manages_institutes': ?managesInstitutes,
   });
+
+  /// 🔄 1.1.0 — حذفُ حسابٍ إداري (لا الحسابَ الأساسيّ للمبرمج ولا النفس).
+  Future<void> deleteUser(int userId) => _api.deleteUser(userId);
 
   /// إنشاءُ حسابٍ جديد — ويعود بكلمة المرور المولَّدة **مرّةً واحدة**.
   Future<IssuedCredentials> inviteUser({

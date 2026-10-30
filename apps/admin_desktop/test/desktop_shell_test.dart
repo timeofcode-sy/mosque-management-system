@@ -137,8 +137,7 @@ void main() {
     expect(find.text('أعذار الغياب'), findsOneWidget);
     expect(find.text('بيانات الدخول'), findsOneWidget);
 
-    // بابٌ لا يملكه المشرف لا يظهر معطَّلاً — لا يظهر أصلاً.
-    expect(find.text('المستخدمون والأدوار'), findsNothing);
+    // بابٌ لا يملكه المشرف لا يظهر معطَّلاً — لا يظهر أصلاً. و«المستخدمون» يراه (1.1.0) ولا يدير فيه.
     expect(find.text('المعاهد'), findsNothing);
     await settle(tester);
   });

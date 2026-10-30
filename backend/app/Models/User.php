@@ -25,7 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\PermissionRegistrar;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['username', 'first_name', 'last_name', 'father_name', 'date_birth', 'place_birth', 'email', 'phone', 'password', 'is_active'])]
+#[Fillable(['username', 'first_name', 'last_name', 'father_name', 'date_birth', 'place_birth', 'email', 'phone', 'password', 'is_active', 'manages_institutes'])]
 #[Hidden(['password', 'generated_password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements PasskeyUser
 {
@@ -78,6 +78,7 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'generated_password' => 'encrypted',
             'is_active' => 'boolean',
+            'manages_institutes' => 'boolean',
         ];
     }
 
@@ -324,6 +325,26 @@ class User extends Authenticatable implements PasskeyUser
     /**
      * إسنادات أدوار هذا المستخدم في جدول الربط مباشرةً — غير مقيّدة بمعهد.
      */
+    /**
+     * 🔄 1.1.0 — إسناداتُ الأدوار كلّها: الدورُ ومعهدُه (`GLOBAL_TEAM_ID` للعابر). عليها تقوم AccountAdministration.
+     *
+     * @return array<int, array{role: string, institute_id: int}>
+     */
+    public function roleAssignments(): array
+    {
+        if (! $this->exists) {
+            return [];
+        }
+
+        $teamKey = config('permission.table_names.model_has_roles').'.'.config('permission.column_names.team_foreign_key');
+
+        return $this->roleAssignmentQuery()
+            ->select([config('permission.table_names.roles').'.name as role', $teamKey.' as institute_id'])
+            ->get()
+            ->map(fn ($row): array => ['role' => (string) $row->role, 'institute_id' => (int) $row->institute_id])
+            ->all();
+    }
+
     private function roleAssignmentQuery(): Builder
     {
         $pivotTable = config('permission.table_names.model_has_roles');

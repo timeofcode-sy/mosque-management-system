@@ -24,10 +24,14 @@ use Illuminate\Support\Facades\DB;
 class UserAdminQuery
 {
     /**
+     * 🔄 1.1.0 — [$visible] الأدوارُ التي يراها الفاعل (AccountAdministration::visibleRoles)، والحسابُ يظهر بإسنادٍ
+     * واحدٍ يجمع الدورَ المرئيَّ والمعهدَ المرئيّ — فلا يظهر مديرُ معهدٍ آخر لأنه مشرفٌ في هذا.
+     *
      * @param  int|array<int, int>|null  $institutes  معهدٌ واحد، أو معاهدُ صاحب اللوحة، أو كلُّها (null)
+     * @param  array<int, string>|null  $visible  أسماءُ الأدوار المرئية؛ `null` الإداريةُ كلُّها
      * @return LengthAwarePaginator<int, User>
      */
-    public function list(string $search = '', string $role = '', int|array|null $institutes = null, int $perPage = 20): LengthAwarePaginator
+    public function list(string $search = '', string $role = '', int|array|null $institutes = null, int $perPage = 20, ?array $visible = null): LengthAwarePaginator
     {
         $pivotTable = config('permission.table_names.model_has_roles');
         $rolesTable = config('permission.table_names.roles');
@@ -40,22 +44,20 @@ class UserAdminQuery
             ->whereColumn($pivotTable.'.'.$morphKey, 'users.id')
             ->where("{$pivotTable}.model_type", (new User)->getMorphClass());
 
-        $administrative = collect(PanelRole::cases())
+        $administrative = $visible ?? collect(PanelRole::cases())
             ->filter(fn (PanelRole $case): bool => $case->isAdministrative())
             ->map(fn (PanelRole $case): string => $case->value)
             ->values()
             ->all();
 
+        $roles = $role === '' ? $administrative : array_values(array_intersect($administrative, [$role]));
+
         return User::query()
             ->with(['teacher:id,user_id,display_name', 'guardian:id,user_id,full_name', 'student:id,user_id,first_name,family_name'])
-            ->whereExists(fn ($sub) => $matchesAssignment($sub)->whereIn("{$rolesTable}.name", $administrative))
+            ->whereExists(fn ($sub) => $matchesAssignment($sub)
+                ->whereIn("{$rolesTable}.name", $roles)
+                ->when($institutes !== null, fn ($inner) => $inner->whereIn($pivotTable.'.'.$teamKey, (array) $institutes)))
             ->tap(fn ($query) => ArabicSearch::constrain($query, $search, ['first_name', 'last_name', 'father_name', 'username', 'email']))
-            ->when($role !== '', fn ($query) => $query->whereExists(
-                fn ($sub) => $matchesAssignment($sub)->where("{$rolesTable}.name", $role),
-            ))
-            ->when($institutes !== null, fn ($query) => $query->whereExists(
-                fn ($sub) => $matchesAssignment($sub)->whereIn($pivotTable.'.'.$teamKey, (array) $institutes),
-            ))
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->paginate($perPage);

@@ -67,7 +67,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('contact-messages', 'pages::contact-messages.index')->name('contact-messages.index');
     });
 
-    Route::middleware('permission:users.manage')->group(function () {
+    // 🔄 1.1.0: المشرفُ يرى المشرفين ومديري معهده ولا يديرهم (AccountAdministration).
+    Route::middleware('permission:users.view|users.manage')->group(function () {
         Route::livewire('users', 'pages::users.index')->name('users.index');
     });
 

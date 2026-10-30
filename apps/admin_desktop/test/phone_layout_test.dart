@@ -669,7 +669,8 @@ void main() {
       'students',
       'excuses',
     ]);
-    expect(tabs.secondary.map((s) => s.id), isNot(contains('users')));
+    // 🔄 1.1.0 — يرى «المستخدمون» في «المزيد» ولا يدير فيه.
+    expect(tabs.secondary.map((s) => s.id), contains('users'));
     await settle(tester);
   });
 

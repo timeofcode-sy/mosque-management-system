@@ -26,7 +26,22 @@ abstract class AdminUser with _$AdminUser {
     String? phone,
     required bool isActive,
     @Default(<UserRoleAssignment>[]) List<UserRoleAssignment> roles,
+
+    /// 🔄 1.1.0 — ما يملكه صاحبُ الجلسة على هذا الحساب (AccountAdministration على الخادم)، فلا يُعرض زرٌّ يرفضه.
+    /// وخادمٌ أقدم لا يبعثهما فيبقى السلوكُ القديم.
+    @Default(true) bool canManage,
+    @Default(false) bool canDelete,
+
+    /// الحسابُ الأساسيّ للمبرمج — لا يُحذف.
+    @Default(false) bool isPrimary,
+
+    /// إذنُ مشرف المعاهد بإدارة معاهده (وإلا فاطّلاعٌ فقط) — يمنحه المبرمج.
+    @Default(true) bool managesInstitutes,
   }) = _AdminUser;
+
+  const AdminUser._();
+
+  bool get isRegionSupervisor => roles.any((assignment) => assignment.role == 'region_supervisor');
 
   factory AdminUser.fromJson(Map<String, dynamic> json) =>
       _$AdminUserFromJson(json);
