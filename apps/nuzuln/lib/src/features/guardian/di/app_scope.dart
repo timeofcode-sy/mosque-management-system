@@ -115,6 +115,11 @@ Future<String?> readPushToken() async {
     return null;
   }
 
+  // `getToken` مهجورةٌ منذ firebase_messaging 17 لصالح `register()`/`onRegistered`، لكنّ تلك
+  // تعيد معرّفَ التثبيت (FID) لا توكنَ التسجيل، والخادمُ يرسل بـ`sendMulticast` إلى توكنات
+  // التسجيل (FcmPushNotifier). فالانتقالُ قبل أن يرسل الخادمُ إلى الـFID يُسقط كلَّ إشعار، ويحذف
+  // الخادمُ الأجهزةَ «ميتةً» — فتبقى هنا إلى أن يتغيّر الطرفان معاً.
+  // ignore: deprecated_member_use
   return messaging.getToken();
 }
 
