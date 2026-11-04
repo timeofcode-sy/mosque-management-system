@@ -2,6 +2,7 @@
 
 use App\Actions\AssignUserRole;
 use App\Actions\DeleteUser;
+use App\Actions\GrantLibrarian;
 use App\Actions\InviteUser;
 use App\Actions\RevokeUserRole;
 use App\Actions\ToggleUserActivation;
@@ -385,6 +386,34 @@ new #[Title('المستخدمون')] class extends Component {
     }
 
     /**
+     * م.10.3 — أمينُ المكتبة: صلاحيةٌ مباشرة داخل المعهد العامل (GrantLibrarian).
+     */
+    public function toggleLibrarian(int $userId, bool $grant): void
+    {
+        try {
+            app(GrantLibrarian::class)->handle(User::findOrFail($userId), PanelScope::resolve(), auth()->user(), $grant);
+        } catch (RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->users);
+        Flux::toast(variant: 'success', text: $grant ? 'صار أميناً لمكتبة المعهد.' : 'سُحبت أمانةُ المكتبة.');
+    }
+
+    public function isLibrarian(User $user): bool
+    {
+        return ($institute = PanelScope::resolve()) !== null && GrantLibrarian::holds($user, $institute);
+    }
+
+    public function isSupervisorHere(int $userId): bool
+    {
+        return collect($this->assignments->get($userId, []))
+            ->contains(fn (array $assignment): bool => $assignment['role'] === 'supervisor' && $assignment['institute_id'] === PanelScope::resolve()?->id);
+    }
+
+    /**
      * 🔄 1.1.0 — حذفُ حسابٍ إداري (DeleteUser).
      */
     public function deleteUser(int $userId): void
@@ -494,6 +523,15 @@ new #[Title('المستخدمون')] class extends Component {
                                     <flux:menu>
                                         <flux:menu.item wire:click="openEditForm('{{ $user->id }}')" icon="pencil-square" data-test="edit-user">تعديل البيانات</flux:menu.item>
                                         <flux:menu.item wire:click="openRoleForm('{{ $user->id }}')" icon="identification">إسناد دور</flux:menu.item>
+
+                                        {{-- م.10.3 — أمينُ المكتبة: للمشرف في المعهد العامل، يمنحها المدير ويسحبها. --}}
+                                        @if ($this->isSupervisorHere($user->id) && auth()->user()->can('library.manage'))
+                                            @if ($this->isLibrarian($user))
+                                                <flux:menu.item wire:click="toggleLibrarian({{ $user->id }}, false)" icon="bookshelf" data-test="revoke-librarian">سحب أمانة المكتبة</flux:menu.item>
+                                            @else
+                                                <flux:menu.item wire:click="toggleLibrarian({{ $user->id }}, true)" icon="bookshelf" data-test="grant-librarian">تعيينه أميناً للمكتبة</flux:menu.item>
+                                            @endif
+                                        @endif
 
                                         @if ($user->is_active)
                                             <flux:menu.item wire:click="toggleActivation({{ $user->id }}, false)" icon="lock-closed">إقفال الحساب</flux:menu.item>

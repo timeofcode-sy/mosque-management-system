@@ -62,6 +62,14 @@ class BadgeCohortQuery
     }
 
     /**
+     * «حلقة الصدّيق» — وأسماءُ الحلقات تبدأ بـ«حلقة» غالباً فلا تتكرّر الكلمة.
+     */
+    public static function circleLabel(string $name): string
+    {
+        return str_starts_with($name, 'حلقة') ? $name : 'حلقة '.$name;
+    }
+
+    /**
      * يقسم الأعضاء على مجموعات النطاق: مفتاحُ المجموعة واسمُها المعروض (اسمُ الحلقة أو المستوى).
      *
      * @param  array<int, array{circle_id: int, circle: string, level: string}>  $members
@@ -73,7 +81,7 @@ class BadgeCohortQuery
 
         foreach ($members as $studentId => $member) {
             [$key, $label] = match ($scope) {
-                BadgeScope::Circle => ['circle:'.$member['circle_id'], 'حلقة '.$member['circle']],
+                BadgeScope::Circle => ['circle:'.$member['circle_id'], self::circleLabel($member['circle'])],
                 BadgeScope::Level => ['level:'.$member['level'], 'المستوى '.$member['level']],
                 BadgeScope::Institute => ['institute', (string) $institute->name],
             };

@@ -78,6 +78,17 @@ enum BadgeMetric: string
         };
     }
 
+    /**
+     * القيمةُ كما تُعرض: الأسطرُ والأعدادُ صحيحة («15 سطراً» لا «15.23»)، والنقاطُ والنِّسَب بمنزلةٍ عشرية.
+     */
+    public function rounded(float $value): float
+    {
+        return match ($this) {
+            self::TotalPoints, self::LibraryPoints, self::AttendanceRate, self::Punctuality => round($value, 1),
+            default => round($value),
+        };
+    }
+
     public function category(): BadgeCategory
     {
         return match ($this) {

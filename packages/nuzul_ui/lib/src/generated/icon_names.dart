@@ -84,6 +84,16 @@ abstract final class NzIcons {
   static const minus = 'minus';
   static const funnel = 'funnel';
   static const externalLink = 'external-link';
+  static const trophy = 'trophy';
+  static const medal = 'medal';
+  static const crown = 'crown';
+  static const book = 'book';
+  static const bookshelf = 'bookshelf';
+  static const heart = 'heart';
+  static const hand = 'hand';
+  static const flame = 'flame';
+  static const lightbulb = 'lightbulb';
+  static const voice = 'voice';
 
   static Iterable<String> get all => _nzIconAll.keys;
 }

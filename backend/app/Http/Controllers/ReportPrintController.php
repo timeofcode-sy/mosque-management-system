@@ -9,6 +9,7 @@ use App\Models\CourseCircle;
 use App\Models\Shift;
 use App\Models\Student;
 use App\Queries\CircleRankingQuery;
+use App\Queries\HonourWallQuery;
 use App\Queries\ReportQuery;
 use App\Queries\StudentProfileQuery;
 use App\Support\DateRange;
@@ -52,6 +53,17 @@ class ReportPrintController extends Controller
         );
 
         return view('reports.circle-points', $report->handle($courseCircle, $range));
+    }
+
+    /**
+     * م.10.3 — جدارُ الشرف للطباعة: أصحابُ أوسمة آخر أسبوعٍ أُغلق، مجمَّعين بالحلقة، ليعلَّق في المعهد.
+     */
+    public function honourWall(HonourWallQuery $wall): View
+    {
+        $institute = PanelScope::resolve();
+        abort_if($institute === null, 404);
+
+        return view('reports.honour-wall', ['institute' => $institute, 'wall' => $wall->build($institute)]);
     }
 
     /**

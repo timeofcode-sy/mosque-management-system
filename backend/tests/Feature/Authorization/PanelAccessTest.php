@@ -49,6 +49,13 @@ class PanelAccessTest extends TestCase
              * التوقّعُ ههنا.
              */
             'الإعلانات' => ['announcements.index', ['admin', 'supervisor', 'super_admin', 'developer']],
+            /** م.10.3 — الكتالوجُ لمن يديره، والسجلُّ لمن يمنح (والأستاذُ يمنح طلابَ حلقته). */
+            'كتالوج الشارات' => ['badges.index', ['admin', 'super_admin', 'developer']],
+            'سجلّ الأوسمة' => ['badges.awards', ['admin', 'supervisor', 'teacher', 'super_admin', 'developer']],
+            /** والمكتبةُ لمديرها؛ والمشرفُ يبلغها إن منحه المدير أمانتها (LibraryScreenTest). */
+            'المكتبة' => ['library.index', ['admin', 'super_admin', 'developer']],
+            'فهرس المكتبة' => ['library.books', ['admin', 'super_admin', 'developer']],
+            'إعدادات المكتبة' => ['library.settings', ['admin', 'super_admin', 'developer']],
             'التفقّد' => ['attendance.index', ['admin', 'supervisor', 'teacher', 'super_admin', 'developer']],
             /** الأستاذُ يتفقّد طلابه ولا يرى سجلَّ زملائه. */
             'تفقّد الأساتذة' => ['teacher-attendance.index', ['admin', 'supervisor', 'super_admin', 'developer']],

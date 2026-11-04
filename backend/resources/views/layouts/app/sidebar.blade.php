@@ -129,6 +129,23 @@
                     </flux:sidebar.group>
                 @endcanany
 
+                {{-- م.10.3 — التحفيز: الشاراتُ لمن يديرها أو يمنحها، والمكتبةُ لمديرها وأمينها. --}}
+                @canany(['badges.manage', 'badges.award', 'library.manage'])
+                    <flux:sidebar.group heading="التحفيز" class="grid">
+                        @canany(['badges.manage', 'badges.award'])
+                            <flux:sidebar.item icon="medal" :href="auth()->user()->can('badges.manage') ? route('badges.index') : route('badges.awards')" :current="request()->routeIs('badges.*')" wire:navigate>
+                                الشارات
+                            </flux:sidebar.item>
+                        @endcanany
+
+                        @can('library.manage')
+                            <flux:sidebar.item icon="bookshelf" :href="route('library.index')" :current="request()->routeIs('library.*')" wire:navigate>
+                                المكتبة
+                            </flux:sidebar.item>
+                        @endcan
+                    </flux:sidebar.group>
+                @endcanany
+
                 @canany(['institutes.manage', 'institutes.overview', 'users.manage', 'users.view'])
                     <flux:sidebar.group heading="الإدارة العليا" class="grid">
                         @can('institutes.manage')

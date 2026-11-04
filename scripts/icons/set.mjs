@@ -86,6 +86,17 @@ export const icons = {
   minus: { paths: ['M4.5 12h15'] },
   funnel: { paths: ['M3.5 4.5h17L14 11v8.5l-4 1.5V11z'] },
   'external-link': { paths: ['M10 5.5H4.5v14h14V14', 'M13.5 4.5h6v6', 'M19.5 4.5 11 13'] },
+  // م.10 — الشارات والمكتبة.
+  trophy: { paths: ['M7 3.5h10v6l-3 3h-4l-3-3z', 'M7 5.5H4v3l2 2', 'M17 5.5h3v3l-2 2', 'M12 12.5V17', 'M8.5 17h7v3.5h-7z'] },
+  medal: { paths: ['M8 3.5 11.5 7', 'M16 3.5 12.5 7', 'M12 8.5l5 3.25v5.5L12 20.5l-5-3.25v-5.5z'] },
+  crown: { paths: ['M4 18.5v-9l4 4 4-4 4 4 4-4v9z', 'M4 21h16'] },
+  book: { paths: ['M5 3.5h12.5v17H5z', 'M8.5 3.5v17', 'M11.5 8h3'] },
+  bookshelf: { paths: ['M3.5 20.5h17', 'M5 20.5V6h3v14.5', 'M8 20.5V8.5h3v12', 'M12.5 20.5V5h3v15.5', 'M15.5 20.5V10h3v10.5'] },
+  heart: { paths: ['M12 20 3.5 11.5V7L6 4.5h3L12 7.5l3-3h3L20.5 7v4.5z'] },
+  hand: { paths: ['M8 13V5.5h2.5V11', 'M10.5 11V3.5H13V11', 'M13 11V4.5h2.5V11', 'M15.5 11V7H18v9.5l-4 4H9l-4-4V10.5h3V13'] },
+  flame: { paths: ['M12 21.5 6.5 16v-5l3-3v3l2.5-2.5v-6l6 6v7.5z'] },
+  lightbulb: { paths: ['M9 15.5v-2L6 10.5V6l2.5-2.5h7L18 6v4.5l-3 3v2z', 'M9 18h6', 'M10 20.5h4'] },
+  voice: { paths: ['M4 9.5h4l5-4.5v14l-5-4.5H4z', 'M16.5 9.5v5', 'M19.5 7.5v9'] },
 };
 
 // Flux icon name -> icon in the set. Names Flux uses internally are included.
@@ -108,4 +119,7 @@ export const flux = {
   'list-bullet': 'list', 'finger-print': 'shield', 'shield-check': 'shield', envelope: 'envelope', 'envelope-open': 'envelope-open',
   bookmark: 'bookmark', 'archive-box': 'archive', minus: 'minus', funnel: 'funnel', 'arrow-top-right-on-square': 'external-link',
   'arrow-up-right': 'external-link', 'folder-git-2': 'note',
+  // م.10 — أسماءُ أيقونات الأوسمة نفسُها (Badge::ICONS)، فيرسمها `<flux:icon :icon="$badge->icon">` كما هي.
+  trophy: 'trophy', medal: 'medal', crown: 'crown', book: 'book', bookshelf: 'bookshelf', heart: 'heart', hand: 'hand',
+  flame: 'flame', lightbulb: 'lightbulb', voice: 'voice', mushaf: 'mushaf', certificate: 'certificate',
 };

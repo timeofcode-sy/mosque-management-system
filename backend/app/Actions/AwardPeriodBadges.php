@@ -130,7 +130,7 @@ class AwardPeriodBadges
                 continue;
             }
 
-            $awarded += $this->grant($badge, $studentId, $window, 'حلقة '.$members[$studentId]['circle'], null, $value, $today);
+            $awarded += $this->grant($badge, $studentId, $window, BadgeCohortQuery::circleLabel($members[$studentId]['circle']), null, $value, $today);
         }
 
         return $awarded;

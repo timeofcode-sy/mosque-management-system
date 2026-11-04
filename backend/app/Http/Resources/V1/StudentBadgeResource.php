@@ -32,7 +32,7 @@ class StudentBadgeResource extends JsonResource
             'period_end' => $this->period_end?->toDateString(),
             'scope' => $this->scope_label,
             'rank' => $this->rank,
-            'value' => $this->value === null ? null : (float) $this->value,
+            'value' => $this->value === null ? null : ($this->badge?->metric?->rounded((float) $this->value) ?? (float) $this->value),
             'note' => $this->note,
             'awarded_on' => $this->awarded_on?->toDateString(),
             'automatic' => $this->awarded_by === null,

@@ -45,7 +45,7 @@ class Badge extends Model implements Syncable
      */
     public const ICONS = [
         'medal', 'trophy', 'star', 'crown', 'mushaf', 'book', 'bookshelf', 'heart', 'hand',
-        'calendar', 'clock', 'certificate', 'sparkle', 'flame', 'voice', 'lightbulb',
+        'calendar', 'clock', 'certificate', 'flame', 'voice', 'lightbulb',
     ];
 
     /**

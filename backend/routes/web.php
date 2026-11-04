@@ -170,6 +170,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:announcements.manage')
         ->name('announcements.index');
 
+    // م.10.3 — الشارات: الكتالوجُ لمن يديره، والسجلُّ وجدارُ الشرف لمن يمنح.
+    Route::livewire('badges', 'pages::badges.index')
+        ->middleware('permission:badges.manage')
+        ->name('badges.index');
+
+    Route::middleware('permission:badges.manage|badges.award')->group(function () {
+        Route::livewire('badges/awards', 'pages::badges.awards')->name('badges.awards');
+        Route::get('badges/honour-wall', [ReportPrintController::class, 'honourWall'])->name('badges.honour-wall');
+    });
+
+    // م.10.3 — المكتبة: لمدير المعهد ولأمينها، وإعداداتُها لمن يملك إعدادات المعهد.
+    Route::middleware('permission:library.manage')->group(function () {
+        Route::livewire('library', 'pages::library.index')->name('library.index');
+        Route::livewire('library/books', 'pages::library.books')->name('library.books');
+        Route::livewire('library/readers', 'pages::library.readers')->name('library.readers');
+        Route::livewire('library/challenges', 'pages::library.challenges')->name('library.challenges');
+        Route::livewire('library/history', 'pages::library.history')->name('library.history');
+    });
+
+    Route::livewire('library/settings', 'pages::library.settings')
+        ->middleware('permission:settings.manage')
+        ->name('library.settings');
+
     Route::middleware('permission:reports.view')->group(function () {
         Route::livewire('reports', 'pages::reports.index')->name('reports.index');
         Route::livewire('stats', 'pages::stats.index')->name('stats.index');

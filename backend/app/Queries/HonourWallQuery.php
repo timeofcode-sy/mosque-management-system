@@ -84,7 +84,7 @@ class HonourWallQuery
                 'photo_path' => $award->student?->photo_path,
                 'scope' => $award->scope_label,
                 'rank' => $award->rank,
-                'value' => $award->value === null ? null : (float) $award->value,
+                'value' => $award->value === null ? null : ($award->badge?->metric?->rounded((float) $award->value) ?? (float) $award->value),
                 'unit' => $award->badge?->metric?->unit(),
             ])->all(),
         ];

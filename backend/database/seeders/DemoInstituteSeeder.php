@@ -236,6 +236,8 @@ class DemoInstituteSeeder extends Seeder
         // بعد الحضور لا قبله: لا تسميع لغائب، والوسوم تُشتقّ من الحفظ والحضور المبذورَين.
         $this->callWith(DemoMemorizationSeeder::class, ['institute' => $institute, 'admin' => $admin]);
         $this->callWith(DemoExtrasSeeder::class, ['institute' => $institute, 'admin' => $admin]);
+        // م.10.3 — المكتبةُ والشارات: بعد التسميع والحضور، فأوسمةُ الأوائل تُحسب منهما.
+        $this->callWith(DemoLibrarySeeder::class, ['institute' => $institute, 'admin' => $admin]);
 
         // الإحصاء يُحسب عادةً لحظة إغلاق كل جلسة؛ البذور تكتب الجلسات مباشرةً فتحتاج تشغيله مرّة.
         app(RecalculateCircleStats::class)->forCourse($course->id);

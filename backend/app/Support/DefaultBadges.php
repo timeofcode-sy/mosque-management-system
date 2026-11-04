@@ -92,9 +92,9 @@ final class DefaultBadges
             self::milestone('books-10', 'عشرة كتب', 'bookshelf', BadgeMetric::LibraryBooks, 10, BadgeTier::Silver),
             self::milestone('books-25', 'خمسة وعشرون كتاباً', 'bookshelf', BadgeMetric::LibraryBooks, 25, BadgeTier::Gold),
             self::milestone('pages-1000', 'ألف صفحة', 'book', BadgeMetric::LibraryPages, 1000, BadgeTier::Silver),
-            self::milestone('shelves-3', 'قارئ متنوّع', 'sparkle', BadgeMetric::LibraryShelves, 3),
+            self::milestone('shelves-3', 'قارئ متنوّع', 'star', BadgeMetric::LibraryShelves, 3),
             self::milestone('summaries-5', 'الملخِّص', 'lightbulb', BadgeMetric::LibrarySummaries, 5, BadgeTier::Silver),
-            self::milestone('activity-1', 'المسرحيّ', 'sparkle', BadgeMetric::LibraryActivities, 1),
+            self::milestone('activity-1', 'المسرحيّ', 'voice', BadgeMetric::LibraryActivities, 1),
             self::milestone('challenge-1', 'بطل تحدٍّ', 'trophy', BadgeMetric::ChallengesCompleted, 1, BadgeTier::Silver),
 
             // يدوية — يمنحها الأستاذ لطلاب حلقته والمشرفُ لأي طالب.
