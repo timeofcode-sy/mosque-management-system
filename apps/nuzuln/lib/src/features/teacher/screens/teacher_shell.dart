@@ -7,6 +7,7 @@ import 'announcements_screen.dart';
 import 'circles_screen.dart';
 import 'exams_screen.dart';
 import 'sessions_log_screen.dart';
+import '../../../screens/accounts_sheet.dart';
 
 /// سطحُ الأستاذ على نمط الطالب ووليّ الأمر: الرئيسية · سجل الجلسات · الاختبارات · الإعلانات · المزيد.
 ///
@@ -94,6 +95,8 @@ class _More extends StatelessWidget {
         ),
       ],
       onSignOut: () => _signOut(context),
+      onAccounts: accountsAction(context),
+      otherAccounts: otherAccountsOf(context),
     );
   }
 

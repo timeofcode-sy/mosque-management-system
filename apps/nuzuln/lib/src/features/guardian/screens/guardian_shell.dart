@@ -10,6 +10,7 @@ import 'child_views.dart';
 import 'children_screen.dart';
 import 'excuses_screen.dart';
 import 'submit_excuse_screen.dart';
+import '../../../screens/accounts_sheet.dart';
 
 /// سطحُ وليّ الأمر على نمط سطح الطالب: الرئيسية · الحضور · الحفظ · السلوك · المزيد.
 ///
@@ -265,6 +266,8 @@ class _More extends StatelessWidget {
         ),
       ],
       onSignOut: session.signOut,
+      onAccounts: accountsAction(context),
+      otherAccounts: otherAccountsOf(context),
     );
   }
 }

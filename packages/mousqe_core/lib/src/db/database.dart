@@ -43,10 +43,13 @@ import 'tables/teachers_table.dart';
 
 part 'database.g.dart';
 
-QueryExecutor _openConnection() {
+/// ملفُّ مخزن الحساب الأوّل — ولكلّ حسابٍ أُضيف بعده ملفُّه ([AppDatabase.fileFor]).
+const String defaultDatabaseFile = 'mousqe.sqlite';
+
+QueryExecutor _openConnection([String name = defaultDatabaseFile]) {
   return LazyDatabase(() async {
     final directory = await getApplicationDocumentsDirectory();
-    final file = File(p.join(directory.path, 'mousqe.sqlite'));
+    final file = File(p.join(directory.path, name));
     return NativeDatabase.createInBackground(file);
   });
 }
@@ -91,6 +94,24 @@ QueryExecutor _openConnection() {
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  /// 🔄 1.2.0 — مخزنُ حسابٍ بعينه على جهازٍ يحمل أكثرَ من حساب: لكلٍّ ملفُّه، فلا يختلط طابورُ أستاذٍ
+  /// بطابور آخر، ولا يُمسح مخزنُ حسابٍ حين يُبدَّل إلى غيره.
+  AppDatabase.named(String file) : super(_openConnection(file));
+
+  /// اسمُ ملفّ مخزن الحساب: الأوّلُ (`null`) على ملفّه القديم، وما بعده على ملفٍّ باسمه.
+  static String fileFor(String? namespace) => namespace == null ? defaultDatabaseFile : 'mousqe_$namespace.sqlite';
+
+  /// يحذف ملفَّ مخزن حسابٍ أُزيل — بعد إغلاقه.
+  static Future<void> deleteFile(String file) async {
+    final directory = await getApplicationDocumentsDirectory();
+    for (final suffix in const ['', '-wal', '-shm', '-journal']) {
+      final target = File(p.join(directory.path, '$file$suffix'));
+      if (await target.exists()) {
+        await target.delete();
+      }
+    }
+  }
 
   @override
   int get schemaVersion => 11;

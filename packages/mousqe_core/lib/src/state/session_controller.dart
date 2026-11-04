@@ -141,6 +141,9 @@ class SessionController extends ChangeNotifier {
   /// نسخةُ التطبيق التي سُجّل بها الجهازُ آخرَ مرّة — فيُعاد التسجيلُ مرّةً بعد كل تحديث.
   static const String registeredVersionKey = 'device_registered_version';
 
+  /// اسمُ الدخول — 🔄 1.2.0: به يُعرف الحسابُ المضاف مرّتين على جهازٍ يحمل أكثرَ من حساب.
+  static const String usernameKey = 'username';
+
   final AppDatabase _db;
   final ApiClient _apiClient;
   final TokenStore _tokenStore;
@@ -155,6 +158,10 @@ class SessionController extends ChangeNotifier {
   SessionStage _stage = SessionStage.starting;
   BootstrapSnapshot? _snapshot;
   String? _notice;
+  String? _username;
+
+  /// اسمُ الدخول لهذه الجلسة، أو `null` لجلسةٍ بدأت قبل 1.2.0.
+  String? get username => _username;
 
   SessionStage get stage => _stage;
 
@@ -209,6 +216,7 @@ class SessionController extends ChangeNotifier {
       _app = surface;
     }
 
+    _username = _blankToNull(await _db.readAppState(usernameKey));
     _snapshot = BootstrapSnapshot.decode(
       await _db.readAppState(BootstrapSnapshot.storageKey),
     );
@@ -244,6 +252,8 @@ class SessionController extends ChangeNotifier {
 
     final body = (response.data as Map).cast<String, dynamic>();
     await _tokenStore.saveToken(body['token'] as String);
+    _username = username.trim();
+    await _db.writeAppState(usernameKey, _username!);
 
     if (_surfaces.isNotEmpty) {
       await _resolveSurface(body, chooseSurface);
@@ -316,8 +326,11 @@ class SessionController extends ChangeNotifier {
 
     await _db.clearAll();
     await _saveActiveInstitute(instituteUuid);
-    // `clearAll` يمسح `app_state` كلَّه، والسطحُ باقٍ بتبديل المعهد.
+    // `clearAll` يمسح `app_state` كلَّه، والسطحُ واسمُ الدخول باقيان بتبديل المعهد.
     await _saveSurface();
+    if (_username != null) {
+      await _db.writeAppState(usernameKey, _username!);
+    }
     _snapshot = null;
     notifyListeners();
 
@@ -373,6 +386,7 @@ class SessionController extends ChangeNotifier {
     await _db.clearAll();
     _activeInstitute.uuid = null;
     _snapshot = null;
+    _username = null;
     if (_surfaces.isNotEmpty) {
       // الهاتفُ العائليّ: الداخلُ بعده قد يكون الابنَ لا الأب، فلا يرث سطحَه.
       _app = null;

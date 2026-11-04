@@ -60,6 +60,7 @@ export 'src/api/api_exception.dart';
 export 'src/api/server_endpoint.dart';
 export 'src/api/token_store.dart';
 
+export 'src/state/account_registry.dart';
 export 'src/state/session_controller.dart';
 export 'src/state/sync_controller.dart';
 

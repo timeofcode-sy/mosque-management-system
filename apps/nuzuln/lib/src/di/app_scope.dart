@@ -36,6 +36,12 @@ class NuzulDependencies {
   final guardian_surface.AppDependencies guardian;
   final student_surface.AppDependencies student;
 
+  /// يُغلق مخزنَ الحساب حين يُبدَّل إلى غيره — بعد أن توقّفت مزامنتُه.
+  Future<void> close() async {
+    teacher.sync.stop();
+    await teacher.db.close();
+  }
+
   static Future<NuzulDependencies> create({
     AppDatabase? database,
     TokenStore? tokens,
@@ -44,9 +50,12 @@ class NuzulDependencies {
     PushTokenReader? pushToken,
     DeviceDetailsReader? deviceDetails,
     String baseUrl = AppConfig.baseUrl,
+    String? namespace,
   }) async {
-    final db = database ?? AppDatabase();
-    final tokenStore = tokens ?? TokenStore();
+    // 🔄 1.2.0 — لكلّ حسابٍ على الجهاز مخزنُه وتوكنُه ([AccountSwitcher])، والأوّلُ (`null`) على
+    // ملفّه ومفاتيحه من قبل.
+    final db = database ?? AppDatabase.named(AppDatabase.fileFor(namespace));
+    final tokenStore = tokens ?? TokenStore(namespace: namespace);
 
     // ثابتٌ مدى عمر التثبيت: هو مفتاح `sync_devices` لا `user_id`
     // ([API.md §1](../../../../../docs/API.md)).

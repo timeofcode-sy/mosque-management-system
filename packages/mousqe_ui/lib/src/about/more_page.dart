@@ -35,6 +35,8 @@ class MorePage extends StatelessWidget {
     required this.onSignOut,
     this.subtitle,
     this.entries = const [],
+    this.onAccounts,
+    this.otherAccounts = 0,
   });
 
   final AboutAppInfo app;
@@ -44,6 +46,12 @@ class MorePage extends StatelessWidget {
   final String? subtitle;
   final List<MoreEntry> entries;
   final Future<void> Function() onSignOut;
+
+  /// 🔄 1.2.0 — يفتح قائمةَ الحسابات المحفوظة على الجهاز للتبديل أو الإضافة؛ `null` يُخفي البند.
+  final VoidCallback? onAccounts;
+
+  /// الحساباتُ المحفوظة سوى هذا — تُذكر تحت البند.
+  final int otherAccounts;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +91,21 @@ class MorePage extends StatelessWidget {
               ),
             ),
           ),
+          if (onAccounts != null)
+            _Group(
+              children: [
+                _Tile(
+                  icon: otherAccounts == 0 ? NzIcons.userPlus : NzIcons.review,
+                  label: otherAccounts == 0 ? 'إضافة حساب' : 'تبديل الحساب',
+                  subtitle: otherAccounts == 0
+                      ? 'حسابٌ آخر على هذا الجهاز، تنتقل إليه بلا خروج'
+                      : otherAccounts == 1
+                          ? 'حسابٌ آخر محفوظ على هذا الجهاز'
+                          : '$otherAccounts حساباتٍ أخرى محفوظة على هذا الجهاز',
+                  onTap: onAccounts!,
+                ),
+              ],
+            ),
           if (entries.isNotEmpty)
             _Group(
               children: [

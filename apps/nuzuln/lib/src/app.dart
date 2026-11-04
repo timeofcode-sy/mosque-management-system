@@ -3,6 +3,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import 'config.dart';
+import 'di/accounts.dart';
 import 'di/app_scope.dart';
 import 'features/guardian/di/app_scope.dart' as guardian;
 import 'features/guardian/screens/guardian_shell.dart';
@@ -17,13 +18,45 @@ import 'screens/login_screen.dart';
 /// نطاقاتُ الأسطح الثلاثة تلفّ [MousqeApp] كلَّه لا الرئيسيّةَ وحدها: الشاشاتُ
 /// المدفوعة إلى الملّاح تُبنى تحت `MaterialApp` لا تحت `home`، فلو لُفّت الرئيسيّةُ
 /// وحدها لَما وجدت شاشةٌ مدفوعةٌ نطاقَها.
+/// 🔄 1.2.0 — جذرُ الحسابات: [NuzulApp] للحساب العامل، يُبنى من جديد بمفتاحه عند كلّ تبديل فلا
+/// تعبر حالةُ شاشةٍ من حسابٍ إلى حساب.
+class NuzulAccountsApp extends StatelessWidget {
+  const NuzulAccountsApp({super.key, required this.accounts, this.appearance, this.updater});
+
+  final AccountSwitcher accounts;
+  final AppearanceController? appearance;
+  final AppUpdater? updater;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: accounts,
+      builder: (context, _) => AccountsScope(
+        switcher: accounts,
+        child: NuzulApp(
+          key: ValueKey(accounts.currentId),
+          dependencies: accounts.current,
+          appearance: appearance,
+          updater: updater,
+          // تبديلُ الخادم يمسّ الحسابَ العامل وحده؛ ومع حساباتٍ أخرى محفوظة لخادمٍ آخر يُغلق بابُه.
+          serverChoice: accounts.accounts.length <= 1,
+        ),
+      ),
+    );
+  }
+}
+
 class NuzulApp extends StatefulWidget {
   const NuzulApp({
     super.key,
     required this.dependencies,
     this.appearance,
     this.updater,
+    this.serverChoice = true,
   });
+
+  /// يُتاح تبديلُ الخادم من شاشة البدء — ما دام على الجهاز حسابٌ واحد على الأكثر.
+  final bool serverChoice;
 
   final NuzulDependencies dependencies;
 
@@ -79,7 +112,7 @@ class _NuzulAppState extends State<NuzulApp> {
       home: SplashGate(
         ready: _session.stage != SessionStage.starting,
         caption: AppConfig.label,
-        onServerChoice: AppConfig.serverChoice
+        onServerChoice: AppConfig.serverChoice && widget.serverChoice
             ? (context) => showServerChoiceDialog(context, _serverChoice)
             : null,
         // التحديثُ يحرس الدخولَ أيضاً: إصدارٌ إلزاميّ لا ينتظر حساباً.

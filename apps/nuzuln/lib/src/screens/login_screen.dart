@@ -3,7 +3,9 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../config.dart';
+import '../di/accounts.dart';
 import '../di/app_scope.dart';
+import 'accounts_sheet.dart';
 
 /// الدخولُ الواحد للأسطح الثلاثة — والاستمارةُ نفسُها في `mousqe_ui` ([LoginForm]).
 ///
@@ -15,8 +17,18 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = NuzulScope.of(context).session;
+    final accounts = AccountsScope.maybeOf(context);
+    // 🔄 1.2.0 — حساباتٌ محفوظة على الجهاز: «رجوع» لمن فتح الدخولَ ليضيف حساباً، وقائمتُها لمن
+    // وصل هنا بعد خروجٍ أو إقفال فيعود إلى أحدها بلا كلمة مرور.
+    final saved = accounts?.others ?? const <SavedAccount>[];
 
     return Scaffold(
+      appBar: accounts != null && accounts.adding
+          ? AppBar(
+              title: const Text('إضافة حساب'),
+              leading: BackButton(onPressed: accounts.cancelAdding),
+            )
+          : null,
       body: SafeArea(
         child: LoginForm(
           title: AppConfig.label,
@@ -30,8 +42,25 @@ class LoginScreen extends StatelessWidget {
           ),
         ),
       ),
-      bottomNavigationBar: const SafeArea(
-        child: AboutLinks(app: AppConfig.about),
+      bottomNavigationBar: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (accounts != null && !accounts.adding && saved.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('أو تابِع بحسابٍ محفوظ على هذا الجهاز', style: NzType.caption.copyWith(color: context.nz.inkMuted)),
+                    for (final account in saved.take(3))
+                      AccountTile(account: account, onTap: () => accounts.switchTo(account.id)),
+                  ],
+                ),
+              ),
+            const AboutLinks(app: AppConfig.about),
+          ],
+        ),
       ),
     );
   }

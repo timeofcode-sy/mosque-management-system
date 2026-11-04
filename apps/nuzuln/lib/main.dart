@@ -8,6 +8,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import 'firebase_options.dart';
 import 'src/app.dart';
 import 'src/config.dart';
+import 'src/di/accounts.dart';
 import 'src/di/app_scope.dart';
 
 /// داخل تقارير الأعطال: ما يسقط في التطبيق يصل Sentry بنسخته — [CrashReports].
@@ -20,25 +21,38 @@ Future<void> _start() async {
 
   // المخزن والتوكن ومعرّف الجهاز تُقرأ قبل أول إطار، فتفتح الشاشةُ الأولى على
   // حالةٍ محسومة بدل أن تومض بين «داخل» و«خارج».
-  final dependencies = await NuzulDependencies.create();
+  // 🔄 1.2.0 — والحسابُ العامل من الحسابات المحفوظة، ولكلٍّ مخزنُه؛ والخادمُ واحدٌ لها كلِّها.
+  final endpoint = ServerEndpoint(fallbackBaseUrl: AppConfig.baseUrl);
+  await endpoint.load();
+  final registryFile = PreferencesFile('accounts.json');
+  final accounts = AccountSwitcher(
+    registry: AccountRegistry(read: registryFile.read, write: registryFile.write),
+    build: (namespace) => NuzulDependencies.create(namespace: namespace, endpoint: endpoint),
+    forget: (namespace) async {
+      await TokenStore.forget(namespace);
+      await AppDatabase.deleteFile(AppDatabase.fileFor(namespace));
+    },
+  );
+  await accounts.start();
 
   runApp(
-    NuzulApp(
-      dependencies: dependencies,
+    NuzulAccountsApp(
+      accounts: accounts,
       appearance: await _appearance(),
-      updater: AppConfig.selfUpdates ? await _updater(dependencies) : null,
+      updater: AppConfig.selfUpdates ? await _updater(endpoint) : null,
     ),
   );
 }
 
 /// التحديثُ من داخل التطبيق: يسأل الخادمَ الآن، فيكون الجوابُ غالباً قد وصل حين تنسحب شاشةُ
 /// البدء — وإصدارٌ إلزاميّ يظهر مكانَ التطبيق من أول نظرة.
-Future<AppUpdater> _updater(NuzulDependencies dependencies) async {
+Future<AppUpdater> _updater(ServerEndpoint endpoint) async {
   final file = PreferencesFile('updates.json');
   final updater = AppUpdater(
     target: AppConfig.updateTarget,
-    baseUrl: () => dependencies.endpoint.baseUrl,
-    deviceUuid: () async => dependencies.session.deviceUuid,
+    baseUrl: () => endpoint.baseUrl,
+    // معرّفُ التثبيت لا الحساب: التحديثُ يُعدّ لكلّ هاتفٍ مرّةً مهما حمل من حسابات.
+    deviceUuid: () => TokenStore().deviceUuid(),
     read: file.read,
     write: file.write,
   );
