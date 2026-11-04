@@ -16,6 +16,34 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.0 - build 21 - 2026-11-04
+
+Commit `e5f515f` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- حسابات متعدّدة على الهاتف: أضف أكثر من حساب (أستاذ، وليّ أمر، طالب) وبدّل بينها من «المزيد» دون تسجيل خروج، ولكل حساب بياناته وما ينتظر المزامنة
+- الشارات: أوسمة آلية (عتبات القرآن والحديث والمتون، وأوائل الأسبوع والشهر والدورة في الحلقة أو المستوى، والانتظام) ويدوية (متطوّع، خُلُق حسن…) يمنحها الأستاذ لطلاب حلقته ولو دون اتصال، والمشرف لأي طالب
+- «إنجازاتي» للطالب و«الإنجازات» لوليّ الأمر: خزانة الأوسمة، وما بقي على الوسام التالي، وجدار شرف الحلقة، وشريط «وسام جديد» في الرئيسية
+- المكتبة داخل النظام: الرفوف والكتب بأغلفتها، والإعارة والإرجاع بنقاط تُحسب من التصنيف ومستوى الإنجاز والصفحات والالتزام بالموعد، والتحدّيات، ولوحة القرّاء لكل مستوى
+- «مكتبتي» للطالب و«القراءة» لوليّ الأمر، مع تنبيه على بطاقة الابن حين يتأخّر كتاب
+- نقاط المكتبة مصدر سادس في مجموع الطالب وتقرير النقاط، ويمكن إخراجها من الإعدادات
+- أمين المكتبة: يمنحه المدير لمشرفٍ بعينه، ويعمل من باب «المكتبة» في الموقع وبرنامج الإدارة
+- الأستاذ: «أو امنحه وساماً» في ورقة النقاط، ووسام صغير بجانب اسم من نال وساماً هذا الأسبوع في كشف التفقّد
+- برنامج الإدارة: جدار شرف الأسبوع في الرئيسية، ومنح وسام من ملف الطالب، وعمود المكتبة في تقرير النقاط
+- الموقع: صفحات الشارات وجدار شرف يُطبع، وصفحات المكتبة، واستيراد بيانات ملف المكتبة القديم
+
+English:
+
+- Several accounts on one phone: add more than one account (teacher, guardian, student) and switch between them from "More" without signing out, each with its own data and unsent work
+- Badges: automatic (Quran, hadith and mutun milestones, week, month and course leaders per circle or level, consistency) and manual (volunteer, good manners…), which a teacher gives their own students even offline and a supervisor gives anyone
+- "My achievements" for students and "Achievements" for guardians: the medal cabinet, progress to the next one, the circle's honour wall, and a "new badge" banner on the home screen
+- The library inside the system: shelves and books with covers, loans and returns scored by shelf, achievement level, pages and punctuality, challenges, and a readers' board per level
+- "My library" for students and "Reading" for guardians, with a warning on the child's card when a book is overdue
+- Library points are a sixth source in the student's total and the points report, and can be left out in settings
+- Librarian: the admin grants it to a specific supervisor, who works from the Library section on the website and in the admin app
+- Teacher: "or award a badge" in the points sheet, and a small medal beside the name of anyone who earned a badge this week on the roll call
+- Admin app: the week's honour wall on the home screen, awarding a badge from the student profile, and a library column in the points report
+- Website: badge pages with a printable honour wall, library pages, and import of the old library file's data
+
 ### 1.1.0 - build 20 - 2026-10-30
 
 Commit `86305ae` - apps: mobile, admin_desktop, admin_android, mobile_play
