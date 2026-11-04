@@ -5,16 +5,25 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\AnnouncementResource;
 use App\Http\Resources\V1\AttendanceResource;
+use App\Http\Resources\V1\BadgeCabinetResource;
+use App\Http\Resources\V1\LibraryBookResource;
 use App\Http\Resources\V1\ProgressResource;
+use App\Http\Resources\V1\ReaderProfileResource;
 use App\Http\Resources\V1\StandingResource;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
+use App\Queries\BadgeCohortQuery;
 use App\Queries\JuzExamQuery;
+use App\Queries\LibraryCatalogQuery;
+use App\Queries\LibraryLeaderboardQuery;
+use App\Queries\ReaderProfileQuery;
 use App\Queries\RecitationLogQuery;
+use App\Queries\StudentBadgesQuery;
 use App\Queries\StudentBehaviorQuery;
 use App\Queries\StudentPointsQuery;
 use App\Queries\StudentProfileQuery;
 use App\Queries\StudentStandingQuery;
+use App\Support\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -88,6 +97,56 @@ class StudentSelfController extends Controller
     public function behavior(Request $request, StudentBehaviorQuery $query): JsonResponse
     {
         return response()->json($query->for($this->student($request)));
+    }
+
+    /**
+     * م.10.1 — خزانةُ أوسمته، وما يقترب منه، وجدارُ شرف حلقته.
+     */
+    public function badges(Request $request, StudentBadgesQuery $query): JsonResponse
+    {
+        return response()->json(['data' => new BadgeCabinetResource($query->for($this->student($request)))]);
+    }
+
+    /**
+     * م.10.2 — «مكتبتي»: ملفُّه القرائي، ومعه لوحةُ مستواه.
+     */
+    public function library(Request $request, ReaderProfileQuery $profile): JsonResponse
+    {
+        return response()->json(['data' => new ReaderProfileResource($profile->for($this->libraryStudent($request)))]);
+    }
+
+    /**
+     * فهرسُ المكتبة للتصفّح — بالأغلفة والتوفّر، بلا من استعار ماذا.
+     */
+    public function libraryCatalog(Request $request, LibraryCatalogQuery $catalog): JsonResponse
+    {
+        $student = $this->libraryStudent($request);
+
+        return LibraryBookResource::collection(
+            $catalog->search($student->institute, $request->only(['q', 'shelf', 'status']), 30),
+        )->response();
+    }
+
+    public function libraryLeaderboard(Request $request, LibraryLeaderboardQuery $board, BadgeCohortQuery $cohorts): JsonResponse
+    {
+        $student = $this->libraryStudent($request);
+        $level = $cohorts->members($student->institute)[$student->id]['level'] ?? null;
+
+        return response()->json(['data' => $board->build($student->institute, (string) $request->query('period', 'month'), $student, $level)]);
+    }
+
+    /**
+     * الطالبُ ومكتبةُ معهده مفعّلة — وإلا 404 كأن المكتبة لا وجود لها.
+     */
+    private function libraryStudent(Request $request): Student
+    {
+        $student = $this->student($request);
+
+        if (! LibrarySettings::for($student->institute)->enabled()) {
+            throw new NotFoundHttpException('المكتبة غير مفعّلة في هذا المعهد.');
+        }
+
+        return $student;
     }
 
     public function standing(Request $request, StudentStandingQuery $query): JsonResponse

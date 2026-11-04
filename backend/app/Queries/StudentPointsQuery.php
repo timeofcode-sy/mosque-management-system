@@ -11,6 +11,7 @@ use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Models\StudentCurriculumProgress;
 use App\Models\StudentPoint;
+use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use Illuminate\Support\Collection;
 
@@ -27,12 +28,24 @@ class StudentPointsQuery
      */
     public const EMPTY = [
         'quran' => 0.0, 'hadith' => 0.0, 'mutun' => 0.0,
-        'attendance' => 0.0, 'manual' => 0.0, 'total' => 0.0,
+        'attendance' => 0.0, 'manual' => 0.0, 'library' => 0.0, 'total' => 0.0,
     ];
 
     /**
+     * المصادرُ وحدها بلا المجموع — لأعمدة التقارير وأرقامها، فلا تُكتب قائمتُها يدوياً في كل قالب.
+     *
+     * @return list<string>
+     */
+    public static function sources(): array
+    {
+        return array_values(array_diff(array_keys(self::EMPTY), ['total']));
+    }
+
+    public function __construct(private readonly LibraryMetricQuery $library) {}
+
+    /**
      * @param  array<int, int>  $studentIds
-     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}>
+     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}>
      */
     public function forStudents(array $studentIds, string $from, string $to, ?Institute $institute = null): Collection
     {
@@ -46,10 +59,12 @@ class StudentPointsQuery
         $progress = $this->curriculumProgressPoints($studentIds, $from, $to);
         $attendance = $this->attendancePoints($studentIds, $from, $to, $settings);
         $manual = $this->manualPoints($studentIds, $from, $to);
+        // م.10.2 — المصدرُ السادس، ويُخرجه المعهد من المجموع إن شاء (LibrarySettings::countInTotal).
+        $library = LibrarySettings::for($institute)->countInTotal() ? $this->library->points($studentIds, $from, $to) : [];
 
         $sourceOf = fn (array $bag, int $studentId, CurriculumType $type): float => (float) ($bag[$studentId][$type->value] ?? 0.0);
 
-        return collect($studentIds)->mapWithKeys(function (int $studentId) use ($memorization, $progress, $attendance, $manual, $sourceOf): array {
+        return collect($studentIds)->mapWithKeys(function (int $studentId) use ($memorization, $progress, $attendance, $manual, $library, $sourceOf): array {
             $totals = [
                 'quran' => $sourceOf($memorization, $studentId, CurriculumType::Quran)
                     + $sourceOf($progress, $studentId, CurriculumType::Quran),
@@ -59,6 +74,7 @@ class StudentPointsQuery
                     + $sourceOf($progress, $studentId, CurriculumType::Mutun),
                 'attendance' => (float) ($attendance[$studentId] ?? 0.0),
                 'manual' => (float) ($manual[$studentId] ?? 0.0),
+                'library' => (float) ($library[$studentId] ?? 0.0),
             ];
 
             return [$studentId => [...$totals, 'total' => round(array_sum($totals), 2)]];
@@ -66,7 +82,7 @@ class StudentPointsQuery
     }
 
     /**
-     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}>
+     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}>
      */
     public function forCircle(CourseCircle $courseCircle, string $from, string $to): Collection
     {
@@ -77,7 +93,7 @@ class StudentPointsQuery
     }
 
     /**
-     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}
+     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}
      */
     public function forStudent(Student $student, string $from, string $to): array
     {

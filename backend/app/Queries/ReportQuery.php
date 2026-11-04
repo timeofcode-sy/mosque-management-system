@@ -97,6 +97,8 @@ class ReportQuery
                 ['key' => 'mutun', 'label' => 'المتون'],
                 ['key' => 'attendance', 'label' => 'الحضور'],
                 ['key' => 'manual', 'label' => 'يدوية'],
+                // م.10.2 — المصدرُ السادس.
+                ['key' => 'library', 'label' => 'المكتبة'],
                 ['key' => 'total', 'label' => 'المجموع'],
             ],
             self::TYPE_MANNERS => [

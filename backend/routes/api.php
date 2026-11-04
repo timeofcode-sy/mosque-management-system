@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\BackupAdminController;
+use App\Http\Controllers\Api\V1\Admin\BadgeAdminController;
 use App\Http\Controllers\Api\V1\Admin\CatalogController;
 use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
+use App\Http\Controllers\Api\V1\Admin\LibraryAdminController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
 use App\Http\Controllers\Api\V1\Admin\ReportController;
@@ -110,6 +112,8 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/users/{user}/roles', [UserAdminController::class, 'assignRole']);
                 Route::delete('/users/{user}/roles', [UserAdminController::class, 'revokeRole']);
                 Route::post('/users/{user}/activation', [UserAdminController::class, 'activation']);
+                // م.10.2 — «أمينُ المكتبة»: صلاحيةٌ مباشرة لمشرفٍ بعينه (GrantLibrarian).
+                Route::put('/users/{user}/librarian', [UserAdminController::class, 'librarian']);
             });
 
             Route::middleware('permission:users.invite')->post('/users', [UserAdminController::class, 'store']);
@@ -181,6 +185,48 @@ Route::prefix('v1')->group(function (): void {
                 Route::post('/custom-fields/reorder', [InstituteContentController::class, 'reorderFields']);
             });
 
+            // م.10.1 — الشارات: من يمنح يقرأ الكتالوجَ والسجلّ، ومن يدير يحرّر الكتالوج.
+            Route::middleware('permission:badges.manage|badges.award')->group(function (): void {
+                Route::get('/badges', [BadgeAdminController::class, 'index']);
+                Route::get('/badges/awards', [BadgeAdminController::class, 'awards']);
+                Route::get('/badges/honour-wall', [BadgeAdminController::class, 'honourWall']);
+                Route::get('/students/{uuid}/badges', [BadgeAdminController::class, 'studentBadges']);
+                Route::post('/students/{uuid}/badges', [BadgeAdminController::class, 'award']);
+                Route::delete('/student-badges/{uuid}', [BadgeAdminController::class, 'revoke']);
+            });
+
+            // م.10.2 — المكتبة: لمدير المعهد ولمن منحه أمانتَها. والموقوفةُ 404 إلا نظرتُها العامة.
+            Route::middleware('permission:library.manage')->prefix('/library')->group(function (): void {
+                Route::get('/', [LibraryAdminController::class, 'overview']);
+                Route::put('/settings', [LibraryAdminController::class, 'updateSettings']);
+                Route::post('/shelves', [LibraryAdminController::class, 'storeShelf']);
+                Route::put('/shelves/{uuid}', [LibraryAdminController::class, 'updateShelf']);
+                Route::delete('/shelves/{uuid}', [LibraryAdminController::class, 'destroyShelf']);
+                Route::get('/books', [LibraryAdminController::class, 'books']);
+                Route::post('/books', [LibraryAdminController::class, 'storeBook']);
+                Route::put('/books/{uuid}', [LibraryAdminController::class, 'updateBook']);
+                Route::delete('/books/{uuid}', [LibraryAdminController::class, 'destroyBook']);
+                Route::post('/books/{uuid}/cover', [LibraryAdminController::class, 'storeCover']);
+                Route::delete('/books/{uuid}/cover', [LibraryAdminController::class, 'destroyCover']);
+                Route::get('/loans', [LibraryAdminController::class, 'loans']);
+                Route::post('/loans', [LibraryAdminController::class, 'lend']);
+                Route::post('/loans/{uuid}/return', [LibraryAdminController::class, 'returnLoan']);
+                Route::put('/loans/{uuid}', [LibraryAdminController::class, 'correctLoan']);
+                Route::delete('/loans/{uuid}', [LibraryAdminController::class, 'destroyLoan']);
+                Route::get('/challenges', [LibraryAdminController::class, 'challenges']);
+                Route::post('/challenges', [LibraryAdminController::class, 'storeChallenge']);
+                Route::put('/challenges/{uuid}', [LibraryAdminController::class, 'updateChallenge']);
+                Route::delete('/challenges/{uuid}', [LibraryAdminController::class, 'destroyChallenge']);
+                Route::get('/leaderboard', [LibraryAdminController::class, 'leaderboard']);
+                Route::get('/readers/{uuid}', [LibraryAdminController::class, 'reader']);
+            });
+
+            Route::middleware('permission:badges.manage')->group(function (): void {
+                Route::post('/badges', [BadgeAdminController::class, 'store']);
+                Route::put('/badges/{uuid}', [BadgeAdminController::class, 'update']);
+                Route::delete('/badges/{uuid}', [BadgeAdminController::class, 'destroy']);
+            });
+
             // 🔄 1.1.0 — التقاريرُ والإحصائياتُ بمحرّكَي اللوحة، لا من مخزن الجهاز.
             Route::middleware('permission:reports.view')->group(function (): void {
                 Route::get('/reports', [ReportController::class, 'report']);
@@ -220,6 +266,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/children/{student}/recitations', [GuardianController::class, 'childRecitations']);
             // سجلُّ سبر الابن — تحت سجلّ التسميع في لسان «الحفظ».
             Route::get('/children/{student}/exams', [GuardianController::class, 'childExams']);
+            // م.10.1 — أوسمةُ الابن وجدارُ شرف حلقته.
+            Route::get('/children/{student}/badges', [GuardianController::class, 'childBadges']);
+            // م.10.2 — ملفُّ الابن القرائي (يعيد 404 إن كانت المكتبة موقوفة).
+            Route::get('/children/{student}/library', [GuardianController::class, 'childLibrary']);
             Route::get('/excuses', [GuardianController::class, 'excuses']);
             Route::get('/announcements', [GuardianController::class, 'announcements']);
             Route::post('/excuses', [GuardianController::class, 'submitExcuse']);
@@ -237,6 +287,12 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/me/behavior', [StudentSelfController::class, 'behavior']);
             Route::get('/me/points', [StudentSelfController::class, 'points']);
             Route::get('/me/announcements', [StudentSelfController::class, 'announcements']);
+            // م.10.1 — خزانةُ أوسمته وجدارُ شرف حلقته (بالأسماء: قرارُ المالك 2026-11-04).
+            Route::get('/me/badges', [StudentSelfController::class, 'badges']);
+            // م.10.2 — «مكتبتي»: ملفّه القرائي، وتصفّحُ الفهرس، ولوحةُ مستواه.
+            Route::get('/me/library', [StudentSelfController::class, 'library']);
+            Route::get('/me/library/catalog', [StudentSelfController::class, 'libraryCatalog']);
+            Route::get('/me/library/leaderboard', [StudentSelfController::class, 'libraryLeaderboard']);
         });
     });
 });

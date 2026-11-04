@@ -23,8 +23,8 @@ class BuildCirclePointsReport
      * @return array{
      *     courseCircle: CourseCircle,
      *     range: DateRange,
-     *     rows: Collection<int, array{rank: int, student: Student, quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}>,
-     *     totals: array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}
+     *     rows: Collection<int, array{rank: int, student: Student, quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}>,
+     *     totals: array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}
      * }
      */
     public function handle(CourseCircle $courseCircle, DateRange $range): array
@@ -84,7 +84,7 @@ class BuildCirclePointsReport
 
     /**
      * @param  Collection<int, array<string, mixed>>  $rows
-     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, total: float}
+     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}
      */
     private function sum(Collection $rows): array
     {

@@ -7,16 +7,21 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\AbsenceExcuseResource;
 use App\Http\Resources\V1\AnnouncementResource;
 use App\Http\Resources\V1\AttendanceResource;
+use App\Http\Resources\V1\BadgeCabinetResource;
 use App\Http\Resources\V1\ProgressResource;
+use App\Http\Resources\V1\ReaderProfileResource;
 use App\Http\Resources\V1\StudentResource;
 use App\Models\Guardian;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
 use App\Queries\GuardianChildrenQuery;
 use App\Queries\JuzExamQuery;
+use App\Queries\ReaderProfileQuery;
 use App\Queries\RecitationLogQuery;
+use App\Queries\StudentBadgesQuery;
 use App\Queries\StudentBehaviorQuery;
 use App\Queries\StudentProfileQuery;
+use App\Support\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -133,6 +138,38 @@ class GuardianController extends Controller
         StudentBehaviorQuery $behavior,
     ): JsonResponse {
         return response()->json($behavior->for($children->child($this->guardian($request), $student)));
+    }
+
+    /**
+     * م.10.1 — أوسمةُ الابن وما يقترب منه وجدارُ شرف حلقته، بشكل نقطة الطالب نفسه.
+     */
+    public function childBadges(
+        Request $request,
+        string $student,
+        GuardianChildrenQuery $children,
+        StudentBadgesQuery $badges,
+    ): JsonResponse {
+        return response()->json([
+            'data' => new BadgeCabinetResource($badges->for($children->child($this->guardian($request), $student))),
+        ]);
+    }
+
+    /**
+     * م.10.2 — ملفُّ الابن القرائي: ما يقرؤه الآن بموعده، ورفُّه، ورتبتُه في لوحة مستواه.
+     */
+    public function childLibrary(
+        Request $request,
+        string $student,
+        GuardianChildrenQuery $children,
+        ReaderProfileQuery $profile,
+    ): JsonResponse {
+        $child = $children->child($this->guardian($request), $student);
+
+        if (! LibrarySettings::for($child->institute)->enabled()) {
+            throw new NotFoundHttpException('المكتبة غير مفعّلة في هذا المعهد.');
+        }
+
+        return response()->json(['data' => new ReaderProfileResource($profile->for($child))]);
     }
 
     /**

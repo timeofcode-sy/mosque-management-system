@@ -8,6 +8,7 @@ use App\Enums\StudentStatus;
 use App\Enums\SyncOperation;
 use App\Models\AbsenceExcuse;
 use App\Models\AttendanceSession;
+use App\Models\Badge;
 use App\Models\ChangeLog;
 use App\Models\CourseCircle;
 use App\Models\CurriculumItem;
@@ -18,6 +19,7 @@ use App\Models\Institute;
 use App\Models\MemorizationLog;
 use App\Models\PersonalTrait;
 use App\Models\Student;
+use App\Models\StudentBadge;
 use App\Models\StudentPoint;
 use App\Models\SyncDevice;
 use App\Models\Teacher;
@@ -72,6 +74,8 @@ class SyncPush
         private readonly RecordChange $recordChange,
         private readonly ResolveAttendanceConflicts $resolveConflicts,
         private readonly SyncRecorder $recorder,
+        private readonly AwardStudentBadge $awardBadge,
+        private readonly RevokeStudentBadge $revokeBadge,
     ) {}
 
     /**
@@ -180,6 +184,8 @@ class SyncPush
             'recitation.delete' => $this->applyDeleteRecitation($op, $user, $instituteId),
             'points.award' => $this->applyAwardPoints($op, $user, $instituteId),
             'points.delete' => $this->applyDeletePoints($op, $instituteId),
+            'badge.award' => $this->applyAwardBadge($op, $user, $instituteId),
+            'badge.revoke' => $this->applyRevokeBadge($op, $user, $instituteId),
             'student.save' => $this->applySaveStudent($op, $instituteId),
             'enrollment.save' => $this->applyEnrollStudent($op, $instituteId),
             'student.transfer' => $this->applyTransferStudent($op, $user, $instituteId),
@@ -223,6 +229,9 @@ class SyncPush
             'enrollment.save' => 'enrollments.manage',
             'student.transfer' => 'transfers.manage',
             'excuse.review' => 'excuses.review',
+
+            // م.10.1: والتقييدُ بحلقات الأستاذ وبما أذن به المعهد في AwardStudentBadge نفسه.
+            'badge.award', 'badge.revoke' => 'badges.award',
             default => null,
         };
 
@@ -423,6 +432,40 @@ class SyncPush
             'note' => $op['note'] ?? null,
             'awarded_on' => $op['awarded_on'] ?? null,
         ], $user, $session);
+    }
+
+    /**
+     * منحُ وسامٍ يدويّ من جهازٍ أوف-لاين — م.10.1. المعرّفُ يولّده الجهاز فإعادةُ الإرسال تصحيح.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function applyAwardBadge(array $op, User $user, int $instituteId): StudentBadge
+    {
+        $badge = Badge::where('uuid', $op['badge_uuid'] ?? '')->where('institute_id', $instituteId)->firstOrFail();
+
+        return $this->awardBadge->handle($this->student($op['student_uuid'] ?? '', $instituteId), $badge, $user, [
+            'uuid' => $op['uuid'] ?? null,
+            'note' => $op['note'] ?? null,
+            'awarded_on' => $op['awarded_on'] ?? null,
+        ]);
+    }
+
+    /**
+     * سحبُ وسامٍ — وسحبُ ما سُحب نتيجةٌ محقَّقة لا خطأ (نظيرُ `points.delete`).
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function applyRevokeBadge(array $op, User $user, int $instituteId): ?StudentBadge
+    {
+        $award = $this->deletable(StudentBadge::query(), (string) ($op['award_uuid'] ?? ''), $instituteId);
+
+        if ($award === null) {
+            return null;
+        }
+
+        $this->revokeBadge->handle($award, $user);
+
+        return $award;
     }
 
     /**

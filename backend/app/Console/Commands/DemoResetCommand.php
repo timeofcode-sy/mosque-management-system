@@ -36,7 +36,7 @@ class DemoResetCommand extends Command
 
         // صورُ الطلاب وشعاراتُ المعاهد التي رفعها الزائرون لا تبقى بعد أن يُمحى أصحابها.
         $this->components->task('الرفوعات', function (): bool {
-            foreach (['students', 'institutes'] as $directory) {
+            foreach (['students', 'institutes', 'books'] as $directory) {
                 Storage::disk('public')->deleteDirectory($directory);
             }
 

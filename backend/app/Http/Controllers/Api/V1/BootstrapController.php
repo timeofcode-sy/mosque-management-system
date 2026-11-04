@@ -12,6 +12,7 @@ use App\Queries\TeacherCircleQuery;
 use App\Support\ApiScope;
 use App\Support\AttendanceSettings;
 use App\Support\InstituteTheme;
+use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use App\Support\PrayerTimes;
 use App\Support\SabrSettings;
@@ -76,6 +77,8 @@ class BootstrapController extends Controller
                 'prayer_zone' => PrayerTimes::zone($institute),
                 // 🔄 1.1.0: مستوياتُ الحلقة قائمةٌ منسدلة في التطبيق كما في اللوحة — من الخادم لا من نسخةٍ في Dart.
                 'circle_levels' => Circle::LEVELS,
+                // م.10.2 — المكتبة: أمفعّلةٌ هي (فتظهر مداخلُها في التطبيقات)، وصيغتُها ولوحتُها.
+                'library' => LibrarySettings::for($institute)->toArray(),
             ],
             'course' => $course === null ? null : [
                 'uuid' => $course->uuid,

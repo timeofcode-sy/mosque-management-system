@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Actions\AwardPeriodBadges;
+use App\Actions\EvaluateMilestoneBadges;
+use App\Actions\SeedDefaultBadges;
+use App\Models\Institute;
+use Illuminate\Console\Command;
+use Illuminate\Support\Carbon;
+
+/**
+ * منحُ الشارات الآلية كلَّ ليلة — م.10.1.
+ *
+ * أوائلُ الفترات التي أُغلقت (أسبوعٌ أو شهرٌ أو دورة)، ثم مسحُ العتبات لما فات حسابَه
+ * عند الحدث نفسه. وكلاهما يُعاد بلا ضرر: القيدُ الفريد والبحثُ عن المنح القائم يمنعان التكرار.
+ *
+ * و`--date` لتجربة ليلةٍ بعينها: «كأنّ اليوم السبت» فيُمنح أسبوعُ الجمعة.
+ */
+class AwardBadgesCommand extends Command
+{
+    protected $signature = 'mousqe:award-badges
+        {--institute= : معرّف المعهد، وإلا فكل المعاهد}
+        {--date= : اليوم الذي يُحسب كأنه اليوم (Y-m-d)}';
+
+    protected $description = 'منح شارات أوائل الفترات المغلقة وشارات العتبات لمن بلغها';
+
+    public function handle(SeedDefaultBadges $seed, AwardPeriodBadges $periods, EvaluateMilestoneBadges $milestones): int
+    {
+        $today = $this->option('date') ? Carbon::parse((string) $this->option('date'))->startOfDay() : Carbon::today();
+
+        $institutes = Institute::query()
+            ->when($this->option('institute'), fn ($query, $id) => $query->whereKey($id))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($institutes as $institute) {
+            $seed->ensure($institute);
+
+            $awarded = $periods->handle($institute, $today) + $milestones->handle($institute, today: $today);
+
+            $this->components->twoColumnDetail((string) $institute->name, "{$awarded} وساماً");
+        }
+
+        return self::SUCCESS;
+    }
+}

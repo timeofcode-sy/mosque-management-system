@@ -9,6 +9,7 @@ use App\Models\AbsenceExcuse;
 use App\Models\Announcement;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
+use App\Models\Badge;
 use App\Models\ChangeLog;
 use App\Models\Circle;
 use App\Models\Course;
@@ -23,11 +24,13 @@ use App\Models\Evaluation;
 use App\Models\Guardian;
 use App\Models\GuardianStudent;
 use App\Models\Institute;
+use App\Models\LibraryLoan;
 use App\Models\MemorizationLog;
 use App\Models\PersonalTrait;
 use App\Models\Shift;
 use App\Models\ShiftDay;
 use App\Models\Student;
+use App\Models\StudentBadge;
 use App\Models\StudentCurriculumProgress;
 use App\Models\StudentPoint;
 use App\Models\StudentTrait;
@@ -108,6 +111,9 @@ class BackfillChangeLog extends Command
         StudentCurriculumProgress::class,
         StudentPoint::class,
         Announcement::class,
+        Badge::class,
+        StudentBadge::class,
+        LibraryLoan::class,
     ];
 
     public function handle(SyncRecorder $recorder): int

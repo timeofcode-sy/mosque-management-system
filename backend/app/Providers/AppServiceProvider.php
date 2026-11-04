@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
+use App\Actions\EvaluateMilestoneBadges;
 use App\Contracts\PushNotifier;
 use App\Enums\PanelRole;
+use App\Models\JuzExam;
+use App\Models\MemorizationLog;
 use App\Models\PersonalAccessToken;
+use App\Models\Student;
+use App\Models\StudentCurriculumProgress;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Notifications\FcmPushNotifier;
@@ -14,6 +19,7 @@ use App\Support\Demo;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +86,36 @@ class AppServiceProvider extends ServiceProvider
         $this->configureGlobalRoles();
         $this->configureTeacherPermissions();
         $this->configureRateLimits();
+        $this->configureBadgeTriggers();
+    }
+
+    /**
+     * شاراتُ العتبة تُفحص بعد كلّ ما يغيّر مقياساً لطالب — م.10.1.
+     *
+     * في الطابور بعد اكتمال المعاملة: تسميعٌ يُحفظ من دفعة مزامنة لا ينتظر حسابَ الأوسمة، ولا
+     * يسقط إن تعثّر. والمسحُ الليلي (`mousqe:award-badges`) يلتقط ما فات.
+     */
+    private function configureBadgeTriggers(): void
+    {
+        $evaluate = static function (Model $record): void {
+            $studentId = $record->getAttribute('student_id');
+
+            if ($studentId === null) {
+                return;
+            }
+
+            dispatch(static function () use ($studentId): void {
+                $student = Student::find($studentId);
+
+                if ($student !== null) {
+                    app(EvaluateMilestoneBadges::class)->forStudent($student);
+                }
+            })->afterCommit();
+        };
+
+        foreach ([MemorizationLog::class, StudentCurriculumProgress::class, JuzExam::class] as $model) {
+            $model::saved($evaluate);
+        }
     }
 
     /**

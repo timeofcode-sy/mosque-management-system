@@ -33,6 +33,15 @@ Schedule::command('demo:reset')
     ->withoutOverlapping();
 
 /**
+ * الشاراتُ الآلية — م.10.1: أوائلُ الأسبوع الذي أُغلق أمس (والشهر والدورة)، ومسحُ العتبات.
+ * بعد منتصف الليل بقليل فيصل الإشعارُ صباحاً مع أوّل فتحٍ للتطبيق، وقبل الأرشفة والنسخ.
+ */
+Schedule::command('mousqe:award-badges')
+    ->dailyAt('00:45')
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل منحُ الشارات الليلي.'));
+
+/**
  * سجلُّ التغييرات إلى أرشيفه كلَّ ليلة، ثم ضغطُه — قبل النسخة الاحتياطية فتحمل القاعدةَ مضغوطة.
  */
 Schedule::command('mousqe:archive-change-log')

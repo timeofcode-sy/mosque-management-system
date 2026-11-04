@@ -36,6 +36,9 @@ class RolesAndPermissionsSeeder extends Seeder
         'reports.view', 'reports.export',
         'customfields.manage', 'tags.manage',
         'announcements.view', 'announcements.manage',
+        'badges.manage', 'badges.award',
+        // م.10.2: للمدير بالنجمة، ولمشرفٍ بعينه صلاحيةً مباشرة يمنحها المدير (GrantLibrarian).
+        'library.manage',
         'settings.manage', 'users.view', 'users.manage', 'users.invite',
         'credentials.export', 'credentials.manage',
         'sync.pull', 'sync.push', 'conflicts.review',
@@ -63,11 +66,15 @@ class RolesAndPermissionsSeeder extends Seeder
             'sync.pull', 'sync.push', 'conflicts.review',
             // 🔄 1.1.0: يرى المشرفين ومديري معهده في «المستخدمون والأدوار» ولا يديرهم (AccountAdministration).
             'users.view',
+            // م.10.1: يمنح الشارات اليدوية لأي طالب في معهده، ولا يحرّر الكتالوج.
+            'badges.award',
         ],
         'teacher' => [
             'circles.view', 'students.view', 'attendance.view', 'attendance.take',
             'progress.view', 'progress.manage', 'evaluations.view', 'evaluations.manage',
             'excuses.review', 'reports.view', 'announcements.view',
+            // م.10.1: لطلاب حلقاته وحدها وبما أذن به المعهد للأستاذ (AwardStudentBadge).
+            'badges.award',
             'sync.pull', 'sync.push',
         ],
         // 🔄 م.7.1: **نُزعت `reports.view`** — كان يحملها منذ م.1 فيصل نظرياً إلى

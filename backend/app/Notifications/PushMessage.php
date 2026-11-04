@@ -34,6 +34,21 @@ class PushMessage
     /**
      * البتُّ في إذنٍ قدّمه وليُّ الأمر — **وتكملةُ الدائرة التي بدأها هو**.
      */
+    /**
+     * «🏅 نال عمر وسام الأكثر حفظاً في حلقة الصدّيق هذا الأسبوع» — م.10.1.
+     */
+    public static function badgeAwarded(string $studentName, string $badgeName, ?string $scope, ?string $period, string $awardUuid): self
+    {
+        $where = blank($scope) ? '' : " في $scope";
+        $when = blank($period) ? '' : " $period";
+
+        return new self(
+            title: '🏅 وسامٌ جديد',
+            body: "نال $studentName وسامَ «{$badgeName}»{$where}{$when}.",
+            data: ['type' => 'badge', 'award_uuid' => $awardUuid],
+        );
+    }
+
     public static function excuseReviewed(string $studentName, bool $approved, string $excuseUuid): self
     {
         return new self(

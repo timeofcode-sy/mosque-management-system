@@ -292,6 +292,7 @@ new #[Title('التقارير')] class extends Component {
                             <flux:table.column>المتون</flux:table.column>
                             <flux:table.column>الحضور</flux:table.column>
                             <flux:table.column>تقديرية</flux:table.column>
+                            <flux:table.column>المكتبة</flux:table.column>
                             <flux:table.column>المجموع</flux:table.column>
                         </flux:table.columns>
 
@@ -304,7 +305,7 @@ new #[Title('التقارير')] class extends Component {
                                         </flux:badge>
                                     </flux:table.cell>
                                     <flux:table.cell>{{ $row['student']->full_name }}</flux:table.cell>
-                                    @foreach (['quran', 'hadith', 'mutun', 'attendance', 'manual'] as $source)
+                                    @foreach (\App\Queries\StudentPointsQuery::sources() as $source)
                                         <flux:table.cell class="latin-numerals">{{ $row[$source] }}</flux:table.cell>
                                     @endforeach
                                     <flux:table.cell class="latin-numerals font-semibold">{{ $row['total'] }}</flux:table.cell>

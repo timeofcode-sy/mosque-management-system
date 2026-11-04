@@ -6,11 +6,14 @@ use App\Enums\AttendanceStatus;
 use App\Models\Attendance;
 use App\Models\CircleDailyStat;
 use App\Models\Institute;
+use App\Models\LibraryChallengeCompletion;
+use App\Models\LibraryLoan;
 use App\Models\MemorizationLog;
 use App\Models\StudentCurriculumProgress;
 use App\Models\StudentPoint;
 use App\Support\AttendanceRate;
 use App\Support\DateRange;
+use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -176,6 +179,34 @@ class InstituteAdminQuery
             ->toBase()
             ->pluck('aggregate', 'institute_id')
             ->all());
+
+        // م.10.2 — المصدرُ السادس: نقاطُ الإرجاع ومكافآتُ التحدّيات، لمعهدٍ يحسبها في المجموع.
+        $countsLibrary = $institutes
+            ->filter(fn (Institute $institute): bool => LibrarySettings::for($institute)->countInTotal())
+            ->modelKeys();
+
+        if ($countsLibrary !== []) {
+            $add(LibraryLoan::query()
+                ->join('students', 'students.id', '=', 'library_loans.student_id')
+                ->whereIn('students.institute_id', $countsLibrary)
+                ->whereNotNull('library_loans.returned_on')
+                ->whereBetween('library_loans.returned_on', [$range->from, $range->to])
+                ->groupBy('students.institute_id')
+                ->selectRaw('students.institute_id, SUM(library_loans.points) as aggregate')
+                ->toBase()
+                ->pluck('aggregate', 'institute_id')
+                ->all());
+
+            $add(LibraryChallengeCompletion::query()
+                ->join('students', 'students.id', '=', 'library_challenge_completions.student_id')
+                ->whereIn('students.institute_id', $countsLibrary)
+                ->whereBetween('library_challenge_completions.completed_on', [$range->from, $range->to])
+                ->groupBy('students.institute_id')
+                ->selectRaw('students.institute_id, SUM(library_challenge_completions.points) as aggregate')
+                ->toBase()
+                ->pluck('aggregate', 'institute_id')
+                ->all());
+        }
 
         $settings = $institutes->mapWithKeys(fn (Institute $institute) => [$institute->id => PointsSettings::for($institute)]);
 

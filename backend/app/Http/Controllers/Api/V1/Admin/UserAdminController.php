@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Actions\AssignUserRole;
 use App\Actions\ChangeUserPassword;
 use App\Actions\DeleteUser;
+use App\Actions\GrantLibrarian;
 use App\Actions\InviteUser;
 use App\Actions\IssueMissingPasswords;
 use App\Actions\RevokeUserRole;
@@ -22,6 +23,7 @@ use App\Support\ApiScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\UnauthorizedException;
 use RuntimeException;
 
 /**
@@ -273,6 +275,25 @@ class UserAdminController extends Controller
     }
 
     /**
+     * م.10.2 — «أمينُ المكتبة»: منحُ مشرفٍ إدارةَ مكتبة المعهد العامل أو سحبُها.
+     */
+    public function librarian(Request $request, User $user, GrantLibrarian $grant): JsonResponse
+    {
+        $validated = $request->validate(['grant' => ['required', 'boolean']]);
+        $institute = ApiScope::for($request->user())->institute();
+
+        try {
+            $grant->handle($user, $institute, $request->user(), (bool) $validated['grant']);
+        } catch (UnauthorizedException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 403);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return $this->show($user->refresh());
+    }
+
+    /**
      * بطاقاتُ الدخول جاهزةً للطباعة — خلف `credentials.export`.
      *
      * ثلاثةُ قيودٍ تحكم ما يُرى وهي في CredentialQuery لا هنا: المعهد، والرتبة
@@ -396,6 +417,8 @@ class UserAdminController extends Controller
             'can_delete' => $actor !== null && AccountAdministration::canDelete($actor, $user),
             'is_primary' => AccountAdministration::isPrimary($user),
             'manages_institutes' => (bool) $user->manages_institutes,
+            // م.10.2 — أمينُ مكتبة المعهد العامل (صلاحيةٌ مباشرة لا دور).
+            'is_librarian' => rescue(fn (): bool => GrantLibrarian::holds($user, ApiScope::for($actor ?? $user)->institute()), false, report: false),
             'roles' => array_map(fn (array $row): array => [
                 'role' => $row['role'],
                 'label' => PanelRole::labelOf($row['role']),
