@@ -206,6 +206,7 @@ class RosterEntry {
     required this.recordedAt,
     this.recitations = const [],
     this.points = const [],
+    this.hasRecentBadge = false,
   }) : shortName = shortName ?? fullName;
 
   final int studentId;
@@ -232,6 +233,9 @@ class RosterEntry {
 
   /// مسارُ صورة الطالب على الخادم — `null` فتظهر الأيقونةُ الافتراضية.
   final String? photoPath;
+
+  /// م.10.4 — نال وساماً في الأيام السبعة المنتهية بيوم الجلسة: وسامٌ صغير بجانب اسمه في الكشف.
+  final bool hasRecentBadge;
   final AttendanceStatus status;
   final AttendanceOrigin origin;
 

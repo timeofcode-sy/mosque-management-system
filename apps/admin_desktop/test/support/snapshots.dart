@@ -29,6 +29,7 @@ class SeededRoles {
     'reports.view', 'reports.export',
     'customfields.manage', 'tags.manage',
     'announcements.view', 'announcements.manage',
+    'badges.manage', 'badges.award', 'library.manage',
     'settings.manage', 'users.view', 'users.manage', 'users.invite',
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
@@ -61,14 +62,14 @@ class SeededRoles {
     'reports.export', 'announcements.view', 'announcements.manage',
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
-    'users.view',
+    'users.view', 'badges.award',
   ];
 
   static const List<String> teacher = [
     'circles.view', 'students.view', 'attendance.view', 'attendance.take',
     'progress.view', 'progress.manage', 'evaluations.view',
     'evaluations.manage', 'excuses.review', 'reports.view',
-    'announcements.view', 'sync.pull', 'sync.push',
+    'announcements.view', 'sync.pull', 'sync.push', 'badges.award',
   ];
 }
 
@@ -80,6 +81,8 @@ Map<String, dynamic> bootstrapBody({
   // ✅ م.6.6 — ثوابتُ حساب النقاط. `institutes.settings` جدولٌ لا يُزامَن،
   // فقيمُه تصل في اللقطة وحدها ويحسب بها الجهازُ أعمدةَ الحضور في تقرير النقاط.
   Map<String, dynamic>? points,
+  // م.10.5 — المكتبةُ مفعّلةٌ في المعهد التجريبي، فيظهر بابُها لمن يملك صلاحيتها.
+  bool libraryEnabled = true,
 }) => {
       'user': {
         'name': 'سعيد بن أحمد',
@@ -98,13 +101,14 @@ Map<String, dynamic> bootstrapBody({
         },
         'attendance': {'late_grace_minutes': 5},
         'points': ?points,
+        'library': {'enabled': libraryEnabled, 'count_in_total': true},
       },
       'course': {'uuid': 'crs-1', 'name': 'دورة 1447'},
       'circles': <Map<String, dynamic>>[],
     };
 
-BootstrapSnapshot snapshotOf(List<String> permissions) =>
-    BootstrapSnapshot.fromJson(bootstrapBody(permissions: permissions));
+BootstrapSnapshot snapshotOf(List<String> permissions, {bool libraryEnabled = true}) =>
+    BootstrapSnapshot.fromJson(bootstrapBody(permissions: permissions, libraryEnabled: libraryEnabled));
 
 String encodedSnapshot(List<String> permissions) =>
     jsonEncode(bootstrapBody(permissions: permissions));

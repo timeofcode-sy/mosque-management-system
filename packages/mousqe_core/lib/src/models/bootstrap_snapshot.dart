@@ -23,6 +23,8 @@ class BootstrapSnapshot {
     required this.courseUuid,
     required this.courseName,
     required this.circles,
+    this.libraryEnabled = false,
+    this.libraryCountsInTotal = true,
   });
 
   /// مفتاحُه في `AppDatabase.readAppState`.
@@ -52,6 +54,12 @@ class BootstrapSnapshot {
   /// الدورة كلُّها لمن يملك `circles.view`. تُعرَض حتى قبل أن يكتمل أوّلُ سحب.
   final List<CourseCircle> circles;
 
+  /// م.10.4 — أمفعّلةٌ مكتبةُ المعهد؟ عليها تظهر «مكتبتي» وبابُ المكتبة أو تُخفى.
+  final bool libraryEnabled;
+
+  /// أتدخل نقاطُ المكتبة مجموعَ الطالب؟ — ليطابق تقريرُ النقاط المحليّ رقمَ الخادم.
+  final bool libraryCountsInTotal;
+
   bool get isTeacher => roles.contains('teacher');
 
   bool get hasCurrentCourse => courseUuid != null;
@@ -66,6 +74,7 @@ class BootstrapSnapshot {
 
   factory BootstrapSnapshot.fromJson(Map<String, dynamic> json) {
     final user = (json['user'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final library = ((json['institute'] as Map?)?['library'] as Map?)?.cast<String, dynamic>() ?? const {};
     final course = (json['course'] as Map?)?.cast<String, dynamic>();
 
     return BootstrapSnapshot(
@@ -86,6 +95,9 @@ class BootstrapSnapshot {
         for (final circle in json['circles'] as List<dynamic>? ?? const [])
           CourseCircle.fromJson((circle as Map).cast<String, dynamic>()),
       ],
+      // خادمٌ أقدم من 1.2.0 لا يبعث المفتاح — مكتبةٌ موقوفة.
+      libraryEnabled: library['enabled'] as bool? ?? false,
+      libraryCountsInTotal: library['count_in_total'] as bool? ?? true,
     );
   }
 

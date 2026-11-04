@@ -211,6 +211,7 @@ class StatsRepository {
     required DateTime from,
     required DateTime to,
     PointsSettings points = const PointsSettings(),
+    bool countLibrary = true,
   }) async {
     final circle = await _circleOf(courseCircleId);
 
@@ -238,6 +239,8 @@ class StatsRepository {
     final recited = await _recitationPoints(studentIds, start, end);
     final progressed = await _progressPoints(studentIds, start, end);
     final manual = await _manualPoints(studentIds, start, end);
+    // م.10.4 — المصدرُ السادس: نقاطُ الإرجاع المجمَّدة، ما لم يُخرجها المعهد من المجموع.
+    final library = countLibrary ? await _libraryPoints(studentIds, start, end) : const <int, double>{};
 
     double sourceOf(Map<int, Map<String, double>> bag, int id, String type) =>
         bag[id]?[type] ?? 0;
@@ -253,6 +256,7 @@ class StatsRepository {
           mutun: sourceOf(recited, id, 'mutun') + sourceOf(progressed, id, 'mutun'),
           attendance: attendance[id] ?? 0,
           manual: manual[id] ?? 0,
+          library: library[id] ?? 0,
           // تُملأ في [_rankPoints] بعد الفرز — لا معنى لرتبةٍ قبل أن يُعرف المجموع.
           rank: 0,
         ),
@@ -819,6 +823,29 @@ class StatsRepository {
 
   /// النقاطُ اليدوية — والمسودّةُ المحلية **تدخل** هنا خلافاً للتسميع، لأن
   /// رقمَها رقمُ صاحبِها لا رقمٌ يحسبه الخادم: هو ما كتبه المشرف بيده.
+  /// نقاطُ المكتبة كما جمّدها الخادم يومَ الإرجاع (`library_loans.points`) — ومكافآتُ
+  /// التحدّيات لا تُزامَن، فتظهر في اللوحة ولا تظهر هنا حتى يُضاف جدولُها.
+  Future<Map<int, double>> _libraryPoints(List<int> studentIds, DateTime from, DateTime to) async {
+    if (studentIds.isEmpty) {
+      return const {};
+    }
+
+    final points = <int, double>{};
+
+    for (final row in await (_db.select(_db.libraryLoans)
+          ..where(
+            (t) =>
+                t.studentId.isIn(studentIds) &
+                t.returnedOn.isBiggerOrEqualValue(from) &
+                t.returnedOn.isSmallerOrEqualValue(to),
+          ))
+        .get()) {
+      points[row.studentId] = (points[row.studentId] ?? 0) + row.points;
+    }
+
+    return points;
+  }
+
   Future<Map<int, double>> _manualPoints(
     List<int> studentIds,
     DateTime from,

@@ -2,6 +2,8 @@ import '../api/api_client.dart';
 import '../db/database.dart';
 import '../models/absence_excuse.dart';
 import '../models/announcement.dart';
+import '../models/badges.dart';
+import '../models/library.dart';
 import '../models/child_attendance.dart';
 import '../models/curriculum_progress_entry.dart';
 import '../models/guardian_child.dart';
@@ -114,6 +116,27 @@ class GuardianRepository {
       decode: StudentBehavior.fromJson,
     );
   }
+
+  /// م.10.4 — أوسمةُ الابن وما يقترب منه وجدارُ شرف حلقته.
+  Future<Snapshot<BadgeCabinet>> badgesOf(String childUuid) {
+    return _snapshots.read(
+      key: 'guardian.child.$childUuid.badges',
+      fetch: () async => (await _apiClient.guardianChildBadges(childUuid)).data,
+      decode: (json) => BadgeCabinet.fromJson(_data(json)),
+    );
+  }
+
+  /// م.10.4 — ملفُّ الابن القرائي. والمكتبةُ الموقوفة تعيد 404 فيصل خطأً لا لقطةً قديمة.
+  Future<Snapshot<ReaderProfile>> libraryOf(String childUuid) {
+    return _snapshots.read(
+      key: 'guardian.child.$childUuid.library',
+      fetch: () async => (await _apiClient.guardianChildLibrary(childUuid)).data,
+      decode: (json) => ReaderProfile.fromJson(_data(json)),
+    );
+  }
+
+  static Map<String, dynamic> _data(Map<String, dynamic> json) =>
+      (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   Future<Snapshot<List<GuardianExcuse>>> excuses() {
     return _snapshots.read(

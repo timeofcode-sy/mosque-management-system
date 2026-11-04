@@ -19,6 +19,9 @@ abstract class StudentPointsSummary with _$StudentPointsSummary {
     @Default(0) num mutun,
     @Default(0) num attendance,
     @Default(0) num manual,
+
+    /// م.10.4 — نقاطُ المكتبة، وخادمٌ أقدم لا يبعثها.
+    @Default(0) num library,
     @Default(0) num total,
   }) = _StudentPointsSummary;
 

@@ -206,6 +206,25 @@ void main() {
         ],
       }),
     );
+    // م.10.5 — أوسمةُ الطالب في ملفّه: ثلاثةٌ بأسماءٍ طويلة لتُختبر في 360px.
+    when(() => api.adminStudentBadges(any())).thenAnswer(
+      (_) async => _response({
+        'data': {
+          'earned': [
+            for (final (uuid, name, tier) in [('b1', 'الأكثر أدباً', 'bronze'), ('b2', 'خمسة أجزاء من القرآن الكريم', 'silver'), ('b1', 'الأكثر أدباً', 'bronze')])
+              {
+                'uuid': 'a-$uuid-$tier',
+                'badge': {'uuid': uuid, 'name': name, 'icon': 'heart', 'tier': tier, 'kind': 'period_leader'},
+                'scope': 'حلقة الفرقان',
+                'awarded_on': '2026-11-01',
+              },
+          ],
+          'next': <dynamic>[],
+          'counts': {'behavior': 2, 'quran': 1},
+          'honour_wall': <dynamic>[],
+        },
+      }),
+    );
     when(() => api.syncConflicts(any())).thenAnswer(
       (_) async => _response({
         'data': [

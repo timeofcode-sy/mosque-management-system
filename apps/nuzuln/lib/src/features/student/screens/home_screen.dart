@@ -4,12 +4,15 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import 'announcements_screen.dart';
+import 'student_shell.dart';
 
 /// ما تجمعه الرئيسية من ثلاث نقاط: الموقعُ، والأجزاءُ، وآخرُ إعلان.
 typedef _HomeData = ({
   StudentStanding standing,
   JuzSummary juz,
   Announcement? latest,
+  BadgeCabinet? badges,
+  ReaderProfile? library,
 });
 
 /// الرئيسية: تحيّةٌ باسمه وحلقته، ثم أرقامُه الأربعة، وآخرُ إعلان، وحديثُ اليوم.
@@ -38,10 +41,13 @@ class HomeScreen extends StatelessWidget {
       ),
       body: SnapshotView<_HomeData>(
         load: () async {
-          final (standing, progress, announcements) = await (
+          final libraryEnabled = snapshot?.libraryEnabled ?? false;
+          final (standing, progress, announcements, badges, library) = await (
             repository.standing(),
             _optional(repository.progress()),
             _optional(repository.announcements()),
+            _optional(repository.badges()),
+            libraryEnabled ? _optional(repository.library()) : Future<Snapshot<ReaderProfile>?>.value(),
           ).wait;
 
           return (
@@ -51,6 +57,8 @@ class HomeScreen extends StatelessWidget {
                   ? const JuzSummary()
                   : JuzSummary.fromEntries(progress.value.byCurriculum.values.expand((rows) => rows)),
               latest: announcements?.value.firstOrNull,
+              badges: badges?.value,
+              library: library?.value,
             ),
             fetchedAt: standing.fetchedAt,
             isStale: standing.isStale,
@@ -66,7 +74,19 @@ class HomeScreen extends StatelessWidget {
               circle: data.standing.circleName,
               photoPath: data.standing.photoPath,
             ),
+            if (_recentBadge(data.badges) case final BadgeAward recent)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: NewBadgeBanner(
+                  name: recent.badge.name,
+                  icon: recent.badge.icon,
+                  tier: recent.badge.tier,
+                  detail: recent.scope ?? recent.valueLabel,
+                  onTap: () => openAchievements(context),
+                ),
+              ),
             _Stats(data: data, onOpenTab: onOpenTab),
+            _Doors(data: data, libraryEnabled: snapshot?.libraryEnabled ?? false),
             if (data.latest case final Announcement latest) _Latest(announcement: latest),
             const Padding(
               padding: EdgeInsets.only(top: 8),
@@ -76,6 +96,18 @@ class HomeScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// آخرُ وسامٍ نُيل في الأيام السبعة الأخيرة — يُعلَن في رأس الرئيسية، وما قبلها في «إنجازاتي».
+  static BadgeAward? _recentBadge(BadgeCabinet? cabinet) {
+    final latest = cabinet?.earned.firstOrNull;
+    final awardedOn = DateTime.tryParse(latest?.awardedOn ?? '');
+
+    if (latest == null || awardedOn == null) {
+      return null;
+    }
+
+    return DateTime.now().difference(awardedOn).inDays <= 7 ? latest : null;
   }
 
   /// ما لا تقوم الرئيسيةُ عليه لا يُسقطها: الأرقامُ من `standing`، والباقي زينة.
@@ -270,6 +302,51 @@ class _Latest extends StatelessWidget {
           circleBadge: announcement.isForMyCircle ? 'لحلقتي' : null,
         ),
       ],
+    );
+  }
+}
+
+/// بابا «إنجازاتي» و«مكتبتي» تحت الأرقام — م.10.5. المكتبةُ تُظهر الكتابَ الذي معه وموعدَه.
+class _Doors extends StatelessWidget {
+  const _Doors({required this.data, required this.libraryEnabled});
+
+  final _HomeData data;
+  final bool libraryEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final badges = data.badges;
+    final current = data.library?.current.firstOrNull;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            Expanded(
+              child: StatCard(
+                value: '${badges?.earned.length ?? 0}',
+                label: 'أوسمتي',
+                icon: NzIcons.medal,
+                hint: badges?.next.firstOrNull == null ? 'إنجازاتي' : 'التالي: ${badges!.next.first.badge.name}',
+                onTap: () => openAchievements(context),
+              ),
+            ),
+            if (libraryEnabled)
+              Expanded(
+                child: StatCard(
+                  value: current == null ? '${data.library?.booksRead ?? 0}' : '${current.daysLeft ?? 0}',
+                  label: current == null ? 'كتبٌ قرأتُها' : 'يوماً لإرجاع كتابي',
+                  icon: NzIcons.book,
+                  hint: current?.book?.title ?? 'مكتبتي',
+                  onTap: () => openLibrary(context),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

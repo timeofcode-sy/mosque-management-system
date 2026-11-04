@@ -196,6 +196,7 @@ class PointsReportRow {
     required this.mutun,
     required this.attendance,
     required this.manual,
+    this.library = 0,
     required this.rank,
   });
 
@@ -214,6 +215,10 @@ class PointsReportRow {
   final double attendance;
 
   final double manual;
+
+  /// م.10.4 — المصدرُ السادس: نقاطُ المكتبة المجمَّدة يومَ الإرجاع.
+  final double library;
+
   final int rank;
 
   /// نظير [CircleStanding.withRank] — لا معنى لرتبةٍ قبل أن يُعرف المجموع.
@@ -225,11 +230,12 @@ class PointsReportRow {
         mutun: mutun,
         attendance: attendance,
         manual: manual,
+        library: library,
         rank: value,
       );
 
   double get total =>
-      _round(quran + hadith + mutun + attendance + manual);
+      _round(quran + hadith + mutun + attendance + manual + library);
 
   static double _round(double value) => (value * 100).round() / 100;
 }

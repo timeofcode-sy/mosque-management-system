@@ -425,6 +425,109 @@ abstract class ApiClient {
   @GET('/student/me/announcements')
   Future<HttpResponse<dynamic>> studentAnnouncements();
 
+  // ── م.10.4 — الشاراتُ والمكتبة للطالب ووليّ أمره ──────────────────────────────
+
+  @GET('/student/me/badges')
+  Future<HttpResponse<dynamic>> studentBadges();
+
+  @GET('/student/me/library')
+  Future<HttpResponse<dynamic>> studentLibrary();
+
+  @GET('/student/me/library/catalog')
+  Future<HttpResponse<dynamic>> studentLibraryCatalog(
+    @Query('shelf') String? shelf,
+    @Query('q') String? query,
+    @Query('page') int? page,
+  );
+
+  @GET('/student/me/library/leaderboard')
+  Future<HttpResponse<dynamic>> studentLibraryLeaderboard(@Query('period') String? period);
+
+  @GET('/guardian/children/{uuid}/badges')
+  Future<HttpResponse<dynamic>> guardianChildBadges(@Path('uuid') String uuid);
+
+  @GET('/guardian/children/{uuid}/library')
+  Future<HttpResponse<dynamic>> guardianChildLibrary(@Path('uuid') String uuid);
+
+  // ── م.10.4 — الشاراتُ والمكتبة في برنامج الإدارة (REST مباشر) ───────────────
+
+  @GET('/admin/badges')
+  Future<HttpResponse<dynamic>> adminBadges();
+
+  @GET('/admin/badges/honour-wall')
+  Future<HttpResponse<dynamic>> adminHonourWall();
+
+  @GET('/admin/students/{uuid}/badges')
+  Future<HttpResponse<dynamic>> adminStudentBadges(@Path('uuid') String uuid);
+
+  /// `{badge_uuid, uuid?, note?, awarded_on?}`.
+  @POST('/admin/students/{uuid}/badges')
+  Future<HttpResponse<dynamic>> awardStudentBadge(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/student-badges/{uuid}')
+  Future<HttpResponse<dynamic>> revokeStudentBadge(@Path('uuid') String uuid);
+
+  @GET('/admin/library')
+  Future<HttpResponse<dynamic>> libraryOverview();
+
+  @GET('/admin/library/books')
+  Future<HttpResponse<dynamic>> libraryBooks(
+    @Query('q') String? query,
+    @Query('shelf') String? shelf,
+    @Query('status') String? status,
+    @Query('page') int? page,
+  );
+
+  @POST('/admin/library/books')
+  Future<HttpResponse<dynamic>> storeLibraryBook(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/library/books/{uuid}')
+  Future<HttpResponse<dynamic>> updateLibraryBook(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/library/books/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLibraryBook(@Path('uuid') String uuid);
+
+  /// غلافُ الكتاب — يُرفع بعد حفظه مباشرةً (المكتبةُ متّصلة لا تمرّ بالطابور).
+  @POST('/admin/library/books/{uuid}/cover')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> uploadLibraryCover(
+    @Path('uuid') String uuid,
+    @Part(name: 'image') MultipartFile image,
+  );
+
+  @DELETE('/admin/library/books/{uuid}/cover')
+  Future<HttpResponse<dynamic>> deleteLibraryCover(@Path('uuid') String uuid);
+
+  @GET('/admin/library/loans')
+  Future<HttpResponse<dynamic>> libraryLoans(
+    @Query('status') String? status,
+    @Query('q') String? query,
+    @Query('student') String? studentUuid,
+  );
+
+  /// `{book_uuid, student_uuid, days?}`.
+  @POST('/admin/library/loans')
+  Future<HttpResponse<dynamic>> lendLibraryBook(@Body() Map<String, dynamic> body);
+
+  /// `{level, on_time?, notes?}`.
+  @POST('/admin/library/loans/{uuid}/return')
+  Future<HttpResponse<dynamic>> returnLibraryLoan(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @GET('/admin/library/leaderboard')
+  Future<HttpResponse<dynamic>> libraryLeaderboard(@Query('period') String? period);
+
+  @GET('/admin/library/readers/{uuid}')
+  Future<HttpResponse<dynamic>> libraryReader(@Path('uuid') String uuid);
+
   /// إعلاناتُ المعهد وحلقاتِ أبنائه الموجَّهة إلى أولياء الأمور — والترشيحُ في الخادم.
   @GET('/guardian/announcements')
   Future<HttpResponse<dynamic>> guardianAnnouncements();

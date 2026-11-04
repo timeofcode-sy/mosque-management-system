@@ -85,6 +85,9 @@ class AppDependencies {
   ServerReportsRepository get reports =>
       ServerReportsRepository(apiClient: apiClient);
 
+  /// م.10.5 — المكتبةُ والشارات من الإدارة: متّصلةٌ كالإعلانات، بلا حالة، فتُبنى من [apiClient].
+  LibraryRepository get library => LibraryRepository(apiClient: apiClient);
+
   final ConflictRepository conflicts;
 
   /// صورُ الطلاب والأساتذة وشعارُ المعهد — تُكتب في الطابور كاستمارة الطالب، فتعمل أوف-لاين،

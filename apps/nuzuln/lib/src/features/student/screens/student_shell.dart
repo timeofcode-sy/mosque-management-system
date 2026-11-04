@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../../../config.dart';
+import '../../../widgets/achievements_view.dart';
+import '../../../widgets/library_view.dart';
 import '../di/app_scope.dart';
 import 'attendance_screen.dart';
 import 'behavior_screen.dart';
@@ -78,14 +80,60 @@ class _More extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppScope.of(context).session;
+    final scope = AppScope.of(context);
+    final session = scope.session;
     final snapshot = session.snapshot;
 
     return MorePage(
       app: AppConfig.about,
       userName: snapshot?.userName ?? 'حسابي',
       subtitle: [?snapshot?.institute.name, 'طالب'].join(' · '),
+      // م.10.5 — الأوسمةُ دائماً، والمكتبةُ إن فعّلها المعهد.
+      entries: [
+        MoreEntry(
+          icon: NzIcons.medal,
+          label: 'إنجازاتي',
+          subtitle: 'أوسمتي وما بقي على التالي وجدار شرف حلقتي',
+          onTap: () => openAchievements(context),
+        ),
+        if (snapshot?.libraryEnabled ?? false)
+          MoreEntry(
+            icon: NzIcons.bookshelf,
+            label: 'مكتبتي',
+            subtitle: 'ما أقرؤه ورفّي ولوحة تميّز مستواي',
+            onTap: () => openLibrary(context),
+          ),
+      ],
       onSignOut: session.signOut,
     );
   }
+}
+
+/// يفتح «إنجازاتي» — من الرئيسية ومن «المزيد».
+void openAchievements(BuildContext context) {
+  final repository = AppScope.of(context).repository;
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => AchievementsScreen(load: () async => (await repository.badges()).ui),
+    ),
+  );
+}
+
+/// يفتح «مكتبتي» ومنها الفهرس.
+void openLibrary(BuildContext context) {
+  final repository = AppScope.of(context).repository;
+
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => LibraryScreen(
+        load: () async => (await repository.library()).ui,
+        onBrowse: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LibraryCatalogScreen(load: (shelf) async => (await repository.libraryCatalog(shelf: shelf)).ui),
+          ),
+        ),
+      ),
+    ),
+  );
 }

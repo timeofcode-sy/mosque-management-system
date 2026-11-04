@@ -22,6 +22,8 @@ export 'src/widgets/stat_card.dart';
 export 'src/widgets/student_avatar.dart';
 export 'src/widgets/status_badge.dart';
 export 'src/widgets/announcement_card.dart';
+export 'src/widgets/achievements.dart';
+export 'src/widgets/library_widgets.dart';
 export 'src/widgets/attendance_counts.dart';
 export 'src/widgets/attendance_status_badge.dart';
 export 'src/widgets/sync_bar.dart';

@@ -113,6 +113,9 @@ class _Body extends StatelessWidget {
             current: profile.details.currentJuz,
           ),
         ],
+        // م.10.5 — أوسمتُه، ومنحُ وسامٍ يدويّ لمن يملك badges.award.
+        const SizedBox(height: 16),
+        _BadgesCard(studentUuid: profile.uuid, studentName: profile.fullName),
         const SizedBox(height: 20),
         // 🔄 1.1.0 — الواصفاتُ المخصّصة كما في صفحة الطالب في اللوحة.
         CustomFieldEntriesCard(
@@ -338,3 +341,169 @@ BadgeStatus badgeOf(AttendanceStatus status) => switch (status) {
   AttendanceStatus.late => BadgeStatus.late,
   AttendanceStatus.excused => BadgeStatus.excused,
 };
+
+/// أوسمةُ الطالب في ملفّه — م.10.5. متّصلةٌ كالمكتبة: الخزانةُ تُقرأ من الخادم، والمنحُ من هنا
+/// REST مباشر (الأستاذُ وحده يمنح أوف-لاين من ورقة التفقّد في تطبيقه).
+class _BadgesCard extends StatefulWidget {
+  const _BadgesCard({required this.studentUuid, required this.studentName});
+
+  final String studentUuid;
+  final String studentName;
+
+  @override
+  State<_BadgesCard> createState() => _BadgesCardState();
+}
+
+class _BadgesCardState extends State<_BadgesCard> {
+  Future<BadgeCabinet>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reload());
+  }
+
+  void _reload() {
+    final future = AppScope.of(context).library.cabinetOf(widget.studentUuid);
+
+    setState(() {
+      _future = future;
+    });
+  }
+
+  Future<void> _award() async {
+    final deps = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final note = TextEditingController();
+    List<BadgeInfo> manual;
+
+    try {
+      manual = (await deps.library.badges()).where((badge) => badge.isManual && badge.isActive).toList();
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(messageFor(error))));
+
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    BadgeInfo? chosen = manual.firstOrNull;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: Text('منح وسام لـ${widget.studentName}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 12,
+                  children: [
+                    for (final badge in manual)
+                      ChoiceChip(
+                        avatar: NzIcon(badge.icon, size: 16),
+                        label: Text(badge.name),
+                        selected: chosen?.uuid == badge.uuid,
+                        onSelected: (_) => setDialog(() => chosen = badge),
+                      ),
+                  ],
+                ),
+                TextField(controller: note, decoration: const InputDecoration(labelText: 'لماذا؟ (اختياري)')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: chosen == null ? null : () => Navigator.pop(context, true), child: const Text('منح')),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || chosen == null) {
+      return;
+    }
+
+    try {
+      await deps.library.award(studentUuid: widget.studentUuid, badgeUuid: chosen!.uuid, note: note.text);
+      messenger.showSnackBar(SnackBar(content: Text('نال ${widget.studentName} وسامَ «${chosen!.name}».')));
+      _reload();
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(messageFor(error))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canAward = AppScope.of(context).session.snapshot?.can('badges.award') ?? false;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('الأوسمة', style: Theme.of(context).textTheme.titleMedium)),
+                if (canAward)
+                  TextButton.icon(onPressed: _award, icon: const NzIcon(NzIcons.medal, size: 18), label: const Text('منح وسام')),
+              ],
+            ),
+            FutureBuilder<BadgeCabinet>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Text(
+                    isOffline(snapshot.error!) ? 'الأوسمةُ تحتاج اتصالاً.' : messageFor(snapshot.error!),
+                    style: NzType.caption.copyWith(color: context.nz.inkMuted),
+                  );
+                }
+
+                final cabinet = snapshot.data;
+
+                if (cabinet == null) {
+                  return const LinearProgressIndicator();
+                }
+
+                if (cabinet.earned.isEmpty) {
+                  return Text('لم ينل وساماً بعد.', style: NzType.caption.copyWith(color: context.nz.inkMuted));
+                }
+
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final group in cabinet.grouped)
+                      Tooltip(
+                        message: [group.latest.badge.name, ?group.latest.scope, ?group.latest.note].join(' · '),
+                        child: SizedBox(
+                          width: 76,
+                          child: Column(
+                            spacing: 4,
+                            children: [
+                              BadgeMedal(icon: group.latest.badge.icon, tier: group.latest.badge.tier, size: 48, count: group.count),
+                              Text(group.latest.badge.name, maxLines: 2, textAlign: TextAlign.center, style: NzType.caption),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

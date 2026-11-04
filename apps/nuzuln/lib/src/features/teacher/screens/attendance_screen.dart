@@ -745,7 +745,9 @@ class _StudentTile extends StatelessWidget {
               leadingWidth: 36,
               badge: entry.origin == AttendanceOrigin.pending
                   ? const NzIcon(NzIcons.clock, size: 14, semanticLabel: 'بانتظار المزامنة')
-                  : null,
+                  : entry.hasRecentBadge
+                      ? NzIcon(NzIcons.medal, size: 14, color: NzBrand.bronze, semanticLabel: 'نال وساماً هذا الأسبوع')
+                      : null,
               badgeWidth: 14,
               actions: [
                 NameAction(icon: NzIcons.mushaf, label: 'تسميع', onPressed: absent ? null : onOpenRecitation),

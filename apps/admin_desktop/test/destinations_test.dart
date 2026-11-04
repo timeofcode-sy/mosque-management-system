@@ -12,6 +12,18 @@ void main() {
     expect(_ids(SeededRoles.developer), hasLength(desktopSections.length));
   });
 
+  test('the library door needs library.manage and an institute that enabled it', () {
+    expect(_ids(SeededRoles.admin), contains('library'));
+    // المشرفُ لا يملكها إلا أن يمنحه المدير أمانةَ المكتبة.
+    expect(_ids(SeededRoles.supervisor), isNot(contains('library')));
+    expect(_ids([...SeededRoles.supervisor, 'library.manage']), contains('library'));
+
+    final disabled = [
+      for (final section in visibleSections(snapshotOf(SeededRoles.admin, libraryEnabled: false))) section.id,
+    ];
+    expect(disabled, isNot(contains('library')));
+  });
+
   test('the institute admin opens every door but the institutes one', () {
     final ids = _ids(SeededRoles.admin);
 

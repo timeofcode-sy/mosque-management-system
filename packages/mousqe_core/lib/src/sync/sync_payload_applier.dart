@@ -359,6 +359,44 @@ class SyncPayloadApplier {
           note: Value(payload['note'] as String?),
           awardedOn: _day(payload['awarded_on'])!,
         ));
+      // م.10.4 — الشاراتُ والمكتبة.
+      case 'badges':
+        await _put(_db.badges, BadgesCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          name: payload['name'] as String? ?? '',
+          icon: Value(payload['icon'] as String? ?? 'medal'),
+          tier: Value(payload['tier'] as String? ?? 'bronze'),
+          category: payload['category'] as String? ?? 'general',
+          kind: payload['kind'] as String? ?? 'manual',
+          period: Value(payload['period'] as String?),
+          teacherCanAward: Value(_bool(payload['teacher_can_award'], orElse: false)),
+          isActive: Value(_bool(payload['is_active'], orElse: true)),
+          sortOrder: Value(_int(payload['sort_order']) ?? 0),
+        ));
+      case 'student_badges':
+        await _put(_db.studentBadges, StudentBadgesCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          badgeId: _int(payload['badge_id'])!,
+          studentId: _int(payload['student_id'])!,
+          awardedOn: _day(payload['awarded_on'])!,
+          scopeLabel: Value(payload['scope_label'] as String?),
+          rank: Value(_int(payload['rank'])),
+          value: Value(_double(payload['value'])),
+          note: Value(payload['note'] as String?),
+          awardedBy: Value(_int(payload['awarded_by'])),
+        ));
+      case 'library_loans':
+        await _put(_db.libraryLoans, LibraryLoansCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          studentId: _int(payload['student_id'])!,
+          loanedOn: _day(payload['loaned_on'])!,
+          returnedOn: Value(_day(payload['returned_on'])),
+          level: Value(payload['level'] as String?),
+          points: Value(_double(payload['points']) ?? 0),
+        ));
       default:
         return;
     }
@@ -446,6 +484,9 @@ class SyncPayloadApplier {
       'memorization_logs' => _db.recitations,
       'absence_excuses' => _db.absenceExcusesTable,
       'student_points' => _db.studentPoints,
+      'badges' => _db.badges,
+      'student_badges' => _db.studentBadges,
+      'library_loans' => _db.libraryLoans,
       _ => null,
     };
   }

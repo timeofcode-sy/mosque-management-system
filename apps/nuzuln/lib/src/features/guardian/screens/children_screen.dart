@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
+import '../../../widgets/achievements_view.dart';
+import '../../../widgets/library_view.dart';
 import '../di/app_scope.dart';
 import 'announcements_screen.dart';
 import 'excuses_screen.dart';
@@ -147,6 +149,33 @@ class _ChildCard extends StatelessWidget {
   final GuardianChild child;
   final OpenChild? onOpen;
 
+  void _openAchievements(BuildContext context) {
+    final repository = AppScope.of(context).repository;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AchievementsScreen(
+          title: 'الإنجازات',
+          ownerName: child.fullName.split(" ").first,
+          load: () async => (await repository.badgesOf(child.uuid)).ui,
+        ),
+      ),
+    );
+  }
+
+  void _openLibrary(BuildContext context) {
+    final repository = AppScope.of(context).repository;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LibraryScreen(
+          ownerName: child.fullName.split(" ").first,
+          load: () async => (await repository.libraryOf(child.uuid)).ui,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
@@ -203,6 +232,29 @@ class _ChildCard extends StatelessWidget {
                 door(NzIcons.attendance, 'الحضور', 1),
                 door(NzIcons.mushaf, 'الحفظ', 2),
                 door(NzIcons.star, 'السلوك', 3),
+              ],
+            ),
+            // م.10.5 — أوسمةُ الابن وقراءتُه، تُفتحان فوق الرئيسية لا ألسنةً في الشريط.
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                    onPressed: () => _openAchievements(context),
+                    icon: const NzIcon(NzIcons.medal, size: 16),
+                    label: const Text('الإنجازات', overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                if (AppScope.of(context).session.snapshot?.libraryEnabled ?? false)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                      onPressed: () => _openLibrary(context),
+                      icon: const NzIcon(NzIcons.book, size: 16),
+                      label: const Text('القراءة', overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
               ],
             ),
           ],

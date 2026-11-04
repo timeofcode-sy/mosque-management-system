@@ -9,6 +9,7 @@ import 'tables/absence_excuses_table.dart';
 import 'tables/app_state_table.dart';
 import 'tables/attendance_sessions_table.dart';
 import 'tables/attendances_table.dart';
+import 'tables/badges_table.dart';
 import 'tables/circles_table.dart';
 import 'tables/course_circle_teachers_table.dart';
 import 'tables/course_circles_table.dart';
@@ -21,6 +22,7 @@ import 'tables/enrollments_table.dart';
 import 'tables/guardian_student_table.dart';
 import 'tables/guardians_table.dart';
 import 'tables/institutes_table.dart';
+import 'tables/library_loans_table.dart';
 import 'tables/local_attendances_table.dart';
 import 'tables/local_points_table.dart';
 import 'tables/local_recitations_table.dart';
@@ -75,6 +77,9 @@ QueryExecutor _openConnection() {
   Recitations,
   AbsenceExcusesTable,
   StudentPoints,
+  Badges,
+  StudentBadges,
+  LibraryLoans,
   LocalSessions,
   LocalAttendances,
   LocalTeacherAttendances,
@@ -88,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// 9 ⇒ 10: بندُ الحديث أو المتن على مسودّة التسميع (`curriculum_item_id`)، وسورتاها
   /// اختياريّتان — فتسميعُ الحديث والمتون مدى من أرقامٍ داخل بندٍ لا بين سورتين.
@@ -236,6 +241,16 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(teachers, teachers.canConductExams);
             await m.addColumn(teachers, teachers.canReciteHadith);
             await m.addColumn(teachers, teachers.canReciteMutun);
+            await customStatement('DELETE FROM sync_state');
+          }
+
+          // م.10.4 — الشاراتُ والمكتبة: كتالوجُ الشارات وأوسمةُ الطلاب (يمنح الأستاذ
+          // اليدويةَ أوف-لاين) والإعاراتُ (نقاطُ المكتبة مصدرٌ سادس في تقرير النقاط).
+          // صفوفُها وصلت الجهازَ قبل الترقية وأُسقطت لأن لا جدولَ لها، فيُعاد السحبُ من أوّله.
+          if (from < 11) {
+            await m.createTable(badges);
+            await m.createTable(studentBadges);
+            await m.createTable(libraryLoans);
             await customStatement('DELETE FROM sync_state');
           }
         },

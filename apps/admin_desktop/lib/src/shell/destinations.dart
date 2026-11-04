@@ -16,6 +16,7 @@ import '../screens/excuses_screen.dart';
 import '../screens/fields_traits_screen.dart';
 import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
+import '../screens/library_screen.dart';
 import '../screens/registrations_screen.dart';
 import '../screens/reports_screen.dart';
 import '../screens/stats_screen.dart';
@@ -168,6 +169,15 @@ const List<DesktopSection> desktopSections = [
     permissions: ['announcements.manage'],
     builder: _announcements,
   ),
+  // م.10.5 — المكتبة: لمدير المعهد ولمن منحه أمانتَها، وتُخفى إن لم يفعّلها المعهد.
+  DesktopSection(
+    id: 'library',
+    label: 'المكتبة',
+    icon: NzIcons.bookshelf,
+    group: SectionGroup.daily,
+    permissions: ['library.manage'],
+    builder: _library,
+  ),
   DesktopSection(
     id: 'catalog',
     label: 'الدورات وأوقات الدوام',
@@ -260,7 +270,8 @@ const List<DesktopSection> desktopSections = [
 List<DesktopSection> visibleSections(BootstrapSnapshot? snapshot) {
   return [
     for (final section in desktopSections)
-      if (section.isVisibleTo(snapshot)) section,
+      // م.10.5 — بابُ المكتبة لا يظهر لمعهدٍ لم يفعّلها، ولو ملك صاحبُه صلاحيتَها.
+      if (section.isVisibleTo(snapshot) && (section.id != 'library' || (snapshot?.libraryEnabled ?? false))) section,
   ];
 }
 
@@ -291,6 +302,8 @@ Widget _exams(BuildContext context) => const ExamsScreen();
 Widget _teachers(BuildContext context) => const TeachersScreen();
 
 Widget _announcements(BuildContext context) => const AnnouncementsScreen();
+
+Widget _library(BuildContext context) => const LibraryScreen();
 
 Widget _fields(BuildContext context) => const FieldsTraitsScreen();
 

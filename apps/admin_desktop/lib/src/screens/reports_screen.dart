@@ -296,6 +296,7 @@ class _Preview extends StatelessWidget {
           // رقمَ اللوحة بلا أن يشكوَ أحد.
           points:
               deps.session.snapshot?.institute.points ?? const PointsSettings(),
+          countLibrary: deps.session.snapshot?.libraryCountsInTotal ?? true,
         );
 
         final document = await ReportDocuments.points(
@@ -333,6 +334,7 @@ class _Preview extends StatelessWidget {
       from: date,
       to: date,
       points: deps.session.snapshot?.institute.points ?? const PointsSettings(),
+      countLibrary: deps.session.snapshot?.libraryCountsInTotal ?? true,
     );
 
     final totals = {for (final row in points?.rows ?? const <PointsReportRow>[]) row.studentId: row.total};

@@ -1,6 +1,8 @@
 import '../api/api_client.dart';
 import '../db/database.dart';
 import '../models/announcement.dart';
+import '../models/badges.dart';
+import '../models/library.dart';
 import '../models/child_attendance.dart';
 import '../models/curriculum_progress_entry.dart';
 import '../models/juz_exam_entry.dart';
@@ -118,6 +120,39 @@ class StudentSelfRepository {
       ),
     );
   }
+
+  /// م.10.4 — «إنجازاتي»: أوسمتُه وما يقترب منه وجدارُ شرف حلقته.
+  Future<Snapshot<BadgeCabinet>> badges() {
+    return _snapshots.read(
+      key: 'student.me.badges',
+      fetch: () async => (await _apiClient.studentBadges()).data,
+      decode: (json) => BadgeCabinet.fromJson(_data(json)),
+    );
+  }
+
+  /// م.10.4 — «مكتبتي»: ملفُّه القرائي ولوحةُ مستواه.
+  Future<Snapshot<ReaderProfile>> library() {
+    return _snapshots.read(
+      key: 'student.me.library',
+      fetch: () async => (await _apiClient.studentLibrary()).data,
+      decode: (json) => ReaderProfile.fromJson(_data(json)),
+    );
+  }
+
+  /// فهرسُ المكتبة للتصفّح، تصنيفاً تصنيفاً — والصفحةُ الأولى تُحفظ للقراءة بلا شبكة.
+  Future<Snapshot<List<LibraryBook>>> libraryCatalog({String? shelf, String? query}) {
+    return _snapshots.read(
+      key: 'student.me.library.catalog.${shelf ?? 'all'}.${query ?? ''}',
+      fetch: () async => (await _apiClient.studentLibraryCatalog(shelf, query, 1)).data,
+      decode: (json) => [
+        for (final row in json['data'] as List<dynamic>? ?? const [])
+          LibraryBook.fromJson((row as Map).cast<String, dynamic>()),
+      ],
+    );
+  }
+
+  static Map<String, dynamic> _data(Map<String, dynamic> json) =>
+      (json['data'] as Map?)?.cast<String, dynamic>() ?? const {};
 
   /// إعلاناتُ معهده وحلقته — **والترشيحُ وقع في الخادم**.
   Future<Snapshot<List<Announcement>>> announcements() {

@@ -299,6 +299,7 @@ class CircleRepository {
     final excused = await _excusedStudentIds(day);
     final recitations = await _recitationsOf(circle, day, session?.id);
     final points = await _pointsOf(circle, day, session?.id);
+    final decorated = await _recentlyBadged(day);
     final roster = <RosterEntry>[];
 
     for (final enrollment in await _rosterOn(circle.id, day)) {
@@ -316,6 +317,7 @@ class CircleRepository {
             photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
+            hasRecentBadge: decorated.contains(student.id),
             status: _status(draft.status),
             origin: AttendanceOrigin.pending,
             lateMinutes:
@@ -346,6 +348,7 @@ class CircleRepository {
             photoPath: student.photoPath,
             recitations: recitations[student.id] ?? const [],
             points: points[student.id] ?? const [],
+            hasRecentBadge: decorated.contains(student.id),
             status: _status(confirmed.status),
             origin: AttendanceOrigin.synced,
             lateMinutes: confirmed.lateMinutes,
@@ -368,6 +371,7 @@ class CircleRepository {
           photoPath: student.photoPath,
           recitations: recitations[student.id] ?? const [],
           points: points[student.id] ?? const [],
+          hasRecentBadge: decorated.contains(student.id),
           status: excused.contains(student.id)
               ? AttendanceStatus.excused
               : AttendanceStatus.present,
@@ -769,6 +773,19 @@ class CircleRepository {
   }
 
   /// نقاط الجلسة مفهرسةً بالطالب — نظير [_recitationsOf] وبنفس قاعدة الغلبة.
+  /// من نال وساماً في الأيام السبعة المنتهية بـ[day] — منحاً آلياً أو يدوياً، مزامَناً أو معلّقاً.
+  Future<Set<int>> _recentlyBadged(DateTime day) async {
+    final from = day.subtract(const Duration(days: 6));
+    final until = day.add(const Duration(days: 1));
+    final rows = await (_db.selectOnly(_db.studentBadges)
+          ..addColumns([_db.studentBadges.studentId])
+          ..where(_db.studentBadges.awardedOn.isBiggerOrEqualValue(from) &
+              _db.studentBadges.awardedOn.isSmallerThanValue(until)))
+        .get();
+
+    return {for (final row in rows) row.read(_db.studentBadges.studentId)!};
+  }
+
   Future<Map<int, List<PointEntry>>> _pointsOf(
     CircleView circle,
     DateTime day,
@@ -1243,6 +1260,57 @@ class CircleRepository {
         'course_circle_uuid': session.circle.uuid,
         'session_date': _isoDate(session.date),
       },
+    });
+  }
+
+  /// م.10.4 — الشاراتُ اليدوية التي أذن المعهد للأستاذ بمنحها، من الكتالوج المزامَن.
+  Future<List<BadgeRow>> teacherBadges() {
+    return (_db.select(_db.badges)
+          ..where((t) => t.kind.equals('manual') & t.isActive.equals(true) & t.teacherCanAward.equals(true))
+          ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
+        .get();
+  }
+
+  /// أوسمةُ الطالب في المخزن المحلي، الأحدثُ أولاً — ومعها شارتُها.
+  Future<List<({StudentBadgeRow award, BadgeRow? badge})>> badgesOf(int studentId) async {
+    final awards = await (_db.select(_db.studentBadges)
+          ..where((t) => t.studentId.equals(studentId))
+          ..orderBy([(t) => OrderingTerm(expression: t.awardedOn, mode: OrderingMode.desc)]))
+        .get();
+    final badges = {for (final badge in await _db.select(_db.badges).get()) badge.id: badge};
+
+    return [for (final award in awards) (award: award, badge: badges[award.badgeId])];
+  }
+
+  /// م.10.4 — منحُ وسامٍ يدويّ أوف-لاين (`badge.award`): يُكتب في المخزن فوراً فيراه الأستاذ،
+  /// ويصل الخادمَ مع أوّل مزامنة. والخادمُ هو من يحكم: طالبٌ من غير حلقته أو شارةٌ لا يحقّ
+  /// له منحُها تُرفض في `failed[]` وتظهر في شاشة الطابور.
+  Future<void> awardBadge({
+    required int studentId,
+    required String studentUuid,
+    required BadgeRow badge,
+    String? note,
+  }) async {
+    final rowUuid = _uuid.v4();
+    final trimmed = note?.trim();
+    final today = DateTime.now();
+
+    await _db.into(_db.studentBadges).insert(
+          StudentBadgesCompanion.insert(
+            uuid: rowUuid,
+            badgeId: badge.id,
+            studentId: studentId,
+            awardedOn: DateTime(today.year, today.month, today.day),
+            note: Value(trimmed == null || trimmed.isEmpty ? null : trimmed),
+          ),
+        );
+
+    await _syncEngine.enqueue('badge.award', {
+      'uuid': rowUuid,
+      'student_uuid': studentUuid,
+      'badge_uuid': badge.uuid,
+      if (trimmed != null && trimmed.isNotEmpty) 'note': trimmed,
+      'awarded_on': _isoDate(today),
     });
   }
 

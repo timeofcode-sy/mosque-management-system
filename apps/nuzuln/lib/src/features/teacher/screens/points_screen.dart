@@ -155,9 +155,106 @@ class _PointsScreenState extends State<PointsScreen> {
               onPressed: _busy ? null : _submit,
               child: Text(_isEditing ? 'حفظ التعديل' : 'منح'),
             ),
+            if (!_isEditing) _BadgeSection(entry: widget.entry),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// م.10.5 — «أو امنحه وساماً»: الشاراتُ اليدوية التي أذن المعهد للأستاذ بمنحها، من الكتالوج
+/// المزامَن. والمنحُ أوف-لاين في الطابور (`badge.award`) كالنقاط، والخادمُ يحكم بالحلقة والإذن.
+class _BadgeSection extends StatelessWidget {
+  const _BadgeSection({required this.entry});
+
+  final RosterEntry entry;
+
+  Future<void> _award(BuildContext context, BadgeRow badge) async {
+    final deps = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final note = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('وسام «${badge.name}»'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            BadgeMedal(icon: badge.icon, tier: badge.tier, size: 72),
+            Text('يُمنح لـ${entry.fullName}، ويصله وأهلَه إشعارٌ به.', textAlign: TextAlign.center),
+            TextField(controller: note, decoration: const InputDecoration(labelText: 'لماذا؟ (اختياري)')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('منح الوسام')),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    await deps.repository.awardBadge(
+      studentId: entry.studentId,
+      studentUuid: entry.studentUuid,
+      badge: badge,
+      note: note.text,
+    );
+
+    deps.sync.syncNow();
+    messenger.showSnackBar(SnackBar(content: Text('صُفَّ وسام «${badge.name}» للمزامنة.')));
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = AppScope.of(context).repository;
+
+    return FutureBuilder<List<BadgeRow>>(
+      future: repository.teacherBadges(),
+      builder: (context, snapshot) {
+        final badges = snapshot.data ?? const [];
+
+        if (badges.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 32),
+            Text('أو امنحه وساماً', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 16,
+              children: [
+                for (final badge in badges)
+                  InkWell(
+                    onTap: () => _award(context, badge),
+                    borderRadius: BorderRadius.circular(NzRadius.md),
+                    child: SizedBox(
+                      width: 84,
+                      child: Column(
+                        spacing: 4,
+                        children: [
+                          BadgeMedal(icon: badge.icon, tier: badge.tier, size: 52, semanticLabel: badge.name),
+                          Text(badge.name, maxLines: 2, textAlign: TextAlign.center, style: NzType.caption),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
