@@ -172,7 +172,12 @@ class _Summary extends StatelessWidget {
                     children: [
                       Text('$total', style: NzType.display2.copyWith(color: NzBrand.bronze, height: 1.1)),
                       Text(
-                        total == 0 ? 'لا أوسمة بعد' : 'وساماً من $kinds شارة',
+                        // بلا تمييزٍ للعدد، فلا تختلّ مطابقتُه («7 وساماً من 7 شارة»).
+                        switch (total) {
+                          0 => 'لا أوسمة بعد',
+                          _ when total > kinds => 'عددُ أوسمتي، وبعضُها نلتُه أكثر من مرّة',
+                          _ => 'عددُ أوسمتي',
+                        },
                         style: NzType.label.copyWith(color: NzBrand.mist),
                       ),
                     ],
@@ -289,48 +294,14 @@ class _HonourWall extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final from = DateTime.tryParse(wall.from ?? '');
-    final to = DateTime.tryParse(wall.to ?? '');
-
-    return Container(
+    return HonourWallPanel(
       margin: const EdgeInsets.symmetric(horizontal: NzSpace.s4),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: NzBrand.night, borderRadius: BorderRadius.circular(NzRadius.md)),
-      child: Stack(
-        children: [
-          const Positioned.fill(child: NzPattern(scale: 0.8)),
-          Padding(
-            padding: const EdgeInsets.all(NzSpace.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: NzSpace.s3,
-              children: [
-                if (from != null && to != null)
-                  Text(
-                    'من ${formatLongDate(from, withWeekday: false, withYear: false)} إلى ${formatLongDate(to, withWeekday: false, withYear: false)}',
-                    style: NzType.caption.copyWith(color: NzBrand.bronze),
-                  ),
-                for (final entry in wall.entries)
-                  Row(
-                    spacing: NzSpace.s3,
-                    children: [
-                      BadgeMedal(icon: entry.icon, tier: entry.tier, size: 40),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(entry.student ?? '—', style: NzType.label.copyWith(color: NzBrand.mist, fontWeight: FontWeight.w600)),
-                            Text(entry.badge, style: NzType.caption.copyWith(color: NzBrand.bronze)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      from: DateTime.tryParse(wall.from ?? ''),
+      to: DateTime.tryParse(wall.to ?? ''),
+      lines: [
+        for (final entry in wall.entries)
+          (student: entry.student ?? '—', badge: entry.badge, icon: entry.icon, tier: entry.tier, scope: null),
+      ],
     );
   }
 }

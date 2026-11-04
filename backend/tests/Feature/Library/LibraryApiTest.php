@@ -8,6 +8,7 @@ use App\Models\Enrollment;
 use App\Models\GuardianStudent;
 use App\Models\Institute;
 use App\Models\LibraryBook;
+use App\Models\LibraryLoan;
 use App\Models\LibraryShelf;
 use App\Models\Student;
 use App\Models\User;
@@ -164,6 +165,30 @@ class LibraryApiTest extends TestCase
 
         app(SaveLibrarySettings::class)->handle($this->institute->refresh(), ['enabled' => false]);
         $this->getJson("/api/v1/guardian/children/{$student->uuid}/library")->assertNotFound();
+    }
+
+    public function test_the_childs_card_counts_the_books_past_their_due_date(): void
+    {
+        $this->enable($this->institute);
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        $guardian = $this->actingAsGuardian($this->institute);
+        GuardianStudent::create([
+            'guardian_id' => $guardian->id, 'student_id' => $student->id, 'relation' => GuardianRelation::Father,
+            'is_primary' => true, 'can_view_reports' => true, 'can_submit_excuses' => true,
+        ]);
+        $book = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'copies' => 3]);
+
+        foreach ([['due_on' => today()->subDays(3)], ['due_on' => today()], ['due_on' => today()->subDays(9), 'returned_on' => today()]] as $loan) {
+            LibraryLoan::create([
+                'library_book_id' => $book->id, 'student_id' => $student->id, 'loaned_on' => today()->subDays(20), ...$loan,
+            ]);
+        }
+
+        // متأخّرٌ واحد: المفتوحُ الذي فات موعدُه — لا ما موعدُه اليوم، ولا ما أُرجع ولو متأخّراً.
+        $this->getJson('/api/v1/guardian/children')->assertOk()->assertJsonPath('data.0.overdue_books', 1);
+
+        app(SaveLibrarySettings::class)->handle($this->institute->refresh(), ['enabled' => false]);
+        $this->getJson('/api/v1/guardian/children')->assertOk()->assertJsonPath('data.0.overdue_books', 0);
     }
 
     private function enable(Institute $institute): void

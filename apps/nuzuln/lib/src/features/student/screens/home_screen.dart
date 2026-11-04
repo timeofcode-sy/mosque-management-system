@@ -317,6 +317,7 @@ class _Doors extends StatelessWidget {
   Widget build(BuildContext context) {
     final badges = data.badges;
     final current = data.library?.current.firstOrNull;
+    final daysLeft = current?.daysLeft ?? 0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -337,8 +338,13 @@ class _Doors extends StatelessWidget {
             if (libraryEnabled)
               Expanded(
                 child: StatCard(
-                  value: current == null ? '${data.library?.booksRead ?? 0}' : '${current.daysLeft ?? 0}',
-                  label: current == null ? 'كتبٌ قرأتُها' : 'يوماً لإرجاع كتابي',
+                  // المتأخّرُ يُعرض بأيّام تأخيره لا بعددٍ سالب.
+                  value: current == null ? '${data.library?.booksRead ?? 0}' : '${daysLeft.abs()}',
+                  label: switch (current) {
+                    null => 'كتبٌ قرأتُها',
+                    _ when daysLeft < 0 => 'يوماً تأخّر كتابي',
+                    _ => 'يوماً لإرجاع كتابي',
+                  },
                   icon: NzIcons.book,
                   hint: current?.book?.title ?? 'مكتبتي',
                   onTap: () => openLibrary(context),

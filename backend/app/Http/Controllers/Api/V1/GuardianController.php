@@ -12,6 +12,7 @@ use App\Http\Resources\V1\ProgressResource;
 use App\Http\Resources\V1\ReaderProfileResource;
 use App\Http\Resources\V1\StudentResource;
 use App\Models\Guardian;
+use App\Models\LibraryLoan;
 use App\Models\Student;
 use App\Queries\AnnouncementQuery;
 use App\Queries\GuardianChildrenQuery;
@@ -43,8 +44,23 @@ class GuardianController extends Controller
 {
     public function children(Request $request, GuardianChildrenQuery $query): JsonResponse
     {
+        $children = $query->children($this->guardian($request));
+
+        // م.10.5 — كتبُ كلِّ ابنٍ التي جاوزت موعدَ إرجاعها: تنبيهٌ ظاهر على بطاقته. والمكتبةُ
+        // الموقوفة في معهده لا تُحسب لها كتب.
+        $overdue = LibraryLoan::query()
+            ->open()
+            ->whereIn('student_id', $children->filter(fn (Student $child): bool => LibrarySettings::for($child->institute)->enabled())->modelKeys())
+            ->whereDate('due_on', '<', today())
+            ->selectRaw('student_id, count(*) as books')
+            ->groupBy('student_id')
+            ->pluck('books', 'student_id');
+
         return response()->json([
-            'data' => StudentResource::collection($query->children($this->guardian($request))),
+            'data' => $children->map(fn (Student $child): array => [
+                ...(new StudentResource($child))->resolve($request),
+                'overdue_books' => (int) ($overdue[$child->getKey()] ?? 0),
+            ])->values(),
         ]);
     }
 

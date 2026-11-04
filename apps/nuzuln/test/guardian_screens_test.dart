@@ -137,6 +137,30 @@ void main() {
     expect(find.text('رقم المعرف 1042'), findsOneWidget);
   });
 
+  testWidgets('a child with an overdue library book carries a warning on the card', (tester) async {
+    final child = (_children()['data'] as List).first as Map<String, dynamic>;
+    final children = {
+      'data': [
+        {...child, 'overdue_books': 1},
+      ],
+    };
+    when(api.guardianChildren).thenAnswer((_) async => _response(children));
+
+    await tester.pumpWidget(_wrap(dependencies, const ChildrenScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('معه كتابٌ من المكتبة تأخّر عن موعد إرجاعه'), findsOneWidget);
+  });
+
+  testWidgets('no warning while nothing is overdue', (tester) async {
+    when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
+
+    await tester.pumpWidget(_wrap(dependencies, const ChildrenScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تأخّر عن موعد'), findsNothing);
+  });
+
   testWidgets('a guardian with no children is told so, not shown a blank screen', (tester) async {
     when(api.guardianChildren).thenAnswer((_) async => _response({'data': []}));
 

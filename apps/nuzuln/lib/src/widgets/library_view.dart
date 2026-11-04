@@ -70,8 +70,12 @@ class LibraryBody extends StatelessWidget {
           for (final challenge in profile.challenges) _ChallengeCard(challenge: challenge),
         ],
         if (myLevel != null) ...[
-          _Heading('لوحة تميّز المستوى ${myLevel.level}'),
-          _LevelBoard(level: myLevel, me: board!.me),
+          _Heading('لوحة تميّز مستوى «${myLevel.level}» ${switch (board!.period) {
+            'course' => 'في الدورة',
+            'all' => 'منذ البداية',
+            _ => 'هذا الشهر',
+          }}'),
+          _LevelBoard(level: myLevel, me: board.me),
         ],
         const SizedBox(height: NzSpace.s5),
       ],
@@ -304,7 +308,12 @@ class _CurrentLoan extends StatelessWidget {
                   if (book?.author != null) Text(book!.author!, style: NzType.caption.copyWith(color: c.inkMuted)),
                   DueCountdownChip(daysLeft: loan.daysLeft ?? 0, overdue: loan.overdue),
                   if (due != null)
-                    Text('أرجِعه قبل ${formatLongDate(due, withYear: false)} وتنل نقاط الالتزام.', style: NzType.caption.copyWith(color: c.inkMuted)),
+                    Text(
+                      loan.overdue
+                          ? 'كان موعدُه ${formatLongDate(due, withYear: false)}، فأرجِعه في أقرب وقت.'
+                          : 'أرجِعه قبل ${formatLongDate(due, withYear: false)} وتنل نقاط الالتزام.',
+                      style: NzType.caption.copyWith(color: c.inkMuted),
+                    ),
                 ],
               ),
             ),

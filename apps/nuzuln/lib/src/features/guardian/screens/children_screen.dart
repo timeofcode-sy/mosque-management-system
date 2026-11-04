@@ -234,6 +234,16 @@ class _ChildCard extends StatelessWidget {
                 door(NzIcons.star, 'السلوك', 3),
               ],
             ),
+            // م.10.5 — كتابٌ جاوز موعدَه يُنبَّه إليه على البطاقة نفسها، ويفتح «القراءة».
+            if (child.overdueBooks > 0)
+              InkWell(
+                onTap: () => _openLibrary(context),
+                child: NoticeBanner(
+                  child.overdueBooks == 1 ? 'معه كتابٌ من المكتبة تأخّر عن موعد إرجاعه' : 'معه كتبٌ من المكتبة تأخّرت عن موعد إرجاعها',
+                  tone: StatusTone.danger,
+                  icon: NzIcons.book,
+                ),
+              ),
             // م.10.5 — أوسمةُ الابن وقراءتُه، تُفتحان فوق الرئيسية لا ألسنةً في الشريط.
             Row(
               spacing: 8,

@@ -52,4 +52,20 @@ void main() {
     // الثاني والثالث على جانبي الأوّل.
     expect((second - first).sign, isNot((third - first).sign));
   });
+
+  testWidgets('the honour wall names each winner, with the circle when it spans several', (tester) async {
+    await tester.pumpWidget(_wrap(HonourWallPanel(
+      from: DateTime(2026, 10, 24),
+      to: DateTime(2026, 10, 30),
+      lines: const [
+        (student: 'أحمد الحسن', badge: 'الأكثر حفظاً', icon: 'mushaf', tier: 'gold', scope: 'حلقة الصدّيق'),
+        (student: 'عمر الشامي', badge: 'نجم الحلقة', icon: 'star', tier: 'silver', scope: null),
+      ],
+    )));
+
+    expect(find.text('من 24 تشرين الأول إلى 30 تشرين الأول'), findsOneWidget);
+    expect(find.text('الأكثر حفظاً · حلقة الصدّيق'), findsOneWidget);
+    expect(find.text('نجم الحلقة'), findsOneWidget);
+    expect(find.byType(BadgeMedal), findsNWidgets(2));
+  });
 }

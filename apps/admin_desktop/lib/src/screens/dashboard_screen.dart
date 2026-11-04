@@ -96,6 +96,7 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _StandingsCard(standings: overview.standings),
               ],
+              if (deps.session.can('badges.award') || deps.session.can('badges.manage')) const _HonourWallCard(),
             ],
           );
         },
@@ -486,3 +487,49 @@ class _StandingTile extends StatelessWidget {
 
 String _percent(double? value) =>
     value == null ? '—' : '${value.toStringAsFixed(1)}%';
+
+/// جدارُ شرف المعهد لآخر أسبوعٍ أُغلق — م.10.4. هو وحده في الرئيسية من الشبكة لا من المخزن
+/// (الأوسمةُ تُحسب في الخادم)، فإن تعذّر أو كان الجدارُ فارغاً غاب ولم يشغل الرئيسيةَ بخطأ.
+class _HonourWallCard extends StatefulWidget {
+  const _HonourWallCard();
+
+  @override
+  State<_HonourWallCard> createState() => _HonourWallCardState();
+}
+
+class _HonourWallCardState extends State<_HonourWallCard> {
+  late final Future<HonourWall?> _wall = AppScope.of(context).library.honourWall().then<HonourWall?>((wall) => wall, onError: (_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<HonourWall?>(
+      future: _wall,
+      builder: (context, snapshot) {
+        final wall = snapshot.data;
+
+        if (wall == null || wall.entries.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Text('جدارُ الشرف', style: Theme.of(context).textTheme.titleMedium),
+              HonourWallPanel(
+                from: DateTime.tryParse(wall.from ?? ''),
+                to: DateTime.tryParse(wall.to ?? ''),
+                lines: [
+                  for (final entry in wall.entries)
+                    (student: entry.student ?? '—', badge: entry.badge, icon: entry.icon, tier: entry.tier, scope: entry.scope),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

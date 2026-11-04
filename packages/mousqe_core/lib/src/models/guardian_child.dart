@@ -19,6 +19,9 @@ abstract class GuardianChild with _$GuardianChild {
     String? registrationNo,
     String? photoPath,
     @Default(EntityStatus.active) EntityStatus status,
+
+    /// م.10.5 — كتبُه المفتوحة التي جاوزت موعدَ إرجاعها: تنبيهٌ على بطاقته.
+    @Default(0) int overdueBooks,
   }) = _GuardianChild;
 
   factory GuardianChild.fromJson(Map<String, dynamic> json) =>

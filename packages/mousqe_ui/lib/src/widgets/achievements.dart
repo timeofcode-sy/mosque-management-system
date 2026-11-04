@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nuzul_ui/nuzul_ui.dart';
 
+import '../format/dates.dart';
 import 'student_avatar.dart';
 
 /// وسامٌ سداسيٌّ بسداسية الهوية — م.10.5. الرتبةُ تحكم لونه وحده من ألوان نزلاً الثابتة:
@@ -244,6 +245,67 @@ class LeaderboardPodium extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: NzSpace.s2,
       children: [slot(1, 64), slot(0, 92), slot(2, 48)],
+    );
+  }
+}
+
+/// صاحبُ وسامٍ على جدار الشرف — اسمُه والشارة، ونطاقُها إن عُرض الجدارُ لأكثر من حلقة.
+typedef HonourWallLine = ({String student, String badge, String icon, String tier, String? scope});
+
+/// جدارُ الشرف — م.10.5: أصحابُ شارات آخر فترةٍ أُغلقت بأسمائهم، على ليل الهوية ونقشها.
+/// يعرضه الطالبُ ووليُّ الأمر لحلقته في «الإنجازات»، والمشرفُ للمعهد كلّه في رئيسية الإدارة.
+class HonourWallPanel extends StatelessWidget {
+  const HonourWallPanel({super.key, required this.lines, this.from, this.to, this.margin = EdgeInsets.zero});
+
+  final List<HonourWallLine> lines;
+  final DateTime? from;
+  final DateTime? to;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: margin,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: NzBrand.night, borderRadius: BorderRadius.circular(NzRadius.md)),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: NzPattern(scale: 0.8)),
+          Padding(
+            padding: const EdgeInsets.all(NzSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: NzSpace.s3,
+              children: [
+                if (from != null && to != null)
+                  Text(
+                    'من ${formatLongDate(from!, withWeekday: false, withYear: false)} إلى ${formatLongDate(to!, withWeekday: false, withYear: false)}',
+                    style: NzType.caption.copyWith(color: NzBrand.bronze),
+                  ),
+                for (final line in lines)
+                  Row(
+                    spacing: NzSpace.s3,
+                    children: [
+                      BadgeMedal(icon: line.icon, tier: line.tier, size: 40),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(line.student, style: NzType.label.copyWith(color: NzBrand.mist, fontWeight: FontWeight.w600)),
+                            Text(
+                              line.scope == null ? line.badge : '${line.badge} · ${line.scope}',
+                              style: NzType.caption.copyWith(color: NzBrand.bronze),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
