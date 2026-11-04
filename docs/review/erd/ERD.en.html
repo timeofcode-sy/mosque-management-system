@@ -1,0 +1,1229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Nuzuln — Entity-relationship diagrams</title>
+<style>
+:root { --ink:#1d2a26; --muted:#5f6f69; --line:#d9e1dd; --soft:#f3f6f4; --brand:#174a3c; --accent:#8a5a2b; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 10.5pt/1.5 "Segoe UI", "Noto Sans", Tahoma, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 32px 40px; }
+h1 { font-size: 22pt; color: var(--brand); margin: 0 0 4px; }
+h2 { font-size: 15pt; color: var(--brand); border-bottom: 2px solid var(--brand); padding-bottom: 4px; margin: 28px 0 10px; break-after: avoid; }
+h3 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+p { margin: 6px 0; }
+.sub { color: var(--muted); margin-bottom: 18px; }
+.ar { direction: rtl; text-align: right; font-family: "Segoe UI", "Noto Naskh Arabic", Tahoma, sans-serif; color: #2c3d37; }
+p.ar, div.ar { background: var(--soft); border-right: 3px solid var(--accent); padding: 6px 10px; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 9pt; }
+th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: var(--soft); }
+td.ar, th.ar { text-align: right; }
+tr { break-inside: avoid; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.8pt; }
+.tag { display: inline-block; padding: 0 5px; border-radius: 3px; background: #e7efe9; color: var(--brand); font-size: 8pt; margin-right: 2px; }
+.fk { color: var(--accent); }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.meta div { background: var(--soft); border-radius: 6px; padding: 8px 10px; }
+.meta b { display: block; font-size: 15pt; color: var(--brand); }
+.diagram { break-inside: avoid; margin: 10px 0 18px; text-align: center; }
+.diagram .mermaid { overflow: hidden; }
+.caption { font-weight: 600; margin: 4px 0; }
+.page { break-before: page; }
+ul { margin: 4px 0 8px 18px; padding: 0; }
+.matrix td { text-align: center; }
+.matrix td:first-child { text-align: left; }
+@page { size: A4; margin: 14mm 12mm; }
+@page { size: A3 landscape; margin: 10mm; }</style></head>
+<body><main><h1>Nuzuln — Entity-relationship diagrams</h1><div class="sub">Version 1.2.0 (build 21, 2026-11-04) · generated 2026-11-04 from the schema.</div>
+<h2>Diagrams</h2><ol><li>Overview: business tables by domain</li><li>Institutes and structure</li><li>Students, guardians and descriptors</li><li>Enrollment and transfers</li><li>Attendance</li><li>Curricula, recitation and assessment</li><li>Badges and the youth library</li><li>Statistics and reports</li><li>Communication</li><li>Offline sync, devices and app updates</li><li>Users, roles and sign-in</li><li>Framework infrastructure</li></ol><p>Crow's-foot notation: <code>||</code> exactly one, <code>|o</code> zero or one, <code>o{</code> zero or many. Boxes without columns are tables of another domain. Each diagram is also in <code>erd/en/</code> and <code>erd/en-ar/</code> as SVG and PNG.</p>
+<div class="page"></div><section class="diagram" id="d-overview"><div class="caption">Overview: business tables by domain (arrow: parent → child; links to institutes and users omitted, every table has them)</div><pre class="mermaid">flowchart LR
+  subgraph structure[&quot;Institutes and structure&quot;]
+    institutes
+    courses
+    shifts
+    shift_days
+    circles
+    course_circles
+    teachers
+    course_circle_teachers
+  end
+  subgraph people[&quot;Students, guardians and descriptors&quot;]
+    students
+    guardians
+    guardian_student
+    traits
+    student_trait
+    custom_fields
+    custom_field_values
+    tags
+    taggables
+  end
+  subgraph enrollment[&quot;Enrollment and transfers&quot;]
+    enrollments
+    student_transfers
+  end
+  subgraph attendance[&quot;Attendance&quot;]
+    attendance_sessions
+    attendances
+    teacher_attendances
+    absence_excuses
+  end
+  subgraph learning[&quot;Curricula, recitation and assessment&quot;]
+    curricula
+    curriculum_items
+    student_curriculum_progress
+    memorization_logs
+    juz_exams
+    evaluations
+    student_points
+  end
+  subgraph badges_library[&quot;Badges and the youth library&quot;]
+    badges
+    student_badges
+    library_shelves
+    library_books
+    library_loans
+    library_challenges
+    library_challenge_completions
+  end
+  subgraph reports[&quot;Statistics and reports&quot;]
+    circle_daily_stats
+    circle_cumulative_stats
+    report_exports
+  end
+  subgraph communication[&quot;Communication&quot;]
+    announcements
+    contact_messages
+    mosque_registrations
+  end
+  subgraph sync[&quot;Offline sync, devices and app updates&quot;]
+    change_log
+    sync_devices
+    sync_conflicts
+    sync_applied_operations
+    devices
+    app_releases
+    app_installs
+  end
+  subgraph access[&quot;Users, roles and sign-in&quot;]
+    users
+    roles
+    permissions
+    model_has_roles
+    model_has_permissions
+    role_has_permissions
+    personal_access_tokens
+    passkeys
+    password_reset_tokens
+    sessions
+  end
+  attendance_sessions --&gt; attendances
+  attendance_sessions --&gt; memorization_logs
+  attendance_sessions --&gt; student_points
+  attendance_sessions --&gt; teacher_attendances
+  badges --&gt; student_badges
+  circles --&gt; course_circles
+  course_circles --&gt; attendance_sessions
+  course_circles --&gt; circle_cumulative_stats
+  course_circles --&gt; circle_daily_stats
+  course_circles --&gt; course_circle_teachers
+  course_circles --&gt; enrollments
+  course_circles --&gt; evaluations
+  course_circles --&gt; juz_exams
+  course_circles --&gt; memorization_logs
+  course_circles --&gt; student_curriculum_progress
+  course_circles --&gt; student_points
+  course_circles --&gt; student_transfers
+  courses --&gt; course_circles
+  courses --&gt; shifts
+  courses --&gt; student_transfers
+  curricula --&gt; curriculum_items
+  curriculum_items --&gt; juz_exams
+  curriculum_items --&gt; memorization_logs
+  curriculum_items --&gt; student_curriculum_progress
+  custom_fields --&gt; custom_field_values
+  enrollments --&gt; attendances
+  guardians --&gt; guardian_student
+  library_books --&gt; library_loans
+  library_challenges --&gt; library_challenge_completions
+  library_shelves --&gt; library_books
+  library_shelves --&gt; library_challenges
+  permissions --&gt; model_has_permissions
+  permissions --&gt; role_has_permissions
+  roles --&gt; model_has_roles
+  roles --&gt; role_has_permissions
+  shifts --&gt; course_circles
+  shifts --&gt; shift_days
+  students --&gt; absence_excuses
+  students --&gt; attendances
+  students --&gt; enrollments
+  students --&gt; evaluations
+  students --&gt; guardian_student
+  students --&gt; juz_exams
+  students --&gt; library_challenge_completions
+  students --&gt; library_loans
+  students --&gt; memorization_logs
+  students --&gt; student_badges
+  students --&gt; student_curriculum_progress
+  students --&gt; student_points
+  students --&gt; student_trait
+  students --&gt; student_transfers
+  tags --&gt; taggables
+  teachers --&gt; course_circle_teachers
+  teachers --&gt; evaluations
+  teachers --&gt; juz_exams
+  teachers --&gt; memorization_logs
+  teachers --&gt; student_curriculum_progress
+  teachers --&gt; teacher_attendances
+  traits --&gt; student_trait</pre></section>
+<div class="page"></div><section class="diagram" id="d-structure"><div class="caption">Institutes and structure</div><pre class="mermaid">erDiagram
+    institutes {
+        integer id PK
+        varchar uuid UK
+        varchar name
+        varchar short_name
+        varchar logo_path
+        varchar phone
+        varchar email
+        varchar address
+        text settings
+        tinyint is_active
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    courses {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        date starts_on
+        date ends_on
+        varchar status
+        tinyint is_current
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    shifts {
+        integer id PK
+        varchar uuid UK
+        integer course_id FK
+        varchar name
+        time starts_at
+        time ends_at
+        integer sort_order
+        tinyint is_active
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        varchar starts_anchor
+        integer starts_offset
+        varchar ends_anchor
+        integer ends_offset
+    }
+    shift_days {
+        integer id PK
+        varchar uuid UK
+        integer shift_id FK
+        integer weekday
+        datetime created_at
+        datetime updated_at
+    }
+    circles {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        varchar level
+        varchar color
+        integer sort_order
+        tinyint is_active
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    course_circles {
+        integer id PK
+        varchar uuid UK
+        integer course_id FK
+        integer circle_id FK
+        integer shift_id FK
+        varchar room
+        integer capacity
+        varchar status
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    teachers {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        integer user_id FK
+        varchar display_name
+        varchar phone
+        varchar national_id
+        date birth_date
+        varchar specialization
+        varchar qualification
+        varchar photo_path
+        varchar address
+        date hired_on
+        varchar status
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        tinyint can_conduct_exams
+        tinyint can_recite_hadith
+        tinyint can_recite_mutun
+    }
+    course_circle_teachers {
+        integer id PK
+        varchar uuid UK
+        integer course_circle_id FK
+        integer teacher_id FK
+        varchar role
+        date joined_on
+        date left_on
+        datetime created_at
+        datetime updated_at
+    }
+    users
+    circles ||--o{ course_circles : &quot;circle_id&quot;
+    course_circles ||--o{ course_circle_teachers : &quot;course_circle_id&quot;
+    courses ||--o{ course_circles : &quot;course_id&quot;
+    courses ||--o{ shifts : &quot;course_id&quot;
+    institutes ||--o{ circles : &quot;institute_id&quot;
+    institutes ||--o{ courses : &quot;institute_id&quot;
+    institutes ||--o{ teachers : &quot;institute_id&quot;
+    shifts ||--o{ course_circles : &quot;shift_id&quot;
+    shifts ||--o{ shift_days : &quot;shift_id&quot;
+    teachers ||--o{ course_circle_teachers : &quot;teacher_id&quot;
+    users |o--o{ teachers : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-people"><div class="caption">Students, guardians and descriptors</div><pre class="mermaid">erDiagram
+    students {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        integer user_id FK
+        varchar registration_no
+        date registration_date
+        varchar registration_date_hijri
+        varchar photo_path
+        varchar first_name
+        varchar father_name
+        varchar family_name
+        date birth_date
+        varchar birth_place
+        varchar gender
+        varchar national_id
+        varchar grade_level
+        varchar student_job
+        varchar phone
+        varchar permanent_address
+        varchar current_address
+        integer family_members_count
+        text student_health_status
+        text family_health_status
+        varchar status
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    guardians {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        integer user_id FK
+        varchar full_name
+        varchar phone
+        varchar alternate_phone
+        varchar occupation
+        varchar national_id
+        varchar address
+        tinyint is_alive
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        varchar first_name
+        varchar family_name
+    }
+    guardian_student {
+        integer id PK
+        varchar uuid UK
+        integer guardian_id FK
+        integer student_id FK
+        varchar relation
+        tinyint is_primary
+        tinyint can_view_reports
+        tinyint can_submit_excuses
+        datetime created_at
+        datetime updated_at
+    }
+    traits {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        varchar slug
+        varchar polarity
+        varchar color
+        integer sort_order
+        tinyint is_active
+        datetime created_at
+        datetime updated_at
+    }
+    student_trait {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer trait_id FK
+        integer noted_by FK
+        text note
+        datetime created_at
+        datetime updated_at
+    }
+    custom_fields {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar entity
+        varchar key
+        varchar label
+        varchar type
+        text options
+        varchar group
+        tinyint is_required
+        tinyint is_active
+        integer sort_order
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    custom_field_values {
+        integer id PK
+        varchar uuid UK
+        integer custom_field_id FK
+        varchar entity_type
+        integer entity_id
+        text value
+        datetime created_at
+        datetime updated_at
+    }
+    tags {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        varchar slug
+        varchar color
+        datetime created_at
+        datetime updated_at
+    }
+    taggables {
+        integer id PK
+        integer tag_id FK
+        varchar taggable_type
+        integer taggable_id
+        datetime created_at
+        datetime updated_at
+    }
+    institutes
+    users
+    custom_fields ||--o{ custom_field_values : &quot;custom_field_id&quot;
+    guardians ||--o{ guardian_student : &quot;guardian_id&quot;
+    institutes |o--o{ traits : &quot;institute_id&quot;
+    institutes ||--o{ custom_fields : &quot;institute_id&quot;
+    institutes ||--o{ guardians : &quot;institute_id&quot;
+    institutes ||--o{ students : &quot;institute_id&quot;
+    institutes ||--o{ tags : &quot;institute_id&quot;
+    students ||--o{ guardian_student : &quot;student_id&quot;
+    students ||--o{ student_trait : &quot;student_id&quot;
+    tags ||--o{ taggables : &quot;tag_id&quot;
+    traits ||--o{ student_trait : &quot;trait_id&quot;
+    users |o--o{ guardians : &quot;user_id&quot;
+    users |o--o{ student_trait : &quot;noted_by&quot;
+    users |o--o{ students : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-enrollment"><div class="caption">Enrollment and transfers</div><pre class="mermaid">erDiagram
+    enrollments {
+        integer id PK
+        varchar uuid UK
+        integer course_circle_id FK
+        integer student_id FK
+        varchar status
+        date enrolled_on
+        date left_on
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    student_transfers {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer course_id FK
+        integer from_course_circle_id FK
+        integer to_course_circle_id FK
+        date transferred_on
+        varchar reason
+        integer performed_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    course_circles
+    courses
+    students
+    users
+    course_circles |o--o{ student_transfers : &quot;from_course_circle_id&quot;
+    course_circles |o--o{ student_transfers : &quot;to_course_circle_id&quot;
+    course_circles ||--o{ enrollments : &quot;course_circle_id&quot;
+    courses ||--o{ student_transfers : &quot;course_id&quot;
+    students ||--o{ enrollments : &quot;student_id&quot;
+    students ||--o{ student_transfers : &quot;student_id&quot;
+    users |o--o{ student_transfers : &quot;performed_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-attendance"><div class="caption">Attendance</div><pre class="mermaid">erDiagram
+    attendance_sessions {
+        integer id PK
+        varchar uuid UK
+        integer course_circle_id FK
+        date session_date
+        varchar status
+        integer opened_by FK
+        integer taken_by FK
+        datetime completed_at
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    attendances {
+        integer id PK
+        varchar uuid UK
+        integer attendance_session_id FK
+        integer student_id FK
+        integer enrollment_id FK
+        varchar status
+        integer late_minutes
+        text note
+        integer recorded_by FK
+        datetime recorded_at
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        varchar note_polarity
+    }
+    teacher_attendances {
+        integer id PK
+        varchar uuid UK
+        integer attendance_session_id FK
+        integer teacher_id FK
+        varchar status
+        integer late_minutes
+        text note
+        integer recorded_by FK
+        datetime recorded_at
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    absence_excuses {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        date from_date
+        date to_date
+        varchar reason
+        varchar attachment_path
+        integer submitted_by FK
+        varchar status
+        integer reviewed_by FK
+        datetime reviewed_at
+        text review_note
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    course_circles
+    enrollments
+    students
+    teachers
+    users
+    attendance_sessions ||--o{ attendances : &quot;attendance_session_id&quot;
+    attendance_sessions ||--o{ teacher_attendances : &quot;attendance_session_id&quot;
+    course_circles ||--o{ attendance_sessions : &quot;course_circle_id&quot;
+    enrollments |o--o{ attendances : &quot;enrollment_id&quot;
+    students ||--o{ absence_excuses : &quot;student_id&quot;
+    students ||--o{ attendances : &quot;student_id&quot;
+    teachers ||--o{ teacher_attendances : &quot;teacher_id&quot;
+    users |o--o{ absence_excuses : &quot;reviewed_by&quot;
+    users |o--o{ absence_excuses : &quot;submitted_by&quot;
+    users |o--o{ attendance_sessions : &quot;opened_by&quot;
+    users |o--o{ attendance_sessions : &quot;taken_by&quot;
+    users |o--o{ attendances : &quot;recorded_by&quot;
+    users |o--o{ teacher_attendances : &quot;recorded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-learning"><div class="caption">Curricula, recitation and assessment</div><pre class="mermaid">erDiagram
+    curricula {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        varchar slug
+        varchar type
+        text description
+        integer sort_order
+        tinyint is_active
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    curriculum_items {
+        integer id PK
+        varchar uuid UK
+        integer curriculum_id FK
+        varchar name
+        varchar code
+        integer sort_order
+        text meta
+        tinyint is_active
+        datetime created_at
+        datetime updated_at
+    }
+    student_curriculum_progress {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer curriculum_item_id FK
+        integer course_circle_id FK
+        varchar status
+        integer percent
+        integer score
+        date started_on
+        date completed_on
+        integer teacher_id FK
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        numeric points
+        date achieved_on
+    }
+    memorization_logs {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer course_circle_id FK
+        integer attendance_session_id FK
+        integer curriculum_item_id FK
+        date date
+        varchar type
+        integer from_surah
+        integer from_ayah
+        integer to_surah
+        integer to_ayah
+        numeric pages
+        integer memorization_score
+        integer tajweed_score
+        integer mistakes_count
+        integer teacher_id FK
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        varchar grade
+        numeric lines
+        numeric new_lines
+        numeric points
+        integer juz
+    }
+    juz_exams {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer curriculum_item_id FK
+        integer juz
+        integer score
+        date examined_on
+        integer course_circle_id FK
+        integer teacher_id FK
+        integer recorded_by FK
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    evaluations {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer course_circle_id FK
+        varchar period
+        date period_start
+        date period_end
+        integer behavior
+        integer commitment
+        integer memorization
+        integer tajweed
+        integer total
+        integer teacher_id FK
+        text notes
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    student_points {
+        integer id PK
+        varchar uuid UK
+        integer student_id FK
+        integer course_circle_id FK
+        integer attendance_session_id FK
+        numeric points
+        varchar reason
+        text note
+        integer awarded_by FK
+        date awarded_on
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    attendance_sessions
+    course_circles
+    institutes
+    students
+    teachers
+    users
+    attendance_sessions |o--o{ memorization_logs : &quot;attendance_session_id&quot;
+    attendance_sessions |o--o{ student_points : &quot;attendance_session_id&quot;
+    course_circles |o--o{ evaluations : &quot;course_circle_id&quot;
+    course_circles |o--o{ juz_exams : &quot;course_circle_id&quot;
+    course_circles |o--o{ memorization_logs : &quot;course_circle_id&quot;
+    course_circles |o--o{ student_curriculum_progress : &quot;course_circle_id&quot;
+    course_circles |o--o{ student_points : &quot;course_circle_id&quot;
+    curricula ||--o{ curriculum_items : &quot;curriculum_id&quot;
+    curriculum_items |o--o{ memorization_logs : &quot;curriculum_item_id&quot;
+    curriculum_items ||--o{ juz_exams : &quot;curriculum_item_id&quot;
+    curriculum_items ||--o{ student_curriculum_progress : &quot;curriculum_item_id&quot;
+    institutes |o--o{ curricula : &quot;institute_id&quot;
+    students ||--o{ evaluations : &quot;student_id&quot;
+    students ||--o{ juz_exams : &quot;student_id&quot;
+    students ||--o{ memorization_logs : &quot;student_id&quot;
+    students ||--o{ student_curriculum_progress : &quot;student_id&quot;
+    students ||--o{ student_points : &quot;student_id&quot;
+    teachers |o--o{ evaluations : &quot;teacher_id&quot;
+    teachers |o--o{ juz_exams : &quot;teacher_id&quot;
+    teachers |o--o{ memorization_logs : &quot;teacher_id&quot;
+    teachers |o--o{ student_curriculum_progress : &quot;teacher_id&quot;
+    users |o--o{ juz_exams : &quot;recorded_by&quot;
+    users |o--o{ student_points : &quot;awarded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-badges_library"><div class="caption">Badges and the youth library</div><pre class="mermaid">erDiagram
+    badges {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar key
+        varchar name
+        text description
+        varchar icon
+        varchar tier
+        varchar category
+        varchar kind
+        varchar metric
+        numeric threshold
+        varchar period
+        varchar scope
+        integer top_n
+        numeric min_value
+        integer min_sessions
+        tinyint teacher_can_award
+        tinyint is_active
+        integer sort_order
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    student_badges {
+        integer id PK
+        varchar uuid UK
+        integer badge_id FK
+        integer student_id FK
+        date period_start
+        date period_end
+        varchar scope_label
+        integer rank
+        numeric value
+        text note
+        integer awarded_by FK
+        date awarded_on
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    library_shelves {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar name
+        numeric base_points
+        varchar color
+        tinyint is_reference
+        integer sort_order
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    library_books {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        integer library_shelf_id FK
+        varchar code
+        varchar title
+        varchar author
+        integer pages
+        integer copies
+        tinyint loanable
+        integer age_min
+        integer age_max
+        text notes
+        varchar cover_path
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    library_loans {
+        integer id PK
+        varchar uuid UK
+        integer library_book_id FK
+        integer student_id FK
+        date loaned_on
+        date due_on
+        date returned_on
+        varchar level
+        tinyint on_time
+        numeric points
+        text points_breakdown
+        text notes
+        integer loaned_by FK
+        integer returned_by FK
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    library_challenges {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar title
+        text description
+        date starts_on
+        date ends_on
+        integer target_books
+        integer target_pages
+        integer library_shelf_id FK
+        varchar circle_level
+        numeric reward_points
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+    }
+    library_challenge_completions {
+        integer id PK
+        varchar uuid UK
+        integer library_challenge_id FK
+        integer student_id FK
+        date completed_on
+        numeric points
+        datetime created_at
+        datetime updated_at
+    }
+    institutes
+    students
+    users
+    badges ||--o{ student_badges : &quot;badge_id&quot;
+    institutes ||--o{ badges : &quot;institute_id&quot;
+    institutes ||--o{ library_books : &quot;institute_id&quot;
+    institutes ||--o{ library_challenges : &quot;institute_id&quot;
+    institutes ||--o{ library_shelves : &quot;institute_id&quot;
+    library_books ||--o{ library_loans : &quot;library_book_id&quot;
+    library_challenges ||--o{ library_challenge_completions : &quot;library_challenge_id&quot;
+    library_shelves |o--o{ library_books : &quot;library_shelf_id&quot;
+    library_shelves |o--o{ library_challenges : &quot;library_shelf_id&quot;
+    students ||--o{ library_challenge_completions : &quot;student_id&quot;
+    students ||--o{ library_loans : &quot;student_id&quot;
+    students ||--o{ student_badges : &quot;student_id&quot;
+    users |o--o{ library_loans : &quot;loaned_by&quot;
+    users |o--o{ library_loans : &quot;returned_by&quot;
+    users |o--o{ student_badges : &quot;awarded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-reports"><div class="caption">Statistics and reports</div><pre class="mermaid">erDiagram
+    circle_daily_stats {
+        integer id PK
+        integer course_circle_id FK
+        date date
+        integer present
+        integer absent
+        integer late
+        integer excused
+        integer total
+        numeric attendance_rate
+        integer daily_rank_in_shift
+        datetime created_at
+        datetime updated_at
+    }
+    circle_cumulative_stats {
+        integer id PK
+        integer course_circle_id FK
+        date as_of_date
+        integer sessions_count
+        integer present
+        integer absent
+        integer late
+        integer excused
+        integer total
+        numeric attendance_rate
+        integer overall_rank_in_shift
+        datetime created_at
+        datetime updated_at
+    }
+    report_exports {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar type
+        text params
+        varchar file_path
+        varchar status
+        integer generated_by FK
+        datetime generated_at
+        datetime created_at
+        datetime updated_at
+    }
+    course_circles
+    institutes
+    users
+    course_circles ||--o{ circle_cumulative_stats : &quot;course_circle_id&quot;
+    course_circles ||--o{ circle_daily_stats : &quot;course_circle_id&quot;
+    institutes ||--o{ report_exports : &quot;institute_id&quot;
+    users |o--o{ report_exports : &quot;generated_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-communication"><div class="caption">Communication</div><pre class="mermaid">erDiagram
+    announcements {
+        integer id PK
+        varchar uuid UK
+        integer institute_id FK
+        varchar scope
+        text scope_ids
+        varchar title
+        text body
+        integer created_by FK
+        datetime published_at
+        datetime created_at
+        datetime updated_at
+        datetime deleted_at
+        text audience
+        varchar image_path
+    }
+    contact_messages {
+        integer id PK
+        varchar name
+        varchar phone
+        varchar email
+        varchar subject
+        text message
+        varchar status
+        integer handled_by FK
+        datetime handled_at
+        varchar ip_address
+        datetime created_at
+        datetime updated_at
+    }
+    mosque_registrations {
+        integer id PK
+        varchar mosque_name
+        varchar manager_name
+        varchar whatsapp
+        varchar governorate
+        varchar area
+        varchar audience
+        text notes
+        varchar status
+        integer reviewed_by FK
+        datetime reviewed_at
+        varchar ip_address
+        datetime created_at
+        datetime updated_at
+    }
+    institutes
+    users
+    institutes ||--o{ announcements : &quot;institute_id&quot;
+    users |o--o{ announcements : &quot;created_by&quot;
+    users |o--o{ contact_messages : &quot;handled_by&quot;
+    users |o--o{ mosque_registrations : &quot;reviewed_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-sync"><div class="caption">Offline sync, devices and app updates</div><pre class="mermaid">erDiagram
+    change_log {
+        integer id PK
+        varchar table_name
+        varchar row_uuid
+        varchar operation
+        text payload
+        varchar scope_key
+        integer actor_user_id FK
+        varchar device_uuid
+        varchar op_uuid UK
+        datetime created_at
+    }
+    sync_devices {
+        integer id PK
+        varchar device_uuid UK
+        integer user_id FK
+        varchar app
+        integer last_pulled_seq
+        datetime last_pushed_at
+        datetime last_pulled_at
+        varchar app_version
+        varchar platform
+        datetime created_at
+        datetime updated_at
+        integer app_build
+        varchar device_type
+        varchar manufacturer
+        varchar brand
+        varchar model
+        varchar os_version
+        integer sdk_int
+        varchar screen
+        varchar locale
+        integer memory_mb
+        tinyint is_physical
+    }
+    sync_conflicts {
+        integer id PK
+        varchar uuid UK
+        varchar table_name
+        varchar row_uuid
+        text server_payload
+        text client_payload
+        varchar resolution
+        varchar device_uuid
+        integer reviewed_by FK
+        datetime resolved_at
+        datetime created_at
+        datetime updated_at
+        integer institute_id FK
+    }
+    sync_applied_operations {
+        varchar op_uuid UK
+        datetime applied_at
+    }
+    devices {
+        integer id PK
+        integer user_id FK
+        varchar fcm_token
+        varchar app
+        varchar platform
+        datetime last_seen_at
+        datetime created_at
+        datetime updated_at
+    }
+    app_releases {
+        integer id PK
+        varchar uuid UK
+        varchar target
+        varchar version
+        integer build_number
+        varchar title
+        text notes
+        tinyint is_mandatory
+        varchar file_path
+        varchar file_name
+        integer file_size
+        varchar sha256
+        varchar external_url
+        integer downloads
+        datetime published_at
+        integer created_by FK
+        datetime created_at
+        datetime updated_at
+    }
+    app_installs {
+        integer id PK
+        varchar device_uuid
+        varchar target
+        integer build_number
+        varchar version
+        datetime last_checked_at
+        datetime created_at
+        datetime updated_at
+    }
+    institutes
+    users
+    institutes |o--o{ sync_conflicts : &quot;institute_id&quot;
+    users |o--o{ app_releases : &quot;created_by&quot;
+    users |o--o{ change_log : &quot;actor_user_id&quot;
+    users |o--o{ sync_conflicts : &quot;reviewed_by&quot;
+    users ||--o{ devices : &quot;user_id&quot;
+    users ||--o{ sync_devices : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-access"><div class="caption">Users, roles and sign-in</div><pre class="mermaid">erDiagram
+    users {
+        integer id PK
+        varchar first_name
+        varchar last_name
+        varchar father_name
+        date date_birth
+        varchar place_birth
+        varchar email UK
+        varchar phone UK
+        datetime email_verified_at
+        varchar password
+        varchar remember_token
+        datetime created_at
+        datetime updated_at
+        text two_factor_secret
+        text two_factor_recovery_codes
+        datetime two_factor_confirmed_at
+        varchar username UK
+        text generated_password
+        tinyint is_active
+        tinyint manages_institutes
+    }
+    roles {
+        integer id PK
+        integer institute_id
+        varchar name
+        varchar guard_name
+        datetime created_at
+        datetime updated_at
+    }
+    permissions {
+        integer id PK
+        varchar name
+        varchar guard_name
+        datetime created_at
+        datetime updated_at
+    }
+    model_has_roles {
+        integer role_id FK
+        varchar model_type
+        integer model_id
+        integer institute_id
+    }
+    model_has_permissions {
+        integer permission_id FK
+        varchar model_type
+        integer model_id
+        integer institute_id
+    }
+    role_has_permissions {
+        integer permission_id FK
+        integer role_id FK
+    }
+    personal_access_tokens {
+        integer id PK
+        varchar tokenable_type
+        integer tokenable_id
+        text name
+        varchar token UK
+        text abilities
+        datetime last_used_at
+        datetime expires_at
+        datetime created_at
+        datetime updated_at
+    }
+    passkeys {
+        integer id PK
+        integer user_id FK
+        varchar name
+        varchar credential_id UK
+        text credential
+        datetime last_used_at
+        datetime created_at
+        datetime updated_at
+    }
+    password_reset_tokens {
+        varchar email UK
+        varchar token
+        datetime created_at
+    }
+    sessions {
+        varchar id PK
+        integer user_id
+        varchar ip_address
+        text user_agent
+        text payload
+        integer last_activity
+    }
+    permissions ||--o{ model_has_permissions : &quot;permission_id&quot;
+    permissions ||--o{ role_has_permissions : &quot;permission_id&quot;
+    roles ||--o{ model_has_roles : &quot;role_id&quot;
+    roles ||--o{ role_has_permissions : &quot;role_id&quot;
+    users ||--o{ passkeys : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-framework"><div class="caption">Framework infrastructure</div><pre class="mermaid">erDiagram
+    settings {
+        integer id PK
+        integer institute_id FK
+        varchar key
+        text value
+        datetime created_at
+        datetime updated_at
+    }
+    cache {
+        varchar key UK
+        text value
+        integer expiration
+    }
+    cache_locks {
+        varchar key UK
+        varchar owner
+        integer expiration
+    }
+    jobs {
+        integer id PK
+        varchar queue
+        text payload
+        integer attempts
+        integer reserved_at
+        integer available_at
+        integer created_at
+    }
+    job_batches {
+        varchar id PK
+        varchar name
+        integer total_jobs
+        integer pending_jobs
+        integer failed_jobs
+        text failed_job_ids
+        text options
+        integer cancelled_at
+        integer created_at
+        integer finished_at
+    }
+    failed_jobs {
+        integer id PK
+        varchar uuid UK
+        varchar connection
+        varchar queue
+        text payload
+        text exception
+        datetime failed_at
+    }
+    migrations {
+        integer id PK
+        varchar migration
+        integer batch
+    }
+    institutes
+    institutes |o--o{ settings : &quot;institute_id&quot;</pre></section></main><script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', maxTextSize: 900000, maxEdges: 2000,
+  er: { useMaxWidth: false, layoutDirection: 'TB' }, flowchart: { useMaxWidth: false } });
+mermaid.run({ querySelector: '.mermaid' }).then(() => {
+  document.querySelectorAll('.diagram svg').forEach((svg) => {
+    svg.removeAttribute('height');
+    Object.assign(svg.style, { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '255mm' });
+  });
+  document.body.setAttribute('data-rendered', '1');
+});
+</script></body></html>

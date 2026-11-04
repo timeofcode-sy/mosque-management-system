@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Nuzuln — System overview</title>
+<style>
+:root { --ink:#1d2a26; --muted:#5f6f69; --line:#d9e1dd; --soft:#f3f6f4; --brand:#174a3c; --accent:#8a5a2b; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 10.5pt/1.5 "Segoe UI", "Noto Sans", Tahoma, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 32px 40px; }
+h1 { font-size: 22pt; color: var(--brand); margin: 0 0 4px; }
+h2 { font-size: 15pt; color: var(--brand); border-bottom: 2px solid var(--brand); padding-bottom: 4px; margin: 28px 0 10px; break-after: avoid; }
+h3 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+p { margin: 6px 0; }
+.sub { color: var(--muted); margin-bottom: 18px; }
+.ar { direction: rtl; text-align: right; font-family: "Segoe UI", "Noto Naskh Arabic", Tahoma, sans-serif; color: #2c3d37; }
+p.ar, div.ar { background: var(--soft); border-right: 3px solid var(--accent); padding: 6px 10px; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 9pt; }
+th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: var(--soft); }
+td.ar, th.ar { text-align: right; }
+tr { break-inside: avoid; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.8pt; }
+.tag { display: inline-block; padding: 0 5px; border-radius: 3px; background: #e7efe9; color: var(--brand); font-size: 8pt; margin-right: 2px; }
+.fk { color: var(--accent); }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.meta div { background: var(--soft); border-radius: 6px; padding: 8px 10px; }
+.meta b { display: block; font-size: 15pt; color: var(--brand); }
+.diagram { break-inside: avoid; margin: 10px 0 18px; text-align: center; }
+.diagram .mermaid { overflow: hidden; }
+.caption { font-weight: 600; margin: 4px 0; }
+.page { break-before: page; }
+ul { margin: 4px 0 8px 18px; padding: 0; }
+.matrix td { text-align: center; }
+.matrix td:first-child { text-align: left; }
+@page { size: A4; margin: 14mm 12mm; }
+</style></head>
+<body><main><h1>Nuzuln — System overview</h1>
+<div class="sub">Version 1.2.0 (build 21, 2026-11-04) · generated 2026-11-04 from the code.</div>
+<h2>1. What Nuzuln is</h2><p>Nuzuln manages Quran memorisation institutes run in mosques: their structure (courses, shifts, circles, teachers), students and guardians, daily attendance, recitation and assessment, points, badges and a youth library — for staff on the web and on a desktop/phone admin app, for teachers on a phone that works offline, and for guardians and students who follow progress from the same phone app.</p>
+
+<h2>2. Architecture</h2><section class="diagram" id="d-architecture"><div class="caption">Components and how they talk</div><pre class="mermaid">flowchart TB
+  subgraph Clients
+    P[&quot;Nuzuln phone app&lt;br/&gt;teacher · guardian · student&lt;br/&gt;(Flutter, Android)&quot;]
+    A[&quot;Admin app&lt;br/&gt;supervisor · admin&lt;br/&gt;(Flutter, Windows + Android)&quot;]
+    W[&quot;Web panel&lt;br/&gt;(Livewire + Flux)&quot;]
+    S[&quot;Public website&lt;br/&gt;nuzuln.com&quot;]
+  end
+  subgraph Server[&quot;Laravel 13 server&quot;]
+    API[&quot;REST API v1&lt;br/&gt;Sanctum tokens&quot;]
+    SYNC[&quot;Offline sync&lt;br/&gt;pull · push · conflicts&quot;]
+    PANEL[&quot;Panel routes&lt;br/&gt;Fortify · passkeys&quot;]
+    JOBS[&quot;Scheduler + queue&lt;br/&gt;badges · archive · backup&quot;]
+  end
+  DB[(&quot;Database&lt;br/&gt;MySQL in production&lt;br/&gt;SQLite in development&quot;)]
+  FCM[&quot;Firebase Cloud Messaging&quot;]
+  P -- &quot;REST + sync, offline-first (drift/SQLite)&quot; --&gt; API
+  A -- &quot;REST + sync, offline-first (drift/SQLite)&quot; --&gt; API
+  API --&gt; SYNC
+  W --&gt; PANEL
+  S --&gt; PANEL
+  API --&gt; DB
+  SYNC --&gt; DB
+  PANEL --&gt; DB
+  JOBS --&gt; DB
+  JOBS -- &quot;push notifications&quot; --&gt; FCM
+  FCM --&gt; P
+</pre></section>
+
+<h3>Repository parts</h3><table><tr><th>Part</th><th>What it is</th></tr><tr><td><code>backend/</code></td><td>Laravel 13 server: domain actions, queries, REST API v1, sync, scheduler, Livewire web panel and the public website.</td></tr><tr><td><code>apps/nuzuln/</code></td><td>The phone app &quot;Nuzuln&quot; (Android): one app with three surfaces chosen from the account&#x27;s role — teacher, guardian, student. Several accounts can be saved and switched (1.2.0).</td></tr><tr><td><code>apps/admin_desktop/</code></td><td>The admin app for supervisors and institute admins: Windows desktop and an Android phone layout, working offline on synced data.</td></tr><tr><td><code>packages/mousqe_core/</code></td><td>Shared data layer for the apps: API client, drift database, sync engine, repositories, session and accounts.</td></tr><tr><td><code>packages/mousqe_ui/</code></td><td>Shared widgets and screens in the Nuzuln identity (RTL Arabic, light and dark).</td></tr><tr><td><code>packages/nuzul_ui/</code></td><td>Brand tokens and the generated icon set.</td></tr><tr><td><code>packages/mousqe_installer/</code></td><td>Windows installer support for the admin app.</td></tr></table>
+<div class="page"></div><h2>3. Roles and permissions</h2><p>8 roles built from 49 permissions (spatie/laravel-permission, team mode keyed by institute). Developer and super admin cross institutes; every other role is granted per institute. A permission can also be granted directly to one user (the librarian).</p>
+
+<table class="matrix"><tr><th>Permission</th><th>developer</th><th>super_admin</th><th>region_supervisor</th><th>admin</th><th>supervisor</th><th>teacher</th><th>guardian</th><th>student</th></tr><tr><td><b>count</b></td><td><b>49</b></td><td><b>48</b></td><td><b>47</b></td><td><b>46</b></td><td><b>32</b></td><td><b>14</b></td><td><b>7</b></td><td><b>5</b></td></tr><tr><td><code>institutes.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>institutes.manage</code></td><td>●</td><td>●</td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><code>institutes.overview</code></td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><code>courses.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>courses.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>shifts.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>circles.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>circles.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>students.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td></tr><tr><td><code>students.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>teachers.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>teachers.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>guardians.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>guardians.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>enrollments.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>transfers.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>attendance.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td><code>attendance.take</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>attendance.amend</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>attendance.lock</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>excuses.submit</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td>●</td><td></td></tr><tr><td><code>excuses.review</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>curricula.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>progress.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td><code>progress.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>exams.conduct</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>recitations.hadith</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>recitations.mutun</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>evaluations.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td><code>evaluations.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>reports.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>reports.export</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>customfields.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>tags.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>announcements.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td><code>announcements.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>badges.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>badges.award</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>library.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>settings.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>users.view</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>users.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>users.invite</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td><td></td></tr><tr><td><code>credentials.export</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>credentials.manage</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>sync.pull</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td></tr><tr><td><code>sync.push</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td></tr><tr><td><code>conflicts.review</code></td><td>●</td><td>●</td><td>●</td><td>●</td><td>●</td><td></td><td></td><td></td></tr><tr><td><code>system.debug</code></td><td>●</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>
+<div class="page"></div><h2>4. Functional modules</h2>
+<table><tr><th>Module</th><th>Scope</th></tr><tr><td><b>Institutes and structure</b></td><td>Institutes, courses, shifts tied to fixed times or prayers, circles, teacher assignment per course.</td></tr><tr><td><b>Students and guardians</b></td><td>The full registration form, guardians, traits, typed custom fields, generated accounts and printable credential cards.</td></tr><tr><td><b>Attendance</b></td><td>Daily roll call per circle (offline on the teacher&#x27;s phone), lateness computed from the shift, locking, retroactive correction, guardian excuses.</td></tr><tr><td><b>Recitation and assessment</b></td><td>Quran, hadith and mutun curricula, recitation logs, juz exams, evaluations, points from five sources plus the library.</td></tr><tr><td><b>Badges (1.2.0)</b></td><td>Automatic badges (milestones, week/month/course leaders, consistency) and manual ones; honour wall; notifications.</td></tr><tr><td><b>Youth library (1.2.0)</b></td><td>Shelves and books with covers, loans and returns with frozen points, challenges, readers&#x27; board per circle level, librarian permission.</td></tr><tr><td><b>Reports and statistics</b></td><td>Dashboard, rankings by shift, custom server-side reports printed as Arabic PDF.</td></tr><tr><td><b>Communication</b></td><td>Announcements by audience and circle with images, push notifications to guardians, public contact form, new-institute requests.</td></tr><tr><td><b>Administration</b></td><td>Users and roles per institute, region supervisors over several institutes, sync devices, conflicts, backups, in-app update releases.</td></tr></table>
+<h2>5. Interfaces</h2>
+<p>263 routes in total: 139 in the REST API v1 used by the apps, the rest serve the web panel, the public site and the framework.</p>
+
+<table><tr><th>Group</th><th>Routes</th></tr><tr><td><code>web panel and site</code></td><td>101</td></tr><tr><td><code>api/v1/admin</code></td><td>99</td></tr><tr><td><code>(framework)</code></td><td>23</td></tr><tr><td><code>api/v1/student</code></td><td>12</td></tr><tr><td><code>api/v1/guardian</code></td><td>11</td></tr><tr><td><code>api/v1/teacher</code></td><td>5</td></tr><tr><td><code>api/v1/sync</code></td><td>4</td></tr><tr><td><code>api/v1/auth</code></td><td>3</td></tr><tr><td><code>api/v1/app-updates</code></td><td>2</td></tr><tr><td><code>api/v1/bootstrap</code></td><td>1</td></tr><tr><td><code>api/v1/devices</code></td><td>1</td></tr><tr><td><code>api/v1/institutes</code></td><td>1</td></tr></table>
+<h2>6. Offline sync</h2><table><tr><th>Rule</th><th>How</th></tr><tr><td><b>Pull</b></td><td>Every write to a synced table adds a row to change_log scoped to its institute. Apps pull with a numeric cursor (since=) and apply rows to their drift copy by uuid.</td></tr><tr><td><b>Push</b></td><td>Offline actions queue as typed operations (attendance.take, recitation.save, points.award, badge.award…) with client-made uuids; a resent operation is skipped, a rejected one is isolated, not retried forever.</td></tr><tr><td><b>Conflicts</b></td><td>Attendance conflicts are settled by recorded_at; the losing value is kept in sync_conflicts for review. Locked sessions refuse late edits.</td></tr><tr><td><b>Accounts on one device</b></td><td>Since 1.2.0 each saved account on a phone has its own drift file, token and device id; switching never wipes or mixes data.</td></tr></table>
+<h2>7. Scheduled jobs</h2><p>Run by <code>schedule:run</code> every minute (cron on the host):</p><table><tr><th>Schedule</th></tr><tr><td><code>0 2 * * * php artisan mousqe:backup</code></td></tr><tr><td><code>0 3 * * * php artisan sanctum:prune-expired --hours=24</code></td></tr><tr><td><code>0 4 * * * php artisan demo:reset</code></td></tr><tr><td><code>45 0 * * * php artisan mousqe:award-badges</code></td></tr><tr><td><code>30 1 * * * php artisan mousqe:archive-change-log</code></td></tr></table>
+
+<h2>8. Data at a glance</h2><p>67 tables, 765 columns, 103 foreign keys — the full dictionary and the ERDs are in the database report.</p><table><tr><th>Domain</th><th>Tables</th></tr><tr><td>Institutes and structure</td><td>8</td></tr><tr><td>Students, guardians and descriptors</td><td>9</td></tr><tr><td>Enrollment and transfers</td><td>2</td></tr><tr><td>Attendance</td><td>4</td></tr><tr><td>Curricula, recitation and assessment</td><td>7</td></tr><tr><td>Badges and the youth library</td><td>7</td></tr><tr><td>Statistics and reports</td><td>3</td></tr><tr><td>Communication</td><td>3</td></tr><tr><td>Offline sync, devices and app updates</td><td>7</td></tr><tr><td>Users, roles and sign-in</td><td>10</td></tr><tr><td>Framework infrastructure</td><td>7</td></tr></table>
+<h2>9. Release and delivery</h2><ul><li>Current version: <b>1.2.0 (build 21, 2026-11-04)</b>. One version number for the whole system; every export is recorded in <code>docs/VERSION.md</code>.</li><li>Pushing an <code>apps-v*</code> tag builds the apps on GitHub, attaches them to a release, sends the Play bundle to internal testing and deploys the website from that tag.</li><li>The phone app updates itself from releases published in the panel; the Play build uses the store instead.</li><li>Quality gates: the backend suite (PHPUnit, parallel) and the Flutter tests of every package and app run before each export.</li></ul>
+</main><script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', maxTextSize: 900000, maxEdges: 2000,
+  er: { useMaxWidth: false, layoutDirection: 'TB' }, flowchart: { useMaxWidth: false } });
+mermaid.run({ querySelector: '.mermaid' }).then(() => {
+  document.querySelectorAll('.diagram svg').forEach((svg) => {
+    svg.removeAttribute('height');
+    Object.assign(svg.style, { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '235mm' });
+  });
+  document.body.setAttribute('data-rendered', '1');
+});
+</script></body></html>

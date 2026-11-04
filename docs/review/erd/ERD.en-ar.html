@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Nuzuln — Entity-relationship diagrams (with Arabic column labels)</title>
+<style>
+:root { --ink:#1d2a26; --muted:#5f6f69; --line:#d9e1dd; --soft:#f3f6f4; --brand:#174a3c; --accent:#8a5a2b; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: #fff; font: 10.5pt/1.5 "Segoe UI", "Noto Sans", Tahoma, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 28px 32px 40px; }
+h1 { font-size: 22pt; color: var(--brand); margin: 0 0 4px; }
+h2 { font-size: 15pt; color: var(--brand); border-bottom: 2px solid var(--brand); padding-bottom: 4px; margin: 28px 0 10px; break-after: avoid; }
+h3 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+p { margin: 6px 0; }
+.sub { color: var(--muted); margin-bottom: 18px; }
+.ar { direction: rtl; text-align: right; font-family: "Segoe UI", "Noto Naskh Arabic", Tahoma, sans-serif; color: #2c3d37; }
+p.ar, div.ar { background: var(--soft); border-right: 3px solid var(--accent); padding: 6px 10px; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 9pt; }
+th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: var(--soft); }
+td.ar, th.ar { text-align: right; }
+tr { break-inside: avoid; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.8pt; }
+.tag { display: inline-block; padding: 0 5px; border-radius: 3px; background: #e7efe9; color: var(--brand); font-size: 8pt; margin-right: 2px; }
+.fk { color: var(--accent); }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.meta div { background: var(--soft); border-radius: 6px; padding: 8px 10px; }
+.meta b { display: block; font-size: 15pt; color: var(--brand); }
+.diagram { break-inside: avoid; margin: 10px 0 18px; text-align: center; }
+.diagram .mermaid { overflow: hidden; }
+.caption { font-weight: 600; margin: 4px 0; }
+.page { break-before: page; }
+ul { margin: 4px 0 8px 18px; padding: 0; }
+.matrix td { text-align: center; }
+.matrix td:first-child { text-align: left; }
+@page { size: A4; margin: 14mm 12mm; }
+@page { size: A3 landscape; margin: 10mm; }</style></head>
+<body><main><h1>Nuzuln — Entity-relationship diagrams (with Arabic column labels)</h1><div class="sub">Version 1.2.0 (build 21, 2026-11-04) · generated 2026-11-04 from the schema.</div>
+<p class="ar" dir="rtl">مخطّطاتُ الكيانات والعلاقات: نظرةٌ عامّة على جداول العمل، ثم مخطّطٌ لكلّ مجالٍ بأعمدته وتسميتها العربية. الجداولُ المشار إليها من مجالٍ آخر تظهر صناديقَ بلا أعمدة.</p>
+<h2>Diagrams</h2><ol><li>Overview: business tables by domain</li><li>Institutes and structure — المعاهد والهيكل</li><li>Students, guardians and descriptors — الطلاب وأولياء الأمور والواصفات</li><li>Enrollment and transfers — التسجيل والنقل</li><li>Attendance — التفقّد والحضور</li><li>Curricula, recitation and assessment — المناهج والتسميع والتقييم</li><li>Badges and the youth library — الشارات ومكتبة الشباب</li><li>Statistics and reports — الإحصاء والتقارير</li><li>Communication — التواصل</li><li>Offline sync, devices and app updates — المزامنة والأجهزة وتحديثات التطبيقات</li><li>Users, roles and sign-in — المستخدمون والأدوار والدخول</li><li>Framework infrastructure — بنية الإطار</li></ol><p>Crow's-foot notation: <code>||</code> exactly one, <code>|o</code> zero or one, <code>o{</code> zero or many. Boxes without columns are tables of another domain. Each diagram is also in <code>erd/en/</code> and <code>erd/en-ar/</code> as SVG and PNG.</p>
+<div class="page"></div><section class="diagram" id="d-overview"><div class="caption">Overview: business tables by domain (arrow: parent → child; links to institutes and users omitted, every table has them) — نظرةٌ عامّة: جداولُ العمل بمجالاتها (السهم من الأصل إلى الفرع، وحُذفت الروابطُ إلى المعهد والمستخدم لأنّ كلَّ جدولٍ يحملها)</div><pre class="mermaid">flowchart LR
+  subgraph structure[&quot;Institutes and structure · المعاهد والهيكل&quot;]
+    institutes
+    courses
+    shifts
+    shift_days
+    circles
+    course_circles
+    teachers
+    course_circle_teachers
+  end
+  subgraph people[&quot;Students, guardians and descriptors · الطلاب وأولياء الأمور والواصفات&quot;]
+    students
+    guardians
+    guardian_student
+    traits
+    student_trait
+    custom_fields
+    custom_field_values
+    tags
+    taggables
+  end
+  subgraph enrollment[&quot;Enrollment and transfers · التسجيل والنقل&quot;]
+    enrollments
+    student_transfers
+  end
+  subgraph attendance[&quot;Attendance · التفقّد والحضور&quot;]
+    attendance_sessions
+    attendances
+    teacher_attendances
+    absence_excuses
+  end
+  subgraph learning[&quot;Curricula, recitation and assessment · المناهج والتسميع والتقييم&quot;]
+    curricula
+    curriculum_items
+    student_curriculum_progress
+    memorization_logs
+    juz_exams
+    evaluations
+    student_points
+  end
+  subgraph badges_library[&quot;Badges and the youth library · الشارات ومكتبة الشباب&quot;]
+    badges
+    student_badges
+    library_shelves
+    library_books
+    library_loans
+    library_challenges
+    library_challenge_completions
+  end
+  subgraph reports[&quot;Statistics and reports · الإحصاء والتقارير&quot;]
+    circle_daily_stats
+    circle_cumulative_stats
+    report_exports
+  end
+  subgraph communication[&quot;Communication · التواصل&quot;]
+    announcements
+    contact_messages
+    mosque_registrations
+  end
+  subgraph sync[&quot;Offline sync, devices and app updates · المزامنة والأجهزة وتحديثات التطبيقات&quot;]
+    change_log
+    sync_devices
+    sync_conflicts
+    sync_applied_operations
+    devices
+    app_releases
+    app_installs
+  end
+  subgraph access[&quot;Users, roles and sign-in · المستخدمون والأدوار والدخول&quot;]
+    users
+    roles
+    permissions
+    model_has_roles
+    model_has_permissions
+    role_has_permissions
+    personal_access_tokens
+    passkeys
+    password_reset_tokens
+    sessions
+  end
+  attendance_sessions --&gt; attendances
+  attendance_sessions --&gt; memorization_logs
+  attendance_sessions --&gt; student_points
+  attendance_sessions --&gt; teacher_attendances
+  badges --&gt; student_badges
+  circles --&gt; course_circles
+  course_circles --&gt; attendance_sessions
+  course_circles --&gt; circle_cumulative_stats
+  course_circles --&gt; circle_daily_stats
+  course_circles --&gt; course_circle_teachers
+  course_circles --&gt; enrollments
+  course_circles --&gt; evaluations
+  course_circles --&gt; juz_exams
+  course_circles --&gt; memorization_logs
+  course_circles --&gt; student_curriculum_progress
+  course_circles --&gt; student_points
+  course_circles --&gt; student_transfers
+  courses --&gt; course_circles
+  courses --&gt; shifts
+  courses --&gt; student_transfers
+  curricula --&gt; curriculum_items
+  curriculum_items --&gt; juz_exams
+  curriculum_items --&gt; memorization_logs
+  curriculum_items --&gt; student_curriculum_progress
+  custom_fields --&gt; custom_field_values
+  enrollments --&gt; attendances
+  guardians --&gt; guardian_student
+  library_books --&gt; library_loans
+  library_challenges --&gt; library_challenge_completions
+  library_shelves --&gt; library_books
+  library_shelves --&gt; library_challenges
+  permissions --&gt; model_has_permissions
+  permissions --&gt; role_has_permissions
+  roles --&gt; model_has_roles
+  roles --&gt; role_has_permissions
+  shifts --&gt; course_circles
+  shifts --&gt; shift_days
+  students --&gt; absence_excuses
+  students --&gt; attendances
+  students --&gt; enrollments
+  students --&gt; evaluations
+  students --&gt; guardian_student
+  students --&gt; juz_exams
+  students --&gt; library_challenge_completions
+  students --&gt; library_loans
+  students --&gt; memorization_logs
+  students --&gt; student_badges
+  students --&gt; student_curriculum_progress
+  students --&gt; student_points
+  students --&gt; student_trait
+  students --&gt; student_transfers
+  tags --&gt; taggables
+  teachers --&gt; course_circle_teachers
+  teachers --&gt; evaluations
+  teachers --&gt; juz_exams
+  teachers --&gt; memorization_logs
+  teachers --&gt; student_curriculum_progress
+  teachers --&gt; teacher_attendances
+  traits --&gt; student_trait</pre></section>
+<div class="page"></div><section class="diagram" id="d-structure"><div class="caption">Institutes and structure — المعاهد والهيكل</div><pre class="mermaid">erDiagram
+    institutes {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        varchar name &quot;الاسم&quot;
+        varchar short_name &quot;الاسم المختصر&quot;
+        varchar logo_path &quot;مسار الشعار&quot;
+        varchar phone &quot;الهاتف&quot;
+        varchar email &quot;البريد الإلكتروني&quot;
+        varchar address &quot;العنوان&quot;
+        text settings &quot;الإعدادات&quot;
+        tinyint is_active &quot;فعّال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    courses {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        date starts_on &quot;تاريخ البداية&quot;
+        date ends_on &quot;تاريخ النهاية&quot;
+        varchar status &quot;الحالة&quot;
+        tinyint is_current &quot;الحالي&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    shifts {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer course_id FK &quot;الدورة&quot;
+        varchar name &quot;الاسم&quot;
+        time starts_at &quot;وقت البداية&quot;
+        time ends_at &quot;وقت النهاية&quot;
+        integer sort_order &quot;الترتيب&quot;
+        tinyint is_active &quot;فعّال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        varchar starts_anchor &quot;مرجع وقت البداية&quot;
+        integer starts_offset &quot;إزاحة البداية&quot;
+        varchar ends_anchor &quot;مرجع وقت النهاية&quot;
+        integer ends_offset &quot;إزاحة النهاية&quot;
+    }
+    shift_days {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer shift_id FK &quot;الدوام&quot;
+        integer weekday &quot;يوم الأسبوع&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    circles {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        varchar level &quot;المستوى&quot;
+        varchar color &quot;اللون&quot;
+        integer sort_order &quot;الترتيب&quot;
+        tinyint is_active &quot;فعّال&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    course_circles {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer course_id FK &quot;الدورة&quot;
+        integer circle_id FK &quot;الحلقة&quot;
+        integer shift_id FK &quot;الدوام&quot;
+        varchar room &quot;القاعة&quot;
+        integer capacity &quot;السعة&quot;
+        varchar status &quot;الحالة&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    teachers {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar display_name &quot;الاسم المعروض&quot;
+        varchar phone &quot;الهاتف&quot;
+        varchar national_id &quot;الرقم الوطني&quot;
+        date birth_date &quot;تاريخ الميلاد&quot;
+        varchar specialization &quot;التخصّص&quot;
+        varchar qualification &quot;المؤهّل&quot;
+        varchar photo_path &quot;مسار الصورة&quot;
+        varchar address &quot;العنوان&quot;
+        date hired_on &quot;تاريخ التعيين&quot;
+        varchar status &quot;الحالة&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        tinyint can_conduct_exams &quot;يجري الاختبارات&quot;
+        tinyint can_recite_hadith &quot;يسمّع الحديث&quot;
+        tinyint can_recite_mutun &quot;يسمّع المتون&quot;
+    }
+    course_circle_teachers {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        varchar role &quot;الدور&quot;
+        date joined_on &quot;تاريخ الانضمام&quot;
+        date left_on &quot;تاريخ المغادرة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    users
+    circles ||--o{ course_circles : &quot;circle_id&quot;
+    course_circles ||--o{ course_circle_teachers : &quot;course_circle_id&quot;
+    courses ||--o{ course_circles : &quot;course_id&quot;
+    courses ||--o{ shifts : &quot;course_id&quot;
+    institutes ||--o{ circles : &quot;institute_id&quot;
+    institutes ||--o{ courses : &quot;institute_id&quot;
+    institutes ||--o{ teachers : &quot;institute_id&quot;
+    shifts ||--o{ course_circles : &quot;shift_id&quot;
+    shifts ||--o{ shift_days : &quot;shift_id&quot;
+    teachers ||--o{ course_circle_teachers : &quot;teacher_id&quot;
+    users |o--o{ teachers : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-people"><div class="caption">Students, guardians and descriptors — الطلاب وأولياء الأمور والواصفات</div><pre class="mermaid">erDiagram
+    students {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar registration_no &quot;رقم القيد&quot;
+        date registration_date &quot;تاريخ التسجيل&quot;
+        varchar registration_date_hijri &quot;تاريخ التسجيل الهجري&quot;
+        varchar photo_path &quot;مسار الصورة&quot;
+        varchar first_name &quot;الاسم&quot;
+        varchar father_name &quot;اسم الأب&quot;
+        varchar family_name &quot;الكنية&quot;
+        date birth_date &quot;تاريخ الميلاد&quot;
+        varchar birth_place &quot;مكان الميلاد&quot;
+        varchar gender &quot;الجنس&quot;
+        varchar national_id &quot;الرقم الوطني&quot;
+        varchar grade_level &quot;الصف الدراسي&quot;
+        varchar student_job &quot;عمل الطالب&quot;
+        varchar phone &quot;الهاتف&quot;
+        varchar permanent_address &quot;العنوان الدائم&quot;
+        varchar current_address &quot;العنوان الحالي&quot;
+        integer family_members_count &quot;عدد أفراد الأسرة&quot;
+        text student_health_status &quot;الحالة الصحية للطالب&quot;
+        text family_health_status &quot;الحالة الصحية للأسرة&quot;
+        varchar status &quot;الحالة&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    guardians {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar full_name &quot;الاسم الكامل&quot;
+        varchar phone &quot;الهاتف&quot;
+        varchar alternate_phone &quot;هاتف بديل&quot;
+        varchar occupation &quot;المهنة&quot;
+        varchar national_id &quot;الرقم الوطني&quot;
+        varchar address &quot;العنوان&quot;
+        tinyint is_alive &quot;على قيد الحياة&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        varchar first_name &quot;الاسم&quot;
+        varchar family_name &quot;الكنية&quot;
+    }
+    guardian_student {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer guardian_id FK &quot;وليّ الأمر&quot;
+        integer student_id FK &quot;الطالب&quot;
+        varchar relation &quot;صلة القرابة&quot;
+        tinyint is_primary &quot;أساسي&quot;
+        tinyint can_view_reports &quot;يرى التقارير&quot;
+        tinyint can_submit_excuses &quot;يقدّم الأعذار&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    traits {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        varchar slug &quot;المعرّف النصّي&quot;
+        varchar polarity &quot;الاتجاه (إيجابي/سلبي)&quot;
+        varchar color &quot;اللون&quot;
+        integer sort_order &quot;الترتيب&quot;
+        tinyint is_active &quot;فعّال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    student_trait {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer trait_id FK &quot;الصفة&quot;
+        integer noted_by FK &quot;كتبها&quot;
+        text note &quot;ملاحظة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    custom_fields {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar entity &quot;الكيان&quot;
+        varchar key &quot;المفتاح&quot;
+        varchar label &quot;التسمية&quot;
+        varchar type &quot;النوع&quot;
+        text options &quot;الخيارات&quot;
+        varchar group &quot;المجموعة&quot;
+        tinyint is_required &quot;مطلوب&quot;
+        tinyint is_active &quot;فعّال&quot;
+        integer sort_order &quot;الترتيب&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    custom_field_values {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer custom_field_id FK &quot;الواصفة المخصّصة&quot;
+        varchar entity_type &quot;نوع الكيان&quot;
+        integer entity_id &quot;معرّف الكيان&quot;
+        text value &quot;القيمة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    tags {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        varchar slug &quot;المعرّف النصّي&quot;
+        varchar color &quot;اللون&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    taggables {
+        integer id PK &quot;المعرّف&quot;
+        integer tag_id FK &quot;الوسم&quot;
+        varchar taggable_type &quot;نوع الموسوم&quot;
+        integer taggable_id &quot;معرّف الموسوم&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    institutes
+    users
+    custom_fields ||--o{ custom_field_values : &quot;custom_field_id&quot;
+    guardians ||--o{ guardian_student : &quot;guardian_id&quot;
+    institutes |o--o{ traits : &quot;institute_id&quot;
+    institutes ||--o{ custom_fields : &quot;institute_id&quot;
+    institutes ||--o{ guardians : &quot;institute_id&quot;
+    institutes ||--o{ students : &quot;institute_id&quot;
+    institutes ||--o{ tags : &quot;institute_id&quot;
+    students ||--o{ guardian_student : &quot;student_id&quot;
+    students ||--o{ student_trait : &quot;student_id&quot;
+    tags ||--o{ taggables : &quot;tag_id&quot;
+    traits ||--o{ student_trait : &quot;trait_id&quot;
+    users |o--o{ guardians : &quot;user_id&quot;
+    users |o--o{ student_trait : &quot;noted_by&quot;
+    users |o--o{ students : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-enrollment"><div class="caption">Enrollment and transfers — التسجيل والنقل</div><pre class="mermaid">erDiagram
+    enrollments {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        integer student_id FK &quot;الطالب&quot;
+        varchar status &quot;الحالة&quot;
+        date enrolled_on &quot;تاريخ التسجيل&quot;
+        date left_on &quot;تاريخ المغادرة&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    student_transfers {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer course_id FK &quot;الدورة&quot;
+        integer from_course_circle_id FK &quot;من حلقة&quot;
+        integer to_course_circle_id FK &quot;إلى حلقة&quot;
+        date transferred_on &quot;تاريخ النقل&quot;
+        varchar reason &quot;السبب&quot;
+        integer performed_by FK &quot;نفّذه&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    course_circles
+    courses
+    students
+    users
+    course_circles |o--o{ student_transfers : &quot;from_course_circle_id&quot;
+    course_circles |o--o{ student_transfers : &quot;to_course_circle_id&quot;
+    course_circles ||--o{ enrollments : &quot;course_circle_id&quot;
+    courses ||--o{ student_transfers : &quot;course_id&quot;
+    students ||--o{ enrollments : &quot;student_id&quot;
+    students ||--o{ student_transfers : &quot;student_id&quot;
+    users |o--o{ student_transfers : &quot;performed_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-attendance"><div class="caption">Attendance — التفقّد والحضور</div><pre class="mermaid">erDiagram
+    attendance_sessions {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        date session_date &quot;تاريخ الجلسة&quot;
+        varchar status &quot;الحالة&quot;
+        integer opened_by FK &quot;فتحها&quot;
+        integer taken_by FK &quot;تفقّدها&quot;
+        datetime completed_at &quot;وقت الإكمال&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    attendances {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer attendance_session_id FK &quot;جلسة التفقّد&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer enrollment_id FK &quot;التسجيل&quot;
+        varchar status &quot;الحالة&quot;
+        integer late_minutes &quot;دقائق التأخّر&quot;
+        text note &quot;ملاحظة&quot;
+        integer recorded_by FK &quot;سجّله&quot;
+        datetime recorded_at &quot;وقت التسجيل&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        varchar note_polarity &quot;نوع الملاحظة (إيجابية/سلبية)&quot;
+    }
+    teacher_attendances {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer attendance_session_id FK &quot;جلسة التفقّد&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        varchar status &quot;الحالة&quot;
+        integer late_minutes &quot;دقائق التأخّر&quot;
+        text note &quot;ملاحظة&quot;
+        integer recorded_by FK &quot;سجّله&quot;
+        datetime recorded_at &quot;وقت التسجيل&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    absence_excuses {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        date from_date &quot;من تاريخ&quot;
+        date to_date &quot;إلى تاريخ&quot;
+        varchar reason &quot;السبب&quot;
+        varchar attachment_path &quot;مسار المرفق&quot;
+        integer submitted_by FK &quot;قدّمه&quot;
+        varchar status &quot;الحالة&quot;
+        integer reviewed_by FK &quot;راجعه&quot;
+        datetime reviewed_at &quot;وقت المراجعة&quot;
+        text review_note &quot;ملاحظة المراجعة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    course_circles
+    enrollments
+    students
+    teachers
+    users
+    attendance_sessions ||--o{ attendances : &quot;attendance_session_id&quot;
+    attendance_sessions ||--o{ teacher_attendances : &quot;attendance_session_id&quot;
+    course_circles ||--o{ attendance_sessions : &quot;course_circle_id&quot;
+    enrollments |o--o{ attendances : &quot;enrollment_id&quot;
+    students ||--o{ absence_excuses : &quot;student_id&quot;
+    students ||--o{ attendances : &quot;student_id&quot;
+    teachers ||--o{ teacher_attendances : &quot;teacher_id&quot;
+    users |o--o{ absence_excuses : &quot;reviewed_by&quot;
+    users |o--o{ absence_excuses : &quot;submitted_by&quot;
+    users |o--o{ attendance_sessions : &quot;opened_by&quot;
+    users |o--o{ attendance_sessions : &quot;taken_by&quot;
+    users |o--o{ attendances : &quot;recorded_by&quot;
+    users |o--o{ teacher_attendances : &quot;recorded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-learning"><div class="caption">Curricula, recitation and assessment — المناهج والتسميع والتقييم</div><pre class="mermaid">erDiagram
+    curricula {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        varchar slug &quot;المعرّف النصّي&quot;
+        varchar type &quot;النوع&quot;
+        text description &quot;الوصف&quot;
+        integer sort_order &quot;الترتيب&quot;
+        tinyint is_active &quot;فعّال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    curriculum_items {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer curriculum_id FK &quot;المنهج&quot;
+        varchar name &quot;الاسم&quot;
+        varchar code &quot;الرمز&quot;
+        integer sort_order &quot;الترتيب&quot;
+        text meta &quot;بيانات إضافية&quot;
+        tinyint is_active &quot;فعّال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    student_curriculum_progress {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer curriculum_item_id FK &quot;بند المنهج&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        varchar status &quot;الحالة&quot;
+        integer percent &quot;النسبة المئوية&quot;
+        integer score &quot;العلامة&quot;
+        date started_on &quot;تاريخ البدء&quot;
+        date completed_on &quot;تاريخ الإتمام&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        numeric points &quot;النقاط&quot;
+        date achieved_on &quot;تاريخ الإنجاز&quot;
+    }
+    memorization_logs {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        integer attendance_session_id FK &quot;جلسة التفقّد&quot;
+        integer curriculum_item_id FK &quot;بند المنهج&quot;
+        date date &quot;التاريخ&quot;
+        varchar type &quot;النوع&quot;
+        integer from_surah &quot;من سورة&quot;
+        integer from_ayah &quot;من آية&quot;
+        integer to_surah &quot;إلى سورة&quot;
+        integer to_ayah &quot;إلى آية&quot;
+        numeric pages &quot;الصفحات&quot;
+        integer memorization_score &quot;علامة الحفظ&quot;
+        integer tajweed_score &quot;علامة التجويد&quot;
+        integer mistakes_count &quot;عدد الأخطاء&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        varchar grade &quot;التقدير&quot;
+        numeric lines &quot;الأسطر&quot;
+        numeric new_lines &quot;الأسطر الجديدة&quot;
+        numeric points &quot;النقاط&quot;
+        integer juz &quot;الجزء&quot;
+    }
+    juz_exams {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer curriculum_item_id FK &quot;بند المنهج&quot;
+        integer juz &quot;الجزء&quot;
+        integer score &quot;العلامة&quot;
+        date examined_on &quot;تاريخ الاختبار&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        integer recorded_by FK &quot;سجّله&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    evaluations {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        varchar period &quot;الفترة&quot;
+        date period_start &quot;بداية الفترة&quot;
+        date period_end &quot;نهاية الفترة&quot;
+        integer behavior &quot;السلوك&quot;
+        integer commitment &quot;الالتزام&quot;
+        integer memorization &quot;الحفظ&quot;
+        integer tajweed &quot;التجويد&quot;
+        integer total &quot;المجموع&quot;
+        integer teacher_id FK &quot;الأستاذ&quot;
+        text notes &quot;ملاحظات&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    student_points {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer student_id FK &quot;الطالب&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        integer attendance_session_id FK &quot;جلسة التفقّد&quot;
+        numeric points &quot;النقاط&quot;
+        varchar reason &quot;السبب&quot;
+        text note &quot;ملاحظة&quot;
+        integer awarded_by FK &quot;مَن منح&quot;
+        date awarded_on &quot;تاريخ المنح&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    attendance_sessions
+    course_circles
+    institutes
+    students
+    teachers
+    users
+    attendance_sessions |o--o{ memorization_logs : &quot;attendance_session_id&quot;
+    attendance_sessions |o--o{ student_points : &quot;attendance_session_id&quot;
+    course_circles |o--o{ evaluations : &quot;course_circle_id&quot;
+    course_circles |o--o{ juz_exams : &quot;course_circle_id&quot;
+    course_circles |o--o{ memorization_logs : &quot;course_circle_id&quot;
+    course_circles |o--o{ student_curriculum_progress : &quot;course_circle_id&quot;
+    course_circles |o--o{ student_points : &quot;course_circle_id&quot;
+    curricula ||--o{ curriculum_items : &quot;curriculum_id&quot;
+    curriculum_items |o--o{ memorization_logs : &quot;curriculum_item_id&quot;
+    curriculum_items ||--o{ juz_exams : &quot;curriculum_item_id&quot;
+    curriculum_items ||--o{ student_curriculum_progress : &quot;curriculum_item_id&quot;
+    institutes |o--o{ curricula : &quot;institute_id&quot;
+    students ||--o{ evaluations : &quot;student_id&quot;
+    students ||--o{ juz_exams : &quot;student_id&quot;
+    students ||--o{ memorization_logs : &quot;student_id&quot;
+    students ||--o{ student_curriculum_progress : &quot;student_id&quot;
+    students ||--o{ student_points : &quot;student_id&quot;
+    teachers |o--o{ evaluations : &quot;teacher_id&quot;
+    teachers |o--o{ juz_exams : &quot;teacher_id&quot;
+    teachers |o--o{ memorization_logs : &quot;teacher_id&quot;
+    teachers |o--o{ student_curriculum_progress : &quot;teacher_id&quot;
+    users |o--o{ juz_exams : &quot;recorded_by&quot;
+    users |o--o{ student_points : &quot;awarded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-badges_library"><div class="caption">Badges and the youth library — الشارات ومكتبة الشباب</div><pre class="mermaid">erDiagram
+    badges {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar key &quot;المفتاح&quot;
+        varchar name &quot;الاسم&quot;
+        text description &quot;الوصف&quot;
+        varchar icon &quot;الأيقونة&quot;
+        varchar tier &quot;الرتبة (برونزي/فضي/ذهبي)&quot;
+        varchar category &quot;الفئة&quot;
+        varchar kind &quot;النوع&quot;
+        varchar metric &quot;المقياس&quot;
+        numeric threshold &quot;العتبة&quot;
+        varchar period &quot;الفترة&quot;
+        varchar scope &quot;النطاق&quot;
+        integer top_n &quot;عدد الأوائل&quot;
+        numeric min_value &quot;أدنى قيمة&quot;
+        integer min_sessions &quot;أدنى عدد جلسات&quot;
+        tinyint teacher_can_award &quot;يمنحها الأستاذ&quot;
+        tinyint is_active &quot;فعّال&quot;
+        integer sort_order &quot;الترتيب&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    student_badges {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer badge_id FK &quot;الشارة&quot;
+        integer student_id FK &quot;الطالب&quot;
+        date period_start &quot;بداية الفترة&quot;
+        date period_end &quot;نهاية الفترة&quot;
+        varchar scope_label &quot;اسم النطاق&quot;
+        integer rank &quot;الترتيب&quot;
+        numeric value &quot;القيمة&quot;
+        text note &quot;ملاحظة&quot;
+        integer awarded_by FK &quot;مَن منح&quot;
+        date awarded_on &quot;تاريخ المنح&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    library_shelves {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        numeric base_points &quot;النقاط الأساسية&quot;
+        varchar color &quot;اللون&quot;
+        tinyint is_reference &quot;مرجع (لا يُعار)&quot;
+        integer sort_order &quot;الترتيب&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    library_books {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        integer library_shelf_id FK &quot;الرف&quot;
+        varchar code &quot;الرمز&quot;
+        varchar title &quot;العنوان&quot;
+        varchar author &quot;المؤلّف&quot;
+        integer pages &quot;الصفحات&quot;
+        integer copies &quot;عدد النسخ&quot;
+        tinyint loanable &quot;قابلٌ للإعارة&quot;
+        integer age_min &quot;أدنى عمر&quot;
+        integer age_max &quot;أقصى عمر&quot;
+        text notes &quot;ملاحظات&quot;
+        varchar cover_path &quot;مسار الغلاف&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    library_loans {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer library_book_id FK &quot;الكتاب&quot;
+        integer student_id FK &quot;الطالب&quot;
+        date loaned_on &quot;تاريخ الإعارة&quot;
+        date due_on &quot;موعد الإرجاع&quot;
+        date returned_on &quot;تاريخ الإرجاع&quot;
+        varchar level &quot;المستوى&quot;
+        tinyint on_time &quot;في الموعد&quot;
+        numeric points &quot;النقاط&quot;
+        text points_breakdown &quot;تفصيل النقاط&quot;
+        text notes &quot;ملاحظات&quot;
+        integer loaned_by FK &quot;مَن أعار&quot;
+        integer returned_by FK &quot;مَن استلم&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    library_challenges {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar title &quot;العنوان&quot;
+        text description &quot;الوصف&quot;
+        date starts_on &quot;تاريخ البداية&quot;
+        date ends_on &quot;تاريخ النهاية&quot;
+        integer target_books &quot;الكتب المستهدفة&quot;
+        integer target_pages &quot;الصفحات المستهدفة&quot;
+        integer library_shelf_id FK &quot;الرف&quot;
+        varchar circle_level &quot;مستوى الحلقة&quot;
+        numeric reward_points &quot;نقاط المكافأة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+    }
+    library_challenge_completions {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer library_challenge_id FK &quot;التحدّي&quot;
+        integer student_id FK &quot;الطالب&quot;
+        date completed_on &quot;تاريخ الإتمام&quot;
+        numeric points &quot;النقاط&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    institutes
+    students
+    users
+    badges ||--o{ student_badges : &quot;badge_id&quot;
+    institutes ||--o{ badges : &quot;institute_id&quot;
+    institutes ||--o{ library_books : &quot;institute_id&quot;
+    institutes ||--o{ library_challenges : &quot;institute_id&quot;
+    institutes ||--o{ library_shelves : &quot;institute_id&quot;
+    library_books ||--o{ library_loans : &quot;library_book_id&quot;
+    library_challenges ||--o{ library_challenge_completions : &quot;library_challenge_id&quot;
+    library_shelves |o--o{ library_books : &quot;library_shelf_id&quot;
+    library_shelves |o--o{ library_challenges : &quot;library_shelf_id&quot;
+    students ||--o{ library_challenge_completions : &quot;student_id&quot;
+    students ||--o{ library_loans : &quot;student_id&quot;
+    students ||--o{ student_badges : &quot;student_id&quot;
+    users |o--o{ library_loans : &quot;loaned_by&quot;
+    users |o--o{ library_loans : &quot;returned_by&quot;
+    users |o--o{ student_badges : &quot;awarded_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-reports"><div class="caption">Statistics and reports — الإحصاء والتقارير</div><pre class="mermaid">erDiagram
+    circle_daily_stats {
+        integer id PK &quot;المعرّف&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        date date &quot;التاريخ&quot;
+        integer present &quot;الحاضرون&quot;
+        integer absent &quot;الغائبون&quot;
+        integer late &quot;المتأخرون&quot;
+        integer excused &quot;بعذر&quot;
+        integer total &quot;المجموع&quot;
+        numeric attendance_rate &quot;نسبة الحضور&quot;
+        integer daily_rank_in_shift &quot;الترتيب اليومي في الدوام&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    circle_cumulative_stats {
+        integer id PK &quot;المعرّف&quot;
+        integer course_circle_id FK &quot;حلقة الدورة&quot;
+        date as_of_date &quot;حتى تاريخ&quot;
+        integer sessions_count &quot;عدد الجلسات&quot;
+        integer present &quot;الحاضرون&quot;
+        integer absent &quot;الغائبون&quot;
+        integer late &quot;المتأخرون&quot;
+        integer excused &quot;بعذر&quot;
+        integer total &quot;المجموع&quot;
+        numeric attendance_rate &quot;نسبة الحضور&quot;
+        integer overall_rank_in_shift &quot;الترتيب العام في الدوام&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    report_exports {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar type &quot;النوع&quot;
+        text params &quot;المعاملات&quot;
+        varchar file_path &quot;مسار الملف&quot;
+        varchar status &quot;الحالة&quot;
+        integer generated_by FK &quot;ولّده&quot;
+        datetime generated_at &quot;وقت التوليد&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    course_circles
+    institutes
+    users
+    course_circles ||--o{ circle_cumulative_stats : &quot;course_circle_id&quot;
+    course_circles ||--o{ circle_daily_stats : &quot;course_circle_id&quot;
+    institutes ||--o{ report_exports : &quot;institute_id&quot;
+    users |o--o{ report_exports : &quot;generated_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-communication"><div class="caption">Communication — التواصل</div><pre class="mermaid">erDiagram
+    announcements {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar scope &quot;النطاق&quot;
+        text scope_ids &quot;معرّفات النطاق&quot;
+        varchar title &quot;العنوان&quot;
+        text body &quot;النص&quot;
+        integer created_by FK &quot;أنشأه&quot;
+        datetime published_at &quot;وقت النشر&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        datetime deleted_at &quot;تاريخ الحذف (حذفٌ ليّن)&quot;
+        text audience &quot;الفئة المستهدفة&quot;
+        varchar image_path &quot;مسار الصورة&quot;
+    }
+    contact_messages {
+        integer id PK &quot;المعرّف&quot;
+        varchar name &quot;الاسم&quot;
+        varchar phone &quot;الهاتف&quot;
+        varchar email &quot;البريد الإلكتروني&quot;
+        varchar subject &quot;الموضوع&quot;
+        text message &quot;الرسالة&quot;
+        varchar status &quot;الحالة&quot;
+        integer handled_by FK &quot;عالجه&quot;
+        datetime handled_at &quot;وقت المعالجة&quot;
+        varchar ip_address &quot;عنوان IP&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    mosque_registrations {
+        integer id PK &quot;المعرّف&quot;
+        varchar mosque_name &quot;اسم المسجد&quot;
+        varchar manager_name &quot;اسم المدير&quot;
+        varchar whatsapp &quot;واتساب&quot;
+        varchar governorate &quot;المحافظة&quot;
+        varchar area &quot;المنطقة&quot;
+        varchar audience &quot;الفئة المستهدفة&quot;
+        text notes &quot;ملاحظات&quot;
+        varchar status &quot;الحالة&quot;
+        integer reviewed_by FK &quot;راجعه&quot;
+        datetime reviewed_at &quot;وقت المراجعة&quot;
+        varchar ip_address &quot;عنوان IP&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    institutes
+    users
+    institutes ||--o{ announcements : &quot;institute_id&quot;
+    users |o--o{ announcements : &quot;created_by&quot;
+    users |o--o{ contact_messages : &quot;handled_by&quot;
+    users |o--o{ mosque_registrations : &quot;reviewed_by&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-sync"><div class="caption">Offline sync, devices and app updates — المزامنة والأجهزة وتحديثات التطبيقات</div><pre class="mermaid">erDiagram
+    change_log {
+        integer id PK &quot;المعرّف&quot;
+        varchar table_name &quot;اسم الجدول&quot;
+        varchar row_uuid &quot;معرّف الصف&quot;
+        varchar operation &quot;العملية&quot;
+        text payload &quot;الحمولة&quot;
+        varchar scope_key &quot;مفتاح النطاق&quot;
+        integer actor_user_id FK &quot;المستخدم المنفِّذ&quot;
+        varchar device_uuid &quot;معرّف الجهاز&quot;
+        varchar op_uuid UK &quot;معرّف العملية&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+    }
+    sync_devices {
+        integer id PK &quot;المعرّف&quot;
+        varchar device_uuid UK &quot;معرّف الجهاز&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar app &quot;التطبيق&quot;
+        integer last_pulled_seq &quot;آخر مؤشّر سحب&quot;
+        datetime last_pushed_at &quot;آخر دفع&quot;
+        datetime last_pulled_at &quot;آخر سحب&quot;
+        varchar app_version &quot;نسخة التطبيق&quot;
+        varchar platform &quot;المنصّة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        integer app_build &quot;رقم بناء التطبيق&quot;
+        varchar device_type &quot;نوع الجهاز&quot;
+        varchar manufacturer &quot;الصانع&quot;
+        varchar brand &quot;العلامة التجارية&quot;
+        varchar model &quot;الطراز&quot;
+        varchar os_version &quot;نسخة النظام&quot;
+        integer sdk_int &quot;مستوى SDK&quot;
+        varchar screen &quot;الشاشة&quot;
+        varchar locale &quot;اللغة&quot;
+        integer memory_mb &quot;الذاكرة (MB)&quot;
+        tinyint is_physical &quot;جهازٌ حقيقي&quot;
+    }
+    sync_conflicts {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        varchar table_name &quot;اسم الجدول&quot;
+        varchar row_uuid &quot;معرّف الصف&quot;
+        text server_payload &quot;قيمة الخادم&quot;
+        text client_payload &quot;قيمة الجهاز&quot;
+        varchar resolution &quot;الحسم&quot;
+        varchar device_uuid &quot;معرّف الجهاز&quot;
+        integer reviewed_by FK &quot;راجعه&quot;
+        datetime resolved_at &quot;وقت الحسم&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        integer institute_id FK &quot;المعهد&quot;
+    }
+    sync_applied_operations {
+        varchar op_uuid UK &quot;معرّف العملية&quot;
+        datetime applied_at &quot;وقت التطبيق&quot;
+    }
+    devices {
+        integer id PK &quot;المعرّف&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar fcm_token &quot;توكن الإشعارات&quot;
+        varchar app &quot;التطبيق&quot;
+        varchar platform &quot;المنصّة&quot;
+        datetime last_seen_at &quot;آخر ظهور&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    app_releases {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        varchar target &quot;الهدف&quot;
+        varchar version &quot;النسخة&quot;
+        integer build_number &quot;رقم البناء&quot;
+        varchar title &quot;العنوان&quot;
+        text notes &quot;ملاحظات&quot;
+        tinyint is_mandatory &quot;إلزامي&quot;
+        varchar file_path &quot;مسار الملف&quot;
+        varchar file_name &quot;اسم الملف&quot;
+        integer file_size &quot;حجم الملف&quot;
+        varchar sha256 &quot;بصمة SHA-256&quot;
+        varchar external_url &quot;رابط خارجي&quot;
+        integer downloads &quot;مرّات التنزيل&quot;
+        datetime published_at &quot;وقت النشر&quot;
+        integer created_by FK &quot;أنشأه&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    app_installs {
+        integer id PK &quot;المعرّف&quot;
+        varchar device_uuid &quot;معرّف الجهاز&quot;
+        varchar target &quot;الهدف&quot;
+        integer build_number &quot;رقم البناء&quot;
+        varchar version &quot;النسخة&quot;
+        datetime last_checked_at &quot;آخر فحص&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    institutes
+    users
+    institutes |o--o{ sync_conflicts : &quot;institute_id&quot;
+    users |o--o{ app_releases : &quot;created_by&quot;
+    users |o--o{ change_log : &quot;actor_user_id&quot;
+    users |o--o{ sync_conflicts : &quot;reviewed_by&quot;
+    users ||--o{ devices : &quot;user_id&quot;
+    users ||--o{ sync_devices : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-access"><div class="caption">Users, roles and sign-in — المستخدمون والأدوار والدخول</div><pre class="mermaid">erDiagram
+    users {
+        integer id PK &quot;المعرّف&quot;
+        varchar first_name &quot;الاسم&quot;
+        varchar last_name &quot;الكنية&quot;
+        varchar father_name &quot;اسم الأب&quot;
+        date date_birth &quot;تاريخ الميلاد&quot;
+        varchar place_birth &quot;مكان الميلاد&quot;
+        varchar email UK &quot;البريد الإلكتروني&quot;
+        varchar phone UK &quot;الهاتف&quot;
+        datetime email_verified_at &quot;وقت تأكيد البريد&quot;
+        varchar password &quot;كلمة المرور (مشفّرة)&quot;
+        varchar remember_token &quot;توكن التذكّر&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+        text two_factor_secret &quot;سرّ التحقّق الثنائي&quot;
+        text two_factor_recovery_codes &quot;رموز الاسترداد&quot;
+        datetime two_factor_confirmed_at &quot;وقت تأكيد التحقّق الثنائي&quot;
+        varchar username UK &quot;اسم المستخدم&quot;
+        text generated_password &quot;كلمة المرور المولَّدة&quot;
+        tinyint is_active &quot;فعّال&quot;
+        tinyint manages_institutes &quot;يدير المعاهد&quot;
+    }
+    roles {
+        integer id PK &quot;المعرّف&quot;
+        integer institute_id &quot;المعهد&quot;
+        varchar name &quot;الاسم&quot;
+        varchar guard_name &quot;الحارس&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    permissions {
+        integer id PK &quot;المعرّف&quot;
+        varchar name &quot;الاسم&quot;
+        varchar guard_name &quot;الحارس&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    model_has_roles {
+        integer role_id FK &quot;الدور&quot;
+        varchar model_type &quot;نوع النموذج&quot;
+        integer model_id &quot;معرّف النموذج&quot;
+        integer institute_id &quot;المعهد&quot;
+    }
+    model_has_permissions {
+        integer permission_id FK &quot;الصلاحية&quot;
+        varchar model_type &quot;نوع النموذج&quot;
+        integer model_id &quot;معرّف النموذج&quot;
+        integer institute_id &quot;المعهد&quot;
+    }
+    role_has_permissions {
+        integer permission_id FK &quot;الصلاحية&quot;
+        integer role_id FK &quot;الدور&quot;
+    }
+    personal_access_tokens {
+        integer id PK &quot;المعرّف&quot;
+        varchar tokenable_type &quot;نوع صاحب التوكن&quot;
+        integer tokenable_id &quot;معرّف صاحب التوكن&quot;
+        text name &quot;الاسم&quot;
+        varchar token UK &quot;التوكن&quot;
+        text abilities &quot;صلاحياتُ التوكن&quot;
+        datetime last_used_at &quot;آخر استعمال&quot;
+        datetime expires_at &quot;وقت الانتهاء&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    passkeys {
+        integer id PK &quot;المعرّف&quot;
+        integer user_id FK &quot;المستخدم&quot;
+        varchar name &quot;الاسم&quot;
+        varchar credential_id UK &quot;معرّف الاعتماد&quot;
+        text credential &quot;بيانات الاعتماد&quot;
+        datetime last_used_at &quot;آخر استعمال&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    password_reset_tokens {
+        varchar email UK &quot;البريد الإلكتروني&quot;
+        varchar token &quot;التوكن&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+    }
+    sessions {
+        varchar id PK &quot;المعرّف&quot;
+        integer user_id &quot;المستخدم&quot;
+        varchar ip_address &quot;عنوان IP&quot;
+        text user_agent &quot;وكيل المستخدم&quot;
+        text payload &quot;الحمولة&quot;
+        integer last_activity &quot;آخر نشاط&quot;
+    }
+    permissions ||--o{ model_has_permissions : &quot;permission_id&quot;
+    permissions ||--o{ role_has_permissions : &quot;permission_id&quot;
+    roles ||--o{ model_has_roles : &quot;role_id&quot;
+    roles ||--o{ role_has_permissions : &quot;role_id&quot;
+    users ||--o{ passkeys : &quot;user_id&quot;</pre></section>
+<div class="page"></div><section class="diagram" id="d-framework"><div class="caption">Framework infrastructure — بنية الإطار</div><pre class="mermaid">erDiagram
+    settings {
+        integer id PK &quot;المعرّف&quot;
+        integer institute_id FK &quot;المعهد&quot;
+        varchar key &quot;المفتاح&quot;
+        text value &quot;القيمة&quot;
+        datetime created_at &quot;تاريخ الإنشاء&quot;
+        datetime updated_at &quot;تاريخ التعديل&quot;
+    }
+    cache {
+        varchar key UK &quot;المفتاح&quot;
+        text value &quot;القيمة&quot;
+        integer expiration &quot;الانتهاء&quot;
+    }
+    cache_locks {
+        varchar key UK &quot;المفتاح&quot;
+        varchar owner &quot;المالك&quot;
+        integer expiration &quot;الانتهاء&quot;
+    }
+    jobs {
+        integer id PK &quot;المعرّف&quot;
+        varchar queue &quot;الطابور&quot;
+        text payload &quot;الحمولة&quot;
+        integer attempts &quot;المحاولات&quot;
+        integer reserved_at &quot;وقت الحجز&quot;
+        integer available_at &quot;متاحٌ في&quot;
+        integer created_at &quot;تاريخ الإنشاء&quot;
+    }
+    job_batches {
+        varchar id PK &quot;المعرّف&quot;
+        varchar name &quot;الاسم&quot;
+        integer total_jobs &quot;إجمالي المهامّ&quot;
+        integer pending_jobs &quot;المهامّ المعلّقة&quot;
+        integer failed_jobs &quot;المهامّ الفاشلة&quot;
+        text failed_job_ids &quot;معرّفات المهامّ الفاشلة&quot;
+        text options &quot;الخيارات&quot;
+        integer cancelled_at &quot;وقت الإلغاء&quot;
+        integer created_at &quot;تاريخ الإنشاء&quot;
+        integer finished_at &quot;وقت الانتهاء&quot;
+    }
+    failed_jobs {
+        integer id PK &quot;المعرّف&quot;
+        varchar uuid UK &quot;المعرّف العامّ (UUID)&quot;
+        varchar connection &quot;الاتصال&quot;
+        varchar queue &quot;الطابور&quot;
+        text payload &quot;الحمولة&quot;
+        text exception &quot;الاستثناء&quot;
+        datetime failed_at &quot;وقت الفشل&quot;
+    }
+    migrations {
+        integer id PK &quot;المعرّف&quot;
+        varchar migration &quot;الهجرة&quot;
+        integer batch &quot;الدفعة&quot;
+    }
+    institutes
+    institutes |o--o{ settings : &quot;institute_id&quot;</pre></section></main><script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose', maxTextSize: 900000, maxEdges: 2000,
+  er: { useMaxWidth: false, layoutDirection: 'TB' }, flowchart: { useMaxWidth: false } });
+mermaid.run({ querySelector: '.mermaid' }).then(() => {
+  document.querySelectorAll('.diagram svg').forEach((svg) => {
+    svg.removeAttribute('height');
+    Object.assign(svg.style, { width: '100%', height: 'auto', maxWidth: '100%', maxHeight: '255mm' });
+  });
+  document.body.setAttribute('data-rendered', '1');
+});
+</script></body></html>
