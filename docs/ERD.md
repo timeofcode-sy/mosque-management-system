@@ -205,7 +205,7 @@ institutes (معهد)
 | `attendance_session_id` | مرتبطة بجلسة (فتخضع لقفلها) أو مستقلّة |
 | `awarded_by` · `awarded_on` | من منح ومتى |
 
-### مصادر النقاط الخمسة
+### مصادر النقاط — خمسةٌ، وسادسٌ للمكتبة 🔄 م.10.2
 
 | المصدر | من أين | مخزَّن؟ |
 |---|---|---|
@@ -213,6 +213,7 @@ institutes (معهد)
 | الحديث / المتون | `student_curriculum_progress.points` | ✅ مجمَّد |
 | الحضور | مشتقّ من `attendances.status` × إعدادات المعهد | ❌ **لا يُخزَّن** |
 | تقديرية | `student_points.points` | ✅ |
+| المكتبة 🆕 م.10.2 | `library_loans.points` + `library_challenge_completions.points` — وصفرٌ إن كان `library.count_in_total = false` | ✅ مجمَّد عند الإرجاع |
 
 **لماذا لا تُخزَّن نقاط الحضور؟** صفوف الحضور موجودة أصلاً وتتغيّر بالتعديل (`amend`)، وتخزين نقاطها
 يخلق مصدرَي حقيقة يفترقان عند أول تصحيح.
@@ -316,6 +317,29 @@ institutes (معهد)
 `announcements.image_path` (nullable) — مسارٌ على قرص `public` (`announcements/<uuid>.jpg`) يكتبه `ReplaceStoredImage` ويحذف
 ما قبله. تُعرض في بطاقة الإعلان بنسبة 16:9، وكاملةً في صفحته؛ وبلا صورةٍ نقشُ الليل وعلامةُ نزلاً.
 
+## 6.8 الشاراتُ والمكتبة 🆕 م.10
+
+التفصيلُ والقرارات في [PHASE-10-STAGES.MD](phases/PHASE-10-STAGES.MD). كلُّ الجداول السبعة بـ`uuid` و`SoftDeletes`.
+
+```text
+institutes ─< badges ─< student_badges >─ students
+institutes ─< library_shelves ─< library_books ─< library_loans >─ students
+institutes ─< library_challenges ─< library_challenge_completions >─ students
+```
+
+| الجدول | الأعمدة | ملاحظة |
+|---|---|---|
+| `badges` | `institute_id` · `key` · `name` · `description` · `icon` · `tier` · `category` · `kind` · `metric` · `threshold` · `period` · `scope` · `top_n` · `min_value` · `min_sessions` · `teacher_can_award` · `is_active` · `sort_order` | كتالوجُ المعهد. فريدٌ على (`institute_id`, `key`) للمبذورة. 🔄 **يُزامَن** |
+| `student_badges` | `badge_id` · `student_id` · `period_start` · `period_end` · `scope_label` · `rank` · `value` · `note` · `awarded_by` · `awarded_on` | **فريدٌ على (`badge_id`, `student_id`, `period_start`)**، والعتبةُ بلا فترة تأخذ `0001-01-01` لا فراغاً. `awarded_by` فارغٌ ⇒ منحٌ آلي. 🔄 **يُزامَن** |
+| `library_shelves` | `institute_id` · `name` · `base_points` · `color` · `is_reference` · `sort_order` | الرفُّ يحمل أساسَ نقاط كتبه |
+| `library_books` | `institute_id` · `library_shelf_id` · `code` · `title` · `author` · `pages` · `copies` · `loanable` · `age_min` · `age_max` · `notes` · `cover_path` | الغلافُ على قرص `public` (`books/`) |
+| `library_loans` | `library_book_id` · `student_id` · `loaned_on` · `due_on` · `returned_on` · `level` · `on_time` · `points` · `points_breakdown` · `notes` · `loaned_by` · `returned_by` | **النقاطُ مجمَّدةٌ عند الإرجاع** مع تفصيلها (json). 🔄 **يُزامَن** (قراءةٌ فقط في الأجهزة) |
+| `library_challenges` | `institute_id` · `title` · `description` · `starts_on` · `ends_on` · `target_books` · `target_pages` · `library_shelf_id` · `circle_level` · `reward_points` | |
+| `library_challenge_completions` | `library_challenge_id` · `student_id` · `completed_on` · `points` | فريدٌ على (التحدّي، الطالب) |
+
+**ومفتاحان جديدان في `institutes.settings`**: `library` (`LibrarySettings`) و`badges` (`BadgeSettings`
+— `week_ends_on` و`notify`).
+
 ---
 
 ## 7. الأدوار والصلاحيات
@@ -333,8 +357,8 @@ institutes (معهد)
 | `super_admin` | **عابر للمعاهد** — كل الصلاحيات عدا `system.debug` |
 | `region_supervisor` 🔄 2026-10-15 | «مشرف معاهد»: يُسنَد **في كل معهدٍ يشرف عليه** لا عابراً — صلاحياتُ مدير المعهد فيها، و`institutes.overview` («لوحة المعاهد» مقصورةً على معاهده)، بلا `institutes.manage` |
 | `admin` | معهده وحده — كل الصلاحيات عدا `system.debug` و`institutes.manage` |
-| `supervisor` | إدارة الطلاب والتسجيل والنقل + تفقّد وتعديل وقفل + تقارير + مراجعة التعارضات |
-| `teacher` | تفقّد حلقاته، متابعة الحفظ والتقييم، مراجعة الأعذار، قراءة التقارير |
+| `supervisor` | إدارة الطلاب والتسجيل والنقل + تفقّد وتعديل وقفل + تقارير + مراجعة التعارضات + منحُ الشارات اليدوية (`badges.award`) 🔄 م.10.1. و«أمينُ المكتبة» صلاحيةٌ مباشرة (`library.manage`) لمشرفٍ بعينه لا دور |
+| `teacher` | تفقّد حلقاته، متابعة الحفظ والتقييم، مراجعة الأعذار، قراءة التقارير، ومنحُ طلاب حلقاته ما أذن المعهدُ به من الشارات اليدوية 🔄 م.10.1 |
 | `guardian` | متابعة أبنائه + تقديم إذن مسبق (قراءة فقط عدا ذلك) |
 | `student` | قراءة حضوره وتقدّمه والإعلانات |
 

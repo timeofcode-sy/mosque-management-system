@@ -968,6 +968,8 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `recitation.delete` | `recitation_uuid` | تسميعٌ لا وجود له ⇒ نجاحٌ صامت لا 404 ✅ م.5.4 |
 | `points.award` | `uuid?` ✅ م.5.4 · `student_uuid` · `points` · `reason` · `note?` · `awarded_on?` · `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 | `reason`: `behavior`/`participation`/`competition`/`reward`/`excellence`/`volunteering`/`other`. و`uuid` كنظيره في `recitation.save` |
 | `points.delete` ✅ م.5.4 | `point_uuid` | منحةٌ لا وجود لها ⇒ نجاحٌ صامت لا 404 |
+| `badge.award` ✅ م.10.4 | `uuid?` · `student_uuid` · `badge_uuid` · `note?` · `awarded_on?` | ⇐ `AwardStudentBadge` — الشاراتُ **اليدوية** وحدها. الأستاذُ لطلاب حلقاته الفعّالة وبما فيه `teacher_can_award`، والمشرفُ لأيّ طالب. و`uuid` يولّده العميل فيكتب الوسامَ محلياً بالمعرّف نفسِه. الوسامُ نفسُه للطالب نفسِه في اليوم نفسِه يُرفض |
+| `badge.revoke` ✅ م.10.4 | `award_uuid` | ⇐ `RevokeStudentBadge` — وسامٌ لا وجود له ⇒ نجاحٌ صامت كـ`points.delete` |
 | `excuse.review` ✅ م.6.2 | `excuse_uuid` · `decision` · `note?` | `decision`: `approved`/`rejected` — وقبولُ الإذن يحوّل غيابَ الجلسات **غيرِ المقفلة** إلى «غائب بعذر» (`ReviewAbsenceExcuse`). يتطلّب `excuses.review` |
 | `student.save` ✅ م.6.2 | `uuid?` · `student{…}` · `guardians{father,mother}` (كلٌّ منهما `{first_name, family_name, occupation?, phone?}` 🔄 2026-10-14؛ و`full_name` وحده من نسخةٍ أقدم يُقسم على أول فراغ) · `trait_uuids[]?` · `memorized_item_uuids[]?` · `custom_fields{}?` · `course_circle_uuid?` | استمارةُ التسجيل كاملةً ⇐ `SaveStudentRegistration`. و`uuid` كنظيره في `recitation.save`: معرّفٌ قائم ⇒ تحريرٌ في مكانه. **والمراجعُ كلُّها بالـ`uuid`** (انظر أسفل الجدول). يتطلّب `students.manage` |
 | `enrollment.save` ✅ م.6.2 | `student_uuid` · `course_circle_uuid` · `enrolled_on?` | ⇐ `EnrollStudent` — تسجيلٌ واحد لكل دورة، والطاقةُ الاستيعابية تُحترم. يتطلّب `enrollments.manage` |
@@ -1005,6 +1007,7 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `attendance.take` **بـ`amend: true`** | `attendance.amend` — التصحيحُ الرجعي فعلٌ مقصود، وهو ما يميّز الديسكتوب من تطبيق الأستاذ ([APPS-FEATURES.md §4.2](APPS-FEATURES.md)) |
 | `student.save` · `enrollment.save` · `student.transfer` · `excuse.review` | `students.manage` · `enrollments.manage` · `transfers.manage` · `excuses.review` |
 | `recitation.save` · `recitation.delete` **لبند حديثٍ أو متن** 🔄 2026-10-23 | `recitations.hadith` أو `recitations.mutun` — يحرسها `SaveRecitation`/`DeleteRecitation` نفساهما فتسري على اللوحة أيضاً. يملكها المشرفُ فما فوق بدوره، والأستاذُ بإذنٍ من بطاقته (`Teacher::PERMISSIONS`) |
+| `badge.award` · `badge.revoke` ✅ م.10.4 | `badges.award` — وحدودُ الأستاذ (حلقاتُه، والشاراتُ المأذونة) في `AwardStudentBadge` نفسِه |
 | ما عداها | كما كان: `sync.push` على المسار وحدها |
 
 ### صلاحياتُ الأستاذ الفردية 🔄 2026-10-23
@@ -1212,6 +1215,45 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 - الشكلُ واحد في النقاط الثلاث: `{uuid, title, body, scope, audience, published_at}` (دون `scope_ids`)، الأحدثُ أولاً، ≤30.
 - الإعلاناتُ التي سبقت الفئات بلا `audience` فتُعامَل كـ`["students"]` (وملأتها الهجرةُ بذلك).
 - 🔴 **تصحيح:** كانت اللوحةُ تخزّن `scope_ids` نصوصاً (`"3"`) والبحثُ بالرقم، فلا يصل إعلانُ حلقةٍ أحداً؛ تُخزَّن الآن أرقاماً وصحّحت الهجرةُ ما سبق.
+
+## الشارات والمكتبة ✅ م.10
+
+التفصيلُ والقرارات في [PHASE-10-STAGES.MD](phases/PHASE-10-STAGES.MD). **كلُّ نقاط المكتبة تعيد 404
+حين تكون موقوفةً في المعهد** (`settings.library.enabled`) إلا `GET /admin/library` الذي يقول إنها موقوفة.
+
+### الطالب ووليُّ الأمر
+
+| النقطة | الجواب |
+|---|---|
+| `GET /student/me/badges` · `GET /guardian/children/{uuid}/badges` | `{earned[], next[], counts{}, honour_wall{}}` — `earned` الأحدثُ أولاً، و`next` العتباتُ المقفلة بتقدّمها `{badge, current, threshold, remaining, percent}`، و`honour_wall` أصحابُ شارات آخر أسبوعٍ أُغلق في حلقته **بأسمائهم** |
+| `GET /student/me/library` · `GET /guardian/children/{uuid}/library` | `{points, reader_level{index, name, next_at, floor, progress}, books_read, pages_read, current[], shelf[], challenges[], leaderboard}` |
+| `GET /student/me/library/catalog` | الفهرس: `{title, author, pages, shelf, cover_path, available}` — للطالب وحده لا لوليّ الأمر |
+| `GET /student/me/library/leaderboard?period=month\|course\|all` | لوحةُ مستواه: `{period, from, to, names, levels[{level, top, readers, entries[]}], me{level, rank, of, points, books}}` — **أوّلُ N من كلّ مستوى**، ومن خارجهم يجد رتبتَه في `me` وحده |
+| `GET /guardian/children` 🔄 م.10.5 | لكلّ ابنٍ حقلٌ جديد `overdue_books`: كتبُه المفتوحة التي فات موعدُها (صفرٌ إن كانت المكتبة موقوفة) — تنبيهُ بطاقته |
+
+وسامٌ واحد في `earned`:
+
+```jsonc
+{ "uuid": "…", "badge": { "uuid": "…", "name": "الأكثر حفظاً", "icon": "mushaf", "tier": "gold",
+                          "category": "quran", "kind": "period_leader", "period": "week", "scope": "circle", … },
+  "period_start": "2026-10-24", "period_end": "2026-10-30",   // null للعتبة واليدوية
+  "scope": "حلقة زيد بن ثابت", "rank": 1, "value": 42,        // القيمةُ بوحدة المقياس (أسطر · صفحات · …)
+  "note": null, "awarded_on": "2026-10-31", "automatic": true }
+```
+
+### الإدارة — `/admin/*`
+
+| النقاط | الصلاحية |
+|---|---|
+| `GET /badges` · `GET /badges/awards` · `GET /badges/honour-wall` · `GET\|POST /students/{uuid}/badges` · `DELETE /student-badges/{uuid}` | `badges.manage\|badges.award` |
+| `POST /badges` · `PUT\|DELETE /badges/{uuid}` | `badges.manage` |
+| `GET /library` · `PUT /library/settings` · `POST\|PUT\|DELETE /library/shelves/{uuid}` · `GET\|POST /library/books` · `PUT\|DELETE /library/books/{uuid}` · `POST\|DELETE /library/books/{uuid}/cover` · `GET\|POST /library/loans` · `POST /library/loans/{uuid}/return` · `PUT\|DELETE /library/loans/{uuid}` · `GET\|POST /library/challenges` · `PUT\|DELETE /library/challenges/{uuid}` · `GET /library/leaderboard` · `GET /library/readers/{uuid}` | `library.manage` |
+| `PUT /users/{user}/librarian` — `{grant: bool}` | `users.manage` — ويحرسه `AccountAdministration::canManage` |
+
+- **الإعارةُ** (`POST /library/loans` بـ`{book_uuid, student_uuid, days?}` (`days` من 1 إلى 90، والافتراضيُّ `default_loan_days`)) تُرفض بـ422 إن لم تبقَ نسخة، أو بلغ الطالبُ حدَّ إعاراته المفتوحة، أو كان الكتابُ غيرَ قابلٍ للإعارة.
+- **الإرجاعُ** (`POST /library/loans/{uuid}/return` بـ`{level, on_time?, returned_on?, notes?}`، و`level`: `returned`/`read`/`summary`/`activity`) يعيد الإعارةَ بنقاطها المجمَّدة و`points_breakdown`.
+- **الغلاف** كشعار المعهد وصورة الإعلان: `multipart` بحقل `image`، ويُحفظ في `books/` على قرص `public`.
+- و`/bootstrap` يحمل `institute.library.enabled` ليُظهر التطبيقُ أبوابَ المكتبة أو يُخفيها.
 
 ## تحديثات التطبيقات
 
