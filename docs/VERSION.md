@@ -16,6 +16,28 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.1 - build 22 - 2026-11-05
+
+Commit `d7402bd` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- المكتبة صارت بوّابة بأبواب كبيرة تحمل أخبارها (المتأخرات، الأول هذا الشهر، التحدّي الجاري) بدل الألسنة، في الموقع وبرنامج الإدارة و«مكتبتي»
+- مكتب إعارة جديد: القارئ ثم الكتاب من شبكة أغلفة ثم المدّة، والإعارات الجارية مرتّبة بحسب الإلحاح، والإرجاع ببلاطات مستوى الإنجاز ونقاط تُحسب أمامك
+- أغلفة الكتب المولَّدة أهدأ وأوضح، والكتب على الرفوف أكبر
+- «إنجازاتي» بلا أقسام: أبرز الأوسمة والأقرب إلى النيل، والباقي في صفحة مستقلة
+- لكل وسام صفحة: ما هو، وكيف يُنال، ومتى نلته، وكم طالباً في المعهد ناله
+- زر الرجوع من أي تبويب يعيد إلى الرئيسية ولا يُخرج من التطبيق
+- برنامج الإدارة: القسم الذي تتركه يعود إلى أوّله حين ترجع إليه
+
+English:
+
+- The library is now a hub of large doors carrying their news (overdue loans, this month's leader, the running challenge) instead of tabs, on the website, in the admin app and in "My library"
+- A new circulation desk: the reader, then the book from a grid of covers, then the duration, open loans ordered by urgency, and returns with achievement-level tiles and points computed before your eyes
+- Calmer, clearer generated book covers, and bigger books on the shelves
+- "My achievements" without sections: the top medals and the nearest goals, with the rest on their own page
+- Every badge has a page: what it is, how it is earned, when you earned it, and how many students in the institute hold it
+- Back from any tab returns to the home tab instead of leaving the app
+- Admin app: a section you leave reopens at its start when you come back
+
 ### 1.2.0 - build 21 - 2026-11-04
 
 Commit `e5f515f` - apps: mobile, admin_desktop, admin_android, mobile_play
