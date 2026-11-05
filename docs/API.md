@@ -1231,7 +1231,7 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 | `GET /student/me/library/leaderboard?period=month\|course\|all` | لوحةُ مستواه: `{period, from, to, names, levels[{level, top, readers, entries[]}], me{level, rank, of, points, books}}` — **أوّلُ N من كلّ مستوى**، ومن خارجهم يجد رتبتَه في `me` وحده |
 | `GET /guardian/children` 🔄 م.10.5 | لكلّ ابنٍ حقلٌ جديد `overdue_books`: كتبُه المفتوحة التي فات موعدُها (صفرٌ إن كانت المكتبة موقوفة) — تنبيهُ بطاقته |
 
-وسامٌ واحد في `earned`:
+وسامٌ واحد في `earned` — 🔄 1.2.1: وفي `badge` حقلان جديدان: `how` (كيف يُنال، جملةٌ من قواعده) و`holders` (كم طالباً في المعهد ناله، في الخزانة وحدها):
 
 ```jsonc
 { "uuid": "…", "badge": { "uuid": "…", "name": "الأكثر حفظاً", "icon": "mushaf", "tier": "gold",
