@@ -7,7 +7,9 @@ import '../media/image_picking.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/sync_bar.dart';
 
-/// بابُ المكتبة — م.10.5: الإعارةُ والإرجاع، والفهرسُ بأغلفته، والقرّاءُ ولوحةُ التميّز.
+/// بابُ المكتبة — م.10.5، و🔄 1.2.1 بوّابةٌ لا ألسنة: لوحةٌ ليلية بأرقام المكتبة وزرِّ الإعارة، ثم
+/// أبوابُها بطاقاتٍ يحمل كلٌّ منها خبرَه (كم في الأيدي وكم تأخّر، وكم عنواناً، ومن الأول هذا الشهر)،
+/// ثم ما يُستحقّ في الأيام الثلاثة القادمة يُرجَع من مكانه.
 ///
 /// متّصلٌ كالإعلانات ([LibraryRepository]): إعارةُ كتابٍ من مخزنٍ قديم قد تُعير ما أُعير من جهازٍ
 /// آخر، فبلا شبكةٍ يقول الباب «يحتاج اتصالاً». والإعداداتُ والتحدّياتُ والاستيرادُ في اللوحة.
@@ -16,24 +18,115 @@ class LibraryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('المكتبة'),
-          actions: const [PhoneSyncAction()],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'الإعارة والإرجاع'),
-              Tab(text: 'الفهرس'),
-              Tab(text: 'القرّاء'),
+    final library = AppScope.of(context).library;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('المكتبة'), actions: const [PhoneSyncAction()]),
+      body: _Online<(LibraryOverview, List<LibraryLoan>, Leaderboard)>(
+        load: () async => (await library.overview(), await library.loans(), await library.leaderboard()),
+        builder: (context, data, reload) {
+          final (overview, loans, board) = data;
+
+          if (!overview.enabled) {
+            return ListView(children: const [
+              SizedBox(height: 80),
+              EmptyState(message: 'المكتبةُ غير مفعّلة في هذا المعهد.\nيفعّلها مديرُ المعهد من إعداداتها في اللوحة.', icon: NzIcons.bookshelf),
+            ]);
+          }
+
+          final counts = overview.counts ?? const LibraryCounts();
+          final titles = overview.shelves.fold<int>(0, (sum, shelf) => sum + (shelf.booksCount ?? 0));
+          LeaderboardEntry? leader;
+          for (final level in board.levels) {
+            final first = level.entries.firstOrNull;
+            if (first != null && (leader == null || first.points > leader.points)) {
+              leader = first;
+            }
+          }
+          final dueSoon = [for (final loan in loans) if (loan.overdue || (loan.daysLeft ?? 99) <= 3) loan];
+
+          Future<void> open(String title, Widget body) async {
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _DoorPage(title: title, child: body)));
+            reload();
+          }
+
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(context.gutter(), 16, context.gutter(), 96),
+            children: [
+              LibraryHero(
+                overline: AppScope.of(context).session.snapshot?.institute.name,
+                title: 'مكتبة الشباب واليافعين',
+                line: dueSoon.isEmpty ? 'لا شيءَ يُستحقّ في الأيام الثلاثة القادمة.' : '${dueSoon.length} إعاراتٍ تُستحقّ قريباً أو تأخّرت.',
+                actions: [
+                  HeroAction(
+                    label: 'إعارةٌ جديدة',
+                    icon: NzIcons.plus,
+                    onPressed: () async {
+                      if (await showDialog<bool>(context: context, builder: (_) => const _LendDialog()) == true) {
+                        reload();
+                      }
+                    },
+                  ),
+                ],
+                stats: [
+                  HexStat(value: '${counts.loanable}', label: 'نسخةً تُعار', icon: NzIcons.bookshelf),
+                  HexStat(value: '${counts.active}', label: 'في الأيدي', icon: NzIcons.book),
+                  HexStat(value: '${counts.overdue}', label: 'متأخرة', icon: NzIcons.warning, alert: counts.overdue > 0),
+                  HexStat(value: '${counts.readers}', label: 'قارئاً أنجز', icon: NzIcons.trophy),
+                ],
+              ),
+              const SizedBox(height: NzSpace.s4),
+              DoorGrid(
+                children: [
+                  DoorCard(
+                    icon: NzIcons.review,
+                    title: 'مكتب الإعارة',
+                    about: 'ما في أيدي القرّاء بحسب الإلحاح، والإعارةُ والإرجاع.',
+                    news: '${counts.active} في الأيدي${counts.overdue > 0 ? ' · ${counts.overdue} متأخرة' : ''}',
+                    tone: counts.overdue > 0 ? DoorTone.danger : DoorTone.neutral,
+                    onTap: () => open('مكتب الإعارة', const _LoansTab()),
+                  ),
+                  DoorCard(
+                    icon: NzIcons.bookshelf,
+                    title: 'الفهرس',
+                    about: 'الكتبُ بأغلفتها على رفوفها، والإضافةُ والتحرير.',
+                    news: '$titles عنواناً على ${overview.shelves.length} رفوف',
+                    onTap: () => open('الفهرس', const _BooksTab()),
+                  ),
+                  DoorCard(
+                    icon: NzIcons.trophy,
+                    title: 'القرّاء ولوحة التميّز',
+                    about: 'أوائلُ كلّ مستوى هذا الشهر.',
+                    news: leader == null ? 'لا قراءةَ هذا الشهر بعد' : 'الأول هذا الشهر: ${leader.name ?? '—'}',
+                    tone: leader == null ? DoorTone.neutral : DoorTone.bronze,
+                    onTap: () => open('القرّاء ولوحة التميّز', const _ReadersTab()),
+                  ),
+                ],
+              ),
+              if (dueSoon.isNotEmpty) ...[
+                const SizedBox(height: NzSpace.s5),
+                Text('يُستحقّ قريباً', style: NzType.title.copyWith(color: context.nz.ink)),
+                const SizedBox(height: NzSpace.s2),
+                for (final loan in dueSoon.take(5)) _LoanCard(loan: loan, onReturned: reload),
+              ],
             ],
-          ),
-        ),
-        body: const TabBarView(children: [_LoansTab(), _BooksTab(), _ReadersTab()]),
+          );
+        },
       ),
     );
   }
+}
+
+/// بابٌ مفتوحٌ من البوّابة: شاشةٌ بعنوانه فوق جسمه.
+class _DoorPage extends StatelessWidget {
+  const _DoorPage({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: child);
 }
 
 /// جسمٌ يُحمَّل من الشبكة بسحبٍ للتحديث، وخطأٌ يقول «يحتاج اتصالاً» إن انقطعت.
@@ -93,82 +186,105 @@ class _LoansTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final library = AppScope.of(context).library;
 
-    return _Online<(LibraryOverview, List<LibraryLoan>)>(
-      load: () async => (await library.overview(), await library.loans()),
-      builder: (context, data, reload) {
-        final (overview, loans) = data;
-
-        if (!overview.enabled) {
-          return ListView(children: const [
-            SizedBox(height: 80),
-            EmptyState(message: 'المكتبةُ غير مفعّلة في هذا المعهد.\nيفعّلها مديرُ المعهد من إعداداتها في اللوحة.', icon: NzIcons.bookshelf),
-          ]);
-        }
-
-        final counts = overview.counts ?? const LibraryCounts();
+    return _Online<List<LibraryLoan>>(
+      load: library.loans,
+      builder: (context, loans, reload) {
+        final groups = [
+          ('متأخرة', NzIcons.warning, [for (final l in loans) if (l.overdue) l]),
+          ('تُستحقّ خلال ثلاثة أيام', NzIcons.clock, [for (final l in loans) if (!l.overdue && (l.daysLeft ?? 99) <= 3) l]),
+          ('جارية', NzIcons.book, [for (final l in loans) if (!l.overdue && (l.daysLeft ?? 99) > 3) l]),
+        ];
 
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(context.gutter(), 16, context.gutter(), 96),
           children: [
-            StatGrid(
-              children: [
-                StatCard(value: '${counts.loanable}', label: 'نسخٌ قابلة للإعارة', icon: NzIcons.book, hint: '+${counts.reference} للمطالعة الداخلية'),
-                StatCard(value: '${counts.active}', label: 'إعاراتٌ جارية', icon: NzIcons.clock),
-                StatCard(value: '${counts.overdue}', label: 'متأخرة', icon: NzIcons.warning),
-                StatCard(value: '${counts.readers}', label: 'قرّاءٌ أنجزوا كتاباً', icon: NzIcons.trophy),
-              ],
-            ),
-            const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () async {
-                if (await _lend(context) == true) {
+                if (await showDialog<bool>(context: context, builder: (_) => const _LendDialog()) == true) {
                   reload();
                 }
               },
               icon: const NzIcon(NzIcons.plus, size: 18),
-              label: const Text('إعارة جديدة'),
+              label: const Text('إعارةٌ جديدة'),
             ),
-            const SizedBox(height: 16),
-            Text('الإعارات الجارية', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            if (loans.isEmpty) const EmptyState(message: 'لا إعاراتٍ جارية.', icon: NzIcons.book),
-            for (final loan in loans)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: loan.book == null
-                      ? null
-                      : BookCover(title: loan.book!.title, coverPath: loan.book!.coverPath, shelfColor: loan.book!.shelf?.color, width: 36),
-                  title: Text(loan.book?.title ?? '—'),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      Text(loan.student ?? '—'),
-                      DueCountdownChip(daysLeft: loan.daysLeft ?? 0, overdue: loan.overdue),
-                    ],
-                  ),
-                  trailing: FilledButton.tonal(
-                    onPressed: () async {
-                      if (await _return(context, loan) == true) {
-                        reload();
-                      }
-                    },
-                    child: const Text('إرجاع'),
-                  ),
+            if (loans.isEmpty) const Padding(padding: EdgeInsets.only(top: 48), child: EmptyState(message: 'لا إعاراتٍ جارية.', icon: NzIcons.book)),
+            for (final (title, icon, items) in groups)
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: NzSpace.s4),
+                Row(
+                  spacing: NzSpace.s2,
+                  children: [
+                    NzIcon(icon, size: 18, color: context.nz.inkMuted),
+                    Text(title, style: NzType.title.copyWith(color: context.nz.ink)),
+                    Text('${items.length}', style: NzType.label.copyWith(color: context.nz.inkMuted)),
+                  ],
                 ),
-              ),
+                const SizedBox(height: NzSpace.s2),
+                for (final loan in items) _LoanCard(loan: loan, onReturned: reload),
+              ],
           ],
         );
       },
     );
   }
+}
 
-  Future<bool?> _lend(BuildContext context) => showDialog<bool>(context: context, builder: (_) => const _LendDialog());
+/// إعارةٌ جارية: حافّةٌ بلون إلحاحها، والغلافُ، والقارئ، وعدّادُ الموعد، وزرُّ الإرجاع.
+class _LoanCard extends StatelessWidget {
+  const _LoanCard({required this.loan, required this.onReturned});
 
-  Future<bool?> _return(BuildContext context, LibraryLoan loan) =>
-      showDialog<bool>(context: context, builder: (_) => _ReturnDialog(loan: loan));
+  final LibraryLoan loan;
+  final VoidCallback onReturned;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+    final edge = loan.overdue ? c.danger : ((loan.daysLeft ?? 99) <= 3 ? c.warning : c.success);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: NzSpace.s2),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 4, color: edge),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(NzSpace.s3),
+                child: Row(
+                  spacing: NzSpace.s3,
+                  children: [
+                    if (loan.book != null) BookCover(title: loan.book!.title, coverPath: loan.book!.coverPath, shelfColor: loan.book!.shelf?.color, width: 40),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Text(loan.book?.title ?? '—', style: NzType.label.copyWith(color: c.ink, fontWeight: FontWeight.w600)),
+                          Text(loan.student ?? '—', style: NzType.caption.copyWith(color: c.inkMuted)),
+                          DueCountdownChip(daysLeft: loan.daysLeft ?? 0, overdue: loan.overdue),
+                        ],
+                      ),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () async {
+                        if (await showDialog<bool>(context: context, builder: (_) => _ReturnDialog(loan: loan)) == true) {
+                          onReturned();
+                        }
+                      },
+                      child: const Text('إرجاع'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _LendDialog extends StatefulWidget {
@@ -325,6 +441,40 @@ class _ReturnDialog extends StatefulWidget {
 
 class _ReturnDialogState extends State<_ReturnDialog> {
   String _level = 'read';
+  LibraryOverview? _overview;
+  bool _asked = false;
+
+  static const _icons = {'returned': NzIcons.undo, 'read': NzIcons.book, 'summary': NzIcons.edit, 'activity': NzIcons.voice};
+  static const _hints = {
+    'returned': 'رجع ولم يُسأل عنه',
+    'read': 'سُئل عنه فأجاب',
+    'summary': 'كتب ملخّصاً',
+    'activity': 'مسرحيةٌ أو نشاط',
+  };
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) {
+      return;
+    }
+    _asked = true;
+    // المعاملاتُ من إعدادات المعهد، ولا تؤخّر الحوار: تظهر على البلاطات حين تصل.
+    AppScope.of(context).library.overview().then((value) {
+      if (mounted) {
+        setState(() => _overview = value);
+      }
+    }, onError: (_) {});
+  }
+
+  String _multiplier(String level) {
+    final value = _overview?.multiplierOf(level);
+    if (value == null) {
+      return '';
+    }
+
+    return '×${value == value.roundToDouble() ? value.round() : value}';
+  }
   late bool _onTime = !widget.loan.overdue;
   final _notes = TextEditingController();
   bool _busy = false;
@@ -362,27 +512,62 @@ class _ReturnDialogState extends State<_ReturnDialog> {
     return AlertDialog(
       title: const Text('إرجاعُ كتابٍ وتقييمُ الإنجاز'),
       content: SizedBox(
-        width: 400,
+        width: 560,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${widget.loan.book?.title ?? ''} — ${widget.loan.student ?? ''}', style: NzType.label),
-            const SizedBox(height: 8),
-            RadioGroup<String>(
-              groupValue: _level,
-              onChanged: (value) => setState(() => _level = value ?? _level),
-              child: Column(
-                children: [
-                  for (final MapEntry(key: value, value: label) in readingLevels.entries)
-                    RadioListTile<String>(value: value, title: Text(label), dense: true),
-                ],
-              ),
+            Row(
+              spacing: NzSpace.s3,
+              children: [
+                if (widget.loan.book != null)
+                  BookCover(title: widget.loan.book!.title, coverPath: widget.loan.book!.coverPath, shelfColor: widget.loan.book!.shelf?.color, width: 48),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      Text(widget.loan.book?.title ?? '', style: NzType.title),
+                      Text(widget.loan.student ?? '', style: NzType.caption.copyWith(color: context.nz.inkMuted)),
+                      DueCountdownChip(daysLeft: widget.loan.daysLeft ?? 0, overdue: widget.loan.overdue),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            CheckboxListTile(
+            const SizedBox(height: NzSpace.s3),
+            const SizedBox(height: 8),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth > 420 ? 4 : 2;
+                final width = (constraints.maxWidth - NzSpace.s2 * (columns - 1)) / columns;
+
+                return Wrap(
+                  spacing: NzSpace.s2,
+                  runSpacing: NzSpace.s2,
+                  children: [
+                    for (final MapEntry(key: value, value: label) in readingLevels.entries)
+                      SizedBox(
+                        width: width,
+                        child: LevelTile(
+                          icon: _icons[value] ?? NzIcons.book,
+                          label: label,
+                          multiplier: _multiplier(value),
+                          hint: _hints[value] ?? '',
+                          selected: _level == value,
+                          onTap: () => setState(() => _level = value),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: NzSpace.s2),
+            SwitchListTile(
               value: _onTime,
-              onChanged: (value) => setState(() => _onTime = value ?? _onTime),
+              onChanged: (value) => setState(() => _onTime = value),
               title: const Text('التزم بموعد الإرجاع'),
+              contentPadding: EdgeInsets.zero,
               dense: true,
             ),
             TextField(controller: _notes, decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)')),

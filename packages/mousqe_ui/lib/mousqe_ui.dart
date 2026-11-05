@@ -23,6 +23,8 @@ export 'src/widgets/student_avatar.dart';
 export 'src/widgets/status_badge.dart';
 export 'src/widgets/announcement_card.dart';
 export 'src/widgets/achievements.dart';
+export 'src/widgets/back_to_home_tab.dart';
+export 'src/widgets/library_hub.dart';
 export 'src/widgets/library_widgets.dart';
 export 'src/widgets/attendance_counts.dart';
 export 'src/widgets/attendance_status_badge.dart';

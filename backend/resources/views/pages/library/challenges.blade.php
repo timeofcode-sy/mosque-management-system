@@ -123,6 +123,8 @@ new #[Title('تحدّيات القراءة')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
+    <x-library-nav :enabled="$this->enabled" />
+
     <x-page-header heading="تحدّيات القراءة" :subheading="$this->institute?->name">
         @if ($this->enabled)
             <x-slot name="actions">
@@ -131,7 +133,6 @@ new #[Title('تحدّيات القراءة')] class extends Component {
         @endif
     </x-page-header>
 
-    <x-library-tabs :enabled="$this->enabled" />
 
     @if ($this->enabled)
         @if ($this->challenges->isEmpty())

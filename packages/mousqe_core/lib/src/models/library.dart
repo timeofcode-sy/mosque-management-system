@@ -198,13 +198,24 @@ abstract class LibraryCounts with _$LibraryCounts {
 /// `GET /admin/library`: أمفعّلةٌ هي، وأرقامُها، وتصنيفاتُها.
 @freezed
 abstract class LibraryOverview with _$LibraryOverview {
+  const LibraryOverview._();
+
   const factory LibraryOverview({
     @Default(false) bool enabled,
     LibraryCounts? counts,
     @Default([]) List<LibraryShelfRef> shelves,
+    @Default({}) Map<String, dynamic> settings,
   }) = _LibraryOverview;
 
   factory LibraryOverview.fromJson(Map<String, dynamic> json) => _$LibraryOverviewFromJson(json);
+
+  /// معاملُ كلّ مستوى إنجاز كما ضبطه المعهد — يُعرض على بلاطات الإرجاع (1.2.1).
+  num multiplierOf(String level) {
+    final points = (settings['points'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final multipliers = (points['level_multiplier'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+    return multipliers[level] as num? ?? const {'returned': 0, 'read': 1, 'summary': 2, 'activity': 3.5}[level] ?? 0;
+  }
 }
 
 /// مستوياتُ الإنجاز عند الإرجاع — قيمُ `ReadingLevel` الخادمية بتسمياتها.

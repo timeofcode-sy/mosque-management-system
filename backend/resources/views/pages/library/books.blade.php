@@ -257,6 +257,8 @@ new #[Title('فهرس المكتبة')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
+    <x-library-nav :enabled="$this->enabled" />
+
     <x-page-header heading="فهرس المكتبة" :subheading="$this->institute?->name">
         @if ($this->enabled)
             <x-slot name="actions">
@@ -267,7 +269,6 @@ new #[Title('فهرس المكتبة')] class extends Component {
         @endif
     </x-page-header>
 
-    <x-library-tabs :enabled="$this->enabled" />
 
     @if ($this->enabled)
         <div class="flex flex-wrap items-center gap-2" data-test="shelves-bar">

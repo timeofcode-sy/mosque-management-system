@@ -176,6 +176,11 @@ class Student extends Model implements Syncable
         return $this->hasMany(StudentBadge::class);
     }
 
+    public function libraryLoans(): HasMany
+    {
+        return $this->hasMany(LibraryLoan::class);
+    }
+
     public function evaluations(): HasMany
     {
         return $this->hasMany(Evaluation::class);

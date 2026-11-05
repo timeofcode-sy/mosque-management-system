@@ -183,6 +183,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // م.10.3 — المكتبة: لمدير المعهد ولأمينها، وإعداداتُها لمن يملك إعدادات المعهد.
     Route::middleware('permission:library.manage')->group(function () {
         Route::livewire('library', 'pages::library.index')->name('library.index');
+        Route::livewire('library/desk', 'pages::library.desk')->name('library.desk');
         Route::livewire('library/books', 'pages::library.books')->name('library.books');
         Route::livewire('library/readers', 'pages::library.readers')->name('library.readers');
         Route::livewire('library/challenges', 'pages::library.challenges')->name('library.challenges');

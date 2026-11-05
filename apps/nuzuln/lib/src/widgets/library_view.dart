@@ -42,7 +42,23 @@ class LibraryBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final board = profile.leaderboard;
     final myLevel = board?.levels.where((level) => level.level == board.me?.level).firstOrNull ?? board?.levels.firstOrNull;
+    final running = profile.challenges.firstOrNull;
+    final period = switch (board?.period) {
+      'course' => 'في الدورة',
+      'all' => 'منذ البداية',
+      _ => 'هذا الشهر',
+    };
 
+    void open(String title, List<Widget> children) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(title)),
+              body: ListView(padding: const EdgeInsets.only(bottom: NzSpace.s6), children: children),
+            ),
+          ),
+        );
+
+    // 🔄 1.2.1 — بوّابةٌ لا قائمةٌ طويلة: البطاقةُ وما يُقرأ الآن، ثم أبوابٌ يحمل كلٌّ منها خبره.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -55,32 +71,99 @@ class LibraryBody extends StatelessWidget {
           )
         else
           for (final loan in profile.current) _CurrentLoan(loan: loan),
-        _Heading('رفّي'),
-        if (profile.shelf.isEmpty)
-          const _Hint(text: 'يقف هنا كلُّ كتابٍ تُتمّه — بمستوى إنجازك فيه ونقاطه.')
-        else
-          BookShelfRow(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s5, NzSpace.s4, 0),
+          child: DoorGrid(
+            minWidth: 260,
             children: [
-              for (final loan in profile.shelf)
-                _ShelfBook(loan: loan, onTap: () => _showLoan(context, loan)),
+              DoorCard(
+                icon: NzIcons.bookshelf,
+                title: 'رفّي',
+                about: 'كلُّ كتابٍ أتممتَه بمستوى إنجازك فيه ونقاطه.',
+                news: profile.shelf.isEmpty ? 'رفٌّ ينتظر كتابه الأول' : '${profile.shelf.length} على الرف',
+                tone: profile.shelf.isEmpty ? DoorTone.neutral : DoorTone.bronze,
+                onTap: () => open('رفّي', [
+                  if (profile.shelf.isEmpty)
+                    const _Hint(text: 'يقف هنا كلُّ كتابٍ تُتمّه — بمستوى إنجازك فيه ونقاطه.')
+                  else ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s4, NzSpace.s4, 0),
+                      child: Text(
+                        '${profile.booksRead} كتاباً · ${profile.pagesRead} صفحة · ${_number(profile.points)} نقطة قراءة',
+                        style: NzType.label.copyWith(color: context.nz.inkMuted),
+                      ),
+                    ),
+                    const SizedBox(height: NzSpace.s3),
+                    for (var i = 0; i < profile.shelf.length; i += 3)
+                      BookShelfRow(
+                        children: [
+                          for (final loan in profile.shelf.skip(i).take(3))
+                            Builder(builder: (context) => _ShelfBook(loan: loan, onTap: () => _showLoan(context, loan))),
+                        ],
+                      ),
+                    const SizedBox(height: NzSpace.s4),
+                    // تحت الرفّ سجلُّه: كلُّ كتابٍ بمستوى إنجازه ونقاطه، ولمستُه تفتح تفصيلها.
+                    for (final loan in profile.shelf)
+                      Builder(
+                        builder: (context) => ListTile(
+                          onTap: () => _showLoan(context, loan),
+                          leading: loan.book == null
+                              ? null
+                              : BookCover(title: loan.book!.title, author: loan.book!.author, coverPath: loan.book!.coverPath, shelfColor: loan.book!.shelf?.color, width: 44),
+                          title: Text(loan.book?.title ?? '—'),
+                          subtitle: loan.levelLabel == null ? null : Text(loan.levelLabel!),
+                          trailing: Text('+${_number(loan.points)}', textDirection: TextDirection.ltr, style: NzType.title.copyWith(color: context.nz.bronzeInk)),
+                        ),
+                      ),
+                  ],
+                ]),
+              ),
+              DoorCard(
+                icon: NzIcons.flame,
+                title: 'تحدّيات القراءة',
+                about: 'أهدافٌ في مدّة، بنقاطٍ ووسام.',
+                news: running == null
+                    ? 'لا تحدّيَ جارياً'
+                    : (running.completed ? 'أتممتَ «${running.title}»' : '${running.booksDone} من ${running.targetBooks} · ${running.title}'),
+                tone: running == null ? DoorTone.neutral : DoorTone.bronze,
+                onTap: () => open('تحدّيات القراءة', [
+                  if (profile.challenges.isEmpty)
+                    const _Hint(text: 'لا تحدّيَ جارياً الآن — يعلنه أمينُ المكتبة.')
+                  else ...[
+                    const SizedBox(height: NzSpace.s3),
+                    for (final challenge in profile.challenges) _ChallengeCard(challenge: challenge),
+                  ],
+                ]),
+              ),
+              if (myLevel != null)
+                DoorCard(
+                  icon: NzIcons.trophy,
+                  title: 'لوحة التميّز',
+                  about: 'أوائلُ مستوى «${myLevel.level}» $period.',
+                  news: board?.me?.rank == null ? 'لم تُحسب رتبتك بعد' : 'المرتبة ${board!.me!.rank} من ${board.me!.of}',
+                  tone: (board?.me?.rank ?? 99) <= 3 ? DoorTone.bronze : DoorTone.neutral,
+                  onTap: () => open('لوحة التميّز', [
+                    _Heading('مستوى «${myLevel.level}» $period'),
+                    _LevelBoard(level: myLevel, me: board!.me),
+                  ]),
+                ),
+              if (onBrowse != null)
+                DoorCard(
+                  icon: NzIcons.book,
+                  title: 'الفهرس',
+                  about: 'كتبُ المكتبة بأغلفتها، وما هو متاحٌ الآن.',
+                  news: 'اختر كتابك التالي',
+                  onTap: onBrowse!,
+                ),
             ],
           ),
-        if (profile.challenges.isNotEmpty) ...[
-          _Heading('تحدّيات القراءة'),
-          for (final challenge in profile.challenges) _ChallengeCard(challenge: challenge),
-        ],
-        if (myLevel != null) ...[
-          _Heading('لوحة تميّز مستوى «${myLevel.level}» ${switch (board!.period) {
-            'course' => 'في الدورة',
-            'all' => 'منذ البداية',
-            _ => 'هذا الشهر',
-          }}'),
-          _LevelBoard(level: myLevel, me: board.me),
-        ],
+        ),
         const SizedBox(height: NzSpace.s5),
       ],
     );
   }
+
+  static String _number(num value) => value == value.roundToDouble() ? '${value.round()}' : '$value';
 
   static void _showLoan(BuildContext context, LibraryLoan loan) {
     final c = context.nz;
@@ -339,8 +422,8 @@ class _ShelfBook extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(top: NzSpace.s2),
         child: book == null
-            ? const SizedBox(width: 72, height: 108)
-            : BookCover(title: book.title, author: book.author, coverPath: book.coverPath, shelfColor: book.shelf?.color, width: 72),
+            ? const SizedBox(width: 100, height: 150)
+            : BookCover(title: book.title, author: book.author, coverPath: book.coverPath, shelfColor: book.shelf?.color, width: 100),
       ),
     );
   }

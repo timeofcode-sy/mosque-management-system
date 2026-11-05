@@ -18,11 +18,16 @@
     @if ($book->cover_path)
         <img src="{{ Storage::url($book->cover_path) }}" alt="{{ $book->title }}" class="h-full w-full object-cover" loading="lazy" />
     @else
-        <div class="nz-pattern-night flex h-full w-full flex-col justify-between p-2 ps-3">
-            <span class="absolute inset-y-0 start-0 w-1.5" style="background: {{ $color }}"></span>
+        {{-- 1.2.1 — غلافٌ هادئ: ليلٌ متدرّج، وكعبٌ بلون التصنيف يحدّه خطٌّ نحاسي، وإطارٌ نحاسيٌّ رفيع، والعنوانُ بالكوفي. --}}
+        <div class="relative h-full w-full bg-linear-to-b from-night-raised to-night">
+            <span class="absolute inset-y-0 start-0 w-[9%]" style="background: {{ $color }}"></span>
+            <span class="absolute inset-y-0 start-[9%] w-px bg-bronze/45"></span>
             @if ($size !== 'sm')
-                <span class="font-display text-[13px] leading-5 text-bronze line-clamp-4">{{ $book->title }}</span>
-                <span class="truncate text-[11px] text-mist/80">{{ $book->author }}</span>
+                <div class="absolute inset-y-[5%] end-[7%] start-[16%] flex flex-col items-center justify-between border border-bronze/35 p-2 text-center">
+                    <span class="flex flex-1 items-center font-display text-[13px] leading-5 text-bronze line-clamp-4">{{ $book->title }}</span>
+                    <flux:icon icon="star" class="size-3 text-bronze/70" />
+                    @if ($size === 'lg')<span class="mt-1 truncate text-[11px] text-mist/75">{{ $book->author }}</span>@endif
+                </div>
             @endif
         </div>
     @endif

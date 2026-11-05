@@ -4,7 +4,7 @@ import 'package:nuzul_ui/nuzul_ui.dart';
 import 'student_avatar.dart';
 
 /// غلافُ كتاب بنسبة 2:3 — م.10.5. الصورةُ إن رُفعت (عبر [MediaScope] المخزَّن، فالأغلفةُ كثيرة
-/// وتُنزَّل مرّةً واحدة)، وإلا غلافٌ مولَّد بهوية نزلاً: ليلٌ منقوش، وشريطٌ بلون التصنيف على حافته،
+/// وتُنزَّل مرّةً واحدة)، وإلا غلافٌ مولَّد بهوية نزلاً: ليلٌ متدرّج، وكعبٌ بلون التصنيف، وإطارٌ نحاسي،
 /// والعنوانُ بالخط الكوفي.
 class BookCover extends StatelessWidget {
   const BookCover({
@@ -43,40 +43,69 @@ class BookCover extends StatelessWidget {
     final stripe = parseHex(shelfColor) ?? NzBrand.bronzeDeep;
     final small = width < 64;
 
-    final generated = Stack(
-      children: [
-        const Positioned.fill(child: NzPattern(scale: 0.5)),
-        PositionedDirectional(start: 0, top: 0, bottom: 0, width: width * 0.06, child: ColoredBox(color: stripe)),
-        if (!small)
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(width * 0.12, width * 0.08, width * 0.07, width * 0.07),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: NzType.label.copyWith(
-                    fontFamily: NzFonts.display,
-                    package: nzPackage,
-                    color: NzBrand.bronze,
-                    fontSize: (width / 7.5).clamp(12, 20),
-                    height: 1.35,
+    // 🔄 1.2.1 — غلافٌ هادئ بدل النقش الكثيف: ليلٌ متدرّج، وكعبٌ بلون الرفّ يحدّه خطٌّ نحاسي، وإطارٌ
+    // نحاسيٌّ رفيع، والعنوانُ بالكوفي، وتحته نجمةُ الهوية وحدها — فيُقرأ العنوانُ ولو صغر الغلاف.
+    final spine = width * 0.09;
+    final generated = DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [NzBrand.nightRaised, NzBrand.night],
+        ),
+      ),
+      child: Stack(
+        children: [
+          PositionedDirectional(start: 0, top: 0, bottom: 0, width: spine, child: ColoredBox(color: stripe)),
+          PositionedDirectional(start: spine, top: 0, bottom: 0, width: 1, child: ColoredBox(color: NzBrand.bronze.withValues(alpha: 0.45))),
+          if (!small)
+            PositionedDirectional(
+              start: spine + width * 0.07,
+              end: width * 0.07,
+              top: width * 0.07,
+              bottom: width * 0.07,
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border.all(color: NzBrand.bronze.withValues(alpha: 0.35))),
+                child: Padding(
+                  padding: EdgeInsets.all(width * 0.07),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            title,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: NzType.label.copyWith(
+                              fontFamily: NzFonts.display,
+                              package: nzPackage,
+                              color: NzBrand.bronze,
+                              fontSize: (width / 7).clamp(12, 22),
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ),
+                      NzIcon(NzIcons.star, size: (width / 9).clamp(10, 16), color: NzBrand.bronze.withValues(alpha: 0.7)),
+                      if (author != null && width >= 80) ...[
+                        SizedBox(height: width * 0.04),
+                        Text(
+                          author!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: NzType.caption.copyWith(color: NzBrand.mist.withValues(alpha: 0.75)),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                if (author != null)
-                  Text(
-                    author!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: NzType.caption.copyWith(color: NzBrand.mist.withValues(alpha: 0.8)),
-                  ),
-              ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
 
     return Semantics(

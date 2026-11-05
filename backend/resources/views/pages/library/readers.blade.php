@@ -72,9 +72,10 @@ new #[Title('القرّاء ولوحة التميّز')] class extends Component
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
+    <x-library-nav :enabled="$this->enabled" />
+
     <x-page-header heading="القرّاء ولوحة التميّز" :subheading="$this->institute?->name" />
 
-    <x-library-tabs :enabled="$this->enabled" />
 
     @if ($this->enabled)
         <div class="flex items-center gap-2">

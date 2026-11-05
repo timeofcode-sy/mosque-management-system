@@ -46,7 +46,7 @@ class LibraryScreenTest extends TestCase
         $this->assertSame(['إعدادي' => 8], $settings['leaderboard']['top_per_level']);
         $this->assertSame(5, LibraryShelf::query()->where('institute_id', $this->institute->id)->count());
 
-        foreach (['library.index', 'library.books', 'library.readers', 'library.challenges', 'library.history'] as $route) {
+        foreach (['library.index', 'library.desk', 'library.books', 'library.readers', 'library.challenges', 'library.history'] as $route) {
             $this->get(route($route))->assertOk();
         }
     }
@@ -79,7 +79,7 @@ class LibraryScreenTest extends TestCase
         $book = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'pages' => 160]);
         $student = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'زيد']);
 
-        $screen = Livewire::test('pages::library.index')
+        $screen = Livewire::test('pages::library.desk')
             ->set('bookSearch', $book->code)
             ->call('chooseBook', $book->id)
             ->set('studentSearch', 'زيد')
@@ -95,6 +95,43 @@ class LibraryScreenTest extends TestCase
             ->call('confirmReturn');
 
         $this->assertSame(33.0, (float) $loan->refresh()->points);
+    }
+
+    public function test_the_hub_opens_each_door_with_its_news(): void
+    {
+        $this->enable();
+        $book = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'title' => 'رجال حول الرسول', 'pages' => 200]);
+        $late = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'سالم']);
+        $reader = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'ياسر']);
+        LibraryLoan::create(['library_book_id' => $book->id, 'student_id' => $late->id, 'loaned_on' => today()->subDays(20), 'due_on' => today()->subDays(2)]);
+        LibraryLoan::create(['library_book_id' => $book->id, 'student_id' => $reader->id, 'loaned_on' => today()->subDays(9), 'due_on' => today()->addDays(5),
+            'returned_on' => today(), 'level' => 'summary', 'on_time' => true, 'points' => 30]);
+
+        Livewire::test('pages::library.index')
+            ->assertSeeHtml('data-test="door-desk"')
+            ->assertSeeHtml('data-test="door-books"')
+            ->assertSee('1 متأخرة')
+            ->assertSee('سالم')
+            ->assertSee('ياسر')
+            ->assertSee('+30');
+    }
+
+    public function test_the_desk_groups_loans_by_urgency_and_blocks_a_reader_at_the_limit(): void
+    {
+        $this->enable();
+        $books = LibraryBook::factory()->count(3)->create(['institute_id' => $this->institute->id, 'copies' => 2]);
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'عمر']);
+        LibraryLoan::create(['library_book_id' => $books[0]->id, 'student_id' => $student->id, 'loaned_on' => today()->subDays(20), 'due_on' => today()->subDay()]);
+        LibraryLoan::create(['library_book_id' => $books[1]->id, 'student_id' => $student->id, 'loaned_on' => today()->subDays(5), 'due_on' => today()->addDays(2)]);
+
+        $desk = Livewire::test('pages::library.desk')->call('chooseStudent', $student->id);
+
+        $this->assertCount(1, $desk->get('board')['overdue']);
+        $this->assertCount(1, $desk->get('board')['soon']);
+        $desk->assertSee('بلغ حدَّ الإعارات المفتوحة')
+            ->call('chooseBook', $books[2]->id)
+            ->call('lend')
+            ->assertHasErrors('bookId');
     }
 
     public function test_the_legacy_backup_imports_books_and_matched_loans(): void

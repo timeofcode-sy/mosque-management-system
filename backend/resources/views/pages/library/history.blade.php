@@ -101,9 +101,10 @@ new #[Title('أرشيف الإعارات')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
+    <x-library-nav :enabled="$this->enabled" />
+
     <x-page-header heading="أرشيف الإعارات" :subheading="$this->institute?->name" />
 
-    <x-library-tabs :enabled="$this->enabled" />
 
     @if ($this->enabled)
         <flux:input wire:model.live.debounce.300ms="search" placeholder="ابحث بالكتاب أو الطالب" icon="magnifying-glass" class="max-w-sm" />

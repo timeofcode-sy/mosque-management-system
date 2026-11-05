@@ -58,9 +58,10 @@ new #[Title('إعدادات المكتبة')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
+    <x-library-nav />
+
     <x-page-header heading="إعدادات المكتبة والشارات" :subheading="$this->institute?->name" />
 
-    <x-library-tabs />
 
     <form wire:submit="save" class="flex flex-col gap-6">
         <section class="flex flex-col gap-4 rounded-xl border border-line bg-raised p-5">
