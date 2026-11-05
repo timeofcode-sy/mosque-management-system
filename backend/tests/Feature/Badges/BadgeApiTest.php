@@ -192,6 +192,10 @@ class BadgeApiTest extends TestCase
             ->assertJsonPath('data.next.0.remaining', 3)
             ->assertJsonPath('data.next.0.percent', 40)
             ->assertJsonPath('data.counts.service', 1)
+            // 1.2.1 — صفحةُ الوسام: كيف يُنال، وكم طالباً ناله في المعهد.
+            ->assertJsonPath('data.earned.0.badge.holders', 1)
+            ->assertJsonPath('data.next.0.badge.holders', 0)
+            ->assertJsonPath('data.next.0.badge.how', 'تُنال مرّةً واحدة حين يبلغ رصيدُك في «عدد التسميعات» 5.')
             ->assertJsonStructure(['data' => ['honour_wall' => ['period', 'entries']]]);
     }
 

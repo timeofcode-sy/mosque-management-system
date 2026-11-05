@@ -35,15 +35,44 @@ class StudentBadgesQuery
             ->orderByDesc('id')
             ->get();
 
+        $next = $this->next($student, $earned);
+        $this->countHolders($student, [...$earned->pluck('badge')->filter()->all(), ...array_column($next, 'badge')]);
+
         return [
             'earned' => $earned,
-            'next' => $this->next($student, $earned),
+            'next' => $next,
             'honour_wall' => $withHonourWall ? $this->honourWall->forStudent($student) : [],
             'counts' => $earned
                 ->groupBy(fn (StudentBadge $award): string => (string) $award->badge?->category?->value)
                 ->map->count()
                 ->all(),
         ];
+    }
+
+    /**
+     * كم طالباً في المعهد نال كلَّ شارة — 1.2.1، لصفحة الوسام («نالها 12 طالباً»). استعلامٌ واحد
+     * للشارات كلّها، والنتيجةُ على الشارة نفسها فيقرؤها `BadgeResource`.
+     *
+     * @param  list<Badge>  $badges
+     */
+    private function countHolders(Student $student, array $badges): void
+    {
+        $ids = array_values(array_unique(array_map(fn (Badge $badge): int => $badge->id, $badges)));
+
+        if ($ids === []) {
+            return;
+        }
+
+        $counts = StudentBadge::query()
+            ->whereIn('badge_id', $ids)
+            ->whereHas('student', fn ($query) => $query->where('institute_id', $student->institute_id))
+            ->selectRaw('badge_id, count(distinct student_id) as holders')
+            ->groupBy('badge_id')
+            ->pluck('holders', 'badge_id');
+
+        foreach ($badges as $badge) {
+            $badge->setAttribute('holders_count', (int) ($counts[$badge->id] ?? 0));
+        }
     }
 
     /**

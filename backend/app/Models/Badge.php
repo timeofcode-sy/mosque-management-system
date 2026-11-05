@@ -97,6 +97,34 @@ class Badge extends Model implements Syncable
     }
 
     /**
+     * كيف تُنال هذه الشارة — جملةٌ عربية من قواعدها نفسها، تُعرض في صفحة الوسام (1.2.1).
+     */
+    public function howToEarn(): string
+    {
+        // «نسبة الحضور %» ← «نسبة الحضور»: النسبةُ تُكتب مع الرقم.
+        $metric = trim(str_replace('%', '', (string) $this->metric?->label()));
+        $percent = $this->metric?->unit() === '%' ? '%' : '';
+        $number = fn (?float $value): string => $value === null ? '' : rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+        $every = match ($this->period?->value) {
+            'week' => 'كلّ أسبوع',
+            'month' => 'كلّ شهر',
+            default => 'كلّ دورة',
+        };
+        $who = (int) $this->top_n <= 1 ? 'للأول' : 'لأوّل '.$this->top_n;
+
+        return match ($this->kind) {
+            BadgeKind::Milestone => "تُنال مرّةً واحدة حين يبلغ رصيدُك في «{$metric}» {$number((float) $this->threshold)}{$percent}.",
+            BadgeKind::PeriodLeader => "تُمنح في نهاية {$every} {$who} في {$this->scope?->label()} في «{$metric}»"
+                .($this->min_value !== null ? "، على ألّا يقلّ رصيدُه عن {$number((float) $this->min_value)}" : '').'.',
+            BadgeKind::Streak => "تُمنح في نهاية {$every} لمن بلغ {$number((float) $this->threshold)}{$percent} في «{$metric}»"
+                .($this->min_sessions ? "، في {$this->min_sessions} جلسات على الأقل" : '').'.',
+            default => $this->teacher_can_award
+                ? 'يمنحها الأستاذ أو المشرف تقديراً لعملٍ يستحقّها، ومعها كلمتُه.'
+                : 'يمنحها المشرف أو مدير المعهد تقديراً لعملٍ يستحقّها، ومعها كلمتُه.',
+        };
+    }
+
+    /**
      * @see Syncable
      */
     public function syncInstituteId(): ?int

@@ -23,6 +23,9 @@ class BadgeResource extends JsonResource
             'key' => $this->key,
             'name' => $this->name,
             'description' => $this->description,
+            // 1.2.1 — صفحةُ الوسام: كيف يُنال، وكم طالباً في المعهد ناله (حين يُحسب).
+            'how' => $this->howToEarn(),
+            'holders' => $this->getAttribute('holders_count'),
             'icon' => $this->icon,
             'tier' => $this->tier?->value,
             'category' => $this->category?->value,

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
-/// «إنجازاتي» — م.10.5: خزانةُ الأوسمة مجمَّعةً بالمجال، ثم «في الطريق» إلى العتبات التالية،
-/// ثم جدارُ شرف الحلقة لآخر أسبوعٍ أُغلق. يستعملها الطالب لنفسه ووليُّ الأمر لابنه.
+/// «إنجازاتي» — م.10.5، و🔄 1.2.1: أبرزُ الأوسمة (والباقي في صفحة)، ثم الأقربُ في الطريق (والباقي في
+/// صفحة)، ثم جدارُ شرف الحلقة لآخر أسبوعٍ أُغلق. ولكلّ وسامٍ صفحتُه. يستعملها الطالب لنفسه ووليُّ الأمر لابنه.
 class AchievementsScreen extends StatelessWidget {
   const AchievementsScreen({super.key, required this.load, this.title = 'إنجازاتي', this.ownerName});
 
@@ -31,58 +31,67 @@ class AchievementsBody extends StatelessWidget {
 
   final BadgeCabinet cabinet;
 
-  static const _categories = {
-    'quran': 'القرآن',
-    'hadith': 'الحديث',
-    'mutun': 'المتون',
-    'behavior': 'الأدب',
-    'attendance': 'الحضور',
-    'exams': 'الاختبارات',
-    'library': 'المكتبة',
-    'service': 'التطوّع والخدمة',
-    'general': 'عامّة',
-  };
+  static const _tierRank = {'gold': 0, 'silver': 1, 'bronze': 2};
+
+  /// الأوسمةُ مرتّبةً بلا أقسام — 🔄 1.2.1: الأرفعُ رتبةً أوّلاً، ثم الأكثرُ تكراراً، ثم الأحدث.
+  static List<({BadgeAward latest, int count})> ranked(BadgeCabinet cabinet) {
+    final groups = [...cabinet.grouped];
+    groups.sort((a, b) {
+      final tier = (_tierRank[a.latest.badge.tier] ?? 3).compareTo(_tierRank[b.latest.badge.tier] ?? 3);
+      if (tier != 0) {
+        return tier;
+      }
+      final count = b.count.compareTo(a.count);
+      if (count != 0) {
+        return count;
+      }
+
+      return (b.latest.awardedOn ?? '').compareTo(a.latest.awardedOn ?? '');
+    });
+
+    return groups;
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
-    final groups = cabinet.grouped;
+    final medals = ranked(cabinet);
+    final highlights = medals.take(6).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Summary(total: cabinet.earned.length, kinds: groups.length),
-        if (groups.isEmpty)
+        _Summary(total: cabinet.earned.length, kinds: medals.length),
+        if (medals.isEmpty)
           const Padding(
             padding: EdgeInsets.all(NzSpace.s4),
             child: EmptyState(
               icon: NzIcons.medal,
               message: 'لم تُنل أوسمةٌ بعد.\nأوّلُ جزءٍ يُحفظ، وأوّلُ كتابٍ يُقرأ، وأدبُ الأسبوع — كلُّها أوسمة.',
             ),
+          )
+        else ...[
+          _Heading(
+            'أبرز الأوسمة',
+            action: medals.length > highlights.length ? 'كلُّ الأوسمة (${medals.length})' : null,
+            onAction: () => _open(context, 'كلُّ الأوسمة', [
+              const SizedBox(height: NzSpace.s4),
+              _MedalGrid(cabinet: cabinet, medals: medals),
+            ]),
           ),
-        for (final MapEntry(key: category, value: label) in _categories.entries)
-          if (groups.where((group) => group.latest.badge.category == category).toList() case final inCategory
-              when inCategory.isNotEmpty) ...[
-            _Heading(label),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4),
-              child: Wrap(
-                spacing: NzSpace.s3,
-                runSpacing: NzSpace.s4,
-                children: [
-                  for (final group in inCategory)
-                    _MedalTile(
-                      award: group.latest,
-                      count: group.count,
-                      onTap: () => _showAward(context, group.latest, group.count),
-                    ),
-                ],
-              ),
-            ),
-          ],
+          _MedalGrid(cabinet: cabinet, medals: highlights),
+        ],
         if (cabinet.next.isNotEmpty) ...[
-          const _Heading('في الطريق'),
-          for (final progress in cabinet.next.take(6)) _ProgressTile(progress: progress),
+          _Heading(
+            'في الطريق',
+            action: cabinet.next.length > 3 ? 'كلُّ ما في الطريق (${cabinet.next.length})' : null,
+            onAction: () => _open(context, 'في الطريق', [
+              const SizedBox(height: NzSpace.s3),
+              for (final progress in cabinet.next) _ProgressTile(progress: progress),
+            ]),
+          ),
+          // الأقربُ إلى النيل أوّلاً — الخادمُ يرتّبها بالنسبة.
+          for (final progress in cabinet.next.take(3)) _ProgressTile(progress: progress),
         ],
         if (cabinet.honourWall.entries.isNotEmpty) ...[
           const _Heading('جدار شرف الحلقة'),
@@ -93,51 +102,262 @@ class AchievementsBody extends StatelessWidget {
     );
   }
 
-  static void _showAward(BuildContext context, BadgeAward award, int count) {
-    final c = context.nz;
-    final awardedOn = DateTime.tryParse(award.awardedOn ?? '');
+  static void _open(BuildContext context, String title, List<Widget> children) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(title)),
+            body: ListView(padding: const EdgeInsets.only(bottom: NzSpace.s6), children: children),
+          ),
+        ),
+      );
+}
 
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(NzSpace.s5, 0, NzSpace.s5, NzSpace.s6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: NzSpace.s2,
-          children: [
-            BadgeMedal(icon: award.badge.icon, tier: award.badge.tier, size: 88, count: count),
-            const SizedBox(height: NzSpace.s2),
-            Text(award.badge.name, style: NzType.display3.copyWith(color: c.ink)),
-            if (award.badge.description != null)
-              Text(award.badge.description!, textAlign: TextAlign.center, style: NzType.body.copyWith(color: c.inkMuted)),
-            Wrap(
-              alignment: WrapAlignment.center,
+/// شبكةُ أوسمةٍ بثلاثة أعمدة: الوسامُ واسمُه وعددُ مرّاته، ولمستُه تفتح صفحته.
+class _MedalGrid extends StatelessWidget {
+  const _MedalGrid({required this.cabinet, required this.medals});
+
+  final BadgeCabinet cabinet;
+  final List<({BadgeAward latest, int count})> medals;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = (constraints.maxWidth / 110).floor().clamp(3, 6);
+          final width = (constraints.maxWidth - NzSpace.s2 * (columns - 1)) / columns;
+
+          return Wrap(
+            spacing: NzSpace.s2,
+            runSpacing: NzSpace.s2,
+            children: [
+              for (final group in medals)
+                SizedBox(
+                  width: width,
+                  child: _MedalTile(
+                    award: group.latest,
+                    count: group.count,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BadgeDetailScreen(
+                          badge: group.latest.badge,
+                          awards: [
+                            for (final award in cabinet.earned)
+                              if (award.badge.uuid == group.latest.badge.uuid) award,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// صفحةُ الوسام — 1.2.1: ما هو، وكيف يُنال، ومتى نلتَه (كلَّ مرّة)، وأين أنت منه إن لم تنله،
+/// وكم طالباً في المعهد ناله.
+class BadgeDetailScreen extends StatelessWidget {
+  const BadgeDetailScreen({super.key, required this.badge, this.awards = const [], this.progress});
+
+  final BadgeInfo badge;
+  final List<BadgeAward> awards;
+  final BadgeProgress? progress;
+
+  static const _tiers = {'gold': 'ذهبي', 'silver': 'فضي', 'bronze': 'برونزي'};
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+    final earned = awards.isNotEmpty;
+    final reach = progress;
+    final holders = badge.holders;
+
+    Widget section(String title, String icon, Widget child) => Card(
+          margin: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s3, NzSpace.s4, 0),
+          child: Padding(
+            padding: const EdgeInsets.all(NzSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: NzSpace.s2,
-              runSpacing: NzSpace.s2,
               children: [
-                if (award.scope != null) NzTag(award.scope!),
-                if (award.rank != null) NzTag('المرتبة ${award.rank}', bronze: true),
-                if (award.valueLabel != null) NzTag(award.valueLabel!, bronze: true),
+                Row(
+                  spacing: NzSpace.s2,
+                  children: [
+                    NzIcon(icon, size: 18, color: c.bronzeInk),
+                    Text(title, style: NzType.title.copyWith(color: c.ink)),
+                  ],
+                ),
+                child,
               ],
             ),
-            if (awardedOn != null)
-              Text('نالَه ${formatLongDate(awardedOn)}', style: NzType.caption.copyWith(color: c.inkMuted)),
-            if (award.note != null)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(NzSpace.s3),
-                decoration: BoxDecoration(color: c.bronzeSoft, borderRadius: BorderRadius.circular(NzRadius.md)),
-                child: Text(
-                  award.awardedBy == null ? award.note! : '«${award.note!}» — ${award.awardedBy}',
-                  style: NzType.body.copyWith(color: c.bronzeInk),
+          ),
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(badge.name)),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: NzSpace.s6),
+        children: [
+          Container(
+            margin: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s4, NzSpace.s4, 0),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: NzBrand.night, borderRadius: BorderRadius.circular(NzRadius.md)),
+            child: Stack(
+              children: [
+                const Positioned.fill(child: NzPattern(scale: 0.8)),
+                Padding(
+                  padding: const EdgeInsets.all(NzSpace.s5),
+                  child: Column(
+                    spacing: NzSpace.s2,
+                    children: [
+                      BadgeMedal(icon: badge.icon, tier: badge.tier, size: 104, locked: !earned, count: awards.length),
+                      const SizedBox(height: NzSpace.s1),
+                      Text(badge.name, textAlign: TextAlign.center, style: NzType.display3.copyWith(color: NzBrand.bronze)),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: NzSpace.s2,
+                        runSpacing: NzSpace.s1,
+                        children: [
+                          _Chip(_tiers[badge.tier] ?? badge.tier),
+                          if (badge.kindLabel != null) _Chip(badge.kindLabel!),
+                          if (badge.categoryLabel != null) _Chip(badge.categoryLabel!),
+                        ],
+                      ),
+                      Text(
+                        earned ? (awards.length > 1 ? 'نلتَه ${awards.length} مرّات' : 'نلتَه') : 'لم تنله بعد',
+                        style: NzType.label.copyWith(color: NzBrand.mist),
+                      ),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+          ),
+          if (badge.description != null && badge.description!.isNotEmpty)
+            section('ما هو', NzIcons.informationCircle, Text(badge.description!, style: NzType.body.copyWith(color: c.ink))),
+          if (badge.how != null) section('كيف يُنال', NzIcons.lightbulb, Text(badge.how!, style: NzType.body.copyWith(color: c.ink))),
+          if (reach != null)
+            section(
+              'أين أنت منه',
+              NzIcons.trend,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: NzSpace.s2,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(NzRadius.sm),
+                    child: LinearProgressIndicator(
+                      value: reach.percent / 100,
+                      minHeight: 10,
+                      color: c.bronzeInk,
+                      backgroundColor: c.surfaceSunken,
+                    ),
+                  ),
+                  Text(
+                    '${_number(reach.current)} من ${_number(reach.threshold)} — بقي ${_number(reach.remaining)} ${badge.unit ?? ''}',
+                    style: NzType.label.copyWith(color: c.inkMuted),
+                  ),
+                ],
               ),
-            if (count > 1)
-              Text('ناله $count مرّات', style: NzType.label.copyWith(color: c.bronzeInk)),
+            ),
+          if (earned)
+            section(
+              'متى نلتَه',
+              NzIcons.calendar,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, award) in awards.indexed) ...[
+                    if (index > 0) Divider(color: c.line, height: NzSpace.s5),
+                    _AwardLine(award: award),
+                  ],
+                ],
+              ),
+            ),
+          if (holders != null)
+            section(
+              'في المعهد',
+              NzIcons.students,
+              Text(
+                switch (holders) {
+                  0 => 'لم ينله أحدٌ بعد — كن الأول.',
+                  1 => earned ? 'أنت وحدك من ناله في المعهد.' : 'ناله طالبٌ واحد في المعهد.',
+                  2 => 'ناله طالبان في المعهد.',
+                  final n when n <= 10 => 'ناله $n طلاب في المعهد.',
+                  final n => 'ناله $n طالباً في المعهد.',
+                },
+                style: NzType.body.copyWith(color: c.ink),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _number(num value) => value == value.roundToDouble() ? '${value.round()}' : '$value';
+}
+
+/// مرّةٌ نِيل فيها الوسام: تاريخُها، ونطاقُها ورتبتُه وقيمتُه، وكلمةُ من منحه.
+class _AwardLine extends StatelessWidget {
+  const _AwardLine({required this.award});
+
+  final BadgeAward award;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+    final on = DateTime.tryParse(award.awardedOn ?? '');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: NzSpace.s1,
+      children: [
+        Text(on == null ? '—' : formatLongDate(on), style: NzType.label.copyWith(color: c.ink, fontWeight: FontWeight.w600)),
+        Wrap(
+          spacing: NzSpace.s2,
+          runSpacing: NzSpace.s1,
+          children: [
+            if (award.scope != null) NzTag(award.scope!),
+            if (award.rank != null) NzTag('المرتبة ${award.rank}', bronze: true),
+            if (award.valueLabel != null) NzTag(award.valueLabel!, bronze: true),
+            if (award.automatic) const NzTag('آلي') else if (award.awardedBy != null) NzTag('منحه ${award.awardedBy}'),
           ],
         ),
+        if (award.note != null)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(NzSpace.s3),
+            decoration: BoxDecoration(color: c.bronzeSoft, borderRadius: BorderRadius.circular(NzRadius.md)),
+            child: Text(
+              award.awardedBy == null ? award.note! : '«${award.note!}» — ${award.awardedBy}',
+              style: NzType.body.copyWith(color: c.bronzeInk),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// وسمٌ صغير على اللوحة الليلية.
+class _Chip extends StatelessWidget {
+  const _Chip(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: NzSpace.s2, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: NzBrand.bronze.withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(NzRadius.sm),
       ),
+      child: Text(text, style: NzType.caption.copyWith(color: NzBrand.bronze)),
     );
   }
 }
@@ -193,15 +413,22 @@ class _Summary extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text);
+  const _Heading(this.text, {this.action, this.onAction});
 
   final String text;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s5, NzSpace.s4, NzSpace.s3),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      padding: const EdgeInsets.fromLTRB(NzSpace.s4, NzSpace.s5, NzSpace.s2, NzSpace.s2),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+        ],
+      ),
     );
   }
 }
@@ -215,23 +442,26 @@ class _MedalTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 88,
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(NzRadius.md),
-        child: Column(
-          spacing: NzSpace.s1,
-          children: [
-            BadgeMedal(icon: award.badge.icon, tier: award.badge.tier, count: count, semanticLabel: award.badge.name),
-            Text(
-              award.badge.name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: NzType.caption.copyWith(color: context.nz.ink, fontWeight: FontWeight.w600),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: NzSpace.s2, vertical: NzSpace.s3),
+          child: Column(
+            spacing: NzSpace.s2,
+            children: [
+              BadgeMedal(icon: award.badge.icon, tier: award.badge.tier, count: count, size: 60, semanticLabel: award.badge.name),
+              Text(
+                award.badge.name,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: NzType.caption.copyWith(color: context.nz.ink, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -252,7 +482,12 @@ class _ProgressTile extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.fromLTRB(NzSpace.s4, 0, NzSpace.s4, NzSpace.s2),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => BadgeDetailScreen(badge: progress.badge, progress: progress)),
+        ),
+        child: Padding(
         padding: const EdgeInsets.all(NzSpace.s3),
         child: Row(
           spacing: NzSpace.s3,
@@ -282,6 +517,7 @@ class _ProgressTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

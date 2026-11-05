@@ -15,6 +15,12 @@ abstract class BadgeInfo with _$BadgeInfo {
     String? key,
     required String name,
     String? description,
+
+    /// 1.2.1 — كيف تُنال، جملةٌ يكتبها الخادم من قواعدها.
+    String? how,
+
+    /// 1.2.1 — كم طالباً في المعهد نالها؛ `null` حين لا يُحسب (الكتالوج).
+    int? holders,
     @Default('medal') String icon,
     @Default('bronze') String tier,
     @Default('general') String category,

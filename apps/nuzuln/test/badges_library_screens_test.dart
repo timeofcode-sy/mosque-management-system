@@ -55,7 +55,7 @@ Map<String, dynamic> _cabinet() => {
           },
           {
             'uuid': 'a3',
-            'badge': {'uuid': 'b-vol', 'name': 'متطوّع', 'icon': 'hand', 'tier': 'bronze', 'category': 'service', 'kind': 'manual'},
+            'badge': {'uuid': 'b-vol', 'name': 'متطوّع', 'icon': 'hand', 'tier': 'bronze', 'category': 'service', 'kind': 'manual', 'how': 'يمنحها الأستاذ أو المشرف تقديراً لعملٍ يستحقّها، ومعها كلمتُه.', 'holders': 4},
             'note': 'نظّف المصلّى',
             'awarded_by': 'الأستاذ خالد',
             'automatic': false,
@@ -140,7 +140,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('3'), findsOneWidget, reason: 'ثلاثة أوسمة');
-    expect(find.text('الأدب'), findsOneWidget);
+    // 🔄 1.2.1 — بلا أقسام: أبرزُ الأوسمة، ثم الأقربُ في الطريق.
+    expect(find.text('أبرز الأوسمة'), findsOneWidget);
+    expect(find.text('الأدب'), findsNothing);
     expect(find.text('×2'), findsOneWidget);
     expect(find.text('في الطريق'), findsOneWidget);
     expect(find.text('بقي 2 جزءاً'), findsOneWidget);
@@ -151,6 +153,10 @@ void main() {
     await tester.scrollUntilVisible(find.text('متطوّع'), -200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('متطوّع'));
     await tester.pumpAndSettle();
+    // صفحةُ الوسام: كيف يُنال، ومتى نِيل بكلمة مانحه، وكم طالباً ناله.
+    expect(find.text('كيف يُنال'), findsOneWidget);
+    expect(find.text('يمنحها الأستاذ أو المشرف تقديراً لعملٍ يستحقّها، ومعها كلمتُه.'), findsOneWidget);
+    await tester.dragUntilVisible(find.text('ناله 4 طلاب في المعهد.'), find.byType(ListView).last, const Offset(0, -200));
     expect(find.text('«نظّف المصلّى» — الأستاذ خالد'), findsOneWidget);
   });
 
@@ -165,9 +171,24 @@ void main() {
     expect(find.text('بقي يومان'), findsOneWidget);
     expect(find.text('جزيرة الكنز'), findsWidgets);
 
-    await tester.scrollUntilVisible(find.textContaining('أنت في المرتبة 7 من 9'), 300, scrollable: find.byType(Scrollable).first);
+    // 🔄 1.2.1 — أبوابٌ تحمل أخبارها، وكلُّ بابٍ يفتح صفحته.
+    expect(find.text('المرتبة 7 من 9'), findsOneWidget);
+    expect(find.textContaining('أربعة كتب هذا الشهر'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('لوحة التميّز'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('لوحة التميّز'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(find.textContaining('أنت في المرتبة 7 من 9'), find.byType(ListView).last, const Offset(0, -200));
     expect(find.text('عمر خالد'), findsOneWidget);
     expect(find.text('حمزة سامر'), findsOneWidget);
+
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('تحدّيات القراءة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('تحدّيات القراءة'));
+    await tester.pumpAndSettle();
     expect(find.text('أربعة كتب هذا الشهر'), findsOneWidget);
   });
 
