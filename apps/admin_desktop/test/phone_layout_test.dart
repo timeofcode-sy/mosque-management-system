@@ -673,6 +673,30 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('a tab left on an inner page opens on its first page when we come back', (
+    tester,
+  ) async {
+    await boot(SeededRoles.developer);
+    await seed();
+    await pumpPhone(tester);
+
+    await tester.tap(navItem('المزيد'));
+    await idle(tester);
+    await tester.tap(find.text('الحلقات'));
+    await idle(tester);
+    expect(find.byType(CirclesScreen), findsOneWidget);
+
+    // 🔄 1.2.1 — ننتقل إلى لسانٍ آخر ثم نعود: «المزيد» من أوّله لا من «الحلقات».
+    await tester.tap(navItem('الرئيسية'));
+    await idle(tester);
+    await tester.tap(navItem('المزيد'));
+    await idle(tester);
+
+    expect(find.byType(MoreScreen), findsOneWidget);
+    expect(find.byType(CirclesScreen), findsNothing);
+    await settle(tester);
+  });
+
   testWidgets('a supervisor gets the doors a supervisor owns', (tester) async {
     await boot(SeededRoles.supervisor);
     await seed();

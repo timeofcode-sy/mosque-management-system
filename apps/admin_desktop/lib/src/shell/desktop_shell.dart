@@ -93,6 +93,7 @@ class _DesktopShellState extends State<DesktopShell> {
     }
 
     if (MediaQuery.sizeOf(context).width >= NzBreakpoint.medium) {
+      _leave(id);
       setState(() => _selectedId = id);
 
       return true;
@@ -101,10 +102,13 @@ class _DesktopShellState extends State<DesktopShell> {
     final tabs = splitPhoneTabs(sections);
 
     if (tabs.primary.any((s) => s.id == id)) {
+      _leave(id);
       setState(() => _selectedId = id);
 
       return true;
     }
+
+    _leave(moreTabId);
 
     setState(() {
       _selectedId = moreTabId;
@@ -160,7 +164,10 @@ class _DesktopShellState extends State<DesktopShell> {
                   selectedId: selected,
                   rail: rail,
                   onToggle: narrow ? null : _toggleSidebar,
-                  onSelect: (id) => setState(() => _selectedId = id),
+                  onSelect: (id) {
+                    _leave(id, from: selected);
+                    setState(() => _selectedId = id);
+                  },
                 ),
                 Expanded(
                   child: IndexedStack(
@@ -294,7 +301,18 @@ class _DesktopShellState extends State<DesktopShell> {
       return;
     }
 
+    _leave(id, from: current);
     setState(() => _selectedId = id);
+  }
+
+  /// 🔄 1.2.1 — البابُ المتروك يعود إلى أوّل شاشاته: من فتح صفحةً داخل بابٍ ثم انتقل إلى غيره ثم
+  /// رجع، يجد البابَ من أوّله لا الصفحةَ الداخلية التي تركها.
+  void _leave(String next, {String? from}) {
+    final previous = from ?? _selectedId;
+
+    if (previous != null && previous != next) {
+      _navigators[previous]?.currentState?.popUntil((route) => route.isFirst);
+    }
   }
 
   Future<void> _back(String current, String home) async {

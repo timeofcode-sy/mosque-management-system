@@ -76,8 +76,11 @@ class _GuardianShellState extends State<GuardianShell> {
         _ => const _More(),
       };
 
+  /// 🔄 1.2.1 — الرجوعُ من لسانٍ غير الأول يعود إلى الرئيسية ولا يُخرج من التطبيق.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BackToHomeTab(atHome: _index == 0, onHome: () => _open(0), child: _tabs(context));
+
+  Widget _tabs(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,

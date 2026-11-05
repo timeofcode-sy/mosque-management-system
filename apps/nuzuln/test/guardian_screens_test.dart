@@ -361,6 +361,23 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
+    testWidgets('back from a tab returns to the home tab instead of leaving the app', (tester) async {
+      when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
+
+      await tester.pumpWidget(_wrap(dependencies, const GuardianShell()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('المزيد'));
+      await tester.pumpAndSettle();
+      expect(find.text('المظهر'), findsOneWidget);
+
+      // 🔄 1.2.1 — الرجوعُ من لسانٍ غير الأول يعود إلى الرئيسية.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('محمد بن خالد'), findsOneWidget);
+      expect(find.text('المظهر'), findsNothing);
+    });
+
     testWidgets('signing out from "more" asks first, and cancelling keeps the session', (tester) async {
       when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
       when(api.logout).thenAnswer((_) async => _response(null));
