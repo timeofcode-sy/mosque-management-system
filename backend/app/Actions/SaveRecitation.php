@@ -57,7 +57,7 @@ class SaveRecitation
         // 🔄 العميل أوف-لاين يولّد `uuid` التسميع ويصفّ به التسجيل والتصحيح معاً:
         // لا يملك مفتاحاً أساسياً يشير به إلى سجلٍّ لم يُنشأ على الخادم بعد. فإن
         // وصل معرّفٌ يطابق سجلاً قائماً كان الدفعُ تصحيحاً، وإلا كان تسجيلاً بمعرّفه.
-        $log = $this->resolve($data['uuid'] ?? null, $editingId);
+        $log = $this->resolve($student, $data['uuid'] ?? null, $editingId);
         $editingId = $log->exists ? $log->getKey() : null;
 
         $institute = $session->courseCircle->circle->institute;
@@ -214,7 +214,7 @@ class SaveRecitation
      * المعرّف الذي ولّده العميل — وإلّا لَتغيّر المعرّفُ بين الجهاز والخادم فصار
      * التصحيحُ من الجهاز نفسه تسجيلاً ثانياً.
      */
-    private function resolve(?string $uuid, ?int $editingId): MemorizationLog
+    private function resolve(Student $student, ?string $uuid, ?int $editingId): MemorizationLog
     {
         if ($editingId !== null) {
             return MemorizationLog::findOrFail($editingId);
@@ -227,6 +227,11 @@ class SaveRecitation
         // `withTrashed`: التسميع محذوفٌ حذفاً ناعماً، وقيدُ `unique(uuid)` يشمل
         // المحذوف. فإعادةُ إرسال المعرّف نفسه تُحيي الصفَّ ولا تصطدم بالقيد.
         $log = MemorizationLog::withTrashed()->where('uuid', $uuid)->first();
+
+        // 🔒 المعرّفُ يأتي من الجهاز: معرّفٌ لسجلّ طالبٍ آخر — ولو في معهدٍ آخر — لا يُكتب فوقه.
+        if ($log !== null && $log->student_id !== $student->id) {
+            throw new RuntimeException('هذا المعرّف لسجلِّ طالبٍ آخر.');
+        }
 
         if ($log !== null) {
             $log->restore();

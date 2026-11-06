@@ -56,7 +56,7 @@ class AwardStudentBadge
         }
 
         $awardedOn = $data['awarded_on'] ?? Carbon::today()->toDateString();
-        [$award, $isNew] = $this->resolve($data['uuid'] ?? null);
+        [$award, $isNew] = $this->resolve($student, $data['uuid'] ?? null);
 
         if ($award->exists && $award->student_id !== $student->id) {
             throw new RuntimeException('معرّف الوسام لطالبٍ آخر.');
@@ -130,13 +130,18 @@ class AwardStudentBadge
      *
      * @return array{0: StudentBadge, 1: bool}
      */
-    private function resolve(?string $uuid): array
+    private function resolve(Student $student, ?string $uuid): array
     {
         if (blank($uuid)) {
             return [new StudentBadge, true];
         }
 
         $award = StudentBadge::withTrashed()->where('uuid', $uuid)->first();
+
+        // 🔒 المعرّفُ يأتي من الجهاز: معرّفٌ لسجلّ طالبٍ آخر — ولو في معهدٍ آخر — لا يُكتب فوقه.
+        if ($award !== null && $award->student_id !== $student->id) {
+            throw new RuntimeException('هذا المعرّف لسجلِّ طالبٍ آخر.');
+        }
 
         if ($award !== null) {
             $restored = $award->trashed();
