@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
@@ -117,6 +116,30 @@ class _ExamDialogState extends State<_ExamDialog> {
   @override
   Widget build(BuildContext context) {
     final ready = _studentUuid != null && _juz != null && _scoreValue != null && !_saving;
+    final juz = DropdownButtonFormField<int>(
+      initialValue: _juz,
+      isExpanded: true,
+      // افتراضيُّه خطُّ العناوين، فيبدو غريباً بين الحقول.
+      style: NzType.body.copyWith(color: context.nz.ink),
+      hint: Text('اختر الجزء', style: NzType.body.copyWith(color: context.nz.inkMuted)),
+      decoration: const InputDecoration(labelText: 'الجزء', border: OutlineInputBorder()),
+      items: [
+        for (var juz = 1; juz <= 30; juz++)
+          DropdownMenuItem(value: juz, child: Text('الجزء $juz')),
+      ],
+      onChanged: (value) => setState(() => _juz = value),
+    );
+    final score = TextField(
+      key: const ValueKey('exam-score'),
+      controller: _score,
+      keyboardType: TextInputType.number,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: 'العلامة من 100',
+        border: const OutlineInputBorder(),
+        errorText: _score.text.isNotEmpty && _scoreValue == null ? 'بين 0 و100' : null,
+      ),
+    );
 
     return AlertDialog(
       title: Text(widget.student == null ? 'سبرٌ جديد' : 'سبرٌ جديد · ${widget.student!.name}'),
@@ -136,60 +159,35 @@ class _ExamDialogState extends State<_ExamDialog> {
                       return const LinearProgressIndicator();
                     }
 
-                    return DropdownMenu<String>(
+                    return StudentPickerField(
                       key: const ValueKey('exam-student'),
-                      expandedInsets: EdgeInsets.zero,
-                      enableFilter: true,
-                      requestFocusOnTap: true,
-                      label: const Text('الطالب'),
-                      hintText: 'اختر الطالب أو ابحث باسمه',
-                      dropdownMenuEntries: [
+                      students: [
                         for (final student in snapshot.data!)
-                          DropdownMenuEntry(
-                            value: student.uuid,
-                            label: student.fullName,
-                            labelWidget: Text(
-                              student.circleName == null
-                                  ? student.fullName
-                                  : '${student.fullName} · ${student.circleName}',
-                            ),
+                          StudentChoice(
+                            id: student.uuid,
+                            name: student.fullName,
+                            group: student.circleName,
                           ),
                       ],
-                      onSelected: (uuid) => setState(() => _studentUuid = uuid),
+                      selectedId: _studentUuid,
+                      normalize: ArabicSearch.normalize,
+                      onChanged: (uuid) => setState(() => _studentUuid = uuid),
                     );
                   },
                 ),
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _juz,
-                      isExpanded: true,
-                      hint: const Text('اختر الجزء'),
-                      decoration: const InputDecoration(labelText: 'الجزء', border: OutlineInputBorder()),
-                      items: [
-                        for (var juz = 1; juz <= 30; juz++)
-                          DropdownMenuItem(value: juz, child: Text('الجزء $juz')),
-                      ],
-                      onChanged: (value) => setState(() => _juz = value),
-                    ),
-                  ),
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('exam-score'),
-                      controller: _score,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: 'العلامة من 100',
-                        border: const OutlineInputBorder(),
-                        errorText: _score.text.isNotEmpty && _scoreValue == null ? 'بين 0 و100' : null,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              // خطٌّ كبير لا يسع الحقلين جنباً إلى جنب: كلٌّ في سطره.
+              if (MediaQuery.textScalerOf(context).scale(1) > 1.2) ...[
+                juz,
+                score,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    Expanded(child: juz),
+                    Expanded(child: score),
+                  ],
+                ),
               OutlinedButton.icon(
                 onPressed: () async {
                   final picked = await showDatePicker(
@@ -205,7 +203,7 @@ class _ExamDialogState extends State<_ExamDialog> {
                   }
                 },
                 icon: const NzIcon(NzIcons.calendar, size: 18),
-                label: Text('تاريخ السبر: ${DateFormat('yyyy-MM-dd').format(_date)}'),
+                label: Text('تاريخ السبر: ${formatLongDate(_date, withWeekday: false)}'),
               ),
               TextField(
                 controller: _notes,

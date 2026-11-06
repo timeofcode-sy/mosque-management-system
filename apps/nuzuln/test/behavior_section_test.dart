@@ -57,6 +57,40 @@ void main() {
     expect(find.textContaining('هادئ'), findsOneWidget);
   });
 
+  // في الميدان: مع خطٍّ كبير دفع التاريخُ نوعَ الملاحظة خارج البطاقة.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('at text scale $scale a note and its kind stay inside the card', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await _pump(
+        tester,
+        StudentBehavior(
+          positive: 1,
+          notes: [
+            BehaviorNote(
+              note: 'التزم بالهدوء طوال الحصة.',
+              polarity: 'positive',
+              date: DateTime(2026, 10, 15),
+              circle: 'حلقة عبد الله بن مسعود',
+            ),
+          ],
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+
+      final card = tester.getRect(find.byType(Card).last);
+      final kind = tester.getRect(find.text('ملاحظة إيجابية'));
+
+      expect(kind.left, greaterThanOrEqualTo(card.left));
+      expect(kind.right, lessThanOrEqualTo(card.right));
+    });
+  }
+
   testWidgets('nothing written yet says so', (tester) async {
     await _pump(tester, const StudentBehavior());
 

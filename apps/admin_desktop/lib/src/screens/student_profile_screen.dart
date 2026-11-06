@@ -101,7 +101,7 @@ class _Body extends StatelessWidget {
             ),
             StatCard(
               value: '${profile.countOf(AttendanceStatus.excused)}',
-              label: 'غائب بعذر',
+              label: 'بعذر',
             ),
           ],
         ),

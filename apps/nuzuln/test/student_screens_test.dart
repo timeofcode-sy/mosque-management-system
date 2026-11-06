@@ -164,6 +164,38 @@ void main() {
       expect(find.text('متأخر'), findsOneWidget);
     });
 
+    // في الميدان: «غائب بعذر» على سطرين كانت أطولَ من جاراتها، والخطُّ الكبير يزيد الفرق.
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('at text scale $scale the summary cards of a row share one height', (tester) async {
+        tester.view.physicalSize = const Size(393, 873);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        when(api.studentAttendance).thenAnswer(
+          (_) async => _response({
+            'summary': {'present': 8, 'absent': 3, 'late': 1, 'excused': 2, 'total': 14, 'rate': 75.0},
+            'trend': <dynamic>[],
+            'recent': <dynamic>[],
+          }),
+        );
+        await tester.pumpWidget(_wrap(dependencies, const AttendanceScreen()));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        double top(String label) => tester.getTopLeft(find.widgetWithText(StatCard, label)).dy;
+        double height(String label) => tester.getSize(find.widgetWithText(StatCard, label)).height;
+
+        // الصفُّ الواحد بارتفاعٍ واحد، ضاق فانقسم أو بقي.
+        for (final pair in [('حاضر', 'غائب'), ('متأخّر', 'بعذر'), ('نسبتي', 'الجلسات')]) {
+          expect(top(pair.$1), top(pair.$2), reason: '$pair');
+          expect(height(pair.$1), height(pair.$2), reason: '$pair');
+        }
+      });
+    }
+
     testWidgets('an empty record is explained, not left blank', (tester) async {
       when(api.studentAttendance).thenAnswer(
         (_) async => _response({

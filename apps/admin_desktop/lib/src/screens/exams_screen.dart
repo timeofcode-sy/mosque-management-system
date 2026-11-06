@@ -131,31 +131,17 @@ class ExamTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.nz;
-    final color = switch (exam.passed) {
-      true => c.success,
-      false => c.danger,
-      null => c.inkMuted,
-    };
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: color.withValues(alpha: 0.12),
-          child: Text('${exam.score}', style: TextStyle(color: color, fontWeight: FontWeight.w700)),
-        ),
-        title: Text(showStudent ? '${exam.studentName} · الجزء ${exam.juz}' : 'الجزء ${exam.juz}'),
-        subtitle: Text(
-          [
-            exam.examinedOn,
-            if (exam.passed != null) exam.passed! ? 'ناجح' : 'لم ينجح',
-            if (showStudent && exam.circleName != null) exam.circleName!,
-            if (exam.teacherName != null) exam.teacherName!,
-            if (exam.notes != null) exam.notes!,
-          ].join(' · '),
-        ),
-      ),
+    return ExamCard(
+      score: exam.score,
+      title: showStudent ? exam.studentName : 'الجزء ${exam.juz}',
+      date: exam.examinedOn,
+      details: [
+        if (showStudent) 'الجزء ${exam.juz}',
+        if (showStudent && exam.circleName != null) exam.circleName!,
+        if (exam.teacherName != null) exam.teacherName!,
+      ],
+      passed: exam.passed,
+      notes: exam.notes,
     );
   }
 }

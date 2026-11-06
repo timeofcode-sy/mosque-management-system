@@ -37,8 +37,10 @@ class AttendanceTrendChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            // `Wrap`: مع خطٍّ كبير ينزل العدّادُ تحت العنوان بدل أن يفيض السطر.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
               children: [
                 Text(heading, style: NzType.label.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink)),
                 if (measured.isNotEmpty)

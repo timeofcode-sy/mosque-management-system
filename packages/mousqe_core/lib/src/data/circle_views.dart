@@ -291,9 +291,10 @@ class RosterEntry {
       photoPath: photoPath,
       status: status ?? this.status,
       origin: origin ?? this.origin,
-      lateMinutes: clearLateMinutes ? null : (lateMinutes ?? this.lateMinutes),
+      // `clearLateMinutes` يُسقط القديم، وما مُرّر معه هو الجديد — لا يُمحى معه.
+      lateMinutes: clearLateMinutes ? lateMinutes : (lateMinutes ?? this.lateMinutes),
       lateMinutesOverride: clearLateMinutes
-          ? null
+          ? lateMinutesOverride
           : (lateMinutesOverride ?? this.lateMinutesOverride),
       note: clearNote ? null : (note ?? this.note),
       notePolarity: clearNote || clearNotePolarity
@@ -355,7 +356,7 @@ class TeacherRosterEntry {
       status: status ?? this.status,
       recorded: true,
       pending: true,
-      lateMinutes: clearLateMinutes ? null : (lateMinutes ?? this.lateMinutes),
+      lateMinutes: clearLateMinutes ? lateMinutes : (lateMinutes ?? this.lateMinutes),
       note: clearNote ? null : (note ?? this.note),
     );
   }

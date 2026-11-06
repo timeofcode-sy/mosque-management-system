@@ -56,47 +56,30 @@ class _SummaryGrid extends StatelessWidget {
       child: Column(
         spacing: 8,
         children: [
-          Row(
-            spacing: 8,
+          StatRow(
             children: [
               // 🔑 نسبةٌ `null` تُكتب «لا قياس» لا «٠%»: طالبٌ كلُّ سجلّاته
               // أعذارٌ لا مقامَ له، وصفرٌ ههنا يقول إنه لم يحضر يوماً.
-              Expanded(
-                child: StatCard(
-                  value: summary.rate == null
-                      ? '—'
-                      : '${summary.rate!.toStringAsFixed(1)}%',
-                  label: 'نسبة الحضور',
-                  icon: NzIcons.percent,
-                ),
+              StatCard(
+                value: summary.rate == null
+                    ? '—'
+                    : '${summary.rate!.toStringAsFixed(1)}%',
+                label: 'نسبة الحضور',
+                icon: NzIcons.percent,
               ),
-              Expanded(
-                child: StatCard(
-                  value: '${summary.total}',
-                  label: 'مجموع الجلسات',
-                  icon: NzIcons.calendar,
-                ),
+              StatCard(
+                value: '${summary.total}',
+                label: 'الجلسات',
+                icon: NzIcons.calendar,
               ),
             ],
           ),
-          Row(
-            spacing: 8,
+          StatRow(
             children: [
-              Expanded(
-                child: StatCard(value: '${summary.present}', label: 'حاضر'),
-              ),
-              Expanded(
-                child: StatCard(value: '${summary.absent}', label: 'غائب'),
-              ),
-              Expanded(
-                child: StatCard(value: '${summary.late}', label: 'متأخّر'),
-              ),
-              Expanded(
-                child: StatCard(
-                  value: '${summary.excused}',
-                  label: 'غائب بعذر',
-                ),
-              ),
+              StatCard(value: '${summary.present}', label: 'حاضر'),
+              StatCard(value: '${summary.absent}', label: 'غائب'),
+              StatCard(value: '${summary.late}', label: 'متأخّر'),
+              StatCard(value: '${summary.excused}', label: 'بعذر'),
             ],
           ),
         ],

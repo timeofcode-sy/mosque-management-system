@@ -21,32 +21,25 @@ class BehaviorSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           // الهامشُ بين البطاقات هنا لا فيها: بطاقاتُ الثيم بلا هامش.
-          child: Row(
-            spacing: 8,
+          child: StatRow(
             children: [
-              Expanded(
-                child: _Count(
-                  value: behavior.positive,
-                  label: 'إيجابية',
-                  icon: NzIcons.checkCircle,
-                  color: c.success,
-                ),
+              _Count(
+                value: behavior.positive,
+                label: 'إيجابية',
+                icon: NzIcons.checkCircle,
+                color: c.success,
               ),
-              Expanded(
-                child: _Count(
-                  value: behavior.negative,
-                  label: 'سلبية',
-                  icon: NzIcons.warning,
-                  color: c.danger,
-                ),
+              _Count(
+                value: behavior.negative,
+                label: 'سلبية',
+                icon: NzIcons.warning,
+                color: c.danger,
               ),
-              Expanded(
-                child: _Count(
-                  value: behavior.neutral,
-                  label: 'ملاحظة',
-                  icon: NzIcons.note,
-                  color: c.inkMuted,
-                ),
+              _Count(
+                value: behavior.neutral,
+                label: 'ملاحظة',
+                icon: NzIcons.note,
+                color: c.inkMuted,
               ),
             ],
           ),
@@ -183,12 +176,24 @@ class _NoteCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 6,
                   children: [
-                    Row(
+                    // `Wrap` لا `Row`: مع خطٍّ كبير لا يسع النوعَ والتاريخَ سطرٌ، فكان النوعُ يُدفع خارج
+                    // البطاقة. والآن ينزل التاريخُ تحته.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 6,
+                      runSpacing: 2,
                       children: [
-                        NzIcon(icon, size: 16, color: color),
-                        Text(kind, style: NzType.label.copyWith(color: color)),
-                        const Spacer(),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            NzIcon(icon, size: 16, color: color),
+                            Flexible(
+                              child: Text(kind, style: NzType.label.copyWith(color: color)),
+                            ),
+                          ],
+                        ),
                         Text(
                           [
                             if (note.date != null)

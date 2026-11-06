@@ -231,42 +231,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _editLateMinutes(RosterEntry entry) async {
-    final controller = TextEditingController(
-      text: entry.lateMinutes?.toString() ?? '',
+    final value = await showLateMinutesDialog(
+      context,
+      title: 'دقائق تأخير ${entry.fullName}',
+      minutes: entry.lateMinutes,
     );
-
-    final value = await showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('دقائق تأخير ${entry.fullName}'),
-        content: SizedBox(
-          width: 320,
-          child: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: const InputDecoration(
-              helperText: 'اتركها فارغة ليحسبها الخادم من بداية الدوام',
-              suffixText: 'دقيقة',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(-1),
-            child: const Text('احسبها تلقائياً'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(context)
-                    .pop(int.tryParse(controller.text.trim()) ?? -1),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
-
-    controller.dispose();
 
     if (!mounted || value == null) {
       return;
@@ -277,10 +246,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         origin: AttendanceOrigin.pending,
         recordedAt: entry.recordedAt ?? DateTime.now(),
         clearLateMinutes: true,
-        // `-1` علامةُ «اتركه للخادم»: التصحيح اليدوي وحده يُرسَل، فالقيمة المرسَلة
+        // `lateMinutesAuto` علامةُ «اتركه للخادم»: التصحيح اليدوي وحده يُرسَل، فالقيمة المرسَلة
         // تغلب المحسوبة دائماً (API.md §6).
-        lateMinutes: value < 0 ? null : value,
-        lateMinutesOverride: value < 0 ? null : value,
+        lateMinutes: value == lateMinutesAuto ? null : value,
+        lateMinutesOverride: value == lateMinutesAuto ? null : value,
       );
     });
   }

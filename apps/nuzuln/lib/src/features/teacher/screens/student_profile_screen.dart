@@ -78,29 +78,22 @@ class _About extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Row(
-          spacing: 8,
+        StatRow(
           children: [
-            Expanded(
-              child: StatCard(
-                value: rate == null ? '—' : '${rate.toStringAsFixed(1)}%',
-                label: 'نسبة الحضور',
-                icon: NzIcons.percent,
-              ),
+            StatCard(
+              value: rate == null ? '—' : '${rate.toStringAsFixed(1)}%',
+              label: 'نسبة الحضور',
+              icon: NzIcons.percent,
             ),
-            Expanded(
-              child: StatCard(
-                value: profile.totalPoints.toStringAsFixed(1),
-                label: 'مجموع النقاط',
-                icon: NzIcons.star,
-              ),
+            StatCard(
+              value: profile.totalPoints.toStringAsFixed(1),
+              label: 'مجموع النقاط',
+              icon: NzIcons.star,
             ),
-            Expanded(
-              child: StatCard(
-                value: '${details.memorizedJuz.length}',
-                label: 'جزءاً محفوظاً',
-                icon: NzIcons.mushaf,
-              ),
+            StatCard(
+              value: '${details.memorizedJuz.length}',
+              label: 'جزءاً محفوظاً',
+              icon: NzIcons.mushaf,
             ),
           ],
         ),
@@ -367,32 +360,23 @@ class _Record extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Row(
-          spacing: 8,
+        StatRow(
           children: [
-            Expanded(
-              child: StatCard(
-                value: '${profile.countOf(AttendanceStatus.present)}',
-                label: 'حاضر',
-              ),
+            StatCard(
+              value: '${profile.countOf(AttendanceStatus.present)}',
+              label: 'حاضر',
             ),
-            Expanded(
-              child: StatCard(
-                value: '${profile.countOf(AttendanceStatus.absent)}',
-                label: 'غائب',
-              ),
+            StatCard(
+              value: '${profile.countOf(AttendanceStatus.absent)}',
+              label: 'غائب',
             ),
-            Expanded(
-              child: StatCard(
-                value: '${profile.countOf(AttendanceStatus.late)}',
-                label: 'متأخر',
-              ),
+            StatCard(
+              value: '${profile.countOf(AttendanceStatus.late)}',
+              label: 'متأخر',
             ),
-            Expanded(
-              child: StatCard(
-                value: '${profile.countOf(AttendanceStatus.excused)}',
-                label: 'غائب بعذر',
-              ),
+            StatCard(
+              value: '${profile.countOf(AttendanceStatus.excused)}',
+              label: 'بعذر',
             ),
           ],
         ),

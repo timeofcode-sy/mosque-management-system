@@ -45,8 +45,9 @@ class StatCard extends StatelessWidget {
           border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(NzRadius.md),
         ),
+        // بين التسمية والرقم ما بقي: بطاقةٌ مُدّت لتساوي جارتَها يبقى رقمُها على خطّ رقم جارتها.
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -66,17 +67,31 @@ class StatCard extends StatelessWidget {
                 if (onTap != null) NzIcon(NzIcons.chevronLeft, size: 16, color: c.inkMuted),
               ],
             ),
-            const SizedBox(height: NzSpace.s1),
-            Text(
-              value,
-              style: NzType.display3.copyWith(
-                color: c.ink,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            Padding(
+              padding: const EdgeInsets.only(top: NzSpace.s1),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // خطٌّ كبير في خانةٍ ضيّقة يصغّر الرقمَ ولا يكسره على سطرين.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      style: NzType.display3.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  if (hint != null)
+                    Text(hint!, style: NzType.caption.copyWith(color: c.inkMuted)),
+                ],
               ),
             ),
-            if (hint != null)
-              Text(hint!, style: NzType.caption.copyWith(color: c.inkMuted)),
           ],
         ),
       ),
@@ -93,6 +108,57 @@ class StatCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(NzRadius.md),
         child: card,
       ),
+    );
+  }
+}
+
+/// بطاقاتٌ متجاورة بارتفاعٍ واحد: تسميةٌ في سطرين بجانب تسميةٍ في سطرٍ لا تترك بطاقتين متفاوتتين.
+///
+/// وحين يكبر خطُّ الجهاز فلا تسع الخانةُ كلمتَها تنقسم إلى صفّين بدل أن تتكسّر التسمياتُ حرفاً حرفاً:
+/// أربعٌ في صفٍّ تصير اثنتين واثنتين.
+class StatRow extends StatelessWidget {
+  const StatRow({
+    super.key,
+    required this.children,
+    this.spacing = 8,
+    this.minCellWidth = 76,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+
+  /// أضيقُ خانةٍ بخطٍّ عاديّ، وتتّسع بنسبة خطّ الجهاز.
+  final double minCellWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var columns = children.length;
+
+        while (columns > 1 && constraints.maxWidth / columns < minCellWidth * scale) {
+          columns = (columns / 2).ceil();
+        }
+
+        return Column(
+          spacing: spacing,
+          children: [
+            for (var i = 0; i < children.length; i += columns)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: spacing,
+                  children: [
+                    for (final child in children.skip(i).take(columns))
+                      Expanded(child: child),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

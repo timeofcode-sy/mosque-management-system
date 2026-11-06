@@ -37,6 +37,22 @@ void main() {
     });
   });
 
+  test('a value passed with clearLateMinutes is the new value, not erased with the old', () {
+    final old = _student(1, 'علي', 'حسن', 'الشامي').copyWith(lateMinutes: 3, lateMinutesOverride: 3);
+
+    final corrected = old.copyWith(clearLateMinutes: true, lateMinutes: 12, lateMinutesOverride: 12);
+    expect(corrected.lateMinutes, 12);
+    expect(corrected.lateMinutesOverride, 12);
+
+    final computed = old.copyWith(clearLateMinutes: true, lateMinutes: 7);
+    expect(computed.lateMinutes, 7);
+    expect(computed.lateMinutesOverride, isNull);
+
+    final cleared = old.copyWith(clearLateMinutes: true);
+    expect(cleared.lateMinutes, isNull);
+    expect(cleared.lateMinutesOverride, isNull);
+  });
+
   test('a copy keeps the short name', () {
     final entry = _student(1, 'علي', 'حسن', 'الشامي');
 

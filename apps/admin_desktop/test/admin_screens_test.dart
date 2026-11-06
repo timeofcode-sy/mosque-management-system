@@ -678,7 +678,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('exam-student')));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('حلقة الفرقان').last);
+      // في القائمة اسمُ الطالب وحده، والحلقةُ عنوانٌ فوقه.
+      await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byType(DropdownButtonFormField<int>));
