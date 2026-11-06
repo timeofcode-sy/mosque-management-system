@@ -212,15 +212,9 @@ class _DesktopShellState extends State<DesktopShell> {
 
     _visited.add(current);
 
-    final deps = AppScope.of(context);
-    final watchesExcuses = sections.any((section) => section.id == 'excuses');
-
-    return StreamBuilder<List<ExcuseView>>(
-      stream: watchesExcuses ? _excuses(deps) : null,
-      builder: (context, snapshot) {
-        final pending = (snapshot.data ?? const <ExcuseView>[])
-            .where((excuse) => excuse.isPending)
-            .length;
+    return _PendingExcuses(
+      watches: sections.any((section) => section.id == 'excuses'),
+      builder: (context, pending) {
         final excusesInMore = tabs.secondary.any((s) => s.id == 'excuses');
 
         return PopScope(
@@ -284,12 +278,6 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
-  Stream<List<ExcuseView>>? _excusesStream;
-
-  /// تيّارٌ واحد يُبنى مرّةً — لا تيّارٌ جديد مع كل إطار يعيد الاشتراك.
-  Stream<List<ExcuseView>> _excuses(AppDependencies deps) =>
-      _excusesStream ??= deps.students.watchExcuses();
-
   GlobalKey<NavigatorState> _navigatorOf(String id) =>
       _navigators.putIfAbsent(id, GlobalKey<NavigatorState>.new);
 
@@ -329,6 +317,44 @@ class _DesktopShellState extends State<DesktopShell> {
     }
 
     await SystemNavigator.pop();
+  }
+}
+
+/// عدّادُ الأعذار المعلَّقة لشريط الهاتف.
+///
+/// تيّارُه يعيش في حالة هذا الودجت لا في الهيكل: تدويرُ الهاتف يعبر 600px فيخرج هيكلُ الهاتف من الشجرة
+/// ثم يعود، و`watchExcuses` تيّارٌ لا يقبل إلا مستمعاً واحداً في عمره — فتيّارٌ محفوظٌ فوق هذا الموضع
+/// كان يُسقط الشاشةَ كلَّها عند الرجوع («Stream has already been listened to»).
+class _PendingExcuses extends StatefulWidget {
+  const _PendingExcuses({required this.watches, required this.builder});
+
+  /// `false` لمن ليس في أبوابه بابُ الأعذار.
+  final bool watches;
+  final Widget Function(BuildContext context, int pending) builder;
+
+  @override
+  State<_PendingExcuses> createState() => _PendingExcusesState();
+}
+
+class _PendingExcusesState extends State<_PendingExcuses> {
+  /// تيّارٌ واحد يُبنى مرّةً — لا تيّارٌ جديد مع كل إطار يعيد الاشتراك.
+  Stream<List<ExcuseView>>? _stream;
+
+  @override
+  Widget build(BuildContext context) {
+    _stream = widget.watches
+        ? _stream ?? AppScope.of(context).students.watchExcuses()
+        : null;
+
+    return StreamBuilder<List<ExcuseView>>(
+      stream: _stream,
+      builder: (context, snapshot) => widget.builder(
+        context,
+        (snapshot.data ?? const <ExcuseView>[])
+            .where((excuse) => excuse.isPending)
+            .length,
+      ),
+    );
   }
 }
 

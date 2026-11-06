@@ -179,17 +179,23 @@ class _ExcuseCard extends StatelessWidget {
     );
   }
 
+  /// [context] سياقُ البطاقة، وقد تزول والحوارُ مفتوح: سحبٌ أسقطها أو خرجت من مدى ما تبنيه القائمة.
+  /// فما يلزم بعد الحوار يُؤخذ قبله، ولا يضيع قرارُ المشرف.
   Future<void> _review(BuildContext context, {required bool approve}) async {
+    final students = AppScope.of(context).students;
+    final messenger = ScaffoldMessenger.of(context);
+
     final note = await _askNote(context, approve: approve);
 
-    if (note == null || !context.mounted) {
+    if (note == null) {
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
-
-    await AppScope.of(context).students
-        .reviewExcuse(excuseUuid: excuse.uuid, approve: approve, note: note);
+    await students.reviewExcuse(
+      excuseUuid: excuse.uuid,
+      approve: approve,
+      note: note,
+    );
 
     messenger.showSnackBar(
       SnackBar(
@@ -209,7 +215,7 @@ class _ExcuseCard extends StatelessWidget {
 
     return showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(approve ? 'قبول العذر' : 'رفض العذر'),
         content: SizedBox(
           width: 420,
@@ -225,11 +231,11 @@ class _ExcuseCard extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
             child: Text(approve ? 'قبول' : 'رفض'),
           ),
         ],

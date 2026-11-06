@@ -824,4 +824,161 @@ void main() {
       },
     );
   }
+
+  /// الأعطالُ التي وصلت Sentry من الميدان — كلٌّ يُعاد هنا بسببه الذي سقط به.
+  group('field crashes', () {
+    Future<void> turn(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      await idle(tester);
+    }
+
+    Finder inDialog(String text) => find.descendant(
+      of: find.byType(Dialog),
+      matching: find.text(text),
+    );
+
+    Future<List<String>> queued(WidgetTester tester) async {
+      final rows = await tester.runAsync(
+        () => db.select(db.pendingOperations).get(),
+      );
+
+      return [for (final row in rows!) row.type];
+    }
+
+    // FLUTTER-1 · FLUTTER-3: عرضُ الهاتف مقلوباً يعبر 600px فيخرج هيكلُ الهاتف من الشجرة، وكان
+    // رجوعُه يعيد الاشتراكَ في تيّارٍ لا يقبل مستمعاً ثانياً.
+    testWidgets('turning the phone and back keeps the shell and its badge', (
+      tester,
+    ) async {
+      await boot(SeededRoles.developer);
+      await seed();
+      await pumpPhone(tester);
+
+      await turn(tester, const Size(780, 360));
+      expect(find.byType(PhoneNavBar), findsNothing);
+
+      await turn(tester, const Size(360, 780));
+      expect(tester.takeException(), isNull);
+
+      final bar = find.byType(PhoneNavBar);
+
+      expect(bar, findsOneWidget);
+      expect(find.descendant(of: bar, matching: find.text('2')), findsOneWidget);
+      await settle(tester);
+    });
+
+    // FLUTTER-5: زرُّ الحوار كان يبحث عن المكدّس من سياق البطاقة، فإن زالت البطاقةُ والحوارُ مفتوح
+    // لم يُغلق أبداً. ولا يكفي أن يُغلق: قرارُ المشرف يجب أن يصل.
+    testWidgets('a review goes through when its card leaves behind the dialog', (
+      tester,
+    ) async {
+      await boot(SeededRoles.developer);
+      await seed();
+      await pumpPhone(tester);
+
+      await tester.tap(navItem('الأعذار'));
+      await idle(tester);
+      await tester.tap(find.text('قبول').last);
+      await idle(tester);
+
+      await tester.runAsync(() => db.delete(db.absenceExcusesTable).go());
+      await idle(tester);
+
+      await tester.tap(inDialog('قبول'));
+      await idle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Dialog), findsNothing);
+      expect(await queued(tester), contains('excuse.review'));
+      await settle(tester);
+    });
+
+    testWidgets('and cancelling it still closes and sends nothing', (
+      tester,
+    ) async {
+      await boot(SeededRoles.developer);
+      await seed();
+      await pumpPhone(tester);
+
+      await tester.tap(navItem('الأعذار'));
+      await idle(tester);
+      await tester.tap(find.text('قبول').last);
+      await idle(tester);
+
+      await tester.runAsync(() => db.delete(db.absenceExcusesTable).go());
+      await idle(tester);
+
+      await tester.tap(inDialog('إلغاء'));
+      await idle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Dialog), findsNothing);
+      expect(await queued(tester), isNot(contains('excuse.review')));
+      await settle(tester);
+    });
+
+    // FLUTTER-2: الأمرُ نفسه في «تسجيل في حلقة» — سطرُ الطالب يزول إن وصل تسجيلُه من جهازٍ آخر.
+    testWidgets('an enrollment goes through when its row leaves behind the dialog', (
+      tester,
+    ) async {
+      await boot(SeededRoles.developer);
+      await seed();
+      await tester.runAsync(() => db.delete(db.enrollments).go());
+      await pumpPhone(tester);
+
+      await tester.tap(navItem('المزيد'));
+      await idle(tester);
+      await reveal(tester, find.text('التسجيل والنقل'));
+      await tester.tap(find.text('التسجيل والنقل'));
+      await idle(tester);
+      await tester.tap(find.byTooltip('تسجيل في حلقة').last);
+      await idle(tester);
+
+      await tester.runAsync(() => db.delete(db.students).go());
+      await idle(tester);
+
+      await tester.tap(find.byType(SimpleDialogOption).first);
+      await idle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Dialog), findsNothing);
+      expect(await queued(tester), contains('enrollment.save'));
+      await settle(tester);
+    });
+
+    // FLUTTER-4: الكلمةُ تُعرض مرّةً، فالحوارُ الذي لا يُغلق يحبس صاحبَه.
+    testWidgets('a reset password shows once and its dialog closes', (
+      tester,
+    ) async {
+      when(() => api.resetUserPassword(any(), any())).thenAnswer(
+        (_) async => _response({
+          'credentials': {'username': 'S-101', 'password': '12345678'},
+        }),
+      );
+
+      await boot(SeededRoles.developer);
+      await seed();
+      await pumpPhone(tester);
+
+      await tester.tap(navItem('المزيد'));
+      await idle(tester);
+      await reveal(tester, find.text('بيانات الدخول'));
+      await tester.tap(find.text('بيانات الدخول'));
+      await idle(tester);
+      await tester.tap(find.byTooltip('تبديل كلمة المرور').first);
+      await idle(tester);
+      await tester.tap(find.text('تبديل'));
+      await idle(tester);
+      await idle(tester);
+
+      expect(find.text('12345678'), findsOneWidget);
+
+      await tester.tap(find.text('نسختُها — أغلِق'));
+      await idle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('نسختُها — أغلِق'), findsNothing);
+      await settle(tester);
+    });
+  });
 }

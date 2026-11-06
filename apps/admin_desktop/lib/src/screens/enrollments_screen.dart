@@ -281,29 +281,34 @@ class _Unassigned extends StatelessWidget {
     );
   }
 
+  /// [context] سياقُ سطرٍ في القائمة، وقد يزول السطرُ والحوارُ مفتوح (سحبٌ أخرج الطالبَ من «غير المسجَّلين»).
+  /// فما يلزم بعد الحوار يُؤخذ قبله، والحوارُ يُغلَق بسياقه هو.
   Future<void> _enroll(BuildContext context, StudentListEntry student) async {
+    final students = AppScope.of(context).students;
+    final messenger = ScaffoldMessenger.of(context);
+
     final target = await showDialog<String>(
       context: context,
-      builder: (_) => SimpleDialog(
+      builder: (dialogContext) => SimpleDialog(
         title: Text('تسجيل ${student.fullName}'),
         children: [
           for (final circle in circles)
             SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(circle.uuid),
+              onPressed: () => Navigator.of(dialogContext).pop(circle.uuid),
               child: Text('${circle.circleName} — ${circle.shiftName}'),
             ),
         ],
       ),
     );
 
-    if (target == null || !context.mounted) {
+    if (target == null) {
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
-
-    await AppScope.of(context).students
-        .enrollStudent(studentUuid: student.uuid, courseCircleUuid: target);
+    await students.enrollStudent(
+      studentUuid: student.uuid,
+      courseCircleUuid: target,
+    );
 
     messenger.showSnackBar(
       const SnackBar(content: Text('صُفَّ التسجيلُ للمزامنة.')),

@@ -16,6 +16,10 @@ Future<void> showCredentialsDialog(
   BuildContext context,
   IssuedCredentials credentials,
 ) {
+  // يُؤخذ المكدّسُ قبل الفتح ولا يُبحث عنه من سياق الحوار عند الإغلاق: زرُّ الإغلاق سقط في الميدان
+  // بسياقٍ زال (FLUTTER-4)، والحوارُ الذي لا يُغلق يحبس صاحبَه فوق كلمةٍ لا تُقرأ ثانيةً.
+  final navigator = Navigator.of(context, rootNavigator: true);
+
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -54,7 +58,7 @@ Future<void> showCredentialsDialog(
           label: const Text('نسخ'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
+          onPressed: navigator.pop,
           child: const Text('نسختُها — أغلِق'),
         ),
       ],

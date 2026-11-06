@@ -129,7 +129,7 @@ class _CoursesTab extends StatelessWidget {
   Future<void> _activate(BuildContext context, CourseView course) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('تغيير الدورة الجارية'),
         content: Text(
           'ستصير «${course.name}» الدورةَ الجارية، وتنزل الحاليةُ عن موضعها.\n'
@@ -137,11 +137,11 @@ class _CoursesTab extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('إلغاء'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('تأكيد'),
           ),
         ],
