@@ -244,6 +244,7 @@ spatie غير مضبوط. صار `AuthController::identity()` يحسم النط�
       "late_grace_minutes": 0                   // تُطرح من دقائق التأخير المحسوبة (§6)
     },
     "points": {                                 // ✅ م.6.6 — ثوابتُ حساب النقاط
+      "teacher_daily_limit": 100,               // 🔄 1.2.2 — حدُّ الأستاذ اليومي، وصفرٌ بلا حدّ
       "quran_per_15_lines": 10,
       "hadith_per_item": 5,
       "mutun_per_bayt": 1,
@@ -966,7 +967,7 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `excuse.submit` | `student_uuid` · `from_date` · `to_date` · `reason` · `attachment_path?` | نظير `POST /guardian/excuses` لعميل يملك `sync.push` |
 | `recitation.save` | `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 · `student_uuid` · `recitation{uuid?, from_surah, from_ayah, to_surah, to_ayah, grade?, juz?, type?, curriculum_item_id?, notes?}` · `recorded_at?` — **أو للحديث والمتون** 🔄 2026-10-23: `recitation{uuid?, curriculum_item_uuid, from_ayah, to_ayah, grade?, notes?}` بلا سورتين | `grade`: `excellent`/`very_good`/`good` · `type`: `hifz`/`murajaa`/`tilawah`. الأسطر والنقاط تُحسب على الخادم وتُجمَّد. `uuid` معرّفٌ يولّده العميل: معرّفٌ جديد ⇒ تسجيل، ومعرّفٌ قائم ⇒ **تصحيحٌ في مكانه** ✅ م.5.4 (انظر أسفل الجدول). وفي الحديث والمتون `from_ayah`/`to_ayah` رقما الحديث أو البيت داخل البند، والنوعُ حفظٌ دائماً، والنقاطُ للجديد × `hadith_per_item` أو `mutun_per_bayt` × معامل التقدير (`CurriculumRecitation`) |
 | `recitation.delete` | `recitation_uuid` | تسميعٌ لا وجود له ⇒ نجاحٌ صامت لا 404 ✅ م.5.4 |
-| `points.award` | `uuid?` ✅ م.5.4 · `student_uuid` · `points` · `reason` · `note?` · `awarded_on?` · `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 | `reason`: `behavior`/`participation`/`competition`/`reward`/`excellence`/`volunteering`/`other`. و`uuid` كنظيره في `recitation.save` |
+| `points.award` | `uuid?` ✅ م.5.4 · `student_uuid` · `points` · `reason` · `note?` · `awarded_on?` · `session_uuid?` · `course_circle_uuid?` + `session_date?` ✅ م.5.3 · `award_circle_uuid?` 🔄 1.2.2 | `reason`: `behavior`/`participation`/`competition`/`reward`/`excellence`/`volunteering`/`other`. و`uuid` كنظيره في `recitation.save`. 🔄 1.2.2: `points` موجبةً أو سالبة من `1·2·5·10·15·25`، وللأستاذ حدٌّ يوميّ (انظر تحت الجدول)، و`award_circle_uuid` حلقةُ منحةٍ بلا جلسة |
 | `points.delete` ✅ م.5.4 | `point_uuid` | منحةٌ لا وجود لها ⇒ نجاحٌ صامت لا 404 |
 | `badge.award` ✅ م.10.4 | `uuid?` · `student_uuid` · `badge_uuid` · `note?` · `awarded_on?` | ⇐ `AwardStudentBadge` — الشاراتُ **اليدوية** وحدها. الأستاذُ لطلاب حلقاته الفعّالة وبما فيه `teacher_can_award`، والمشرفُ لأيّ طالب. و`uuid` يولّده العميل فيكتب الوسامَ محلياً بالمعرّف نفسِه. الوسامُ نفسُه للطالب نفسِه في اليوم نفسِه يُرفض |
 | `badge.revoke` ✅ م.10.4 | `award_uuid` | ⇐ `RevokeStudentBadge` — وسامٌ لا وجود له ⇒ نجاحٌ صامت كـ`points.delete` |
@@ -1063,6 +1064,12 @@ session_uuid موجود وطابق صفّاً في المعهد؟      ⇒ هي
 
 فليرسل العميلُ **الثلاثة معاً** في كل عملية جلسة أنشأها أوف-لاين. وبلا مفتاحٍ طبيعي يبقى السلوك
 القديم كما هو: `session_uuid` وحده، و404 إن لم يُطابق — فالعملاءُ القدامى لا ينكسرون (§7).
+
+🔄 **1.2.2 — حدُّ النقاط يحكم به الخادم.** `/bootstrap` يعيد في `user` الحقلين `id` و`daily_points_limit`
+(`null` لمن لا حدَّ عليه: الحدُّ على من دورُه أستاذ ولا يملك `attendance.amend`). ومجموعُ منحه الموجبة في
+`awarded_on` الواحد لا يتجاوزه، والخصمُ خارج الحدّ لا يُحسب ولا يُعيد إليه شيئاً، وحذفُ منحةٍ يعيد نقاطها.
+فما تجاوزه — أو خرج عن القيم — يعود في `failed[]` برسالته، وتصحيحُ ملاحظةِ منحةٍ قديمة لا يعيد الحكمَ على قيمتها.
+ولا يغيّر الأستاذُ قيمةَ منحةِ زميله. و`uuid` لسجلّ طالبٍ آخر يُرفض في `points.award` و`recitation.save` و`badge.award`.
 
 ⚠️ `points.award` استثناءٌ في قراءة الفراغ: الجلسة فيه **اختيارية أصلاً**، فلا تُطلَب إلا حين يصل
 `session_uuid` أو `course_circle_uuid`؛ وبلا أيّهما تُسجَّل النقاط بلا جلسة كما كانت.
