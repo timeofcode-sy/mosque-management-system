@@ -16,6 +16,30 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.2 - build 23 - 2026-11-07
+
+Commit `2cd9d3e` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- النقاط تُختار من قيم جاهزة ظاهرة كلها (1 · 2 · 5 · 10 · 15 · 25) بدل كتابة رقم، بزر منح أو خصم، في التطبيق وبرنامج الإدارة والموقع
+- حد يومي للأستاذ في توزيع النقاط يضبطه كل معهد من إعداداته (100 افتراضاً): يظهر ما بقي له، وتتعطل القيم التي لا يسعها، والخصم والإدارة خارج الحد
+- الاختبارات أنقى: سجل ببطاقات واضحة، وورقة مستقلة لاختبار جديد، واختيار الطالب من قائمة بالبحث والأسماء تحت عناوين حلقاتها، وزر يعيد إلى كل الطلاب
+- دقائق التأخر تُحفظ وتظهر في الكشف، فقد كانت تُمحى قبل الحفظ، والعبارة في حوارها كاملة
+- البطاقات بارتفاع واحد و«الجلسات» و«بعذر» باسم قصير، وتنقسم صفّين مع الخط الكبير، والملاحظات لا تخرج عن الشاشة
+- النقاط الممنوحة قبل فتح الجلسة تبقى في كشف يومها بعد المزامنة، وتُعدَّل وتُحذف
+- إصلاح أعطال سجّلها Sentry: انهيار برنامج الإدارة عند تدوير الهاتف، وحوارات لا تُغلق حين تتغيّر القائمة خلفها
+- حماية: لا يكتب معرّفٌ يرسله جهاز فوق سجل طالب آخر في النقاط والتسميع والأوسمة
+
+English:
+
+- Points are chosen from ready values, all on show (1 · 2 · 5 · 10 · 15 · 25), instead of typing a number, with an award or deduct switch, in the app, the admin app and the website
+- A daily limit on the points a teacher hands out, set by each institute (100 by default): what is left is shown, values that no longer fit are disabled, and deductions and the administration are outside the limit
+- Cleaner exams: a log of clear cards, a separate sheet for a new exam, a searchable student list with names under their circles, and one tap back to all students
+- Late minutes are kept and shown on the roll, they were erased before saving, and the hint in their dialog is shown in full
+- Stat cards share one height, with the shorter labels "Sessions" and "Excused", split into two rows at large text, and notes no longer run off the screen
+- Points given before a session is opened stay on that day's roll after syncing, and can be edited and deleted
+- Crashes reported by Sentry are fixed: the admin app falling over when the phone turned, and dialogs that would not close when the list behind them changed
+- Security: a uuid sent by a device can no longer overwrite another student's points, recitations or badges
+
 ### 1.2.1 - build 22 - 2026-11-05
 
 Commit `d7402bd` - apps: mobile, admin_desktop, admin_android, mobile_play
