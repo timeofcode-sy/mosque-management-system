@@ -35,6 +35,8 @@ class BootstrapController extends Controller
 
         return response()->json([
             'user' => [
+                // 🔄 1.2.2: به يعرف الجهازُ منحَه من منح غيره في `student_points.awarded_by`.
+                'id' => $user->id,
                 'name' => $user->name,
                 // الدور هنا لا في /auth/login وحدها: هذه أول نقطة بعد الدخول ونطاقُها
                 // محسوم، فيبني عليها التطبيق توجيهه بلا فحص 404 على /teacher/circles.
@@ -50,6 +52,8 @@ class BootstrapController extends Controller
                 'teacher_uuid' => $user->teacher?->uuid,
                 // يكتب الصفاتِ العامّة المشتركة بين المعاهد؟ (المشرف الأعلى والمبرمج ومشرف المعاهد)
                 'manages_global_traits' => $user->managesGlobalTraits(),
+                // 🔄 1.2.2: حدُّه اليومي من النقاط، و`null` لمن لا حدَّ عليه — والحكمُ هنا لا في Dart.
+                'daily_points_limit' => $user->dailyPointsLimit($institute),
             ],
             'institute' => [
                 'uuid' => $institute->uuid,

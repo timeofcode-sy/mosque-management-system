@@ -7,6 +7,8 @@ import '../di/app_scope.dart';
 /// منح نقاطٍ يدوية وتصحيحُها — `points.award` ([API.md §6](../../../../../../../docs/API.md)).
 ///
 /// التصحيح إعادةُ إرسالٍ بنفس `uuid` لا منحةٌ ثانية، كما في شاشة التسميع.
+///
+/// 🔄 1.2.2 — القيمةُ تُختار من [PointsPicker] ولا تُكتب، وللأستاذ حدٌّ يوميّ يراه هنا.
 class PointsScreen extends StatefulWidget {
   const PointsScreen({
     super.key,
@@ -26,12 +28,17 @@ class PointsScreen extends StatefulWidget {
 }
 
 class _PointsScreenState extends State<PointsScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _points;
   late final TextEditingController _note;
 
   late PointsReason _reason;
+  double? _value;
+  bool _deduct = false;
   bool _busy = false;
+
+  /// ما بقي من حدّ اليوم — `null` لمن لا حدَّ عليه، أو ما دام الحسابُ لم ينتهِ.
+  double? _remaining;
+  int? _limit;
+  bool _measured = false;
 
   bool get _isEditing => widget.award != null;
 
@@ -41,25 +48,61 @@ class _PointsScreenState extends State<PointsScreen> {
 
     final existing = widget.award;
 
-    _points = TextEditingController(text: _number(existing?.points ?? 1));
+    _value = existing?.points.abs() ?? PointsPicker.values.first;
+    _deduct = (existing?.points ?? 0) < 0;
     _note = TextEditingController(text: existing?.note ?? '');
     _reason = existing?.reason ?? PointsReason.participation;
   }
 
-  /// `2.0` ⇒ `2` و`2.5` ⇒ `2.5` — الرقم كما يكتبه الأستاذ لا كما يخزَّن.
-  static String _number(double value) => value == value.roundToDouble()
-      ? '${value.round()}'
-      : '$value';
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (!_measured) {
+      _measured = true;
+      _measure();
+    }
+  }
+
+  Future<void> _measure() async {
+    final deps = AppScope.of(context);
+    final limit = deps.session.dailyPointsLimit;
+
+    if (limit == null) {
+      return;
+    }
+
+    final given = await deps.repository.pointsGivenOn(
+      widget.session.date,
+      userId: deps.session.userId,
+      exceptUuid: widget.award?.uuid,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _limit = limit;
+      _remaining = (limit - given).clamp(0, limit).toDouble();
+
+      // منحةٌ جديدة لا تبدأ بقيمةٍ لا يسعها ما بقي.
+      if (!_isEditing && !_deduct && (_value ?? 0) > _remaining!) {
+        _value = null;
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _points.dispose();
     _note.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() || _busy) {
+    final value = _value;
+
+    if (value == null || _busy) {
       return;
     }
 
@@ -72,7 +115,7 @@ class _PointsScreenState extends State<PointsScreen> {
       await deps.repository.awardPoints(
         studentId: widget.entry.studentId,
         studentUuid: widget.entry.studentUuid,
-        points: double.parse(_points.text.trim()),
+        points: _deduct ? -value : value,
         reason: _reason,
         note: _note.text.trim(),
         session: widget.session,
@@ -101,63 +144,69 @@ class _PointsScreenState extends State<PointsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_isEditing ? 'تعديل النقاط' : 'منح نقاط')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              spacing: 12,
-              children: [
-                StudentAvatar(photoPath: widget.entry.photoPath, size: 44),
-                Expanded(
-                  child: Text(
-                    widget.entry.fullName,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            spacing: 12,
+            children: [
+              StudentAvatar(photoPath: widget.entry.photoPath, size: 44),
+              Expanded(
+                child: Text(
+                  widget.entry.fullName,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _points,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-                signed: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'النقاط',
-                helperText: 'يقبل السالب للخصم',
-              ),
-              validator: (value) =>
-                  double.tryParse((value ?? '').trim()) == null
-                  ? 'أدخل رقماً'
-                  : null,
+            ],
+          ),
+          const SizedBox(height: 16),
+          PointsPicker(
+            value: _value,
+            deduct: _deduct,
+            remaining: _remaining,
+            limit: _limit,
+            onValue: (value) => setState(() => _value = value),
+            onDeduct: (deduct) => setState(() {
+              _deduct = deduct;
+
+              // من الخصم إلى المنح: قيمةٌ لا يسعها الحدُّ لا تبقى مختارة.
+              final remaining = _remaining;
+
+              if (!deduct && remaining != null && !_isEditing && (_value ?? 0) > remaining) {
+                _value = null;
+              }
+            }),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<PointsReason>(
+            initialValue: _reason,
+            decoration: const InputDecoration(labelText: 'السبب'),
+            items: [
+              for (final entry in pointsReasonLabels.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            ],
+            onChanged: (value) => setState(() => _reason = value ?? _reason),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _note,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'ملاحظة'),
+          ),
+          const SizedBox(height: 24),
+          FilledButton(
+            key: const ValueKey('save-points'),
+            onPressed: _busy || _value == null ? null : _submit,
+            child: Text(
+              _isEditing
+                  ? 'حفظ التعديل'
+                  : _deduct
+                  ? 'خصم'
+                  : 'منح',
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<PointsReason>(
-              initialValue: _reason,
-              decoration: const InputDecoration(labelText: 'السبب'),
-              items: [
-                for (final entry in pointsReasonLabels.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-              ],
-              onChanged: (value) => setState(() => _reason = value ?? _reason),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _note,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'ملاحظة'),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: Text(_isEditing ? 'حفظ التعديل' : 'منح'),
-            ),
-            if (!_isEditing) _BadgeSection(entry: widget.entry),
-          ],
-        ),
+          ),
+          if (!_isEditing) _BadgeSection(entry: widget.entry),
+        ],
       ),
     );
   }

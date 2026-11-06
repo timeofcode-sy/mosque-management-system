@@ -431,6 +431,10 @@ class SyncPush
             'reason' => $op['reason'],
             'note' => $op['note'] ?? null,
             'awarded_on' => $op['awarded_on'] ?? null,
+            // 🔄 1.2.2: منحةٌ بلا جلسة تُنسب إلى حلقتها، وإلا اختفت من كشف يومها فور مزامنتها.
+            'course_circle_id' => blank($op['award_circle_uuid'] ?? null)
+                ? null
+                : $this->courseCircle($op['award_circle_uuid'], $instituteId)->id,
         ], $user, $session);
     }
 

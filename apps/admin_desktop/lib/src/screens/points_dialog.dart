@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
+import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 
@@ -7,6 +8,8 @@ import '../di/app_scope.dart';
 /// ([API.md §6](../../../../../docs/API.md)).
 ///
 /// والتصحيح إعادةُ إرسالٍ بنفس `uuid` لا منحةٌ ثانية، كما في حوار التسميع.
+///
+/// 🔄 1.2.2 — القيمةُ تُختار من [PointsPicker]. والحدُّ اليوميّ على الأستاذ وحده، فلا يظهر هنا لسواه.
 Future<void> showPointsDialog({
   required BuildContext context,
   required SessionView session,
@@ -31,12 +34,16 @@ class _PointsDialog extends StatefulWidget {
 }
 
 class _PointsDialogState extends State<_PointsDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _points;
   late final TextEditingController _note;
 
   late PointsReason _reason;
+  double? _value;
+  bool _deduct = false;
   bool _busy = false;
+
+  double? _remaining;
+  int? _limit;
+  bool _measured = false;
 
   bool get _isEditing => widget.award != null;
 
@@ -46,18 +53,52 @@ class _PointsDialogState extends State<_PointsDialog> {
 
     final existing = widget.award;
 
-    _points = TextEditingController(text: _number(existing?.points ?? 1));
+    _value = existing?.points.abs() ?? PointsPicker.values.first;
+    _deduct = (existing?.points ?? 0) < 0;
     _note = TextEditingController(text: existing?.note ?? '');
     _reason = existing?.reason ?? PointsReason.participation;
   }
 
-  /// `2.0` ⇒ `2` و`2.5` ⇒ `2.5` — الرقم كما يُكتب لا كما يخزَّن.
-  static String _number(double value) =>
-      value == value.roundToDouble() ? '${value.round()}' : '$value';
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (!_measured) {
+      _measured = true;
+      _measure();
+    }
+  }
+
+  Future<void> _measure() async {
+    final deps = AppScope.of(context);
+    final limit = deps.session.dailyPointsLimit;
+
+    if (limit == null) {
+      return;
+    }
+
+    final given = await deps.circles.pointsGivenOn(
+      widget.session.date,
+      userId: deps.session.userId,
+      exceptUuid: widget.award?.uuid,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _limit = limit;
+      _remaining = (limit - given).clamp(0, limit).toDouble();
+
+      if (!_isEditing && !_deduct && (_value ?? 0) > _remaining!) {
+        _value = null;
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _points.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -72,54 +113,44 @@ class _PointsDialogState extends State<_PointsDialog> {
       ),
       content: SizedBox(
         width: 460,
-        child: Form(
-          key: _formKey,
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _points,
-                      autofocus: true,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: const InputDecoration(
-                        labelText: 'النقاط',
-                        helperText: 'يقبل السالب للخصم',
-                      ),
-                      validator: (value) =>
-                          double.tryParse((value ?? '').trim()) == null
-                          ? 'أدخل رقماً'
-                          : null,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<PointsReason>(
-                      initialValue: _reason,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'السبب'),
-                      items: [
-                        for (final entry in pointsReasonLabels.entries)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
-                          ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _reason = value ?? _reason),
-                    ),
-                  ),
-                ],
+              PointsPicker(
+                value: _value,
+                deduct: _deduct,
+                remaining: _remaining,
+                limit: _limit,
+                onValue: (value) => setState(() => _value = value),
+                onDeduct: (deduct) => setState(() {
+                  _deduct = deduct;
+
+                  final remaining = _remaining;
+
+                  if (!deduct && remaining != null && !_isEditing && (_value ?? 0) > remaining) {
+                    _value = null;
+                  }
+                }),
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              DropdownButtonFormField<PointsReason>(
+                initialValue: _reason,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'السبب'),
+                items: [
+                  for (final entry in pointsReasonLabels.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value),
+                    ),
+                ],
+                onChanged: (value) =>
+                    setState(() => _reason = value ?? _reason),
+              ),
+              const SizedBox(height: 12),
+              TextField(
                 controller: _note,
                 maxLines: 2,
                 decoration: const InputDecoration(labelText: 'ملاحظة'),
@@ -134,15 +165,24 @@ class _PointsDialogState extends State<_PointsDialog> {
           child: const Text('إلغاء'),
         ),
         FilledButton(
-          onPressed: _busy ? null : _submit,
-          child: Text(_isEditing ? 'حفظ التعديل' : 'منح'),
+          key: const ValueKey('save-points'),
+          onPressed: _busy || _value == null ? null : _submit,
+          child: Text(
+            _isEditing
+                ? 'حفظ التعديل'
+                : _deduct
+                ? 'خصم'
+                : 'منح',
+          ),
         ),
       ],
     );
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate() || _busy) {
+    final value = _value;
+
+    if (value == null || _busy) {
       return;
     }
 
@@ -155,7 +195,7 @@ class _PointsDialogState extends State<_PointsDialog> {
       await deps.circles.awardPoints(
         studentId: widget.entry.studentId,
         studentUuid: widget.entry.studentUuid,
-        points: double.parse(_points.text.trim()),
+        points: _deduct ? -value : value,
         reason: _reason,
         note: _note.text.trim(),
         session: widget.session,

@@ -140,7 +140,7 @@ class StudentPointsTest extends TestCase
     {
         $penalty = app(AwardStudentPoints::class)->handle(
             $this->student,
-            ['points' => -3, 'reason' => 'behavior', 'note' => 'مشاغبة'],
+            ['points' => -5, 'reason' => 'behavior', 'note' => 'مشاغبة'],
             $this->admin,
             $this->session,
         );
@@ -151,7 +151,7 @@ class StudentPointsTest extends TestCase
             $this->admin,
         );
 
-        $this->assertEqualsWithDelta(-3.0, (float) $penalty->points, 0.01);
+        $this->assertEqualsWithDelta(-5.0, (float) $penalty->points, 0.01);
         $this->assertSame($this->session->id, $penalty->attendance_session_id);
 
         $this->assertNull($standalone->attendance_session_id);

@@ -99,6 +99,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
       _c('sabr.pass_mark').text = _number((data['sabr'] as Map?)?['pass_mark']);
 
       for (final key in [
+        'teacher_daily_limit',
         'quran_hifz_per_page',
         'quran_tilawah_per_page',
         'hadith_per_item',
@@ -106,6 +107,11 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
         'quran_exam_per_juz',
       ]) {
         _c('points.$key').text = _number(points[key]);
+      }
+
+      // خادمٌ أقدم لا يبعثه، وحقلٌ مطلوبٌ فارغ كان سيوقف حفظَ الإعدادات كلِّها.
+      if (_c('points.teacher_daily_limit').text.isEmpty) {
+        _c('points.teacher_daily_limit').text = '100';
       }
 
       for (final status in InstituteSettingsScreen.attendanceLabels.keys) {
@@ -276,6 +282,19 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
                 Text(
                   'نسبةٌ مئوية تُضرب في نقاط التسميع.',
                   style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            FormSection(
+              title: 'نقاط الأستاذ',
+              children: [
+                _numeric(
+                  'points.teacher_daily_limit',
+                  'الحدّ اليومي',
+                  min: 0,
+                  max: 100000,
+                  integer: true,
+                  helper: 'مجموعُ ما يمنحه الأستاذ يدوياً في اليوم. الخصمُ خارج الحدّ، وصفرٌ يعني بلا حدّ.',
                 ),
               ],
             ),
@@ -455,6 +474,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
         'sabr': {'pass_mark': _value('sabr.pass_mark')},
         'points': {
           for (final key in [
+            'teacher_daily_limit',
             'quran_hifz_per_page',
             'quran_tilawah_per_page',
             'hadith_per_item',

@@ -23,6 +23,7 @@ class PointsSettings
      * @var array<string, mixed>
      */
     public const DEFAULTS = [
+        'teacher_daily_limit' => 100,
         'quran_hifz_per_page' => 10,
         'quran_tilawah_per_page' => 5,
         'hadith_per_item' => 5,
@@ -31,6 +32,13 @@ class PointsSettings
         'attendance' => ['present' => 2, 'late' => 1, 'excused' => 0, 'absent' => 0],
         'grade_multiplier' => ['excellent' => 100, 'very_good' => 80, 'good' => 60],
     ];
+
+    /**
+     * ما يُمنح أو يُخصم يدوياً: قيمٌ معدودة لا رقمٌ يُكتب، ونظيرُها `PointsPicker.values` في التطبيقات.
+     *
+     * @var list<int>
+     */
+    public const AWARD_VALUES = [1, 2, 5, 10, 15, 25];
 
     /**
      * @param  array<string, mixed>  $values
@@ -48,6 +56,14 @@ class PointsSettings
     public static function fromArray(array $values): self
     {
         return new self($values);
+    }
+
+    /**
+     * ما يوزّعه الأستاذ في اليوم الواحد على طلابه جميعاً — وصفرٌ يعني بلا حدّ.
+     */
+    public function teacherDailyLimit(): int
+    {
+        return max(0, (int) $this->value('teacher_daily_limit'));
     }
 
     /**
@@ -158,6 +174,7 @@ class PointsSettings
     public function toArray(): array
     {
         return [
+            'teacher_daily_limit' => $this->teacherDailyLimit(),
             'quran_hifz_per_page' => $this->quranHifzPerPage(),
             'quran_tilawah_per_page' => $this->quranTilawahPerPage(),
             'hadith_per_item' => $this->hadithPerItem(),

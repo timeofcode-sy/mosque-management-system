@@ -11,5 +11,8 @@ class StudentPoints extends Table {
   RealColumn get points => real()();
   TextColumn get reason => text()();
   TextColumn get note => text().nullable()();
+
+  /// مانحُها — به يحسب الجهازُ بلا شبكة ما وزّعه صاحبُه اليوم من حدّه.
+  IntColumn get awardedBy => integer().nullable()();
   DateTimeColumn get awardedOn => dateTime()();
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\DateOnly;
 use App\Enums\CurriculumType;
 use App\Enums\PanelRole;
+use App\Support\PointsSettings;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -274,6 +275,20 @@ class User extends Authenticatable implements PasskeyUser
         ]);
 
         return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    /**
+     * ما يحقّ لهذا المستخدم توزيعُه من النقاط في اليوم — و`null` لمن لا حدَّ عليه.
+     *
+     * الحدُّ على الأستاذ وحده: من يملك معه تصحيحَ التفقّد (مشرفٌ يدرّس حلقة) إدارةٌ لا يُقيَّد.
+     */
+    public function dailyPointsLimit(Institute $institute): ?int
+    {
+        if (! $this->hasRole(PanelRole::Teacher->value) || $this->can('attendance.amend')) {
+            return null;
+        }
+
+        return PointsSettings::for($institute)->teacherDailyLimit() ?: null;
     }
 
     /**

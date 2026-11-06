@@ -72,7 +72,10 @@ new class extends Component
 
     public string $pointReason = '';
 
+    /** القيمةُ موجبةً دائماً، و`$pointKind` يقول أمنحٌ هي (`award`) أم خصم (`deduct`). */
     public string $pointValue = '';
+
+    public string $pointKind = 'award';
 
     public string $pointNote = '';
 
@@ -559,6 +562,7 @@ new class extends Component
         $this->editingAwardId = null;
         $this->pointReason = PointReason::Participation->value;
         $this->pointValue = '';
+        $this->pointKind = 'award';
         $this->pointNote = '';
         $this->resetValidation();
 
@@ -576,7 +580,8 @@ new class extends Component
 
         $this->editingAwardId = $studentPoint->id;
         $this->pointReason = $studentPoint->reason->value;
-        $this->pointValue = (string) (float) $studentPoint->points;
+        $this->pointValue = (string) abs((float) $studentPoint->points);
+        $this->pointKind = (float) $studentPoint->points < 0 ? 'deduct' : 'award';
         $this->pointNote = (string) $studentPoint->note;
         $this->resetValidation();
 
@@ -591,14 +596,19 @@ new class extends Component
 
         $this->validate([
             'pointReason' => ['required', Illuminate\Validation\Rule::enum(PointReason::class)],
-            'pointValue' => ['required', 'numeric', 'not_in:0', 'between:-100,100'],
+            'pointValue' => ['required', 'numeric', 'gt:0'],
+            'pointKind' => ['required', 'in:award,deduct'],
             'pointNote' => ['nullable', 'string', 'max:500'],
         ], attributes: ['pointReason' => 'السبب', 'pointValue' => 'النقاط', 'pointNote' => 'الملاحظة']);
 
         try {
             app(AwardStudentPoints::class)->handle(
                 $this->student,
-                ['points' => $this->pointValue, 'reason' => $this->pointReason, 'note' => $this->pointNote],
+                [
+                    'points' => $this->pointKind === 'deduct' ? -(float) $this->pointValue : (float) $this->pointValue,
+                    'reason' => $this->pointReason,
+                    'note' => $this->pointNote,
+                ],
                 auth()->user(),
                 $this->session,
                 editingId: $this->editingAwardId,
@@ -639,6 +649,37 @@ new class extends Component
     public function recitationModal(): string
     {
         return "recitation-{$this->student->id}";
+    }
+
+    /**
+     * القيم المعروضة — ومعها قيمةُ منحةٍ قديمة تُصحَّح إن لم تكن منها، كي تبقى مختارة.
+     *
+     * @return list<float>
+     */
+    #[Computed]
+    public function pointChoices(): array
+    {
+        $values = array_map('floatval', PointsSettings::AWARD_VALUES);
+        $current = (float) $this->pointValue;
+
+        if ($this->editingAwardId !== null && $current > 0 && ! in_array($current, $values, true)) {
+            $values[] = $current;
+            sort($values);
+        }
+
+        return $values;
+    }
+
+    /** ما بقي للأستاذ اليوم — و`null` لمن لا حدَّ عليه. */
+    #[Computed]
+    public function pointsLeft(): ?float
+    {
+        return app(AwardStudentPoints::class)->remaining(
+            $this->student->institute,
+            auth()->user(),
+            $this->session->session_date->toDateString(),
+            $this->editingAwardId,
+        );
     }
 
     public function pointsModal(): string
@@ -945,14 +986,24 @@ new class extends Component
                 @endforeach
             </flux:select>
 
-            <flux:input
-                wire:model="pointValue"
-                type="number" step="0.5" min="-100" max="100"
-                label="النقاط"
-                description="تقبل السالب — الخصم على المشاغبة"
-                class="latin-numerals"
-                :data-test="'point-value-'.$student->id"
-            />
+            <flux:radio.group wire:model.live="pointKind" variant="segmented" label="النوع" :data-test="'point-kind-'.$student->id">
+                <flux:radio value="award" label="منح" />
+                <flux:radio value="deduct" label="خصم" />
+            </flux:radio.group>
+
+            <flux:radio.group wire:model="pointValue" variant="segmented" label="النقاط" class="latin-numerals" :data-test="'point-value-'.$student->id">
+                @foreach ($this->pointChoices as $choice)
+                    <flux:radio
+                        :value="(string) $choice"
+                        :label="(string) $choice"
+                        :disabled="$pointKind === 'award' && $this->pointsLeft !== null && $choice > $this->pointsLeft"
+                    />
+                @endforeach
+            </flux:radio.group>
+
+            @if ($this->pointsLeft !== null && $pointKind === 'award')
+                <flux:text class="latin-numerals" :data-test="'points-left-'.$student->id">بقي لك لهذا اليوم {{ $this->pointsLeft }} نقطة.</flux:text>
+            @endif
 
             <flux:textarea wire:model="pointNote" label="ملاحظة" rows="2" />
 

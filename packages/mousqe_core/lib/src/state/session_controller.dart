@@ -183,6 +183,11 @@ class SessionController extends ChangeNotifier {
 
   int get graceMinutes => _snapshot?.lateGraceMinutes ?? 0;
 
+  int? get userId => _snapshot?.userId;
+
+  /// حدُّ صاحب الحساب اليومي من النقاط — `null` لمن لا حدَّ عليه.
+  int? get dailyPointsLimit => _snapshot?.dailyPointsLimit;
+
   /// هل يملك صاحبُ الجهاز هذه الصلاحية في معهده العامل؟ — عليها تُبنى الأبواب.
   bool can(String permission) => _snapshot?.can(permission) ?? false;
 

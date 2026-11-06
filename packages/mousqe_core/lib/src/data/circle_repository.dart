@@ -1217,6 +1217,48 @@ class CircleRepository {
     });
   }
 
+  /// ما منحه صاحبُ الجهاز في [day] — المؤكَّدُ ومسودّاتُه معاً، والخصمُ لا يُحسب.
+  ///
+  /// [exceptUuid] منحةٌ تُصحَّح: قيمتُها القديمة لا تُستهلك مرّتين. والعددُ للعرض وحده؛ الحكمُ في الخادم.
+  Future<double> pointsGivenOn(
+    DateTime day, {
+    required int? userId,
+    String? exceptUuid,
+  }) async {
+    final from = DateTime(day.year, day.month, day.day);
+    final to = from.add(const Duration(days: 1));
+    final drafts = await _db.select(_db.localPoints).get();
+    final drafted = {for (final draft in drafts) draft.uuid};
+    final confirmed = userId == null
+        ? const <StudentPointRow>[]
+        : await (_db.select(_db.studentPoints)..where(
+                (t) =>
+                    t.awardedBy.equals(userId) &
+                    t.points.isBiggerThanValue(0) &
+                    t.awardedOn.isBiggerOrEqualValue(from) &
+                    t.awardedOn.isSmallerThanValue(to),
+              ))
+              .get();
+
+    var total = 0.0;
+
+    for (final row in confirmed) {
+      if (row.uuid != exceptUuid && !drafted.contains(row.uuid)) {
+        total += row.points;
+      }
+    }
+
+    for (final draft in drafts) {
+      final sameDay = !draft.sessionDate.isBefore(from) && draft.sessionDate.isBefore(to);
+
+      if (sameDay && !draft.deleted && draft.points > 0 && draft.uuid != exceptUuid) {
+        total += draft.points;
+      }
+    }
+
+    return total;
+  }
+
   /// [uuid] كنظيره في [saveRecitation]: فارغاً منحةٌ جديدة، ومملوءاً تصحيحُ منحة.
   Future<void> awardPoints({
     required int studentId,
@@ -1259,7 +1301,9 @@ class CircleRepository {
         'session_uuid': session.serverUuid ?? session.localUuid,
         'course_circle_uuid': session.circle.uuid,
         'session_date': _isoDate(session.date),
-      },
+      } else
+        // بلا جلسة: تُنسب إلى حلقتها ليلتقطها كشفُ يومها بعد المزامنة.
+        'award_circle_uuid': session.circle.uuid,
     });
   }
 

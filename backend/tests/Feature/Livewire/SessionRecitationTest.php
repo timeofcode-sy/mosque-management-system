@@ -319,7 +319,8 @@ class SessionRecitationTest extends TestCase
         $this->recitations()
             ->call('openPoints')
             ->set('pointReason', 'behavior')
-            ->set('pointValue', '-2')
+            ->set('pointKind', 'deduct')
+            ->set('pointValue', '2')
             ->call('savePoints')
             ->assertHasNoErrors();
 
@@ -413,7 +414,8 @@ class SessionRecitationTest extends TestCase
         $this->recitations()
             ->call('openPoints')
             ->set('pointReason', 'behavior')
-            ->set('pointValue', '-2')
+            ->set('pointKind', 'deduct')
+            ->set('pointValue', '2')
             ->call('savePoints');
 
         $award = StudentPoint::query()->where('student_id', $this->student->id)->sole();
@@ -421,8 +423,9 @@ class SessionRecitationTest extends TestCase
         $this->recitations()
             ->call('editAward', $award->uuid)
             ->assertSet('pointReason', 'behavior')
-            ->assertSet('pointValue', '-2')
-            ->set('pointValue', '-5')
+            ->assertSet('pointKind', 'deduct')
+            ->assertSet('pointValue', '2')
+            ->set('pointValue', '5')
             ->set('pointNote', 'خصم مصحَّح')
             ->call('savePoints')
             ->assertHasNoErrors();

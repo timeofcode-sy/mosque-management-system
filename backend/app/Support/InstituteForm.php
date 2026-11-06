@@ -33,6 +33,8 @@ class InstituteForm
             'theme.surface' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'attendance.late_grace_minutes' => ['required', 'integer', 'min:0', 'max:240'],
             'sabr.pass_mark' => ['required', 'integer', 'min:0', 'max:100'],
+            // nullable: عميلٌ أقدم لا يبعثها، فتبقى على ما كانت.
+            'points.teacher_daily_limit' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'points.quran_hifz_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.quran_tilawah_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
             'points.hadith_per_item' => ['required', 'numeric', 'min:0', 'max:1000'],
@@ -55,6 +57,7 @@ class InstituteForm
             'points.hadith_per_item' => 'نقاط الحديث الواحد',
             'points.mutun_per_bayt' => 'نقاط البيت الواحد',
             'points.quran_exam_per_juz' => 'نقاط سبر الجزء',
+            'points.teacher_daily_limit' => 'حدّ الأستاذ اليومي من النقاط',
             'theme.primary' => 'اللون الأساسي',
             'theme.secondary' => 'اللون الثانوي',
             'theme.surface' => 'لون الأرضية',

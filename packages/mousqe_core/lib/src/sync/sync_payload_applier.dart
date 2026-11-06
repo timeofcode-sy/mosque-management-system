@@ -357,6 +357,7 @@ class SyncPayloadApplier {
           points: _double(payload['points']) ?? 0,
           reason: payload['reason'] as String,
           note: Value(payload['note'] as String?),
+          awardedBy: Value(_int(payload['awarded_by'])),
           awardedOn: _day(payload['awarded_on'])!,
         ));
       // م.10.4 — الشاراتُ والمكتبة.

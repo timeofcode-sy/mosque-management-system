@@ -14,6 +14,8 @@ import 'course_circle.dart';
 /// المعهد **صلاحياتٌ لا نسخةُ برنامج** ([APPS-FEATURES.md §4.1]).
 class BootstrapSnapshot {
   const BootstrapSnapshot({
+    this.userId,
+    this.dailyPointsLimit,
     required this.userName,
     required this.roles,
     required this.permissions,
@@ -29,6 +31,12 @@ class BootstrapSnapshot {
 
   /// مفتاحُه في `AppDatabase.readAppState`.
   static const String storageKey = 'bootstrap';
+
+  /// مفتاحُ حسابه — به يعرف الجهازُ منحَه في `student_points.awarded_by`.
+  final int? userId;
+
+  /// حدُّه اليومي من النقاط، و`null` لمن لا حدَّ عليه — يقرّره الخادم لا اسمُ الدور هنا.
+  final int? dailyPointsLimit;
 
   final String userName;
   final List<String> roles;
@@ -78,6 +86,8 @@ class BootstrapSnapshot {
     final course = (json['course'] as Map?)?.cast<String, dynamic>();
 
     return BootstrapSnapshot(
+      userId: (user['id'] as num?)?.toInt(),
+      dailyPointsLimit: (user['daily_points_limit'] as num?)?.toInt(),
       userName: user['name'] as String? ?? '',
       roles: (user['roles'] as List<dynamic>? ?? const []).cast<String>(),
       // خادمٌ أقدم من م.6.1 لا يبعث الحقل — قائمةٌ فارغة تعني «بلا بابٍ» لا

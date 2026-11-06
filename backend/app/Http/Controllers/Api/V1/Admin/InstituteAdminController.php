@@ -104,7 +104,10 @@ class InstituteAdminController extends Controller
                     AttendanceSettings::for($institute)->lateGraceMinutes(),
                 ),
             ],
-            'points' => $request->input('points', PointsSettings::for($institute)->toArray()),
+            'points' => [
+                ...PointsSettings::for($institute)->toArray(),
+                ...(array) $request->input('points', []),
+            ],
             'sabr' => [
                 'pass_mark' => $request->input('sabr.pass_mark', SabrSettings::for($institute)->passMark()),
             ],

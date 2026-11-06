@@ -52,17 +52,23 @@ void main() {
 
   final day = DateTime(2026, 9, 15);
 
+  /// حدُّ الأستاذ اليومي كما يقرّره الخادم — `null` بلا حدّ.
+  int? dailyLimit;
+
   setUpAll(() => registerFallbackValue(<String, dynamic>{}));
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     api = _MockApiClient();
+    dailyLimit = null;
   });
 
   tearDown(() => db.close());
 
   Map<String, dynamic> bootstrapBody() => {
     'user': {
+      'id': 7,
+      'daily_points_limit': dailyLimit,
       'name': 'أحمد بن سعيد',
       'roles': ['teacher'],
       // صلاحياتُ الأستاذ كما تبذرها `RolesAndPermissionsSeeder` — وليس فيها
@@ -70,6 +76,7 @@ void main() {
       'permissions': [
         'circles.view',
         'students.view',
+        'exams.conduct',
         'attendance.view',
         'attendance.take',
         'sync.pull',
@@ -333,6 +340,184 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('late minutes typed by hand show on the roll and go out with the save', (tester) async {
+    await boot();
+    final circle = await seed(sessionStatus: 'draft');
+    await pump(tester, AttendanceScreen(circle: circle, date: day));
+
+    await tester.tap(find.text('متأخر').last);
+    await tester.pump();
+    await tester.tap(find.textContaining('اضغط'));
+    await tester.pumpAndSettle();
+
+    // العبارةُ كاملةٌ لا مقصوصة: سطرٌ ثانٍ إن لم يسعها الأول.
+    final field = tester.widget<TextField>(find.byType(TextField)).decoration!;
+    expect(field.helperMaxLines, greaterThan(1));
+
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('تأخّر 12 دقيقة'), findsOneWidget);
+    expect(find.textContaining('يدوياً'), findsOneWidget);
+
+    await tester.tap(find.text('حفظ التفقّد'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+
+    // كان الرقمُ يُمحى قبل الحفظ فلا يصل الخادمَ شيء.
+    final queued = await tester.runAsync(() => db.select(db.pendingOperations).get());
+    expect(queued!.single.payload, contains('"late_minutes":12'));
+    expect(find.textContaining('تأخّر 12 دقيقة'), findsOneWidget);
+
+    await settle(tester);
+  });
+
+  /// هاتفٌ بعرض 393 وخطٍّ بحجمٍ معيّن — كما في لقطات Redmi Note 14 Pro.
+  void phone(WidgetTester tester, double textScale, {double width = 393}) {
+    tester.view.physicalSize = Size(width, 873);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Future<void> openPoints(WidgetTester tester) async {
+    final circle = await seed(sessionStatus: 'draft');
+    await pump(tester, AttendanceScreen(circle: circle, date: day));
+    await tester.tap(find.byTooltip('نقاط'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<String> queuedPayload(WidgetTester tester) async {
+    final rows = await tester.runAsync(() => db.select(db.pendingOperations).get());
+
+    return rows!.singleWhere((row) => row.type == 'points.award').payload;
+  }
+
+  testWidgets('points are chosen from six visible values, not typed', (tester) async {
+    await boot();
+    await openPoints(tester);
+
+    for (final value in ['1', '2', '5', '10', '15', '25']) {
+      expect(find.text(value), findsOneWidget, reason: value);
+    }
+    expect(find.text('النقاط'), findsNothing);
+    // ولا عدّادَ لمن لا حدَّ عليه.
+    expect(find.textContaining('بقي لك'), findsNothing);
+
+    await tester.tap(find.text('10'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('save-points')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+
+    expect(await queuedPayload(tester), contains('"points":10.0'));
+    await settle(tester);
+  });
+
+  testWidgets('a deduction is the same values with the minus sign', (tester) async {
+    await boot();
+    await openPoints(tester);
+
+    await tester.tap(find.text('خصم').first);
+    await tester.pump();
+    await tester.tap(find.text('5'));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('save-points')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+
+    expect(await queuedPayload(tester), contains('"points":-5.0'));
+    await settle(tester);
+  });
+
+  testWidgets('the daily limit counts what he gave and disables what no longer fits', (tester) async {
+    dailyLimit = 30;
+    await boot();
+
+    final given = day.add(const Duration(hours: 1));
+
+    // منحتُه المؤكَّدة، ومنحةُ زميله التي لا تُحسب عليه، وخصمُه الذي لا يُحسب أصلاً.
+    for (final (id, by, points) in [(1, 7, 20.0), (2, 8, 25.0), (3, 7, -10.0)]) {
+      await db.into(db.studentPoints).insert(
+        StudentPointsCompanion.insert(
+          id: Value(id),
+          uuid: 'pt-$id',
+          studentId: 1,
+          points: points,
+          reason: 'participation',
+          awardedBy: Value(by),
+          awardedOn: given,
+        ),
+      );
+    }
+
+    await openPoints(tester);
+
+    expect(find.text('بقي لك 10 من 30 نقطة لهذا اليوم.'), findsOneWidget);
+
+    await tester.tap(find.text('25'));
+    await tester.pump();
+    final save = tester.widget<FilledButton>(find.byKey(const ValueKey('save-points')));
+    expect(find.text('25'), findsOneWidget);
+    expect(save.onPressed, isNotNull, reason: 'تبقى القيمةُ الأولى 1 مختارة');
+
+    final picker = tester.widget<PointsPicker>(find.byType(PointsPicker));
+    expect(picker.value, 1, reason: 'ما لا يسعه الحدُّ لا يُختار');
+
+    // والخصمُ خارج الحدّ.
+    await tester.tap(find.text('خصم').first);
+    await tester.pump();
+    await tester.tap(find.text('25'));
+    await tester.pump();
+    expect(tester.widget<PointsPicker>(find.byType(PointsPicker)).value, 25);
+
+    await settle(tester);
+  });
+
+  testWidgets('a spent limit leaves nothing selected and says so', (tester) async {
+    dailyLimit = 20;
+    await boot();
+    await db.into(db.studentPoints).insert(
+      StudentPointsCompanion.insert(
+        id: const Value(1),
+        uuid: 'pt-1',
+        studentId: 1,
+        points: 20,
+        reason: 'participation',
+        awardedBy: const Value(7),
+        awardedOn: day,
+      ),
+    );
+
+    await openPoints(tester);
+
+    expect(find.textContaining('بلغت حدَّك اليومي'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byKey(const ValueKey('save-points'))).onPressed,
+      isNull,
+    );
+
+    await settle(tester);
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('at text scale $scale the points screen fits', (tester) async {
+      // يُفتح بخطٍّ عاديّ: بالخطّ الكبير تجتمع الأبوابُ في «إجراءات»، وما يُقاس هنا الشاشةُ لا القائمة.
+      phone(tester, 1, width: 360);
+      dailyLimit = 100;
+      await boot();
+      await openPoints(tester);
+
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await settle(tester);
+    });
+  }
+
   testWidgets('tapping a student name opens his profile', (tester) async {
     await boot();
     final circle = await seed(sessionStatus: 'draft');
@@ -346,15 +531,6 @@ void main() {
 
     await settle(tester);
   });
-
-  /// هاتفٌ بعرض 393 وخطٍّ بحجمٍ معيّن — كما في لقطات Redmi Note 14 Pro.
-  void phone(WidgetTester tester, double textScale, {double width = 393}) {
-    tester.view.physicalSize = Size(width, 873);
-    tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = textScale;
-    addTearDown(tester.view.reset);
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  }
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('at text scale $scale the two actions match and stay on one line', (tester) async {
@@ -451,6 +627,130 @@ void main() {
 
     await settle(tester);
   });
+
+  Future<void> openExams(WidgetTester tester) async {
+    await boot();
+    await seed();
+    when(() => api.teacherExams(any())).thenAnswer(
+      (invocation) async => _response({
+        'data': [
+          {
+            'uuid': 'exam-1',
+            'student_uuid': 'stu-1',
+            'student_name': 'علي حسن الشامي',
+            'juz': 30,
+            'score': 90,
+            'passed': true,
+            'examined_on': '2026-10-26',
+          },
+        ],
+      }),
+    );
+    await pump(tester, const ExamsScreen());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> pickFirstStudent(WidgetTester tester, Key field) async {
+    await tester.tap(find.byKey(field));
+    await tester.pumpAndSettle();
+    // صفُّ «كل الطلاب» أولُها في المرشّح، والنموذجُ بلا صفٍّ كهذا.
+    await tester.tap(find.byType(ListTile).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a student narrows the exams, and one tap brings everyone back', (tester) async {
+    await openExams(tester);
+    expect(find.text('أحدثُ ما سُبر في حلقاتك'), findsOneWidget);
+    expect(find.text('كل الطلاب'), findsOneWidget);
+
+    await pickFirstStudent(tester, const ValueKey('exam-student'));
+    expect(find.text('أحدثُ ما سُبر في حلقاتك'), findsNothing);
+    expect(find.textContaining('اختبارات '), findsOneWidget);
+    verify(() => api.teacherExams('stu-1')).called(1);
+
+    await tester.tap(find.byTooltip('كل الطلاب'));
+    await tester.pumpAndSettle();
+    expect(find.text('أحدثُ ما سُبر في حلقاتك'), findsOneWidget);
+
+    await settle(tester);
+  });
+
+  testWidgets('the student list shows names alone, without a circle on every line', (tester) async {
+    await openExams(tester);
+
+    await tester.tap(find.byKey(const ValueKey('exam-student')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListTile), findsWidgets);
+    expect(
+      find.descendant(of: find.byType(ListTile), matching: find.textContaining(' · ')),
+      findsNothing,
+    );
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+
+    await settle(tester);
+  });
+
+  testWidgets('a new exam opens on the filtered student and saves from its sheet', (tester) async {
+    await openExams(tester);
+    when(() => api.storeTeacherExam(any())).thenAnswer(
+      (_) async => _response({
+        'data': {
+          'uuid': 'exam-2',
+          'student_uuid': 'stu-1',
+          'student_name': 'علي حسن الشامي',
+          'juz': 3,
+          'score': 80,
+          'passed': true,
+          'examined_on': '2026-10-27',
+        },
+      }),
+    );
+
+    await pickFirstStudent(tester, const ValueKey('exam-student'));
+    await tester.tap(find.byKey(const ValueKey('new-exam')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الجزء 3').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('exam-score')), '80');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('save-exam')));
+    await tester.pumpAndSettle();
+
+    final body = verify(() => api.storeTeacherExam(captureAny())).captured.single as Map<String, dynamic>;
+    expect(body['student_uuid'], 'stu-1');
+    expect(body['juz'], 3);
+    expect(body['score'], 80);
+    expect(find.byKey(const ValueKey('save-exam')), findsNothing);
+
+    await settle(tester);
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('at text scale $scale the exams, their sheet and the picker fit', (tester) async {
+      phone(tester, scale, width: 360);
+      await openExams(tester);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const ValueKey('new-exam')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const ValueKey('exam-form-student')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byType(ListTile).first);
+      await tester.pumpAndSettle();
+      await settle(tester);
+    });
+  }
 
   /// إعلاناتُ الأستاذ: يقرؤها من `/teacher/announcements` لا من نقطة الطالب، والترشيحُ في الخادم.
   testWidgets('the announcements screen reads the teacher endpoint and badges a circle one', (tester) async {

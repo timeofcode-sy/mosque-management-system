@@ -114,8 +114,11 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
+  /// 11 ⇒ 12 (1.2.2): `awarded_by` على `student_points` — حدُّ الأستاذ اليومي يُحسب بلا شبكة. ولا يُعاد
+  /// السحب: الصفوفُ السابقة تبقى بلا مانح فلا تُحسب، والخادمُ يحكم يومَ الترقية نفسَه.
+  ///
   /// 9 ⇒ 10: بندُ الحديث أو المتن على مسودّة التسميع (`curriculum_item_id`)، وسورتاها
   /// اختياريّتان — فتسميعُ الحديث والمتون مدى من أرقامٍ داخل بندٍ لا بين سورتين.
   /// وصلاحياتُ الأستاذ الفردية الثلاث على `teachers` (`can_conduct_exams` ·
@@ -273,6 +276,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(studentBadges);
             await m.createTable(libraryLoans);
             await customStatement('DELETE FROM sync_state');
+          }
+
+          if (from < 12) {
+            await m.addColumn(studentPoints, studentPoints.awardedBy);
           }
         },
       );

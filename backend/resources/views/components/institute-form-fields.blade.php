@@ -63,6 +63,15 @@
 
     <flux:separator text="النقاط" />
 
+    <flux:input
+        wire:model="points.teacher_daily_limit"
+        type="number" step="1" min="0"
+        label="حدّ الأستاذ اليومي من النقاط"
+        description="مجموعُ ما يمنحه الأستاذ يدوياً في اليوم على طلابه جميعاً. الخصمُ خارج الحدّ، والإدارةُ بلا حدّ، وصفرٌ يعني بلا حدّ."
+        class="latin-numerals max-w-56"
+        data-test="points-teacher-daily-limit"
+    />
+
     <flux:text size="sm" class="text-muted">
         نقاط القرآن للصفحة (خمسة عشر سطراً) بحسب نوع التسميع، وتُحتسب للأسطر الجديدة في كل نوعٍ دون المكرّر، ثم يضربها معامل التقدير.
     </flux:text>
