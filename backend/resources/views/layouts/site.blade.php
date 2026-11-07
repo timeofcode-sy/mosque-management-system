@@ -111,7 +111,11 @@
             {{ $slot }}
         </main>
 
-        <x-site-footer />
+        {{-- خاتمةُ الصفحة والتذييل على أرضيةٍ واحدة، فيستمرّ النقشُ بينهما بلا قطع. --}}
+        <div class="nz-pattern-night">
+            {{ $closing ?? '' }}
+            <x-site-footer />
+        </div>
 
         <a href="#main-content" class="site-top" data-back-to-top aria-label="العودة إلى أعلى الصفحة">
             <flux:icon icon="arrow-up" class="size-5" />

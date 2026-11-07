@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import 'generated/tokens.dart';
 
 /// The house-lattice pattern (v3 `Pattern`): the logo's hexagon repeated like a honeycomb, a four-point star
-/// in the middle of half the cells. Use it as a quiet ground behind content, never behind small text.
+/// in one cell of every four, so the six cells around each star stay empty. Use it as a quiet ground behind
+/// content, never behind small text.
 ///
-/// Ported from `nuzuln-pattern-tile-*.svg` (tile 120 x 224): the lines and stars are the same polygons.
+/// Ported from `nuzuln-pattern-tile-*.svg` (tile 240 x 448): the lines and stars are the same polygons.
 enum NzPatternTone {
-  /// Night ground with `night-line` lattice: login, splash, heroes.
-  night(NzBrand.night, NzBrand.nightLine, Color(0xFF2C5649)),
+  /// Night ground with a lattice just above it: login, splash, heroes.
+  night(NzBrand.night, Color(0xFF143A32), Color(0xFF1F463C)),
 
   /// Mist ground for quiet bands in the light theme.
-  mist(NzBrand.mist, Color(0xFFDCE3DD), Color(0xFFC9D3CC));
+  mist(NzBrand.mist, Color(0xFFE6EBE6), Color(0xFFD8DFD9));
 
   const NzPatternTone(this.ground, this.line, this.star);
 
@@ -25,7 +26,7 @@ class NzPattern extends StatelessWidget {
 
   final NzPatternTone tone;
 
-  /// 1 draws the 120px tile at its natural size.
+  /// 1 draws the hexagons at their natural 120px width.
   final double scale;
   final Widget? child;
 
@@ -36,12 +37,19 @@ class NzPattern extends StatelessWidget {
       );
 }
 
-const double _tileW = 120;
-const double _tileH = 224;
+const double _cellW = 120;
+const double _cellH = 224;
+const double _starTileW = 240;
+const double _starTileH = 448;
 
-/// Hexagon centres on the tile grid (the SVG draws ten hexagons so the tile joins seamlessly).
+/// Hexagon centres on the cell grid (ten hexagons so that it joins seamlessly).
 const List<List<double>> _centres = [
   [0, 0], [60, 112], [120, 0], [0, 224], [120, 224], [-60, 112], [60, -112], [60, 336], [-60, -112], [180, 112],
+];
+
+/// One star in every four cells, in staggered rows: none of the six cells around a star holds another.
+const List<List<double>> _stars = [
+  [60, 112], [180, 336],
 ];
 
 class _PatternPainter extends CustomPainter {
@@ -57,9 +65,9 @@ class _PatternPainter extends CustomPainter {
     final line = Paint()
       ..color = tone.line
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
+      ..strokeWidth = 1.5
       ..strokeJoin = StrokeJoin.miter;
-    final star = Paint()..color = tone.star;
+    final fill = Paint()..color = tone.star;
 
     final hex = Path()
       ..moveTo(0, -77)
@@ -69,29 +77,19 @@ class _PatternPainter extends CustomPainter {
       ..lineTo(-60, 35)
       ..lineTo(-60, -35)
       ..close();
-    final tileStar = Path()
-      ..moveTo(60, 101)
-      ..lineTo(63.5, 108.5)
-      ..lineTo(71, 112)
-      ..lineTo(63.5, 115.5)
-      ..lineTo(60, 123)
-      ..lineTo(56.5, 115.5)
-      ..lineTo(49, 112)
-      ..lineTo(56.5, 108.5)
-      ..close();
-    final cornerStar = Path()
-      ..moveTo(0, -5)
-      ..lineTo(1.6, -1.6)
-      ..lineTo(5, 0)
-      ..lineTo(1.6, 1.6)
-      ..lineTo(0, 5)
-      ..lineTo(-1.6, 1.6)
-      ..lineTo(-5, 0)
-      ..lineTo(-1.6, -1.6)
+    final star = Path()
+      ..moveTo(0, -11)
+      ..lineTo(3.5, -3.5)
+      ..lineTo(11, 0)
+      ..lineTo(3.5, 3.5)
+      ..lineTo(0, 11)
+      ..lineTo(-3.5, 3.5)
+      ..lineTo(-11, 0)
+      ..lineTo(-3.5, -3.5)
       ..close();
 
-    final w = _tileW * scale;
-    final h = _tileH * scale;
+    final w = _cellW * scale;
+    final h = _cellH * scale;
     for (var ty = -1; ty * h < size.height; ty++) {
       for (var tx = -1; tx * w < size.width; tx++) {
         canvas.save();
@@ -100,8 +98,20 @@ class _PatternPainter extends CustomPainter {
         for (final c in _centres) {
           canvas.drawPath(hex.shift(Offset(c[0], c[1])), line);
         }
-        canvas.drawPath(tileStar, star);
-        canvas.drawPath(cornerStar, star);
+        canvas.restore();
+      }
+    }
+
+    final starW = _starTileW * scale;
+    final starH = _starTileH * scale;
+    for (var ty = 0; ty * starH < size.height; ty++) {
+      for (var tx = 0; tx * starW < size.width; tx++) {
+        canvas.save();
+        canvas.translate(tx * starW, ty * starH);
+        canvas.scale(scale);
+        for (final c in _stars) {
+          canvas.drawPath(star.shift(Offset(c[0], c[1])), fill);
+        }
         canvas.restore();
       }
     }

@@ -22,7 +22,7 @@
         .sheet-footer {
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
-            background: var(--mist) url('/brand/pattern/nuzuln-pattern-tile-mist.svg') 0 0 / 90px auto;
+            background: var(--mist) url('/brand/pattern/nuzuln-pattern-tile-mist.svg') 0 0 / 180px auto;
             border-top: 2px solid var(--bronze);
         }
 

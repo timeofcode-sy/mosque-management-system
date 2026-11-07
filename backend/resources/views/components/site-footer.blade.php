@@ -7,7 +7,7 @@
     $contacts = collect(config('developer.contacts'))->keyBy('label');
 @endphp
 
-<footer id="contact" class="site-footer nz-pattern-night text-[#C9D6CF]" data-test="site-footer">
+<footer id="contact" class="site-footer text-[#C9D6CF]" data-test="site-footer">
     <div class="nz-container grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
             <a href="{{ route('home') }}" class="inline-block rounded-sm" aria-label="شعار نزلاً">

@@ -212,16 +212,18 @@
         </div>
     </section>
 
-    <section class="site-hero nz-pattern-night py-14 text-star sm:py-16" aria-labelledby="cta-title">
-        <div class="nz-container flex flex-wrap items-center justify-between gap-6" data-reveal>
-            <div>
-                <h2 id="cta-title" class="font-display text-[26px] leading-[1.4] font-bold sm:text-[32px]">جاهزٌ لتنظيم حلقاتك؟</h2>
-                <p class="mt-2 text-[#D9E2DD]">أرسل طلبك اليوم، ونتواصل معك لنجهّز معهدك.</p>
+    <x-slot:closing>
+        <section class="pt-14 pb-4 text-star sm:pt-16" aria-labelledby="cta-title">
+            <div class="nz-container flex flex-wrap items-center justify-between gap-6" data-reveal>
+                <div>
+                    <h2 id="cta-title" class="font-display text-[26px] leading-[1.4] font-bold sm:text-[32px]">جاهزٌ لتنظيم حلقاتك؟</h2>
+                    <p class="mt-2 text-[#D9E2DD]">أرسل طلبك اليوم، ونتواصل معك لنجهّز معهدك.</p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">سجّل مسجدك اليوم</a>
+                    <a href="{{ route('contact') }}" class="nz-btn site-btn-ghost">تحدّث إلينا</a>
+                </div>
             </div>
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">سجّل مسجدك اليوم</a>
-                <a href="{{ route('contact') }}" class="nz-btn site-btn-ghost">تحدّث إلينا</a>
-            </div>
-        </div>
-    </section>
+        </section>
+    </x-slot:closing>
 </x-layouts::site>
