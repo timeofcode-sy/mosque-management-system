@@ -38,6 +38,7 @@
 
 ## Flutter
 
+- 🔄 **1.2.3 — النقشُ أهدأ:** الشبكةُ نفسُها بهندستها، بخطٍّ 1.5 بدل 3 ولونٍ أقرب إلى الأرضية، ونجمةٌ في مسدّسٍ من كل أربعة والمسدّساتُ الستة حولها فارغة، فلا تزاحم ما فوقها. والبلاطة 240×448. المصدران `nz-pattern-*` و`NzPattern`، والبلاطات في `brand-v3/identity/pattern`. وخاتمةُ الصفحة (`closing` في `layouts/site`) والتذييل أرضيةٌ واحدة يستمرّ فيها النقش.
 - الحزمة `packages/nuzul_ui` هي الهوية (رموز `NzColorTokens` و`NzType` و`NzSpace` و`NzRadius` و`NzSize`، `NuzulTheme.light/dark`، `NzIcon`، `NzMark`، `NzPattern`، `NzAdaptiveScaffold`، `NzAppBar` …). لا تعدّل `generated/tokens.dart` يدوياً.
 - `mousqe_ui` تلفّها: `MousqeTheme.light()` و`MousqeTheme.dark()` (الكثافة تُختار من المنصة)، وتعيد تصدير `nuzul_ui` فتعتمد التطبيقات حزمة واحدة. ودجتس مشتركة: `StatCard` `StatusBadge` `NoticeBanner` `AttendanceStatusBadge` `EmptyState` `LoginForm` `SyncBar` `SnapshotView` `PhoneNavBar` `HomeHadith`.
 - **الحديث:** `HomeHadith` في رأس الرئيسية و`BrandSplash` على شاشة البدء، والنصُّ واحد في `BrandHadith`. يظهر كلمةً بعد كلمة (`NzRevealText`، و`NzHadithQuote(reveal: true)`) ثم مصدرُه. وعلى شاشة البدء محصورٌ بين العلامة واسم التطبيق: خطُّ الجهاز يُحترم حتى ×1.3 ثم يُصغَّر ليسع مكانه، فلا يعلو العلامة.
