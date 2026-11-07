@@ -16,6 +16,30 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.3 - build 24 - 2026-11-07
+
+Commit `a423a35` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- مكتبة برنامج الإدارة صارت كالموقع تماماً: ستة أبواب هي الإعارة والفهرس والقرّاء ولوحة التميّز وتحديات القراءة والأرشيف والإعدادات، بكل حقولها
+- مكتب إعارة بثلاث خطوات، والإرجاع يعرض النقاط قبل التأكيد، والأرشيف يصحّح التقييم ويلغي الإعارة
+- الفهرس في التطبيق: إدارة التصنيفات والبحث والحالة والاستيراد والتصدير، وعمر الكتاب وملاحظاته
+- إصلاح: تعديل كتاب من التطبيق كان يمحو عمره وملاحظاته
+- بوّابة المكتبة على الهاتف شبكة أبواب بعمودين، وأرقامها في صف واحد
+- زر «كتابٌ جديد» في الموقع يفتح نموذج الإضافة مباشرة لا الفهرس
+- استمارتا «تواصل معنا» و«سجّل مسجدك»: رقم الهاتف مع رمز الدولة وسوريا أولاً، ويُرفض الرقم غير الصحيح والنص العشوائي
+- نقش الهوية أهدأ في الموقع والتطبيقات: خط أرفع ولون أخفت ونجمة في مسدس من كل أربعة، ولا ينقطع قبل تذييل الصفحة الرئيسية
+
+English:
+
+- The library in the admin app now matches the website: six doors, the desk, the catalogue, readers and the leaderboard, reading challenges, the archive and settings, with all their fields
+- A three-step circulation desk, returns that show the points before confirming, and an archive that corrects a rating or cancels a loan
+- The catalogue in the app: managing shelves, search and status, import and export, and a book's ages and notes
+- Fixed: editing a book from the app erased its ages and notes
+- On the phone, the library hub is a two-column grid of doors with its numbers in a single row
+- The "New book" button on the website opens the add form directly, not the catalogue
+- The "Contact us" and "Register your mosque" forms take a phone number with its country code, Syria first, and reject invalid numbers and random text
+- A calmer brand pattern on the website and in the apps: a thinner line, a fainter colour and one star in every four hexagons, unbroken before the home page footer
+
 ### 1.2.2 - build 23 - 2026-11-07
 
 Commit `2cd9d3e` - apps: mobile, admin_desktop, admin_android, mobile_play
