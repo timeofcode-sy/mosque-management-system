@@ -31,6 +31,8 @@ dependencies:
   # حوارُ «فتح ملف» لاختيار صورةٍ على ويندوز (GetOpenFileNameW) — والكاميرا والمعرضُ على
   # أندرويد في mousqe_installer.
   ffi: ^2.1.3
+  # اختيارُ ملف الاستيراد وحفظُ تصدير المكتبة على أندرويد وويندوز.
+  file_picker: ^13.3.2
 
 dev_dependencies:
   flutter_test:

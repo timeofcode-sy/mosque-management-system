@@ -35,6 +35,7 @@ abstract class LibraryBook with _$LibraryBook {
     String? coverPath,
     LibraryShelfRef? shelf,
     int? available,
+    @Default(0) int readsCount,
   }) = _LibraryBook;
 
   factory LibraryBook.fromJson(Map<String, dynamic> json) => _$LibraryBookFromJson(json);
@@ -118,6 +119,9 @@ abstract class LeaderboardEntry with _$LeaderboardEntry {
     @Default(0) num points,
     @Default(0) int books,
     @Default(false) bool isMe,
+
+    /// مستوى صاحبها في «أوائل الشهر» على البوّابة.
+    String? level,
   }) = _LeaderboardEntry;
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json) => _$LeaderboardEntryFromJson(json);
@@ -205,9 +209,32 @@ abstract class LibraryOverview with _$LibraryOverview {
     LibraryCounts? counts,
     @Default([]) List<LibraryShelfRef> shelves,
     @Default({}) Map<String, dynamic> settings,
+    @Default({}) Map<String, dynamic> badges,
+
+    /// مستوياتُ الحلقات بترتيبها — `Circle::LEVELS`.
+    @Default([]) List<String> levels,
+
+    /// الرمزُ المقترح لكتابٍ جديد.
+    String? nextBookCode,
   }) = _LibraryOverview;
 
   factory LibraryOverview.fromJson(Map<String, dynamic> json) => _$LibraryOverviewFromJson(json);
+
+  /// كم يرى الطلابُ من أوائل [level]: عددُ المستوى إن ضُبط، وإلا العددُ العام.
+  int topFor(String level) {
+    final board = (settings['leaderboard'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final perLevel = board['top_per_level'];
+    final own = perLevel is Map ? perLevel[level] : null;
+
+    return (own as num?)?.toInt() ?? (board['top_default'] as num?)?.toInt() ?? 5;
+  }
+
+  /// مدّةُ الإعارة الافتراضية في إعدادات المعهد.
+  int get defaultLoanDays => (settings['default_loan_days'] as num?)?.toInt() ?? 14;
+
+  /// أقصى كتبٍ مع الطالب معاً.
+  int get maxActiveLoans => (settings['max_active_loans'] as num?)?.toInt() ?? 2;
+
 
   /// معاملُ كلّ مستوى إنجاز كما ضبطه المعهد — يُعرض على بلاطات الإرجاع (1.2.1).
   num multiplierOf(String level) {
@@ -216,6 +243,147 @@ abstract class LibraryOverview with _$LibraryOverview {
 
     return multipliers[level] as num? ?? const {'returned': 0, 'read': 1, 'summary': 2, 'activity': 3.5}[level] ?? 0;
   }
+}
+
+/// قارئٌ في خطوة الإعارة الأولى: اسمُه ورقمُه وما معه الآن.
+@freezed
+abstract class LibraryReaderRef with _$LibraryReaderRef {
+  const factory LibraryReaderRef({
+    required String uuid,
+    required String name,
+    String? firstName,
+    String? registrationNo,
+    String? photoPath,
+    int? openLoans,
+  }) = _LibraryReaderRef;
+
+  factory LibraryReaderRef.fromJson(Map<String, dynamic> json) => _$LibraryReaderRefFromJson(json);
+}
+
+/// التحدّي الجاري كما يظهر خبراً على بابه.
+@freezed
+abstract class LibraryHubChallenge with _$LibraryHubChallenge {
+  const factory LibraryHubChallenge({
+    required String title,
+    @Default(0) int completionsCount,
+  }) = _LibraryHubChallenge;
+
+  factory LibraryHubChallenge.fromJson(Map<String, dynamic> json) => _$LibraryHubChallengeFromJson(json);
+}
+
+/// `GET /admin/library/hub`: ما تعرضه البوّابةُ تحت أبوابها، بأرقام اللوحة نفسها.
+@freezed
+abstract class LibraryHub with _$LibraryHub {
+  const LibraryHub._();
+
+  const factory LibraryHub({
+    @Default({}) Map<String, dynamic> month,
+    @Default([]) List<LibraryLoan> dueSoon,
+    @Default([]) List<LibraryLoan> recent,
+    @Default([]) List<LibraryBook> popular,
+    @Default([]) List<LeaderboardEntry> leaders,
+    LibraryHubChallenge? challenge,
+    @Default([]) List<LibraryReaderRef> recentReaders,
+  }) = _LibraryHub;
+
+  factory LibraryHub.fromJson(Map<String, dynamic> json) => _$LibraryHubFromJson(json);
+
+  int get monthBooks => (month['books'] as num?)?.toInt() ?? 0;
+
+  int get monthPages => (month['pages'] as num?)?.toInt() ?? 0;
+}
+
+/// تفصيلُ نقاط الإرجاع: الرفّ × المستوى + الصفحات + الموعد.
+@freezed
+abstract class ReturnPoints with _$ReturnPoints {
+  const factory ReturnPoints({
+    @Default(0) num base,
+    @Default(0) num multiplier,
+    @Default(0) num level,
+    @Default(0) num pages,
+    @Default(0) num onTime,
+    @Default(0) num total,
+  }) = _ReturnPoints;
+
+  factory ReturnPoints.fromJson(Map<String, dynamic> json) => _$ReturnPointsFromJson(json);
+}
+
+/// مستوى إنجازٍ بنقاطه في الموعد وبعده.
+@freezed
+abstract class ReturnLevelPreview with _$ReturnLevelPreview {
+  const factory ReturnLevelPreview({
+    required String value,
+    required String label,
+    @Default(0) num multiplier,
+    @Default(ReturnPoints()) ReturnPoints onTime,
+    @Default(ReturnPoints()) ReturnPoints late,
+  }) = _ReturnLevelPreview;
+
+  factory ReturnLevelPreview.fromJson(Map<String, dynamic> json) => _$ReturnLevelPreviewFromJson(json);
+}
+
+/// `GET /admin/library/loans/{uuid}/preview`: تتبدّل المعاينةُ على الشاشة بلا طلبٍ جديد.
+@freezed
+abstract class ReturnPreview with _$ReturnPreview {
+  const ReturnPreview._();
+
+  const factory ReturnPreview({
+    @Default(true) bool onTime,
+    @Default([]) List<ReturnLevelPreview> levels,
+  }) = _ReturnPreview;
+
+  factory ReturnPreview.fromJson(Map<String, dynamic> json) => _$ReturnPreviewFromJson(json);
+
+  ReturnPoints? pointsOf(String level, {required bool onTime}) {
+    for (final option in levels) {
+      if (option.value == level) {
+        return onTime ? option.onTime : option.late;
+      }
+    }
+
+    return null;
+  }
+}
+
+/// تحدّي قراءةٍ كما يديره أمينُ المكتبة — بلا تقدّم طالبٍ بعينه ([ReadingChallenge] له).
+@freezed
+abstract class LibraryChallenge with _$LibraryChallenge {
+  const LibraryChallenge._();
+
+  const factory LibraryChallenge({
+    required String uuid,
+    required String title,
+    String? description,
+    required String startsOn,
+    required String endsOn,
+    @Default(1) int targetBooks,
+    int? targetPages,
+    String? shelfUuid,
+    String? shelf,
+    String? circleLevel,
+    @Default(0) num rewardPoints,
+    int? completionsCount,
+  }) = _LibraryChallenge;
+
+  factory LibraryChallenge.fromJson(Map<String, dynamic> json) => _$LibraryChallengeFromJson(json);
+
+  /// جارٍ أو قادمٌ أو انتهى، بتاريخ [today] (`YYYY-MM-DD`).
+  String statusOn(String today) => endsOn.compareTo(today) < 0
+      ? 'انتهى'
+      : (startsOn.compareTo(today) > 0 ? 'قادم' : 'جارٍ');
+}
+
+/// ما أُضيف باستيراد ملفٍّ إلى المكتبة.
+@freezed
+abstract class LibraryImportResult with _$LibraryImportResult {
+  const factory LibraryImportResult({
+    @Default(0) int books,
+    @Default(0) int shelves,
+    int? loans,
+    @Default([]) List<String> unmatched,
+  }) = _LibraryImportResult;
+
+  factory LibraryImportResult.fromJson(Map<String, dynamic> json) => _$LibraryImportResultFromJson(json);
 }
 
 /// مستوياتُ الإنجاز عند الإرجاع — قيمُ `ReadingLevel` الخادمية بتسمياتها.

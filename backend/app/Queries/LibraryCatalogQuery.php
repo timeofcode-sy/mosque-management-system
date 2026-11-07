@@ -18,7 +18,7 @@ class LibraryCatalogQuery
     public const STATUSES = ['available', 'loaned', 'internal'];
 
     /**
-     * @param  array{q?: ?string, shelf?: ?string, status?: ?string}  $filters
+     * @param  array{q?: ?string, shelf?: ?string, status?: ?string, loanable?: mixed, sort?: ?string}  $filters
      * @return LengthAwarePaginator<int, LibraryBook>
      */
     public function search(Institute $institute, array $filters = [], int $perPage = 30): LengthAwarePaginator
@@ -39,8 +39,17 @@ class LibraryCatalogQuery
             ->when(($filters['status'] ?? null) === 'available', fn ($query) => $query
                 ->where('loanable', true)
                 ->whereRaw('(select count(*) from library_loans where library_loans.library_book_id = library_books.id and library_loans.returned_on is null and library_loans.deleted_at is null) < library_books.copies'))
-            ->orderBy('code')
+            ->when(filter_var($filters['loanable'] ?? false, FILTER_VALIDATE_BOOL), fn ($query) => $query->where('loanable', true))
+            ->when(($filters['sort'] ?? null) === 'latest', fn ($query) => $query->latest('id'), fn ($query) => $query->orderBy('code'))
             ->paginate($perPage);
+    }
+
+    /**
+     * الرمزُ المقترح لكتابٍ جديد.
+     */
+    public function nextCode(Institute $institute): string
+    {
+        return (string) (LibraryBook::withTrashed()->where('institute_id', $institute->id)->count() + 1);
     }
 
     /**

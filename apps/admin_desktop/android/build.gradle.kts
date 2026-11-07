@@ -31,6 +31,13 @@ subprojects {
                 useVersion("1.9.1")
                 because("one annotation version for the whole app; 1.8.2 is not reachable everywhere")
             }
+            // android_file_picker asks for core 1.18, whose drawables fail verifyReleaseResources here.
+            if (requested.group == "androidx.core" && (requested.name == "core" || requested.name == "core-ktx") &&
+                requested.version == "1.18.0"
+            ) {
+                useVersion("1.17.0")
+                because("the app is on core 1.17; 1.18 does not pass resource verification with this toolchain")
+            }
         }
     }
 }

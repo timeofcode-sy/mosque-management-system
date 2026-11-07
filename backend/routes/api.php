@@ -198,6 +198,10 @@ Route::prefix('v1')->group(function (): void {
             // م.10.2 — المكتبة: لمدير المعهد ولمن منحه أمانتَها. والموقوفةُ 404 إلا نظرتُها العامة.
             Route::middleware('permission:library.manage')->prefix('/library')->group(function (): void {
                 Route::get('/', [LibraryAdminController::class, 'overview']);
+                Route::get('/hub', [LibraryAdminController::class, 'hub']);
+                Route::get('/students', [LibraryAdminController::class, 'students']);
+                Route::post('/import', [LibraryAdminController::class, 'import']);
+                Route::get('/export', [LibraryAdminController::class, 'export']);
                 Route::put('/settings', [LibraryAdminController::class, 'updateSettings']);
                 Route::post('/shelves', [LibraryAdminController::class, 'storeShelf']);
                 Route::put('/shelves/{uuid}', [LibraryAdminController::class, 'updateShelf']);
@@ -210,6 +214,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::delete('/books/{uuid}/cover', [LibraryAdminController::class, 'destroyCover']);
                 Route::get('/loans', [LibraryAdminController::class, 'loans']);
                 Route::post('/loans', [LibraryAdminController::class, 'lend']);
+                Route::get('/loans/{uuid}/preview', [LibraryAdminController::class, 'previewLoan']);
                 Route::post('/loans/{uuid}/return', [LibraryAdminController::class, 'returnLoan']);
                 Route::put('/loans/{uuid}', [LibraryAdminController::class, 'correctLoan']);
                 Route::delete('/loans/{uuid}', [LibraryAdminController::class, 'destroyLoan']);

@@ -21,7 +21,13 @@ void main() {
     final disabled = [
       for (final section in visibleSections(snapshotOf(SeededRoles.admin, libraryEnabled: false))) section.id,
     ];
-    expect(disabled, isNot(contains('library')));
+    // مديرُ المعهد يبقى يراها: منها يفعّلها. وأمينُ المكتبة لا يراها موقوفة.
+    expect(disabled, contains('library'));
+
+    final librarian = [
+      for (final section in visibleSections(snapshotOf([...SeededRoles.supervisor, 'library.manage'], libraryEnabled: false))) section.id,
+    ];
+    expect(librarian, isNot(contains('library')));
   });
 
   test('the institute admin opens every door but the institutes one', () {

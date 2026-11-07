@@ -194,9 +194,12 @@ typedef PodiumEntry = ({int rank, String name, String detail, String? photoPath,
 
 /// منصّةُ الثلاثة الأوائل — الأوّلُ في الوسط أعلاهم على ليل الهوية، والثاني والثالث جانبيه.
 class LeaderboardPodium extends StatelessWidget {
-  const LeaderboardPodium({super.key, required this.entries});
+  const LeaderboardPodium({super.key, required this.entries, this.onTap});
 
   final List<PodiumEntry> entries;
+
+  /// يفتح ملفَّ صاحب هذا المكان — الطاقمُ وحده يملكه، فالطالبُ لا يُمرَّر له.
+  final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -206,8 +209,7 @@ class LeaderboardPodium extends StatelessWidget {
       final entry = index < entries.length ? entries[index] : null;
       final first = index == 0;
 
-      return Expanded(
-        child: Column(
+      final slotBody = Column(
           mainAxisAlignment: MainAxisAlignment.end,
           spacing: NzSpace.s1,
           children: [
@@ -237,7 +239,10 @@ class LeaderboardPodium extends StatelessWidget {
               ),
             ),
           ],
-        ),
+      );
+
+      return Expanded(
+        child: entry == null || onTap == null ? slotBody : InkWell(onTap: () => onTap!(index), child: slotBody),
       );
     }
 

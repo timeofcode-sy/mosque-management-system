@@ -7,6 +7,7 @@ use App\Enums\ReadingLevel;
 use App\Models\LibraryBook;
 use App\Models\LibraryLoan;
 use App\Models\Student;
+use App\Queries\LibraryHubQuery;
 use App\Support\LibraryPoints;
 use App\Support\LibrarySettings;
 use Flux\Flux;
@@ -87,20 +88,7 @@ new #[Title('مكتب الإعارة')] class extends Component {
     #[Computed]
     public function studentMatches(): Collection
     {
-        $q = trim($this->studentSearch);
-
-        if (mb_strlen($q) < 2) {
-            return new Collection;
-        }
-
-        return Student::query()
-            ->where('institute_id', $this->institute->id)
-            ->where(fn ($query) => $query->where('first_name', 'like', "%{$q}%")
-                ->orWhere('family_name', 'like', "%{$q}%")
-                ->orWhere('registration_no', 'like', "%{$q}%"))
-            ->withCount(['libraryLoans as open_loans_count' => fn ($loans) => $loans->whereNull('returned_on')])
-            ->limit(6)
-            ->get();
+        return app(LibraryHubQuery::class)->matchingReaders($this->institute, $this->studentSearch);
     }
 
     /**
@@ -111,16 +99,7 @@ new #[Title('مكتب الإعارة')] class extends Component {
     #[Computed]
     public function recentReaders(): Collection
     {
-        $ids = LibraryLoan::query()
-            ->whereHas('student', fn ($query) => $query->where('institute_id', $this->institute->id))
-            ->latest('loaned_on')
-            ->latest('id')
-            ->limit(40)
-            ->pluck('student_id')
-            ->unique()
-            ->take(8);
-
-        return Student::query()->whereIn('id', $ids)->get()->sortBy(fn (Student $student) => $ids->search($student->id))->values();
+        return app(LibraryHubQuery::class)->recentReaders($this->institute);
     }
 
     #[Computed]

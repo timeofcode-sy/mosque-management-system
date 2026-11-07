@@ -38,7 +38,7 @@ class HexStat extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Text(
                       value,
-                      style: NzType.display3.copyWith(color: alert ? context.nz.dangerSoft : NzBrand.bronze, height: 1),
+                      style: (size < 56 ? NzType.title : NzType.display3).copyWith(color: alert ? context.nz.dangerSoft : NzBrand.bronze, height: 1),
                     ),
                   ),
                 ),
@@ -51,7 +51,9 @@ class HexStat extends StatelessWidget {
           spacing: 4,
           children: [
             if (icon != null) NzIcon(icon!, size: 13, color: NzBrand.mist.withValues(alpha: 0.75)),
-            Text(label, style: NzType.caption.copyWith(color: NzBrand.mist.withValues(alpha: 0.8))),
+            Flexible(
+              child: Text(label, textAlign: TextAlign.center, style: NzType.caption.copyWith(color: NzBrand.mist.withValues(alpha: 0.8))),
+            ),
           ],
         ),
       ],
@@ -61,13 +63,24 @@ class HexStat extends StatelessWidget {
 
 /// اللوحةُ الليلية فوق بوّابة المكتبة: العنوانُ بالكوفي النحاسي، وسطرٌ عن الشهر، وأرقامٌ سداسية.
 class LibraryHero extends StatelessWidget {
-  const LibraryHero({super.key, required this.title, this.overline, this.line, this.stats = const [], this.actions = const []});
+  const LibraryHero({
+    super.key,
+    required this.title,
+    this.overline,
+    this.line,
+    this.stats = const [],
+    this.actions = const [],
+    this.compact = false,
+  });
 
   final String title;
   final String? overline;
   final String? line;
   final List<HexStat> stats;
   final List<Widget> actions;
+
+  /// لوحةٌ قصيرة للهاتف: الفعلان والأرقامُ صفٌّ واحد لكلٍّ منهما.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -78,21 +91,27 @@ class LibraryHero extends StatelessWidget {
         children: [
           const Positioned.fill(child: NzPattern(scale: 0.8)),
           Padding(
-            padding: const EdgeInsets.all(NzSpace.s5),
+            padding: EdgeInsets.all(compact ? NzSpace.s4 : NzSpace.s5),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: NzSpace.s2,
               children: [
                 if (overline != null) Text(overline!, style: NzType.caption.copyWith(color: NzBrand.mist.withValues(alpha: 0.7))),
-                Text(title, style: NzType.display2.copyWith(color: NzBrand.bronze, height: 1.2)),
-                if (line != null) Text(line!, style: NzType.body.copyWith(color: NzBrand.mist.withValues(alpha: 0.9))),
+                Text(title, style: (compact ? NzType.display3 : NzType.display2).copyWith(color: NzBrand.bronze, height: 1.2)),
+                if (line != null) Text(line!, style: (compact ? NzType.caption : NzType.body).copyWith(color: NzBrand.mist.withValues(alpha: 0.9))),
                 if (actions.isNotEmpty) ...[
-                  const SizedBox(height: NzSpace.s2),
-                  Wrap(spacing: NzSpace.s2, runSpacing: NzSpace.s2, children: actions),
+                  const SizedBox(height: NzSpace.s1),
+                  if (compact)
+                    Row(spacing: NzSpace.s2, children: [for (final action in actions) Expanded(child: action)])
+                  else
+                    Wrap(spacing: NzSpace.s2, runSpacing: NzSpace.s2, children: actions),
                 ],
                 if (stats.isNotEmpty) ...[
-                  const SizedBox(height: NzSpace.s3),
-                  Wrap(alignment: WrapAlignment.spaceAround, spacing: NzSpace.s4, runSpacing: NzSpace.s3, children: stats),
+                  SizedBox(height: compact ? NzSpace.s1 : NzSpace.s3),
+                  if (compact)
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final stat in stats) Expanded(child: stat)])
+                  else
+                    Wrap(alignment: WrapAlignment.spaceAround, spacing: NzSpace.s4, runSpacing: NzSpace.s3, children: stats),
                 ],
               ],
             ),
@@ -124,14 +143,20 @@ class HeroAction extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(NzRadius.md),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4, vertical: NzSpace.s3),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: NzSpace.s2,
-            children: [
-              NzIcon(icon, size: 18, color: primary ? NzBrand.night : NzBrand.mist),
-              Text(label, style: NzType.label.copyWith(color: primary ? NzBrand.night : NzBrand.mist, fontWeight: FontWeight.w600)),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: NzSpace.s3, vertical: NzSpace.s3),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: NzSpace.s2,
+              children: [
+                NzIcon(icon, size: 18, color: primary ? NzBrand.night : NzBrand.mist),
+                Flexible(
+                  child: Text(label, style: NzType.label.copyWith(color: primary ? NzBrand.night : NzBrand.mist, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -152,6 +177,7 @@ class DoorCard extends StatelessWidget {
     required this.onTap,
     this.news,
     this.tone = DoorTone.neutral,
+    this.compact = false,
   });
 
   final String icon;
@@ -161,6 +187,9 @@ class DoorCard extends StatelessWidget {
   final DoorTone tone;
   final VoidCallback onTap;
 
+  /// خليّةٌ في شبكة الهاتف: الأيقونةُ والعنوانُ والخبرُ بلا الشرح.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final c = context.nz;
@@ -169,6 +198,34 @@ class DoorCard extends StatelessWidget {
       DoorTone.bronze => (c.bronzeSoft, c.bronzeInk),
       DoorTone.neutral => (c.surfaceSunken, c.inkMuted),
     };
+
+    if (compact) {
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(NzSpace.s3),
+            child: Column(
+              spacing: NzSpace.s2,
+              children: [
+                BadgeMedal(icon: icon, tier: 'gold', size: 36),
+                Text(title, textAlign: TextAlign.center, style: NzType.label.copyWith(color: c.ink, fontWeight: FontWeight.w700)),
+                if (news != null) ...[
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: NzSpace.s2, vertical: 2),
+                    decoration: BoxDecoration(color: ground, borderRadius: BorderRadius.circular(NzRadius.sm)),
+                    child: Text(news!, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: NzType.caption.copyWith(color: ink, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Card(
       margin: EdgeInsets.zero,
@@ -215,10 +272,13 @@ class DoorCard extends StatelessWidget {
 
 /// شبكةُ أبوابٍ تتّسع بعرض الشاشة: عمودٌ على الهاتف، واثنان أو ثلاثة على الأوسع.
 class DoorGrid extends StatelessWidget {
-  const DoorGrid({super.key, required this.children, this.minWidth = 300});
+  const DoorGrid({super.key, required this.children, this.minWidth = 300, this.equalRows = false});
 
   final List<Widget> children;
   final double minWidth;
+
+  /// خلايا كلِّ صفٍّ بارتفاعٍ واحد.
+  final bool equalRows;
 
   @override
   Widget build(BuildContext context) {
@@ -226,6 +286,25 @@ class DoorGrid extends StatelessWidget {
       builder: (context, constraints) {
         final columns = (constraints.maxWidth / minWidth).floor().clamp(1, 3);
         final width = (constraints.maxWidth - NzSpace.s3 * (columns - 1)) / columns;
+
+        if (equalRows) {
+          return Column(
+            spacing: NzSpace.s3,
+            children: [
+              for (var start = 0; start < children.length; start += columns)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: NzSpace.s3,
+                    children: [
+                      for (var index = start; index < start + columns; index++)
+                        Expanded(child: index < children.length ? children[index] : const SizedBox.shrink()),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        }
 
         return Wrap(
           spacing: NzSpace.s3,

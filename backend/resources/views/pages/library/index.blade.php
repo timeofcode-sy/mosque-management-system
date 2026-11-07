@@ -1,15 +1,13 @@
 <?php
 
 use App\Concerns\InteractsWithInstitute;
-use App\Enums\ReadingLevel;
 use App\Models\LibraryBook;
 use App\Models\LibraryChallenge;
 use App\Models\LibraryLoan;
 use App\Models\LibraryShelf;
 use App\Queries\LibraryCatalogQuery;
-use App\Queries\LibraryLeaderboardQuery;
+use App\Queries\LibraryHubQuery;
 use App\Support\LibrarySettings;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -58,14 +56,7 @@ new #[Title('المكتبة')] class extends Component {
     #[Computed]
     public function month(): array
     {
-        $loans = $this->loans()->returned()
-            ->whereNot('level', ReadingLevel::Returned->value)
-            ->whereDate('returned_on', '>=', Carbon::today()->startOfMonth());
-
-        return [
-            'books' => (clone $loans)->count(),
-            'pages' => (int) (clone $loans)->join('library_books', 'library_books.id', '=', 'library_loans.library_book_id')->sum('library_books.pages'),
-        ];
+        return app(LibraryHubQuery::class)->month($this->institute);
     }
 
     /**
@@ -74,12 +65,7 @@ new #[Title('المكتبة')] class extends Component {
     #[Computed]
     public function dueSoon(): Collection
     {
-        return $this->loans()->open()
-            ->whereDate('due_on', '<=', Carbon::today()->addDays(3))
-            ->with(['book.shelf', 'student'])
-            ->orderBy('due_on')
-            ->limit(6)
-            ->get();
+        return app(LibraryHubQuery::class)->dueSoon($this->institute);
     }
 
     /**
@@ -88,7 +74,7 @@ new #[Title('المكتبة')] class extends Component {
     #[Computed]
     public function recent(): Collection
     {
-        return $this->loans()->returned()->with(['book.shelf', 'student'])->latest('returned_on')->latest('id')->limit(6)->get();
+        return app(LibraryHubQuery::class)->recent($this->institute);
     }
 
     /**
@@ -97,48 +83,22 @@ new #[Title('المكتبة')] class extends Component {
     #[Computed]
     public function popular(): Collection
     {
-        return LibraryBook::query()
-            ->where('institute_id', $this->institute->id)
-            ->with('shelf')
-            ->whereHas('loans', $read = fn ($loans) => $loans->whereNotNull('returned_on')->whereNot('level', ReadingLevel::Returned->value))
-            ->withCount(['loans as reads_count' => $read])
-            ->orderByDesc('reads_count')
-            ->limit(8)
-            ->get();
+        return app(LibraryHubQuery::class)->popular($this->institute);
     }
 
     /**
-     * أوائلُ الشهر من كلّ المستويات، الأعلى نقاطاً أوّلاً.
-     *
      * @return list<array<string, mixed>>
      */
     #[Computed]
     public function leaders(): array
     {
-        $board = app(LibraryLeaderboardQuery::class)->build($this->institute, 'month', forStaff: true);
-
-        return collect($board['levels'])
-            ->flatMap(fn (array $level) => collect($level['entries'])->take(1)->map(fn (array $entry) => [...$entry, 'level' => $level['level']]))
-            ->sortByDesc('points')
-            ->take(3)
-            ->values()
-            ->all();
+        return app(LibraryHubQuery::class)->leaders($this->institute);
     }
 
     #[Computed]
     public function challenge(): ?LibraryChallenge
     {
-        return LibraryChallenge::query()
-            ->where('institute_id', $this->institute->id)
-            ->runningOn(Carbon::today()->toDateString())
-            ->withCount('completions')
-            ->orderBy('ends_on')
-            ->first();
-    }
-
-    private function loans()
-    {
-        return LibraryLoan::query()->whereHas('student', fn ($query) => $query->where('institute_id', $this->institute->id));
+        return app(LibraryHubQuery::class)->challenge($this->institute);
     }
 }; ?>
 
@@ -165,7 +125,7 @@ new #[Title('المكتبة')] class extends Component {
                         <a href="{{ route('library.desk') }}" wire:navigate class="inline-flex items-center gap-2 rounded-xl bg-bronze px-5 py-2.5 font-semibold text-night shadow-lg shadow-black/20 transition hover:-translate-y-0.5">
                             <flux:icon icon="arrows-right-left" class="size-5" />إعارةٌ أو إرجاع
                         </a>
-                        <a href="{{ route('library.books') }}" wire:navigate class="inline-flex items-center gap-2 rounded-xl border border-night-line bg-night-raised/60 px-5 py-2.5 text-mist transition hover:border-bronze">
+                        <a href="{{ route('library.books', ['new' => 1]) }}" wire:navigate data-test="home-new-book" class="inline-flex items-center gap-2 rounded-xl border border-night-line bg-night-raised/60 px-5 py-2.5 text-mist transition hover:border-bronze">
                             <flux:icon icon="plus" class="size-5" />كتابٌ جديد
                         </a>
                     </div>

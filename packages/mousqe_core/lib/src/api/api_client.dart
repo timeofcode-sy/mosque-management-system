@@ -473,13 +473,50 @@ abstract class ApiClient {
   @GET('/admin/library')
   Future<HttpResponse<dynamic>> libraryOverview();
 
+  /// ما تحت أبواب البوّابة: أرقامُ الشهر، وما يُستحقّ، وآخرُ ما أُرجع، والأكثرُ قراءة، والأوائل.
+  @GET('/admin/library/hub')
+  Future<HttpResponse<dynamic>> libraryHub();
+
+  /// قرّاءٌ باسمهم أو رقمهم لخطوة الإعارة الأولى — حرفان فأكثر.
+  @GET('/admin/library/students')
+  Future<HttpResponse<dynamic>> libraryStudents(@Query('q') String query);
+
+  /// `{library: {...}, badges?: {...}}` — لمدير المعهد.
+  @PUT('/admin/library/settings')
+  Future<HttpResponse<dynamic>> updateLibrarySettings(@Body() Map<String, dynamic> body);
+
+  @POST('/admin/library/shelves')
+  Future<HttpResponse<dynamic>> storeLibraryShelf(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/library/shelves/{uuid}')
+  Future<HttpResponse<dynamic>> updateLibraryShelf(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/library/shelves/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLibraryShelf(@Path('uuid') String uuid);
+
   @GET('/admin/library/books')
   Future<HttpResponse<dynamic>> libraryBooks(
     @Query('q') String? query,
     @Query('shelf') String? shelf,
     @Query('status') String? status,
     @Query('page') int? page,
+    @Query('loanable') int? loanable,
+    @Query('sort') String? sort,
+    @Query('per_page') int? perPage,
   );
+
+  /// نسخةُ ملف المكتبة القديم (JSON) أو فهرسٌ CSV.
+  @POST('/admin/library/import')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> importLibrary(@Part(name: 'file') MultipartFile file);
+
+  @GET('/admin/library/export')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> exportLibrary();
+
 
   @POST('/admin/library/books')
   Future<HttpResponse<dynamic>> storeLibraryBook(@Body() Map<String, dynamic> body);
@@ -509,7 +546,38 @@ abstract class ApiClient {
     @Query('status') String? status,
     @Query('q') String? query,
     @Query('student') String? studentUuid,
+    @Query('page') int? page,
   );
+
+  /// نقاطُ كلّ مستوى إنجاز لهذه الإعارة، في موعدها وبعده.
+  @GET('/admin/library/loans/{uuid}/preview')
+  Future<HttpResponse<dynamic>> libraryLoanPreview(@Path('uuid') String uuid);
+
+  /// تصحيحُ تقييمٍ أخطأ فيه أمينُ المكتبة — `{level, on_time?, notes?}`.
+  @PUT('/admin/library/loans/{uuid}')
+  Future<HttpResponse<dynamic>> correctLibraryLoan(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  /// إلغاءُ إعارةٍ سُجّلت خطأً: تسقط نقاطُها.
+  @DELETE('/admin/library/loans/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLibraryLoan(@Path('uuid') String uuid);
+
+  @GET('/admin/library/challenges')
+  Future<HttpResponse<dynamic>> libraryChallenges();
+
+  @POST('/admin/library/challenges')
+  Future<HttpResponse<dynamic>> storeLibraryChallenge(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/library/challenges/{uuid}')
+  Future<HttpResponse<dynamic>> updateLibraryChallenge(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/library/challenges/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLibraryChallenge(@Path('uuid') String uuid);
 
   /// `{book_uuid, student_uuid, days?}`.
   @POST('/admin/library/loans')

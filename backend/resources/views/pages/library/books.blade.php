@@ -1,6 +1,6 @@
 <?php
 
-use App\Actions\ImportLegacyLibrary;
+use App\Actions\ImportLibraryFile;
 use App\Actions\ImportLibraryCsv;
 use App\Actions\ReplaceStoredImage;
 use App\Actions\SaveLibraryBook;
@@ -38,6 +38,10 @@ new #[Title('فهرس المكتبة')] class extends Component {
     #[Url]
     public string $status = '';
 
+    /** من زرّ «كتابٌ جديد» في واجهة المكتبة: تُفتح الاستمارةُ مرّةً ثم يُمحى من الرابط. */
+    #[Url(except: false)]
+    public bool $new = false;
+
     public ?int $editingId = null;
 
     /** @var array<string, mixed> */
@@ -62,6 +66,12 @@ new #[Title('فهرس المكتبة')] class extends Component {
     public function mount(): void
     {
         $this->requireInstitute();
+
+        if ($this->new && $this->enabled) {
+            $this->create();
+        }
+
+        $this->new = false;
     }
 
     public function updated(string $property): void
@@ -96,7 +106,7 @@ new #[Title('فهرس المكتبة')] class extends Component {
     {
         $this->editingId = null;
         $this->form = [
-            'code' => (string) (LibraryBook::withTrashed()->where('institute_id', $this->institute->id)->count() + 1),
+            'code' => app(LibraryCatalogQuery::class)->nextCode($this->institute),
             'title' => '', 'author' => '', 'shelf_uuid' => $this->shelves->first()?->uuid, 'pages' => null,
             'copies' => 1, 'loanable' => true, 'age_min' => null, 'age_max' => null, 'notes' => '',
         ];
@@ -226,13 +236,8 @@ new #[Title('فهرس المكتبة')] class extends Component {
     {
         $this->validate(['importFile' => ['required', 'file', 'max:10240', 'mimes:json,csv,txt']], attributes: ['importFile' => 'الملف']);
 
-        $contents = (string) file_get_contents($this->importFile->getRealPath());
-        $json = json_decode($contents, true);
-
         try {
-            $this->importResult = is_array($json)
-                ? ['type' => 'json', ...app(ImportLegacyLibrary::class)->handle($this->institute, $json)]
-                : ['type' => 'csv', ...app(ImportLibraryCsv::class)->handle($this->institute, $contents)];
+            $this->importResult = app(ImportLibraryFile::class)->handle($this->institute, (string) file_get_contents($this->importFile->getRealPath()));
         } catch (RuntimeException $exception) {
             $this->addError('importFile', $exception->getMessage());
 

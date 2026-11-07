@@ -39,6 +39,91 @@ class LibraryApiTest extends TestCase
         $this->buildInstitute();
     }
 
+    public function test_the_hub_and_the_desk_answer_what_the_panel_shows(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+        app(SaveLibrarySettings::class)->handle($this->institute, ['enabled' => true]);
+
+        $shelf = LibraryShelf::query()->where('institute_id', $this->institute->id)->orderBy('sort_order')->first();
+        $book = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'pages' => 100]);
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'first_name' => 'زيدون']);
+        Enrollment::factory()->create(['course_circle_id' => $this->makeCourseCircle()->id, 'student_id' => $student->id]);
+
+        $loan = $this->postJson('/api/v1/admin/library/loans', ['book_uuid' => $book->uuid, 'student_uuid' => $student->uuid, 'days' => 2])
+            ->assertCreated()
+            ->json('data');
+
+        $this->getJson('/api/v1/admin/library')
+            ->assertOk()
+            ->assertJsonPath('data.levels.0', 'تمهيدي')
+            ->assertJsonPath('data.next_book_code', '2')
+            ->assertJsonStructure(['data' => ['badges' => ['week_ends_on', 'notify']]]);
+
+        $this->getJson('/api/v1/admin/library/hub')
+            ->assertOk()
+            ->assertJsonPath('data.due_soon.0.uuid', $loan['uuid'])
+            ->assertJsonPath('data.recent_readers.0.uuid', $student->uuid)
+            ->assertJsonPath('data.month.books', 0)
+            ->assertJsonPath('data.challenge', null);
+
+        $this->getJson('/api/v1/admin/library/students?q=زيد')
+            ->assertOk()
+            ->assertJsonPath('data.0.uuid', $student->uuid)
+            ->assertJsonPath('data.0.open_loans', 1);
+
+        $this->getJson('/api/v1/admin/library/students?q=ز')->assertOk()->assertJsonCount(0, 'data');
+
+        $preview = $this->getJson("/api/v1/admin/library/loans/{$loan['uuid']}/preview")->assertOk()->assertJsonPath('data.on_time', true)->json('data.levels');
+        $read = collect($preview)->firstWhere('value', 'read');
+
+        $this->assertSame((float) $shelf->base_points + 5 + 5, (float) $read['on_time']['total']);
+        $this->assertSame((float) $shelf->base_points + 5, (float) $read['late']['total']);
+        $this->assertSame(0.0, (float) collect($preview)->firstWhere('value', 'returned')['on_time']['total']);
+
+        $returned = $this->postJson("/api/v1/admin/library/loans/{$loan['uuid']}/return", ['level' => 'read', 'on_time' => true])->assertOk()->json('data');
+
+        $this->assertSame((float) $read['on_time']['total'], (float) $returned['points']);
+        $this->getJson('/api/v1/admin/library/hub')
+            ->assertJsonPath('data.month.books', 1)
+            ->assertJsonPath('data.month.pages', 100)
+            ->assertJsonPath('data.popular.0.reads_count', 1)
+            ->assertJsonPath('data.leaders.0.student_uuid', $student->uuid);
+    }
+
+    public function test_the_lending_grid_lists_the_latest_loanable_books(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+        app(SaveLibrarySettings::class)->handle($this->institute, ['enabled' => true]);
+
+        $shelf = LibraryShelf::query()->where('institute_id', $this->institute->id)->first();
+        $older = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'code' => 'أ1']);
+        $newer = LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'code' => 'ب2']);
+        LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'code' => 'ج3', 'loanable' => false]);
+
+        $books = $this->getJson('/api/v1/admin/library/books?loanable=1&sort=latest')->assertOk()->json('data');
+
+        $this->assertSame([$newer->uuid, $older->uuid], array_column($books, 'uuid'));
+    }
+
+    public function test_the_catalogue_is_imported_and_exported_from_the_app(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+        app(SaveLibrarySettings::class)->handle($this->institute, ['enabled' => true]);
+
+        $shelf = LibraryShelf::query()->where('institute_id', $this->institute->id)->first();
+        LibraryBook::factory()->create(['institute_id' => $this->institute->id, 'library_shelf_id' => $shelf->id, 'title' => 'جزيرة الكنز']);
+
+        $csv = $this->get('/api/v1/admin/library/export')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->getContent();
+
+        $this->assertStringContainsString('جزيرة الكنز', $csv);
+
+        $this->post('/api/v1/admin/library/import', ['file' => UploadedFile::fake()->createWithContent('library.json', 'not json, not a catalogue')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.type', 'csv');
+
+        $this->post('/api/v1/admin/library/import', [], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('file');
+    }
+
     public function test_a_disabled_library_answers_only_its_overview(): void
     {
         $this->actingAsAdministrator($this->institute, 'admin');

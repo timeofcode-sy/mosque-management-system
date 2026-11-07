@@ -72,6 +72,21 @@ class LibraryScreenTest extends TestCase
         Storage::disk('public')->assertExists($book->cover_path);
     }
 
+    public function test_the_hub_new_book_button_opens_the_form_once(): void
+    {
+        $this->enable();
+
+        $this->get(route('library.index'))->assertSee(route('library.books', ['new' => 1]), false);
+
+        Livewire::withQueryParams(['new' => 1])
+            ->test('pages::library.books')
+            ->assertDispatched('modal-show', name: 'book-form')
+            ->assertSet('form.title', '')
+            ->assertSet('new', false);
+
+        Livewire::withQueryParams([])->test('pages::library.books')->assertNotDispatched('modal-show');
+    }
+
     public function test_lend_then_return_with_a_live_points_preview(): void
     {
         $this->enable();

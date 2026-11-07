@@ -270,8 +270,10 @@ const List<DesktopSection> desktopSections = [
 List<DesktopSection> visibleSections(BootstrapSnapshot? snapshot) {
   return [
     for (final section in desktopSections)
-      // م.10.5 — بابُ المكتبة لا يظهر لمعهدٍ لم يفعّلها، ولو ملك صاحبُه صلاحيتَها.
-      if (section.isVisibleTo(snapshot) && (section.id != 'library' || (snapshot?.libraryEnabled ?? false))) section,
+      // م.10.5 — بابُ المكتبة لا يظهر لمعهدٍ لم يفعّلها، إلا لمديره: منه يفعّلها (1.2.3).
+      if (section.isVisibleTo(snapshot) &&
+          (section.id != 'library' || (snapshot?.libraryEnabled ?? false) || (snapshot?.can('settings.manage') ?? false)))
+        section,
   ];
 }
 

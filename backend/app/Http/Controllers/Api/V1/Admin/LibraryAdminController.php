@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Actions\ImportLibraryCsv;
+use App\Actions\ImportLibraryFile;
 use App\Actions\LendLibraryBook;
 use App\Actions\ReplaceStoredImage;
 use App\Actions\ReturnLibraryBook;
@@ -9,10 +11,12 @@ use App\Actions\SaveLibraryBook;
 use App\Actions\SaveLibraryChallenge;
 use App\Actions\SaveLibrarySettings;
 use App\Actions\SaveLibraryShelf;
+use App\Enums\ReadingLevel;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\LibraryBookResource;
 use App\Http\Resources\V1\LibraryLoanResource;
 use App\Http\Resources\V1\ReaderProfileResource;
+use App\Models\Circle;
 use App\Models\Institute;
 use App\Models\LibraryBook;
 use App\Models\LibraryChallenge;
@@ -20,13 +24,17 @@ use App\Models\LibraryLoan;
 use App\Models\LibraryShelf;
 use App\Models\Student;
 use App\Queries\LibraryCatalogQuery;
+use App\Queries\LibraryHubQuery;
 use App\Queries\LibraryLeaderboardQuery;
 use App\Queries\ReaderProfileQuery;
 use App\Support\ApiScope;
+use App\Support\BadgeSettings;
 use App\Support\LibraryForm;
+use App\Support\LibraryPoints;
 use App\Support\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -46,9 +54,44 @@ class LibraryAdminController extends Controller
         return response()->json(['data' => [
             'enabled' => $settings->enabled(),
             'settings' => $settings->toArray(),
+            'badges' => BadgeSettings::for($institute)->toArray(),
+            'levels' => Circle::LEVELS,
+            'next_book_code' => $catalog->nextCode($institute),
             'counts' => $settings->enabled() ? $catalog->overview($institute) : null,
             'shelves' => $this->shelvesOf($institute),
         ]]);
+    }
+
+    /**
+     * ما تعرضه البوّابةُ تحت أبوابها — بأرقام `LibraryHubQuery` نفسها التي تعرضها اللوحة.
+     */
+    public function hub(Request $request, LibraryHubQuery $hub): JsonResponse
+    {
+        $institute = $this->enabledInstitute($request);
+        $challenge = $hub->challenge($institute);
+
+        return response()->json(['data' => [
+            'month' => $hub->month($institute),
+            'due_soon' => LibraryLoanResource::collection($hub->dueSoon($institute)),
+            'recent' => LibraryLoanResource::collection($hub->recent($institute)),
+            'popular' => $hub->popular($institute)->map(fn (LibraryBook $book): array => [
+                ...(new LibraryBookResource($book))->resolve($request),
+                'reads_count' => $book->reads_count,
+            ]),
+            'leaders' => $hub->leaders($institute),
+            'challenge' => $challenge === null ? null : ['title' => $challenge->title, 'completions_count' => $challenge->completions_count],
+            'recent_readers' => $hub->recentReaders($institute)->map(fn (Student $student): array => $this->readerPayload($student)),
+        ]]);
+    }
+
+    /**
+     * قرّاءٌ باسمهم أو رقمهم لخطوة الإعارة الأولى، ومع كلٍّ ما معه الآن.
+     */
+    public function students(Request $request, LibraryHubQuery $hub): JsonResponse
+    {
+        $students = $hub->matchingReaders($this->enabledInstitute($request), (string) $request->query('q', ''));
+
+        return response()->json(['data' => $students->map(fn (Student $student): array => $this->readerPayload($student))]);
     }
 
     /**
@@ -102,9 +145,29 @@ class LibraryAdminController extends Controller
 
     public function books(Request $request, LibraryCatalogQuery $catalog): JsonResponse
     {
-        $books = $catalog->search($this->enabledInstitute($request), $request->only(['q', 'shelf', 'status']), min(100, max(10, (int) $request->query('per_page', 30))));
+        $books = $catalog->search($this->enabledInstitute($request), $request->only(['q', 'shelf', 'status', 'loanable', 'sort']), min(100, max(10, (int) $request->query('per_page', 30))));
 
         return LibraryBookResource::collection($books)->response();
+    }
+
+    /**
+     * نسخةُ ملف المكتبة القديم (JSON) أو فهرسٌ CSV — كما في «استيراد» باللوحة.
+     */
+    public function import(Request $request, ImportLibraryFile $import): JsonResponse
+    {
+        $institute = $this->enabledInstitute($request);
+        $validated = $request->validate(['file' => ['required', 'file', 'max:10240', 'mimes:json,csv,txt']], attributes: ['file' => 'الملف']);
+
+        try {
+            return response()->json(['data' => $import->handle($institute, (string) file_get_contents($validated['file']->getRealPath()))]);
+        } catch (RuntimeException $exception) {
+            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+        }
+    }
+
+    public function export(Request $request): Response
+    {
+        return response(ImportLibraryCsv::export($this->enabledInstitute($request)), 200, ['Content-Type' => 'text/csv; charset=utf-8']);
     }
 
     public function storeBook(Request $request, SaveLibraryBook $save): JsonResponse
@@ -195,6 +258,27 @@ class LibraryAdminController extends Controller
         }
 
         return response()->json(['data' => new LibraryLoanResource($loan->load('book.shelf', 'student'))], 201);
+    }
+
+    /**
+     * نقاطُ كلّ مستوى إنجاز لهذه الإعارة، في موعدها وبعده: تتبدّل المعاينةُ على الشاشة بلا طلبٍ جديد.
+     */
+    public function previewLoan(Request $request, string $uuid): JsonResponse
+    {
+        $institute = $this->enabledInstitute($request);
+        $loan = $this->loan($institute, $uuid)->load('book.shelf');
+        $settings = LibrarySettings::for($institute);
+
+        return response()->json(['data' => [
+            'on_time' => ! $loan->isOverdue(),
+            'levels' => array_map(fn (ReadingLevel $level): array => [
+                'value' => $level->value,
+                'label' => $level->label(),
+                'multiplier' => $settings->levelMultiplier($level),
+                'on_time' => LibraryPoints::for($loan->book, $level, true, $settings),
+                'late' => LibraryPoints::for($loan->book, $level, false, $settings),
+            ], ReadingLevel::cases()),
+        ]]);
     }
 
     public function returnLoan(Request $request, string $uuid, ReturnLibraryBook $return): JsonResponse
@@ -315,6 +399,21 @@ class LibraryAdminController extends Controller
             'is_reference' => (bool) $shelf->is_reference,
             'sort_order' => $shelf->sort_order,
             'books_count' => $shelf->books_count ?? null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function readerPayload(Student $student): array
+    {
+        return [
+            'uuid' => $student->uuid,
+            'name' => $student->full_name,
+            'first_name' => $student->first_name,
+            'registration_no' => $student->registration_no,
+            'photo_path' => $student->photo_path,
+            'open_loans' => $student->open_loans_count ?? null,
         ];
     }
 
