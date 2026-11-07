@@ -16,6 +16,30 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.4 - build 25 - 2026-11-07
+
+Commit `9f11341` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- المزامنة أكثر أماناً: انتهاء الجلسة لم يعد يمسح ما لم يُرسل من الجهاز، والأخطاء العابرة تُعاد تلقائياً بدل عزل العملية
+- أول مزامنة أسرع بكثير، والتطبيق لا يتجمد أثناءها، وصفحات السحب مضغوطة
+- المزامنة تعود وحدها بعد رجوع الشبكة وعند فتح التطبيق، والطلبات لا تعلق على شبكة ضعيفة
+- لا يضيع حضور طالب بصمت: العملية تُرفض وتظهر لصاحب الجهاز إن لم يكن الطالب على الخادم
+- استمارة طالب قديمة من جهاز بلا نت لا تمحو تعديلاً أحدث، وتُصحَّح أزمنة الجهاز إن كانت ساعته منحرفة
+- الرقم الوطني لا يصل هواتف الأساتذة، ولا يكتب طلب في معهد على بيانات معهد آخر
+- دعم تشفير النسخ الاحتياطية وإرسالها إلى خادم آخر، وتقارير أعطال الخادم إلى Sentry، وتعمل بعد ضبط إعداداتها
+- الخادم جاهز للانتقال إلى MySQL بأمر نقل يطابق كل جدول، والخطوات في docs/mysql-migration/REPORT.md
+
+English:
+
+- Safer sync: an ended session no longer erases unsent writes, and passing errors retry on their own instead of isolating the operation
+- A much faster first sync that no longer freezes the app, with compressed pull pages
+- Sync resumes by itself when the network returns or the app reopens, and requests no longer hang on a weak network
+- Attendance is no longer lost silently: if a student is missing on the server the operation is refused and shown on the device
+- An old offline student form no longer erases a newer edit, and device clocks that drift are corrected
+- The national ID no longer reaches teacher phones, and a request cannot write into another institute
+- Support for encrypted offsite backups and server crash reports in Sentry, active once configured
+- The server is ready to move to MySQL with a command that verifies every table: see docs/mysql-migration/REPORT.md
+
 ### 1.2.3 - build 24 - 2026-11-07
 
 Commit `a423a35` - apps: mobile, admin_desktop, admin_android, mobile_play
