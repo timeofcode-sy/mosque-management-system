@@ -68,7 +68,7 @@
 | `GET` | `/bootstrap` | لقطة أولى لنطاق المستخدم — أول استدعاء بعد الدخول | `institute.scope` |
 | `GET` | `/institutes` ✅ م.6.1 | معاهد صاحب التوكن — مصدر مبدّل المعاهد | `institute.scope` |
 | `GET` | `/sync/pull` | تغييرات `change_log` منذ `since` ضمن نطاق المستخدم | `permission:sync.pull` |
-| `POST` | `/sync/push` | دفعة عمليات أوف-لاين بـ`op_uuid` (idempotent) | `permission:sync.push` |
+| `POST` | `/sync/push` | دفعة عمليات أوف-لاين بـ`op_uuid` (idempotent)، والردّ `applied` · `skipped` · `deferred` · `failed` (🔄 1.2.4) | `permission:sync.push` |
 | `GET` | `/sync/conflicts` ✅ م.6.1 | تعارضات المعهد — معلّقةً أو مراجَعة | `permission:conflicts.review` |
 | `POST` | `/sync/conflicts/{uuid}/resolve` ✅ م.6.1 | الحكم: قيمة الجهاز أم قيمة الخادم | `permission:conflicts.review` |
 | `GET` | `/teacher/circles` | حلقات الأستاذ في الدورة الجارية | `role:teacher` |

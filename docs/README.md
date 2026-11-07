@@ -12,6 +12,7 @@
 | [VERSION.md](VERSION.md) | سجلُّ كلِّ نسخةٍ خرجت: الإصدارُ والبيتا ورقمُ البناء وأبرزُ التغييرات — يكتبه `scripts/export-apps.ps1` |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | المتطلباتُ التشغيلية لكل برنامج — تخرج مع كل تصدير في مجلّد النسخة |
 | [IMPORT.md](IMPORT.md) | ضمُّ معهدٍ ببياناته القديمة من مصنّف Excel وتصديرُه بالبنية نفسها |
+| [mysql-migration/](mysql-migration/REPORT.md) | الانتقالُ إلى MySQL: ما أُنجز في 1.2.4، وما بقي، والخطواتُ من طرفك وخطةُ الرجوع |
 | [SECURITY.md](SECURITY.md) | حماياتُ النظام، والثغراتُ المكتشفة وحالُها، وما بقي مفتوحاً |
 | [load-test/](load-test/index.html) | اختبارُ الحمل بـ k6: كم مستخدماً متزامناً يحتمل الخادم، ومخطّطاتُه — أدواتُه في [`loadtest/`](../loadtest/README.md) |
 
