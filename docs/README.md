@@ -34,7 +34,7 @@
 | [PLAN.md](PLAN.md) | الخطةُ العامة وحالةُ كل مرحلة وسجلُّ تغييراتها |
 | [phases/](phases/) | خطةُ العمل المفصَّلة لكل مرحلةٍ قُسِّمت مراحلَ فرعية — **خططٌ لا توثيقُ منفَّذ** |
 | [checkpoints/](checkpoints/) | نقطةُ تفتيشٍ لكل مرحلةٍ منفَّذة: ما بُني، ولماذا، وما يحرسه من اختبارات |
-| [suggestions/](suggestions/) | اقتراحاتٌ للنقاش قبل أن تدخل الخطة: [حجمُ التطبيقات وتطويرُها](suggestions/SUGGESTIONS.md) |
+| [suggestions/](suggestions/) | اقتراحاتٌ للنقاش قبل أن تدخل الخطة: [حجمُ التطبيقات وتطويرُها](suggestions/SUGGESTIONS.md) · [تقييمُ المزامنة وقرارُ قاعدة البيانات](suggestions/SYNC-DATABASE-EVALUATION.md) |
 
 ### المراحل
 
