@@ -30,6 +30,18 @@ return [
 
     'disks' => [
 
+        'backup_offsite' => [
+            'driver' => 'sftp',
+            'host' => env('BACKUP_SFTP_HOST'),
+            'port' => (int) env('BACKUP_SFTP_PORT', 22),
+            'username' => env('BACKUP_SFTP_USERNAME'),
+            'password' => env('BACKUP_SFTP_PASSWORD'),
+            'privateKey' => env('BACKUP_SFTP_PRIVATE_KEY'),
+            'root' => env('BACKUP_SFTP_ROOT', '/'),
+            'timeout' => 60,
+            'throw' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),

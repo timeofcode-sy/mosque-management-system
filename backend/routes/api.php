@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\StudentSelfController;
 use App\Http\Controllers\Api\V1\SyncConflictController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\TeacherController;
+use App\Http\Middleware\CompressSyncResponse;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -47,7 +48,7 @@ Route::prefix('v1')->group(function (): void {
         /** مبدّل المعاهد في الديسكتوب — والاختيار يُرفق بعدها في ترويسة X-Institute */
         Route::get('/institutes', [InstituteController::class, 'index']);
 
-        Route::middleware('permission:sync.pull')->get('/sync/pull', [SyncController::class, 'pull']);
+        Route::middleware(['permission:sync.pull', CompressSyncResponse::class])->get('/sync/pull', [SyncController::class, 'pull']);
         Route::middleware('permission:sync.push')->post('/sync/push', [SyncController::class, 'push']);
 
         /** التعارضات: جدولٌ لا يُزامَن، فيُقرأ مباشرةً ويُحكَم فيه متّصلاً — م.6.1 */

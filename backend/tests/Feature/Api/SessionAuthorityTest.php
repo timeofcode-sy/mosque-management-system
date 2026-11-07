@@ -154,17 +154,19 @@ class SessionAuthorityTest extends TestCase
 
         $this->actingAsAdministrator($this->institute, 'supervisor');
 
-        $this->postJson('/api/v1/sync/push', ['operations' => [
-            $this->op('attendance.session.open'),
-            $this->op('attendance.teacher.take', [
-                'teacher_attendances' => [
-                    ['teacher_uuid' => $foreign->uuid, 'status' => 'present'],
-                ],
-            ]),
-        ]])->assertOk()->assertJsonPath('failed', []);
+        $take = $this->op('attendance.teacher.take', [
+            'teacher_attendances' => [
+                ['teacher_uuid' => $foreign->uuid, 'status' => 'present'],
+            ],
+        ]);
 
-        // أستاذٌ من معهدٍ آخر يُتخطّى صفُّه بلا كتابةٍ ولا رفضِ الدفعة — نظير الطالب
-        // المجهول في `attendance.take`.
+        $response = $this->postJson('/api/v1/sync/push', ['operations' => [
+            $this->op('attendance.session.open'),
+            $take,
+        ]])->assertOk();
+
+        // يُرفض ظاهراً لا يُتخطّى بصمت: مثلُه في `attendance.take`، ولا يُكتب منه شيء.
+        $this->assertSame($take['op_uuid'], $response->json('failed.0.op_uuid'));
         $this->assertDatabaseCount('teacher_attendances', 0);
     }
 

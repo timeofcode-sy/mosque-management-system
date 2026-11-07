@@ -136,6 +136,8 @@ class ChangeLogArchive
             ->where('created_at', '<', $before)
             ->whereExists(fn ($query) => $query->select(DB::raw(1))
                 ->from('change_log as newer')
+                // النطاقُ شرطٌ: الصفُّ العامّ يُكتب لكل معهد بالمعرّف نفسه، ونسخةُ معهدٍ لا تُغني عن نسخة غيره.
+                ->whereColumn('newer.scope_key', 'change_log.scope_key')
                 ->whereColumn('newer.table_name', 'change_log.table_name')
                 ->whereColumn('newer.row_uuid', 'change_log.row_uuid')
                 ->whereColumn('newer.id', '>', 'change_log.id'))

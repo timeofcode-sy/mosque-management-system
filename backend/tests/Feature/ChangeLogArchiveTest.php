@@ -140,7 +140,7 @@ class ChangeLogArchiveTest extends TestCase
         $pushed = ChangeLog::query()->where('op_uuid', $op)->sole();
 
         // نسخةٌ أحدث للصفّ نفسه بعد أيام، ثم الضغطُ بعد شهرين.
-        $this->entry($pushed->row_uuid, '2026-10-23 18:30', ['table_name' => $pushed->table_name]);
+        $this->entry($pushed->row_uuid, '2026-10-23 18:30', ['table_name' => $pushed->table_name, 'scope_key' => $pushed->scope_key]);
         $this->travelTo(Carbon::parse('2026-12-30 09:00'));
         $this->artisan('mousqe:archive-change-log')->assertSuccessful();
 

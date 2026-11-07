@@ -10,6 +10,7 @@ use App\Enums\Weekday;
 use App\Support\SyncScope;
 use Database\Factories\ShiftFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,30 @@ class Shift extends Model implements Syncable
             'starts_offset' => 'integer',
             'ends_offset' => 'integer',
         ];
+    }
+
+    /**
+     * الوقتُ بالساعة والدقيقة على كل محرّك: MySQL يعيد عمود TIME بثوانيه، فيتغيّر ما تعرضه الشاشاتُ
+     * وما يصل الأجهزة في `change_log`.
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function startsAt(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => self::minutes($value));
+    }
+
+    /**
+     * @return Attribute<string|null, string|null>
+     */
+    protected function endsAt(): Attribute
+    {
+        return Attribute::get(fn (?string $value) => self::minutes($value));
+    }
+
+    private static function minutes(?string $value): ?string
+    {
+        return $value === null ? null : substr($value, 0, 5);
     }
 
     public function course(): BelongsTo

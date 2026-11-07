@@ -31,8 +31,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('sync_conflicts', function (Blueprint $table) {
+            // المفتاحُ قبل الفهرس: MySQL يرفض حذفَ فهرسٍ يقوم عليه مفتاحٌ أجنبي (1553).
+            $table->dropForeign(['institute_id']);
             $table->dropIndex(['institute_id', 'resolved_at']);
-            $table->dropConstrainedForeignId('institute_id');
+            $table->dropColumn('institute_id');
         });
     }
 

@@ -6,6 +6,7 @@ use App\Enums\ExcuseStatus;
 use App\Enums\GuardianRelation;
 use App\Enums\StudentStatus;
 use App\Enums\SyncOperation;
+use App\Exceptions\CrossInstituteWrite;
 use App\Models\AbsenceExcuse;
 use App\Models\AttendanceSession;
 use App\Models\Badge;
@@ -21,17 +22,26 @@ use App\Models\PersonalTrait;
 use App\Models\Student;
 use App\Models\StudentBadge;
 use App\Models\StudentPoint;
+use App\Models\SyncConflict;
 use App\Models\SyncDevice;
 use App\Models\Teacher;
 use App\Models\User;
 use App\Support\ApiScope;
+use App\Support\InstituteGuard;
 use App\Support\SyncRecorder;
 use App\Support\SyncScope;
+use App\Support\TransientDatabaseError;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\UnauthorizedException;
+use Illuminate\Validation\ValidationException;
+use PDOException;
 use RuntimeException;
 use Throwable;
 
@@ -53,9 +63,22 @@ use Throwable;
  * يسجّل **كلّ صفٍّ تغيّر فعلاً** لا صفَّ الجلسة وحده — وكان الأوّلُ ينقص العميلَ صفوفَ
  * الحضور نفسها. ما بقي هنا ضبطُ السياق (المستخدم والجهاز وop_uuid) وصفٌّ دالٌّ للعملية
  * التي لم تغيّر شيئاً، حفظاً لمنع التكرار.
+ *
+ * 🔄 1.2.4 — **العابرُ ليس رفضاً.** قفلٌ أو جمودٌ أو اتصالٌ انقطع يزول بالتكرار، وكان يعود في failed[]
+ * فيعزل الجهازُ عمليةً سليمة وما بُني عليها. صار يعود في deferred[] وتتوقف الدفعة عنده حفظاً للترتيب،
+ * فيعيد الجهازُ إرسالها في الدورة التالية. وكلُّ فشلٍ يُكتب في sync_failures، وغيرُ المتوقَّع يُبلَّغ.
  */
 class SyncPush
 {
+    /** فرقُ ساعة الجهاز الذي يُصحَّح — ما دونه ضجيجٌ في زمن الشبكة. */
+    private const int CLOCK_TOLERANCE_SECONDS = 120;
+
+    /** تكرارُ المعاملة عند الجمود قبل تأجيل العملية إلى الدورة التالية. */
+    private const int TRANSACTION_ATTEMPTS = 3;
+
+    /** ما يُضاف إلى أزمنة الجهاز في هذه الدفعة ليقاربها بساعة الخادم. */
+    private int $clockSkew = 0;
+
     public function __construct(
         private readonly OpenAttendanceSession $openSession,
         private readonly TakeAttendance $takeAttendance,
@@ -96,19 +119,40 @@ class SyncPush
 
     /**
      * @param  array<int, array{op_uuid: string, type: string, course_circle_uuid?: string, session_date?: string, attendances?: array<int, array{student_uuid: string, status: string, late_minutes?: int|null, note?: string|null}>, student_uuid?: string, from_date?: string, to_date?: string, reason?: string}>  $operations
-     * @return array{applied: array<int, string>, skipped: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>}
+     * @param  array{pending?: int|null, failed?: int|null}|null  $queue
+     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>}
      */
-    public function handle(User $user, array $operations, ?string $deviceUuid = null): array
+    public function handle(User $user, array $operations, ?string $deviceUuid = null, ?string $sentAt = null, ?array $queue = null): array
     {
         $scope = ApiScope::for($user);
         $institute = $scope->institute();
         $scopeKey = $scope->scopeKey();
+        $this->clockSkew = self::clockSkew($sentAt);
 
+        $result = InstituteGuard::within(
+            $institute->id,
+            fn () => $this->applyAll($operations, $user, $institute, $scopeKey, $deviceUuid),
+        );
+
+        $this->touchDevice($deviceUuid, $queue);
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $operations
+     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>}
+     */
+    private function applyAll(array $operations, User $user, Institute $institute, string $scopeKey, ?string $deviceUuid): array
+    {
         $applied = [];
         $skipped = [];
+        $deferred = [];
         $failed = [];
 
-        foreach ($operations as $op) {
+        $operations = array_values($operations);
+
+        foreach ($operations as $index => $op) {
             $opUuid = $op['op_uuid'];
 
             // وقيدُها القديم قد يكون خرج من change_log بالضغط، فبقي معرّفُها في sync_applied_operations.
@@ -132,8 +176,25 @@ class SyncPush
                     if (! $recorded && $target !== null) {
                         $this->recordChange->handle($target, SyncOperation::Update, $scopeKey, $user, $deviceUuid, $opUuid);
                     }
-                });
+                }, self::TRANSACTION_ATTEMPTS);
             } catch (Throwable $exception) {
+                // طلبان متزامنان بالعملية نفسها: سبق أحدُهما، فهي مطبَّقة لا مرفوضة.
+                if ($exception instanceof UniqueConstraintViolationException
+                    && ChangeLog::query()->where('op_uuid', $opUuid)->exists()) {
+                    $skipped[] = $opUuid;
+
+                    continue;
+                }
+
+                $transient = TransientDatabaseError::matches($exception);
+                $this->recordFailure($institute->id, $user, $deviceUuid, $op, $exception, $transient);
+
+                if ($transient) {
+                    $deferred = array_column(array_slice($operations, $index), 'op_uuid');
+
+                    break;
+                }
+
                 $failed[] = ['op_uuid' => $opUuid, 'message' => self::reason($exception)];
 
                 continue;
@@ -142,16 +203,76 @@ class SyncPush
             $applied[] = $opUuid;
         }
 
-        $this->touchDevice($deviceUuid);
+        return ['applied' => $applied, 'skipped' => $skipped, 'deferred' => $deferred, 'failed' => $failed];
+    }
 
-        return ['applied' => $applied, 'skipped' => $skipped, 'failed' => $failed];
+    /**
+     * يكتب الفشلَ على الخادم — ولا يُسقط الدفعةَ إن تعذّرت كتابتُه: القاعدةُ قد تكون علّتَه أصلاً.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function recordFailure(int $instituteId, User $user, ?string $deviceUuid, array $op, Throwable $exception, bool $transient): void
+    {
+        if ($transient || ! self::isExpected($exception)) {
+            report($exception);
+        }
+
+        try {
+            DB::table('sync_failures')->insert([
+                'institute_id' => $instituteId,
+                'user_id' => $user->id,
+                'device_uuid' => $deviceUuid,
+                'op_uuid' => $op['op_uuid'],
+                'op_type' => Str::limit((string) ($op['type'] ?? ''), 60, ''),
+                'transient' => $transient,
+                'reason' => Str::limit($exception->getMessage(), 1000),
+                'created_at' => now(),
+            ]);
+        } catch (Throwable $failure) {
+            report($failure);
+        }
+    }
+
+    /** رفضٌ كتبته أفعالُنا للقراءة — لا خللٌ يستحق تبليغ المبرمج. */
+    private static function isExpected(Throwable $exception): bool
+    {
+        if ($exception instanceof PDOException || $exception instanceof CrossInstituteWrite) {
+            return false;
+        }
+
+        return $exception instanceof RuntimeException
+            || $exception instanceof ValidationException
+            || $exception instanceof AuthorizationException;
+    }
+
+    /** ثوانٍ تُضاف إلى أزمنة الجهاز، من `sent_at` الذي كتبه لحظةَ الإرسال. */
+    private static function clockSkew(?string $sentAt): int
+    {
+        if (blank($sentAt)) {
+            return 0;
+        }
+
+        $skew = (int) CarbonImmutable::parse($sentAt)->diffInSeconds(now());
+
+        return abs($skew) > self::CLOCK_TOLERANCE_SECONDS ? $skew : 0;
+    }
+
+    /** زمنُ حدثٍ على الجهاز بساعة الخادم. */
+    private function serverTime(?string $recordedAt): ?string
+    {
+        if (blank($recordedAt) || $this->clockSkew === 0) {
+            return $recordedAt;
+        }
+
+        return CarbonImmutable::parse($recordedAt)->addSeconds($this->clockSkew)->format('Y-m-d\TH:i:s.vP');
     }
 
     /**
      * سببُ الرفض بالعربية — يعرضه العميل لصاحب الجهاز.
      *
-     * رسالةُ ModelNotFoundException اسمُ صنفٍ ومعرّف، وهي لغةُ سجلٍّ لا لغةُ مستخدم؛
-     * وما عداها رسائلُ أفعالنا نفسها («الجلسة مقفلة…») وهي مكتوبةٌ للقراءة أصلاً.
+     * رسالةُ ModelNotFoundException اسمُ صنفٍ ومعرّف، وهي لغةُ سجلٍّ لا لغةُ مستخدم؛ وما عداها من
+     * رسائل أفعالنا («الجلسة مقفلة…») مكتوبٌ للقراءة أصلاً. وغيرُ المتوقَّع لا تصل رسالتُه الجهاز:
+     * نصُّ SQL فيها يكشف بنيةَ القاعدة وقيمَها، ومكانُها sync_failures.
      */
     private static function reason(Throwable $exception): string
     {
@@ -159,7 +280,13 @@ class SyncPush
             return 'صفٌّ تقصده العملية غير موجود في هذا المعهد.';
         }
 
-        return $exception->getMessage();
+        if ($exception instanceof ValidationException) {
+            return collect($exception->errors())->flatten()->first() ?? $exception->getMessage();
+        }
+
+        return self::isExpected($exception)
+            ? $exception->getMessage()
+            : 'تعذّر تطبيق هذه العملية على الخادم، وقد سُجّل السبب. أعد المحاولة لاحقاً.';
     }
 
     /**
@@ -186,7 +313,7 @@ class SyncPush
             'points.delete' => $this->applyDeletePoints($op, $instituteId),
             'badge.award' => $this->applyAwardBadge($op, $user, $instituteId),
             'badge.revoke' => $this->applyRevokeBadge($op, $user, $instituteId),
-            'student.save' => $this->applySaveStudent($op, $instituteId),
+            'student.save' => $this->applySaveStudent($op, $instituteId, $deviceUuid),
             'enrollment.save' => $this->applyEnrollStudent($op, $instituteId),
             'student.transfer' => $this->applyTransferStudent($op, $user, $instituteId),
             default => throw new RuntimeException("نوع عملية غير معروف: {$op['type']}"),
@@ -260,9 +387,15 @@ class SyncPush
         $rows = [];
 
         foreach ($op['attendances'] ?? [] as $row) {
-            $student = Student::where('uuid', $row['student_uuid'])->where('institute_id', $instituteId)->first();
+            $student = Student::withTrashed()->where('uuid', $row['student_uuid'])->where('institute_id', $instituteId)->first();
 
+            // طالبٌ مجهول يعني أن تسجيلَه لم يُقبل، وكان حضورُه يسقط والعمليةُ تعود «مطبَّقة» فيحذفها الجهاز.
             if ($student === null) {
+                throw new RuntimeException('في هذا التفقّد طالبٌ غير موجود على الخادم، لعلّ تسجيله لم يُقبل بعد.');
+            }
+
+            // والمحذوفُ قرارٌ سابق للتفقّد: لا يُكتب له حضور، ولا يحجب حضورَ زملائه.
+            if ($student->trashed()) {
                 continue;
             }
 
@@ -271,7 +404,7 @@ class SyncPush
                 'late_minutes' => $row['late_minutes'] ?? null,
                 'note' => $row['note'] ?? null,
                 'note_polarity' => $row['note_polarity'] ?? null,
-                'recorded_at' => $row['recorded_at'] ?? null,
+                'recorded_at' => $this->serverTime($row['recorded_at'] ?? null),
             ];
         }
 
@@ -290,9 +423,13 @@ class SyncPush
         $rows = [];
 
         foreach ($op['teacher_attendances'] ?? [] as $row) {
-            $teacher = Teacher::where('uuid', $row['teacher_uuid'])->where('institute_id', $instituteId)->first();
+            $teacher = Teacher::withTrashed()->where('uuid', $row['teacher_uuid'])->where('institute_id', $instituteId)->first();
 
             if ($teacher === null) {
+                throw new RuntimeException('في هذا التفقّد أستاذٌ غير موجود على الخادم.');
+            }
+
+            if ($teacher->trashed()) {
                 continue;
             }
 
@@ -351,7 +488,7 @@ class SyncPush
         $session = $this->attendanceSession($op, $instituteId);
         $student = $this->student($op['student_uuid'], $instituteId);
 
-        return $this->saveRecitation->handle($session, $student, $op['recitation'] ?? [], $user, $op['recorded_at'] ?? null);
+        return $this->saveRecitation->handle($session, $student, $op['recitation'] ?? [], $user, $this->serverTime($op['recorded_at'] ?? null));
     }
 
     /**
@@ -486,11 +623,25 @@ class SyncPush
      *
      * @param  array<string, mixed>  $op
      */
-    private function applySaveStudent(array $op, int $instituteId): Student
+    private function applySaveStudent(array $op, int $instituteId, ?string $deviceUuid): Student
     {
         $institute = Institute::findOrFail($instituteId);
         $uuid = $op['uuid'] ?? null;
         $existing = $this->studentByUuid($uuid, $instituteId);
+
+        if ($existing !== null && $this->newerElsewhere($existing, $op, $deviceUuid)) {
+            SyncConflict::create([
+                'institute_id' => $instituteId,
+                'table_name' => 'students',
+                'row_uuid' => $existing->uuid,
+                'server_payload' => $existing->toArray(),
+                'client_payload' => $op,
+                'resolution' => 'server_wins',
+                'device_uuid' => $deviceUuid,
+            ]);
+
+            return $existing;
+        }
 
         $student = $existing ?? (blank($uuid) ? null : (new Student)->forceFill(['uuid' => $uuid]));
 
@@ -524,6 +675,28 @@ class SyncPush
                 : $this->courseCircle($op['course_circle_uuid'], $instituteId)->id,
             siblingGuardianIds: $this->siblingGuardianIds((array) ($op['sibling_guardian_uuids'] ?? []), $instituteId),
         );
+    }
+
+    /**
+     * هل عُدّلت الاستمارةُ من غير هذا الجهاز بعد أن حرّرها صاحبُه؟ الاستمارةُ تُرسل كاملة، فكانت نسخةٌ
+     * أوف-لاين قديمة تمحو تعديلاً أحدث. والعميلُ القديم لا يرسل `recorded_at` فيبقى على سلوكه.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function newerElsewhere(Student $student, array $op, ?string $deviceUuid): bool
+    {
+        $editedAt = $this->serverTime($op['recorded_at'] ?? null);
+
+        if (blank($editedAt)) {
+            return false;
+        }
+
+        return ChangeLog::query()
+            ->where('table_name', 'students')
+            ->where('row_uuid', $student->uuid)
+            ->where('created_at', '>', CarbonImmutable::parse($editedAt))
+            ->where(fn ($query) => $query->whereNull('device_uuid')->orWhere('device_uuid', '!=', $deviceUuid))
+            ->exists();
     }
 
     /**
@@ -703,15 +876,21 @@ class SyncPush
 
     /**
      * مؤشّر آخر دفعٍ للجهاز — تعرضه شاشة system/devices، وبه يُعرف الجهاز الذي توقّف
-     * عن الدفع من الذي لم يُنشئ شيئاً بعد.
+     * عن الدفع من الذي لم يُنشئ شيئاً بعد. ومعه ما ينتظر في طابوره وما عُزل فيه.
+     *
+     * @param  array{pending?: int|null, failed?: int|null}|null  $queue
      */
-    private function touchDevice(?string $deviceUuid): void
+    private function touchDevice(?string $deviceUuid, ?array $queue = null): void
     {
         if ($deviceUuid === null) {
             return;
         }
 
-        SyncDevice::query()->where('device_uuid', $deviceUuid)->update(['last_pushed_at' => now()]);
+        SyncDevice::query()->where('device_uuid', $deviceUuid)->update(array_filter([
+            'last_pushed_at' => now(),
+            'pending_ops' => $queue['pending'] ?? null,
+            'failed_ops' => $queue['failed'] ?? null,
+        ], fn ($value) => $value !== null));
     }
 
     private function student(string $uuid, int $instituteId): Student

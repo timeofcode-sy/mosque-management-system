@@ -1,0 +1,72 @@
+name: MySQL tests
+
+# اختباراتُ الخادم كلُّها على MySQL. SQLite يُخفي ما يرفضه MySQL: اسمُ فهرسٍ طويل، وترتيبُ التراجع،
+# والمعاملاتُ المتزامنة. ولا يوقف هذا المسارُ النشر، فهو تنبيهٌ يسبق يومَ الانتقال.
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/mysql-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: nuzuln_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: nuzuln_test
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+      DB_URL: ''
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, ctype, curl, xml, pdo_mysql, sqlite3, pdo_sqlite, zip, intl, fileinfo, gd, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      - name: Tests
+        run: php artisan test --parallel --compact
+
+      - name: Every migration rolls back
+        run: |
+          php artisan migrate:fresh --force --no-interaction
+          php artisan migrate:rollback --force --no-interaction

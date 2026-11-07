@@ -187,7 +187,7 @@ class SyncPushPullTest extends TestCase
             ]],
         ])->assertOk();
 
-        $firstSeq = ChangeLog::query()->max('id');
+        $firstSeq = ChangeLog::query()->max('scope_seq');
 
         $this->postJson('/api/v1/sync/push', [
             'operations' => [[

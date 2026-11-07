@@ -53,6 +53,10 @@ class BackupCommandTest extends TestCase
      */
     public function test_the_archive_holds_a_database_that_still_answers(): void
     {
+        if (config('database.default') !== 'sqlite') {
+            $this->markTestSkipped('يفتح ملفَّ SQLite من الأرشيف، ونسخةُ MySQL تفريغُ SQL.');
+        }
+
         Institute::factory()->create(['name' => 'معهد عمر الفاروق']);
 
         $this->artisan('mousqe:backup', ['--path' => $this->directory])->assertSuccessful();

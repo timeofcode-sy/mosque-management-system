@@ -28,6 +28,8 @@ class SyncController extends Controller
 
         return response()->json([
             'server_seq' => $result['server_seq'],
+            'sync_epoch' => $result['sync_epoch'],
+            'resync' => $result['resync'],
             'changes' => ChangeLogResource::collection($result['changes']),
         ]);
     }
@@ -39,12 +41,17 @@ class SyncController extends Controller
             'operations' => ['required', 'array', 'min:1'],
             'operations.*.op_uuid' => ['required', 'uuid'],
             'operations.*.type' => ['required', 'string'],
+            'sent_at' => ['nullable', 'date'],
+            'queue.pending' => ['nullable', 'integer', 'min:0'],
+            'queue.failed' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $result = $sync->handle(
             $request->user(),
             $request->input('operations'),
             $request->input('device_uuid'),
+            $request->input('sent_at'),
+            $request->input('queue'),
         );
 
         return response()->json($result);

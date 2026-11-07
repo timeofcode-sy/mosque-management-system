@@ -128,6 +128,8 @@ class CreateBackup
                 // وبلا قفلِ الكتابة على معهدٍ يتفقّد الآن.
                 '--single-transaction',
                 '--quick',
+                // بدونه يطلب MySQL 8 صلاحيةَ PROCESS التي لا يملكها حسابُ الاستضافة.
+                '--no-tablespaces',
                 '--default-character-set=utf8mb4',
                 '--result-file='.$target,
                 $config['database'],
@@ -194,8 +196,29 @@ class CreateBackup
             }
         }
 
+        $this->encrypt($zip);
+
         if (! $zip->close()) {
             throw new RuntimeException('تعذَّر إغلاقُ الأرشيف — لم تُكتب النسخة.');
+        }
+    }
+
+    /**
+     * النسخةُ تحمل المعهدَ كلَّه وتخرج من الخادم، فتُشفَّر بـ AES-256 متى ضُبطت كلمةُ مرورها.
+     * وكلمةُ المرور تُحفظ خارج الخادم: من دونها لا تُفتح النسخة.
+     */
+    private function encrypt(ZipArchive $zip): void
+    {
+        $password = (string) config('backup.password');
+
+        if ($password === '') {
+            return;
+        }
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            if (! $zip->setEncryptionIndex($index, ZipArchive::EM_AES_256, $password)) {
+                throw new RuntimeException('تعذَّر تشفيرُ الأرشيف.');
+            }
         }
     }
 

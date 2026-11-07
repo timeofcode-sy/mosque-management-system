@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * سجل التغييرات الذي يقرأ منه العملاء عبر sync/pull؛ المعرّف هو نفسه server_seq.
+ * سجل التغييرات الذي يقرأ منه العملاء عبر sync/pull؛ `scope_seq` هو server_seq (App\Support\SyncSequence).
  */
-#[Fillable(['table_name', 'row_uuid', 'operation', 'payload', 'scope_key', 'actor_user_id', 'device_uuid', 'op_uuid', 'created_at'])]
+#[Fillable(['table_name', 'row_uuid', 'operation', 'payload', 'scope_key', 'scope_seq', 'actor_user_id', 'device_uuid', 'op_uuid', 'created_at'])]
 class ChangeLog extends Model
 {
     protected $table = 'change_log';
@@ -25,6 +25,7 @@ class ChangeLog extends Model
         return [
             'operation' => SyncOperation::class,
             'payload' => 'array',
+            'scope_seq' => 'integer',
             'created_at' => 'datetime',
         ];
     }

@@ -25,6 +25,12 @@ return [
         'keep_days' => (int) env('CHANGE_LOG_KEEP_DAYS', 30),
     ],
 
+    'sync' => [
+        // يُرفع بعد استعادة نسخةٍ قديمة: الأجهزةُ تعيد بناء مخزنها وتُبقي طابورها (docs/DEPLOYMENT.md §ب.11).
+        'epoch' => (int) env('SYNC_EPOCH', 1),
+        'failures_keep_days' => (int) env('SYNC_FAILURES_KEEP_DAYS', 90),
+    ],
+
     'demo' => [
         'enabled' => (bool) env('NUZULN_DEMO', false),
         'password' => env('NUZULN_DEMO_PASSWORD', 'demo1234'),

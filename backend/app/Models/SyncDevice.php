@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'device_uuid', 'user_id', 'app', 'last_pulled_seq', 'last_pushed_at', 'last_pulled_at', 'app_version', 'platform',
     'app_build', 'device_type', 'manufacturer', 'brand', 'model', 'os_version', 'sdk_int', 'screen', 'locale',
-    'memory_mb', 'is_physical',
+    'memory_mb', 'is_physical', 'pending_ops', 'failed_ops',
 ])]
 class SyncDevice extends Model
 {
@@ -43,6 +43,8 @@ class SyncDevice extends Model
             'sdk_int' => 'integer',
             'memory_mb' => 'integer',
             'is_physical' => 'boolean',
+            'pending_ops' => 'integer',
+            'failed_ops' => 'integer',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\ApiScope;
+use App\Support\InstituteGuard;
 use Closure;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -18,11 +19,15 @@ class SetApiInstituteScope
     public function handle(Request $request, Closure $next): Response
     {
         try {
-            ApiScope::for($request->user())->institute();
+            $institute = ApiScope::for($request->user())->institute();
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
-        return $next($request);
+        // حاملُ الدور العابر يدير المعاهدَ كلَّها، فلا يُحصر في واحد.
+        return InstituteGuard::within(
+            $request->user()->hasGlobalRole() ? null : $institute->id,
+            fn () => $next($request),
+        );
     }
 }

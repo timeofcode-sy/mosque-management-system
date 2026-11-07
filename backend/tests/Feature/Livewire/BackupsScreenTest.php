@@ -52,7 +52,7 @@ class BackupsScreenTest extends TestCase
 
         $zip = new ZipArchive;
         $this->assertTrue($zip->open($path, ZipArchive::RDONLY));
-        $this->assertNotFalse($zip->statName('database.sqlite'));
+        $this->assertNotFalse($zip->statName(config('database.default') === 'sqlite' ? 'database.sqlite' : 'database.sql'));
         $zip->close();
 
         // والنسخةُ تبقى بين النسخ تُنزَّل ثانيةً.

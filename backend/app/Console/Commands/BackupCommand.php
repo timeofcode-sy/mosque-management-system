@@ -4,7 +4,10 @@ namespace App\Console\Commands;
 
 use App\Actions\CreateBackup;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Throwable;
 
 /**
  * النسخةُ الليلية — يكتبها CreateBackup، ويقلّم الأمرُ ما تجاوز مدّةَ الحفظ.
@@ -33,7 +36,58 @@ class BackupCommand extends Command
         $this->info('النسخة: '.$archivePath.' ('.$this->humanSize((int) filesize($archivePath)).')');
         $this->pruneOlderThan($directory, $keepDays);
 
+        return $this->sendOffsite($archivePath);
+    }
+
+    /**
+     * نسخةٌ على قرصٍ آخر. فشلُها فشلٌ للأمر كلِّه، فيصل التنبيه: نسخةٌ محلية وحدها لا تنجو من ضياع الخادم.
+     */
+    private function sendOffsite(string $archivePath): int
+    {
+        $diskName = config('backup.offsite_disk');
+
+        if (blank($diskName)) {
+            return self::SUCCESS;
+        }
+
+        $name = basename($archivePath);
+
+        try {
+            $disk = Storage::disk($diskName);
+            $disk->writeStream($name, fopen($archivePath, 'rb'));
+
+            if ($disk->size($name) !== filesize($archivePath)) {
+                throw new RuntimeException('حجمُ النسخة الخارجية لا يطابق الأصل.');
+            }
+
+            $this->pruneOffsite($disk);
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->error('تعذّر إرسالُ النسخة الخارجية: '.$exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $this->line("أُرسلت إلى {$diskName}: {$name}");
+
         return self::SUCCESS;
+    }
+
+    private function pruneOffsite(Filesystem $disk): void
+    {
+        $keepDays = (int) config('backup.keep_days');
+
+        if ($keepDays <= 0) {
+            return;
+        }
+
+        $cutoff = now()->subDays($keepDays)->getTimestamp();
+
+        foreach ($disk->files() as $file) {
+            if (preg_match(CreateBackup::PATTERN, $file) === 1 && $disk->lastModified($file) < $cutoff) {
+                $disk->delete($file);
+            }
+        }
     }
 
     private function pruneOlderThan(string $directory, int $keepDays): void

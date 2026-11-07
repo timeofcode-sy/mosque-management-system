@@ -3,6 +3,7 @@
 namespace App\Concerns;
 
 use App\Enums\SyncOperation;
+use App\Support\InstituteGuard;
 use App\Support\SyncRecorder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,6 +23,8 @@ trait RecordsSyncChanges
 {
     protected static function bootRecordsSyncChanges(): void
     {
+        static::saving(fn (Model $model) => InstituteGuard::assertWritable($model));
+        static::deleting(fn (Model $model) => InstituteGuard::assertWritable($model));
         static::created(fn (Model $model) => app(SyncRecorder::class)->record($model, SyncOperation::Create));
         static::updated(fn (Model $model) => app(SyncRecorder::class)->record($model, SyncOperation::Update));
         static::deleted(fn (Model $model) => app(SyncRecorder::class)->record($model, SyncOperation::Delete));

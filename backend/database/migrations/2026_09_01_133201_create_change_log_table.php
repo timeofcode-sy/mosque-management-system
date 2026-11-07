@@ -22,12 +22,23 @@ return new class extends Migration
             $table->timestamp('created_at', 3);
 
             $table->index(['scope_key', 'id']);
+            // ترحيلاتٌ تالية تكتب في هذا الجدول، فالقاعدةُ الجديدة تأخذ العدّادَ من هنا والقائمةُ من 2026_11_08.
+            $table->unsignedBigInteger('scope_seq')->nullable();
+            $table->unique(['scope_key', 'scope_seq']);
             $table->index(['table_name', 'row_uuid']);
+        });
+
+        Schema::create('sync_sequences', function (Blueprint $table) {
+            $table->string('scope_key')->primary();
+            $table->unsignedBigInteger('last_seq')->default(0);
+            // ما فوقه أرقامٌ متتالية بلا فجوة، وما دونه معرّفاتٌ قديمة: عليه يقوم فحصُ sync:audit.
+            $table->unsignedBigInteger('baseline_seq')->default(0);
         });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('sync_sequences');
         Schema::dropIfExists('change_log');
     }
 };

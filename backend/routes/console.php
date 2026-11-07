@@ -23,6 +23,12 @@ Schedule::command('mousqe:backup')
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشلت النسخةُ الاحتياطية الليلية.'));
 
+/** سلامةُ تيّار المزامنة: عدّاداتُه وفجواتُه، ويُبلَّغ ما يخالفها (SyncAuditCommand). */
+Schedule::command('sync:audit')
+    ->dailyAt('04:30')
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل فحصُ تيّار المزامنة.'));
+
 /** رموزُ التطبيقات المنتهية (config/sanctum.php: سنة) لا تبقى في القاعدة. */
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:00');
 

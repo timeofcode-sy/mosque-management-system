@@ -105,7 +105,8 @@ return new class extends Migration
             $table->decimal('points', 6, 2)->default(0);
             $table->timestamps(3);
 
-            $table->unique(['library_challenge_id', 'student_id']);
+            // الاسمُ صريح: المولَّد يتجاوز حدَّ 64 حرفاً في MySQL.
+            $table->unique(['library_challenge_id', 'student_id'], 'lib_chal_compl_chal_student_unique');
             $table->index(['student_id', 'completed_on']);
         });
 

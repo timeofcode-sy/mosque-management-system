@@ -52,13 +52,13 @@ class BackupsApiTest extends TestCase
         $this->getJson('/api/v1/admin/backups')
             ->assertOk()
             ->assertJsonPath('data.0.name', $name)
-            ->assertJsonPath('driver', 'sqlite');
+            ->assertJsonPath('driver', config('database.default'));
 
         $response = $this->get("/api/v1/admin/backups/{$name}")->assertOk()->assertDownload($name);
 
         $zip = new ZipArchive;
         $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname(), ZipArchive::RDONLY));
-        $this->assertNotFalse($zip->statName('database.sqlite'));
+        $this->assertNotFalse($zip->statName(config('database.default') === 'sqlite' ? 'database.sqlite' : 'database.sql'));
         $zip->close();
     }
 

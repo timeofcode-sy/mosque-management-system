@@ -33,7 +33,13 @@ echo "php: $PHP ($("$PHP" -r 'echo PHP_VERSION;'))"
 
 [ -d "$NEW" ] || { echo "FAIL: لا يوجد $NEW"; exit 1; }
 [ -f "$SHARED/.env" ] || { echo "FAIL: لا يوجد $SHARED/.env"; exit 1; }
-[ -f "$SHARED/database.sqlite" ] || { echo "FAIL: لا يوجد $SHARED/database.sqlite"; exit 1; }
+# الملفُّ شرطٌ على SQLite وحدها: بعد الانتقال إلى MySQL تبقى بياناتُ القاعدة في .env.
+DB_DRIVER="$(sed -nE 's/^DB_CONNECTION=["'"'"']?([a-z]+).*/\1/p' "$SHARED/.env" | tail -1)"
+DB_DRIVER="${DB_DRIVER:-sqlite}"
+echo "قاعدة البيانات: $DB_DRIVER"
+if [ "$DB_DRIVER" = "sqlite" ]; then
+    [ -f "$SHARED/database.sqlite" ] || { echo "FAIL: لا يوجد $SHARED/database.sqlite"; exit 1; }
+fi
 [ -d "$SHARED/storage" ] || { echo "FAIL: لا يوجد $SHARED/storage"; exit 1; }
 [ -d "$NEW/vendor" ] || { echo "FAIL: النسخة بلا vendor — تُبنى في GitHub Actions"; exit 1; }
 
@@ -42,10 +48,13 @@ echo "الحالية: ${CURRENT:-لا شيء}"
 
 cd "$NEW"
 ln -sfn ../../shared/.env .env
-ln -sfn ../../../shared/database.sqlite database/database.sqlite
+if [ "$DB_DRIVER" = "sqlite" ]; then
+    ln -sfn ../../../shared/database.sqlite database/database.sqlite
+fi
 rm -rf storage
 ln -sfn ../../shared/storage storage
-chmod -R u+rwX,g+rwX "$SHARED/storage" "$SHARED/database.sqlite" 2>/dev/null || true
+chmod -R u+rwX,g+rwX "$SHARED/storage" 2>/dev/null || true
+[ "$DB_DRIVER" = "sqlite" ] && chmod u+rw,g+rw "$SHARED/database.sqlite" 2>/dev/null || true
 # SQLite يكتب ملفّي -wal و-shm بجانب القاعدة: المجلّدُ نفسُه قابلٌ للكتابة.
 chmod u+rwX "$SHARED"
 
@@ -68,6 +77,9 @@ fi
 # التبديل: الرابطُ الجديد يُكتب بجانب القديم ثم يُنقل فوقه بخطوةٍ واحدة، فلا لحظةَ بلا موقع.
 ln -sfn "releases/$RELEASE_NAME" "$APP_LINK.next"
 mv -Tf "$APP_LINK.next" "$APP_LINK"
+
+# ما كتبته النسخةُ السابقة بين الترحيل والتبديل يُرقَّم الآن، وإلا لم يره جهاز (SyncAuditCommand).
+"$PHP" artisan sync:audit --no-interaction || echo "تنبيه: فحصُ المزامنة أبلغ عن خلل، راجع Sentry"
 [ -n "$CURRENT" ] && [ "$CURRENT" != "releases/$RELEASE_NAME" ] && echo "$CURRENT" > "$SHARED/previous-release"
 touch "$NEW"
 echo "الآن: $(readlink "$APP_LINK")"

@@ -15,7 +15,7 @@ class ChangeLogResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'server_seq' => $this->id,
+            'server_seq' => $this->scope_seq,
             'table_name' => $this->table_name,
             'row_uuid' => $this->row_uuid,
             'operation' => $this->operation,
