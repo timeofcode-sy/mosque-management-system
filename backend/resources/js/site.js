@@ -340,6 +340,19 @@ function copyButtons() {
 }
 
 /**
+ * مثالُ الرقم في حقل الهاتف سوريّ، فلا يبقى حين تُختار دولةٌ أخرى.
+ */
+function phoneFields() {
+    document.querySelectorAll('[data-phone-country]').forEach((country) => {
+        const input = country.parentElement.querySelector('input');
+
+        country.addEventListener('change', () => {
+            input.placeholder = country.value === country.dataset.phoneCountry ? input.dataset.example : '';
+        });
+    });
+}
+
+/**
  * التحقّقُ الحيّ: يُقال الخطأ حين يغادر الزائرُ الحقلَ لا وهو يكتب، ويُمحى حين يُصلحه. ورسالةُ الخطأ من
  * data-error، والخادمُ يتحقّق من جديد على أيّ حال. وزرُّ الإرسال يقول «جارٍ الإرسال…» ولا يُنقر مرّتين.
  */
@@ -382,7 +395,7 @@ function liveForms() {
             return valid;
         };
 
-        const fields = [...form.querySelectorAll('input:not([type="hidden"]):not([name="website"]), select, textarea')];
+        const fields = [...form.querySelectorAll('input:not([type="hidden"]):not([name="website"]), select:not([data-phone-country]), textarea')];
 
         fields.forEach((field) => {
             field.addEventListener('blur', () => field.value !== '' && check(field));
@@ -436,6 +449,7 @@ onReady(() => {
     attendanceDemo();
     tabs();
     copyButtons();
+    phoneFields();
     liveForms();
     scrollToResult();
 });

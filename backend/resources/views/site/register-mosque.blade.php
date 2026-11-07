@@ -75,11 +75,7 @@
                         </div>
                     @endforeach
 
-                    <div @class(['nz-field', 'nz-field--error' => $errors->has('whatsapp')])>
-                        <label for="whatsapp" class="nz-field__label">رقم التواصل (واتساب)</label>
-                        <input id="whatsapp" name="whatsapp" type="tel" inputmode="tel" dir="ltr" value="{{ old('whatsapp') }}" class="nz-field__input text-end" placeholder="09xxxxxxxx" required maxlength="32" autocomplete="tel" @error('whatsapp') aria-invalid="true" aria-describedby="whatsapp-error" @enderror>
-                        @error('whatsapp')<span id="whatsapp-error" class="nz-field__hint">{{ $message }}</span>@enderror
-                    </div>
+                    <x-site.phone-field name="whatsapp" label="رقم التواصل (واتساب)" required />
 
                     <div @class(['nz-field', 'nz-field--error' => $errors->has('governorate')])>
                         <label for="governorate" class="nz-field__label">المحافظة</label>

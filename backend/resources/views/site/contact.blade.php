@@ -75,11 +75,7 @@
                             <span id="name-error" class="nz-field__hint" data-field-error>@error('name'){{ $message }}@enderror</span>
                         </div>
 
-                        <div @class(['nz-field', 'nz-field--error' => $errors->has('phone')])>
-                            <label for="phone" class="nz-field__label">رقم الهاتف أو واتساب</label>
-                            <input id="phone" name="phone" type="tel" inputmode="tel" dir="ltr" value="{{ old('phone') }}" class="nz-field__input text-end" placeholder="09xxxxxxxx" maxlength="32" pattern="\+?[0-9\s\-()]{7,}" autocomplete="tel" data-error="اكتب رقماً صحيحاً، مثل 0933123456." @error('phone') aria-invalid="true" @enderror aria-describedby="phone-error">
-                            <span id="phone-error" class="nz-field__hint" data-field-error>@error('phone'){{ $message }}@enderror</span>
-                        </div>
+                        <x-site.phone-field name="phone" label="رقم الهاتف أو واتساب" />
 
                         <div @class(['nz-field', 'nz-field--error' => $errors->has('email')])>
                             <label for="email" class="nz-field__label">البريد الإلكتروني</label>

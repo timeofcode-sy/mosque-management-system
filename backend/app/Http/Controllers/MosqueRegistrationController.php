@@ -6,6 +6,9 @@ use App\Enums\RegistrationAudience;
 use App\Enums\RegistrationStatus;
 use App\Enums\SyrianGovernorate;
 use App\Models\MosqueRegistration;
+use App\Rules\ReadableText;
+use App\Rules\ValidPhone;
+use App\Support\PhoneNumbers;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,14 +34,16 @@ class MosqueRegistrationController extends Controller
         }
 
         $validated = $request->validate([
-            'mosque_name' => ['required', 'string', 'max:150'],
-            'manager_name' => ['required', 'string', 'max:150'],
-            'whatsapp' => ['required', 'string', 'max:32', 'regex:/^\+?[0-9\s\-()]{7,}$/'],
+            'mosque_name' => ['required', 'string', 'max:150', new ReadableText],
+            'manager_name' => ['required', 'string', 'min:2', 'max:150', 'regex:/^[\p{L}\p{M}\s.\'\-]+$/u', new ReadableText],
+            'whatsapp' => ['required', 'string', 'max:32', new ValidPhone($request->input('whatsapp_country'))],
             'governorate' => ['required', Rule::enum(SyrianGovernorate::class)],
-            'area' => ['required', 'string', 'max:150'],
+            'area' => ['required', 'string', 'max:150', new ReadableText],
             'audience' => ['required', Rule::enum(RegistrationAudience::class)],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ], attributes: [
+            'notes' => ['nullable', 'string', 'max:2000', new ReadableText],
+        ], [
+            'manager_name.regex' => 'اكتب الاسم بالأحرف فقط.',
+        ], [
             'mosque_name' => 'اسم المسجد',
             'manager_name' => 'اسم المدير',
             'whatsapp' => 'رقم الواتساب',
@@ -50,6 +55,7 @@ class MosqueRegistrationController extends Controller
 
         MosqueRegistration::create([
             ...$validated,
+            'whatsapp' => PhoneNumbers::e164($validated['whatsapp'], $request->input('whatsapp_country')),
             'status' => RegistrationStatus::Pending,
             'ip_address' => $request->ip(),
         ]);

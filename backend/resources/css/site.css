@@ -236,16 +236,16 @@
     .site-hero {
         position: relative;
         overflow: hidden;
-        animation: site-drift 80s linear infinite;
+        animation: site-drift 160s linear infinite;
     }
 
-    /* البلاطة 120×224: الانجرافُ بطولها بالضبط فلا يُرى موضعُ اللقاء. */
+    /* البلاطة 240×448: الانجرافُ بطولها بالضبط فلا يُرى موضعُ اللقاء. */
     @keyframes site-drift {
         from {
             background-position: 0 0;
         }
         to {
-            background-position: 0 -224px;
+            background-position: 0 -448px;
         }
     }
 
@@ -712,6 +712,21 @@
 
     .nz-field.is-valid .nz-field__input {
         border-color: color-mix(in oklab, var(--success) 55%, var(--line));
+    }
+
+    .site-phone {
+        display: flex;
+        gap: 8px;
+    }
+
+    .site-phone__country {
+        flex: 0 0 8.5rem;
+        width: 8.5rem;
+    }
+
+    .site-phone input {
+        flex: 1;
+        min-width: 0;
     }
 
     .nz-btn.is-submitting {

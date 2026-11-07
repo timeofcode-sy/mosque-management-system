@@ -96,6 +96,30 @@ class MosqueRegistrationFormTest extends TestCase
         $this->assertDatabaseCount('mosque_registrations', 0);
     }
 
+    public function test_the_whatsapp_number_is_stored_with_its_country_code(): void
+    {
+        $this->get(route('mosque-registration.create'))
+            ->assertSeeInOrder(['name="whatsapp_country"', '<option value="SY" selected', '+963 سوريا'], false);
+
+        $this->post(route('mosque-registration.store'), $this->validPayload(['whatsapp' => '0501234567', 'whatsapp_country' => 'SA']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('+966501234567', MosqueRegistration::sole()->whatsapp);
+    }
+
+    public function test_a_random_number_or_a_keyboard_mash_is_rejected(): void
+    {
+        $this->from(route('mosque-registration.create'))
+            ->post(route('mosque-registration.store'), $this->validPayload(['whatsapp' => '85343116465']))
+            ->assertSessionHasErrors('whatsapp');
+
+        $this->from(route('mosque-registration.create'))
+            ->post(route('mosque-registration.store'), $this->validPayload(['notes' => 'fuehiqokewwfueiweqijwihrwu']))
+            ->assertSessionHasErrors('notes');
+
+        $this->assertDatabaseCount('mosque_registrations', 0);
+    }
+
     public function test_a_filled_honeypot_is_thanked_and_dropped(): void
     {
         $this->post(route('mosque-registration.store'), $this->validPayload(['website' => 'https://spam.example']))

@@ -6,6 +6,7 @@ use App\Enums\ContactMessageStatus;
 use App\Enums\ContactSubject;
 use App\Models\ContactMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -92,6 +93,104 @@ class ContactFormTest extends TestCase
             ->assertSessionHasErrors(['name', 'phone', 'subject', 'message']);
 
         $this->assertDatabaseCount('contact_messages', 0);
+    }
+
+    public function test_syria_leads_the_country_list_and_is_chosen_first(): void
+    {
+        $this->assertSame('SY', array_key_first(config('phone_countries')));
+
+        $this->get(route('contact'))
+            ->assertSeeInOrder(['name="phone_country"', '<option value="SY" selected', '+963 سوريا', '<option value="'], false);
+    }
+
+    public function test_the_number_is_stored_with_its_country_code(): void
+    {
+        $this->post(route('contact.store'), $this->validPayload(['phone' => '0933 123 456', 'phone_country' => 'SY']))
+            ->assertSessionHasNoErrors();
+
+        $message = ContactMessage::sole();
+
+        $this->assertSame('+963933123456', $message->phone);
+        $this->assertSame('https://wa.me/963933123456', $message->whatsappUrl());
+    }
+
+    public function test_a_number_is_read_in_the_chosen_country(): void
+    {
+        $this->post(route('contact.store'), $this->validPayload(['phone' => '0501234567', 'phone_country' => 'SA']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('+966501234567', ContactMessage::sole()->phone);
+    }
+
+    public function test_a_number_written_with_its_own_code_wins_over_the_list(): void
+    {
+        $this->post(route('contact.store'), $this->validPayload(['phone' => '+90 555 123 45 67', 'phone_country' => 'SY']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('+905551234567', ContactMessage::sole()->phone);
+    }
+
+    public function test_arabic_digits_and_newer_syrian_prefixes_are_accepted(): void
+    {
+        $this->post(route('contact.store'), $this->validPayload(['phone' => '٠٩٣٣١٢٣٤٥٦']))->assertSessionHasNoErrors();
+        $this->post(route('contact.store'), $this->validPayload(['phone' => '0971234567']))->assertSessionHasNoErrors();
+
+        $this->assertSame(['+963933123456', '+963971234567'], ContactMessage::pluck('phone')->all());
+    }
+
+    public function test_a_tampered_country_falls_back_to_syria(): void
+    {
+        $this->post(route('contact.store'), $this->validPayload(['phone_country' => ['XX']]))->assertSessionHasNoErrors();
+
+        $this->assertSame('+963933123456', ContactMessage::sole()->phone);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function badNumbers(): array
+    {
+        return [
+            'the spam that arrived' => ['85343116465', 'SY'],
+            'the same under another country' => ['85343116465', 'TR'],
+            'too short' => ['0933', 'SY'],
+            'a run of digits' => ['1234567', 'SY'],
+            'zeros' => ['0000000000', 'SY'],
+        ];
+    }
+
+    #[DataProvider('badNumbers')]
+    public function test_a_random_number_is_rejected(string $phone, string $country): void
+    {
+        $this->from(route('contact'))
+            ->post(route('contact.store'), $this->validPayload(['phone' => $phone, 'phone_country' => $country, 'email' => 'imam@example.com']))
+            ->assertRedirect(route('contact'))
+            ->assertSessionHasErrors('phone');
+
+        $this->assertDatabaseCount('contact_messages', 0);
+    }
+
+    public function test_a_keyboard_mash_is_rejected_but_links_and_real_sentences_pass(): void
+    {
+        $this->from(route('contact'))
+            ->post(route('contact.store'), $this->validPayload(['message' => 'Gfihudwgfyehjwowjifwhu fuehiqokewwfueiweqijwihrwu ifwiqdjwrhwijwijwirhwu nuzuln.com']))
+            ->assertSessionHasErrors('message');
+
+        $this->assertDatabaseCount('contact_messages', 0);
+
+        $this->post(route('contact.store'), $this->validPayload(['message' => 'أرجو النظر في https://example.com/a-very-long-path/withaveryveryverylongwordinside']))
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_a_name_holds_letters_only(): void
+    {
+        foreach (['12345', 'http://spam.example', 'أ'] as $name) {
+            $this->from(route('contact'))
+                ->post(route('contact.store'), $this->validPayload(['name' => $name]))
+                ->assertSessionHasErrors('name');
+        }
+
+        $this->post(route('contact.store'), $this->validPayload(['name' => "عبدُ الله O'Neil-Smith"]))->assertSessionHasNoErrors();
     }
 
     public function test_a_filled_honeypot_is_thanked_and_dropped(): void
