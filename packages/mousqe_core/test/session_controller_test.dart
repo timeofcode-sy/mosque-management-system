@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableOrViewStatements, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -252,6 +252,75 @@ void main() {
     expect(session.notice, 'هذا الحساب مقفل.');
     // ولا تبقى ترويسةُ معهدٍ معلَّقة على الطلب الأول بعد دخولٍ جديد.
     expect(activeInstitute.uuid, isNull);
+  });
+
+  group('an ended session (401)', () {
+    Future<String> queueOneOperation() async {
+      await db.into(db.pendingOperations).insert(
+            PendingOperationsCompanion.insert(
+              opUuid: 'op-1',
+              sequence: 1,
+              type: 'attendance.take',
+              payload: '{}',
+              createdAt: DateTime(2026, 11, 8),
+            ),
+          );
+
+      return 'op-1';
+    }
+
+    test('asks for a new login and keeps the queue and the store', () async {
+      tokens.token = '12|secret';
+      await db.writeAppState(SessionController.usernameKey, 'teacher2395');
+      await queueOneOperation();
+
+      await session.handleSessionEnded();
+
+      expect(tokens.token, isNull);
+      expect(session.stage, SessionStage.signedOut);
+      expect(await db.pendingOperations.count().getSingle(), 1);
+      expect(await db.readAppState(SessionController.usernameKey), 'teacher2395');
+    });
+
+    test('the same account picks up its queue where it stopped', () async {
+      await db.writeAppState(SessionController.usernameKey, 'teacher2395');
+      await db.writeAppState(SessionController.activeInstituteKey, 'ins-2');
+      await queueOneOperation();
+      _stubSignIn(api);
+
+      await session.signIn(username: 'teacher2395', password: 'secret-pass');
+
+      expect(session.stage, SessionStage.ready);
+      expect(await db.pendingOperations.count().getSingle(), 1);
+      expect(await db.readAppState(SessionController.activeInstituteKey), 'ins-2');
+    });
+
+    test('another account is warned once, and only then replaces the queue', () async {
+      await db.writeAppState(SessionController.usernameKey, 'teacher2395');
+      await queueOneOperation();
+      _stubSignIn(api);
+
+      await expectLater(
+        session.signIn(username: 'other', password: 'secret-pass'),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(await db.pendingOperations.count().getSingle(), 1);
+
+      await session.signIn(username: 'other', password: 'secret-pass');
+
+      expect(await db.pendingOperations.count().getSingle(), 0);
+      expect(await db.readAppState(SessionController.usernameKey), 'other');
+    });
+
+    test('another account inherits nothing even with an empty queue', () async {
+      await db.writeAppState(SessionController.usernameKey, 'teacher2395');
+      await db.writeAppState(BootstrapSnapshot.storageKey, '{"old":true}');
+      _stubSignIn(api);
+
+      await session.signIn(username: 'other', password: 'secret-pass');
+
+      expect(await db.readAppState(BootstrapSnapshot.storageKey), isNot(contains('old')));
+    });
   });
 
   test('a 403 locked reply during bootstrap trips the same wipe', () async {

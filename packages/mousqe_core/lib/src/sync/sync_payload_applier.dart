@@ -33,6 +33,10 @@ class SyncPayloadApplier {
     Map<String, dynamic>? payload,
   }) async {
     if (operation == 'delete') {
+      if (tableName == 'attendance_sessions') {
+        await _deleteSessionRows(rowUuid);
+      }
+
       await _deleteByUuid(tableName, rowUuid);
       return;
     }
@@ -42,6 +46,21 @@ class SyncPayloadApplier {
     }
 
     await _upsert(tableName, payload);
+  }
+
+  /// حذفُ الجلسة يجرّ حضورَها في قاعدة الخادم بلا صفٍّ في `change_log`، فيسقط هنا بيده
+  /// وإلا بقي صفوفاً يتيمة تدخل الإحصاءات. والجدولان لا مفاتيحَ أجنبية لهما في drift.
+  Future<void> _deleteSessionRows(String sessionUuid) async {
+    final session = await (_db.select(_db.attendanceSessions)
+          ..where((t) => t.uuid.equals(sessionUuid)))
+        .getSingleOrNull();
+
+    if (session == null) {
+      return;
+    }
+
+    await (_db.delete(_db.attendances)..where((t) => t.attendanceSessionId.equals(session.id))).go();
+    await (_db.delete(_db.teacherAttendances)..where((t) => t.attendanceSessionId.equals(session.id))).go();
   }
 
   Future<void> _upsert(String tableName, Map<String, dynamic> payload) async {

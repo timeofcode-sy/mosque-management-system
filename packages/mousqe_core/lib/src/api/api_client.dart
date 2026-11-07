@@ -109,6 +109,10 @@ abstract class ApiClient {
   }) {
     final client = dio ?? Dio();
     client.options.baseUrl = baseUrl;
+    // بلا مهلة يعلق طلبٌ على شبكةٍ ضعيفة إلى الأبد، فتبقى الدورةُ «جارية» وتتوقف المزامنة حتى إعادة التشغيل.
+    client.options.connectTimeout ??= const Duration(seconds: 15);
+    client.options.sendTimeout ??= const Duration(seconds: 60);
+    client.options.receiveTimeout ??= const Duration(seconds: 60);
     client.interceptors.add(
       _AuthInterceptor(tokenStore, instituteUuid, baseUrlReader),
     );

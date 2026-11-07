@@ -39,6 +39,11 @@ class SyncEngine {
 
   static const _uuid = Uuid();
 
+  /// حدُّ الدفعة: طابورُ يومٍ كامل أوف-لاين لا يصير طلباً واحداً تقطعه مهلةُ الخادم.
+  static const _batchSize = 200;
+
+  /// آخرُ `sync_epoch` رآه الجهاز — يتغيّر بعد استعادة نسخةٍ قديمة على الخادم.
+  static const _epochKey = 'sync_epoch';
 
   /// بند 1 — الطابور: يثبّت `op_uuid` **قبل** أي محاولة إرسال، بلا إرسال فوري.
   ///
@@ -87,8 +92,12 @@ class SyncEngine {
         if (!MediaOperations.isMedia(row.type)) row,
     ];
 
-    if (batch.isNotEmpty && !await _pushBatch(batch)) {
-      return;
+    for (var start = 0; start < batch.length; start += _batchSize) {
+      final end = (start + _batchSize).clamp(0, batch.length);
+
+      if (!await _pushBatch(batch.sublist(start, end))) {
+        return;
+      }
     }
 
     await _pushMedia([
@@ -97,7 +106,7 @@ class SyncEngine {
     ]);
   }
 
-  /// يدفع [pending] دفعةً واحدة — و`false` لاستجابةٍ مفقودة، فلا يُرسَل بعدها شيء.
+  /// يدفع [pending] دفعةً واحدة — و`false` لاستجابةٍ مفقودة أو عمليةٍ مؤجَّلة، فلا يُرسَل بعدها شيء.
   Future<bool> _pushBatch(List<PendingOperation> pending) async {
     final operations = [
       for (final row in pending)
@@ -115,6 +124,9 @@ class SyncEngine {
       final response = await _apiClient.syncPush({
         'device_uuid': _deviceUuid,
         'operations': operations,
+        // به يصحّح الخادمُ أزمنةَ جهازٍ ساعتُه منحرفة، وبالعدّادين يرى ما ينتظر هنا.
+        'sent_at': DateTime.now().toUtc().toIso8601String(),
+        'queue': await _queueHealth(),
       });
       body = response.data as Map<String, dynamic>;
     } on DioException catch (e) {
@@ -128,6 +140,7 @@ class SyncEngine {
     final applied = (body['applied'] as List<dynamic>? ?? []).cast<String>();
     final skipped = (body['skipped'] as List<dynamic>? ?? []).cast<String>();
     final failed = (body['failed'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+    final deferred = body['deferred'] as List<dynamic>? ?? const [];
     final confirmed = {...applied, ...skipped};
 
     await _db.transaction(() async {
@@ -150,7 +163,15 @@ class SyncEngine {
       }
     });
 
-    return true;
+    // المؤجَّلةُ خطأٌ عابر عند الخادم: تبقى في الطابور بترتيبها، وتعود مع الدورة التالية.
+    return deferred.isEmpty;
+  }
+
+  Future<Map<String, int>> _queueHealth() async {
+    final waiting = await _db.pendingOperations.count(where: (t) => t.failedReason.isNull()).getSingle();
+    final isolated = await _db.pendingOperations.count(where: (t) => t.failedReason.isNotNull()).getSingle();
+
+    return {'pending': waiting, 'failed': isolated};
   }
 
   /// يرسل عملياتِ الصور واحدةً واحدة بترتيبها — كلٌّ في طلبه.
@@ -379,24 +400,60 @@ class SyncEngine {
       final body = response.data as Map<String, dynamic>;
       final changes = (body['changes'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
 
+      if (await _rebuildIfServerWentBack(body)) {
+        since = 0;
+        continue;
+      }
+
       if (changes.isEmpty) {
         break;
       }
 
-      for (final change in changes) {
-        await _applier.apply(
-          tableName: change['table_name'] as String,
-          operation: change['operation'] as String,
-          rowUuid: change['row_uuid'] as String,
-          payload: change['payload'] as Map<String, dynamic>?,
-        );
-      }
+      final seq = body['server_seq'] as int? ?? since;
 
-      since = body['server_seq'] as int? ?? since;
-      await _saveLastPulledSeq(since);
+      // معاملةٌ لكل صفحة، والمؤشّرُ فيها: كتابةٌ واحدة على القرص بدل خمسمئة، وانقطاعٌ في منتصف
+      // الصفحة لا يترك نصفَها مطبَّقاً والمؤشّرَ خلفه.
+      await _db.transaction(() async {
+        for (final change in changes) {
+          await _applier.apply(
+            tableName: change['table_name'] as String,
+            operation: change['operation'] as String,
+            rowUuid: change['row_uuid'] as String,
+            payload: change['payload'] as Map<String, dynamic>?,
+          );
+        }
+
+        await _saveLastPulledSeq(seq);
+      });
+
+      since = seq;
     }
 
     await _stampLastPulledAt();
+  }
+
+  /// الخادمُ رجع إلى نسخةٍ أقدم ممّا رآه الجهاز: مؤشّرُه أبعدُ من العدّاد (`resync`)، أو رُفع `sync_epoch`.
+  ///
+  /// يُعاد بناءُ المخزن من أوّله، **والطابورُ والمسودّاتُ باقيان**: هي كتاباتٌ لم تصل الخادمَ بعد.
+  Future<bool> _rebuildIfServerWentBack(Map<String, dynamic> body) async {
+    final epoch = body['sync_epoch'] as int?;
+
+    if (epoch == null) {
+      return false;
+    }
+
+    final seen = await _db.readAppState(_epochKey);
+    final rebuild = body['resync'] == true || (seen != null && seen != '$epoch');
+
+    if (rebuild) {
+      await _db.clearSynced();
+    }
+
+    if (seen != '$epoch') {
+      await _db.writeAppState(_epochKey, '$epoch');
+    }
+
+    return rebuild;
   }
 
   /// دورةٌ كاملة: دفعُ ما تراكم ثم سحبُ ما فات — بهذا الترتيب، فما دفعناه يعود

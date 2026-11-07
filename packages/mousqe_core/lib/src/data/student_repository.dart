@@ -231,6 +231,8 @@ class StudentRepository {
 
     await _syncEngine.enqueue('student.save', {
       'uuid': uuid,
+      // زمنُ التحرير لا زمنُ الإرسال: به يعرف الخادمُ إن كان في اللوحة تعديلٌ أحدث من هذه النسخة.
+      'recorded_at': DateTime.now().toUtc().toIso8601String(),
       'student': _studentAttributes(form),
       'guardians': {
         if (!father.isEmpty) 'father': father.toPayload(),

@@ -1,6 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../api/api_errors.dart';
 import '../api/api_exception.dart';
@@ -35,7 +36,13 @@ class SyncController extends ChangeNotifier {
   /// تعديلَ المشرف من اللوحة يتأخّر عن الأستاذ أكثر ممّا يحتمله درسٌ واحد.
   final Duration _interval;
 
+  /// مهلةُ إعادة المحاولة بلا شبكة: لا أداةَ تُخبر بعودتها، فتُجرَّب كلَّ نصف دقيقة تقريباً.
+  static const _offlineRetry = Duration(seconds: 30);
+
+  static final _random = Random();
+
   Timer? _timer;
+  AppLifecycleListener? _lifecycle;
   bool _disposed = false;
   bool _syncing = false;
   String? _error;
@@ -68,14 +75,38 @@ class SyncController extends ChangeNotifier {
   Future<void> discardFailed(String opUuid) => _engine.discardFailed(opUuid);
 
   void start() {
-    _timer?.cancel();
-    _timer = Timer.periodic(_interval, (_) => syncNow());
+    _schedule();
+    _listenToLifecycle();
     unawaited(syncNow());
   }
 
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+  }
+
+  /// الدورةُ التالية بتفاوتٍ عشوائيّ: أجهزةُ المعهد تفتح مع الدرس معاً، فلا تضرب الخادمَ في اللحظة نفسها.
+  void _schedule() {
+    final base = _offline && _offlineRetry < _interval ? _offlineRetry : _interval;
+    final jitter = 0.85 + _random.nextDouble() * 0.3;
+
+    _timer?.cancel();
+    _timer = Timer(base * jitter, () => unawaited(syncNow()));
+  }
+
+  /// العودةُ إلى التطبيق أوّلُ ما يريد صاحبُه أن يرى أحدثَ البيانات. ولا ربطَ في اختبارٍ بلا واجهة.
+  void _listenToLifecycle() {
+    if (_lifecycle != null) {
+      return;
+    }
+
+    try {
+      _lifecycle = AppLifecycleListener(onResume: () => unawaited(syncNow()));
+    } on Object {
+      _lifecycle = null;
+    }
   }
 
   /// دفعٌ ثم سحبٌ ثم تنظيفُ المسودّة — بهذا الترتيب.
@@ -98,9 +129,16 @@ class SyncController extends ChangeNotifier {
     } on Object catch (failure) {
       final api = apiExceptionOf(failure);
 
-      if (api is AccountLockedException || api is UnauthenticatedException) {
+      if (api is AccountLockedException) {
         stop();
-        await _session.handleAccountLocked(api!.message);
+        await _session.handleAccountLocked(api.message);
+        return;
+      }
+
+      // الجلسةُ انتهت والحسابُ سليم: يُطلب الدخولُ ويبقى الطابور، فهو كتاباتٌ لم تصل الخادم.
+      if (api is UnauthenticatedException) {
+        stop();
+        await _session.handleSessionEnded(api.message);
         return;
       }
 
@@ -109,6 +147,10 @@ class SyncController extends ChangeNotifier {
     } finally {
       _syncing = false;
       _notify();
+
+      if (_timer != null && !_disposed) {
+        _schedule();
+      }
     }
   }
 

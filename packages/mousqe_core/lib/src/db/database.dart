@@ -50,9 +50,34 @@ QueryExecutor _openConnection([String name = defaultDatabaseFile]) {
   return LazyDatabase(() async {
     final directory = await getApplicationDocumentsDirectory();
     final file = File(p.join(directory.path, name));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      // WAL: القراءةُ لا تنتظر كتابةَ السحب، فلا تتجمّد الشاشة أثناء المزامنة. وNORMAL آمنٌ مع WAL.
+      setup: (database) {
+        database.execute('PRAGMA journal_mode = WAL');
+        database.execute('PRAGMA synchronous = NORMAL');
+      },
+    );
   });
 }
+
+/// فهارسُ ما تقرؤه الشاشات: `uuid` وحده كان مفهرساً، وكشفُ الحلقة يمسح جداولَ بعشرات الآلاف.
+/// تُبنى عند الفتح لأنها لا تغيّر البيانات، و`IF NOT EXISTS` يجعلها بلا كلفةٍ بعد أوّل مرة.
+const _readIndexes = <String, String>{
+  'idx_attendances_session': 'attendances (attendance_session_id)',
+  'idx_attendances_student': 'attendances (student_id)',
+  'idx_teacher_attendances_session': 'teacher_attendances (attendance_session_id)',
+  'idx_recitations_student': 'recitations (student_id)',
+  'idx_recitations_session': 'recitations (attendance_session_id)',
+  'idx_enrollments_circle': 'enrollments (course_circle_id)',
+  'idx_enrollments_student': 'enrollments (student_id)',
+  'idx_sessions_circle': 'attendance_sessions (course_circle_id)',
+  'idx_points_student': 'student_points (student_id)',
+  'idx_progress_student': 'student_curriculum_progress (student_id)',
+  'idx_guardian_student_student': 'guardian_student (student_id)',
+  'idx_loans_student': 'library_loans (student_id)',
+  'idx_custom_values_entity': 'custom_field_values (entity_id)',
+};
 
 @DriftDatabase(tables: [
   Institutes,
@@ -114,8 +139,11 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
+  /// 12 ⇒ 13 (1.2.4): يُعاد السحبُ من أوّله ليسقط الرقمُ الوطني من أجهزة الأساتذة، فالخادمُ صار لا يرسله
+  /// إلا لمن يدير الطلاب، والصفُّ المخزَّن لا يتغيّر من تلقاء نفسه. والطابورُ لا يُمسّ.
+  ///
   /// 11 ⇒ 12 (1.2.2): `awarded_by` على `student_points` — حدُّ الأستاذ اليومي يُحسب بلا شبكة. ولا يُعاد
   /// السحب: الصفوفُ السابقة تبقى بلا مانح فلا تُحسب، والخادمُ يحكم يومَ الترقية نفسَه.
   ///
@@ -163,6 +191,11 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => m.createAll(),
+        beforeOpen: (_) async {
+          for (final MapEntry(key: name, value: target) in _readIndexes.entries) {
+            await customStatement('CREATE INDEX IF NOT EXISTS $name ON $target');
+          }
+        },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(circles);
@@ -281,6 +314,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 12) {
             await m.addColumn(studentPoints, studentPoints.awardedBy);
           }
+
+          if (from < 13) {
+            await customStatement('DELETE FROM sync_state');
+          }
         },
       );
 
@@ -302,6 +339,28 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       for (final table in allTables) {
         await delete(table).go();
+      }
+    });
+  }
+
+  /// يمسح ما جاء من الخادم ويُبقي ما لم يصله: الطابورَ والمسودّاتِ وحالةَ الجلسة.
+  /// يُستدعى حين يعود الخادمُ إلى نسخةٍ أقدم ([SYNC-PROTOCOL.md §4](../../../../docs/SYNC-PROTOCOL.md)).
+  Future<void> clearSynced() async {
+    final kept = <String>{
+      pendingOperations.actualTableName,
+      appState.actualTableName,
+      localSessions.actualTableName,
+      localAttendances.actualTableName,
+      localTeacherAttendances.actualTableName,
+      localRecitations.actualTableName,
+      localPoints.actualTableName,
+    };
+
+    await transaction(() async {
+      for (final table in allTables) {
+        if (!kept.contains(table.actualTableName)) {
+          await delete(table).go();
+        }
       }
     });
   }

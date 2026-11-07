@@ -156,6 +156,9 @@ class SessionController extends ChangeNotifier {
   final DeviceDetailsReader _deviceDetails;
 
   SessionStage _stage = SessionStage.starting;
+
+  /// الحسابُ الذي نُبّه صاحبُه إلى طابور غيره، فمحاولتُه التالية قبولٌ بمسحه.
+  String? _discardConfirmedFor;
   BootstrapSnapshot? _snapshot;
   String? _notice;
   String? _username;
@@ -213,8 +216,7 @@ class SessionController extends ChangeNotifier {
 
       // توكنٌ بلا سطحٍ معروف لا يفتح واجهةً — يُطلب دخولٌ جديد يحسمه.
       if (!_surfaces.contains(surface)) {
-        await _wipe();
-        notifyListeners();
+        await handleSessionEnded();
         return;
       }
 
@@ -245,9 +247,13 @@ class SessionController extends ChangeNotifier {
     required String password,
     SurfaceChooser? chooseSurface,
   }) async {
+    final sameAccount = await _prepareForAccount(username.trim());
+
     // دخولٌ جديد يبدأ من معهد الحساب الأصلي: اختيارُ مستخدمٍ سابق على هذا الجهاز
     // لا يعني شيئاً للداخل الآن، وترويسةٌ بمعهدٍ لا يعمل فيه تُردّ 403.
-    await _saveActiveInstitute(null);
+    if (!sameAccount) {
+      await _saveActiveInstitute(null);
+    }
 
     final response = await _apiClient.login({
       'username': username,
@@ -285,8 +291,13 @@ class SessionController extends ChangeNotifier {
     } on Object catch (error) {
       final api = apiExceptionOf(error);
 
-      if (api is AccountLockedException || api is UnauthenticatedException) {
-        await handleAccountLocked(api!.message);
+      if (api is AccountLockedException) {
+        await handleAccountLocked(api.message);
+        return;
+      }
+
+      if (api is UnauthenticatedException) {
+        await handleSessionEnded(api.message);
         return;
       }
 
@@ -386,10 +397,55 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// الجلسةُ انتهت ولا قفلَ على الحساب (`401`: توكنٌ انتهى أو فُقد) — **يبقى المخزنُ والطابور**.
+  ///
+  /// كان هذا يمسح الجهازَ كما يمسحه القفل، فتضيع كتاباتٌ لم تصل الخادم، وعلى كل الأجهزة معاً إن فُقد
+  /// جدولُ التوكنات عند استعادة نسخة. يدخل صاحبُها ثانيةً فتُكمل طريقها ([_prepareForAccount]).
+  Future<void> handleSessionEnded([String? message]) async {
+    await _tokenStore.clearToken();
+    _leave();
+    _notice = message ?? UnauthenticatedException.sessionEnded;
+    notifyListeners();
+  }
+
+  /// قبل دخولٍ والجهازُ يحمل بياناتِ حسابٍ انتهت جلستُه — و`true` إن كان الداخلُ صاحبَها.
+  ///
+  /// مخزنُ غيره لا يورَّث. وله طابورٌ لم يُرسل؟ يُنبَّه الداخلُ مرةً، فإن أعاد المحاولة فقد قبل مسحه:
+  /// قد يكون الحسابُ حُذف، فلا يبقى الجهازُ مقفلاً عليه إلى الأبد.
+  Future<bool> _prepareForAccount(String username) async {
+    final previous = _blankToNull(await _db.readAppState(usernameKey));
+
+    if (previous == null || previous == username) {
+      return previous != null;
+    }
+
+    final unsent = await _db.pendingOperations.count().getSingle();
+
+    if (unsent > 0 && _discardConfirmedFor != username) {
+      _discardConfirmedFor = username;
+
+      throw ValidationException(
+        'على هذا الجهاز $unsent عملية لم تصل الخادم لحساب «$previous». ادخل به لإرسالها، '
+        'أو أعد المحاولة لمسحها والدخول بهذا الحساب.',
+        const {},
+      );
+    }
+
+    _discardConfirmedFor = null;
+    await _db.clearAll();
+
+    return false;
+  }
+
   Future<void> _wipe() async {
     await _tokenStore.clearToken();
     await _db.clearAll();
     _activeInstitute.uuid = null;
+    _leave();
+  }
+
+  /// يترك الجلسةَ في الذاكرة — والمخزنُ على حاله.
+  void _leave() {
     _snapshot = null;
     _username = null;
     if (_surfaces.isNotEmpty) {
