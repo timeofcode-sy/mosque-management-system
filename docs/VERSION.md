@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.2.5 - build 26 - 2026-11-10
+
+Commit `641132b` - apps: mobile, admin_desktop, admin_android, mobile_play
+
+- تحديث التطبيقات من Google Play: إصدارٌ يُنشر على المتجر يعرض زرّ «التحديث من Google Play» يفتح صفحة التطبيق بدل التنزيل من داخله
+- لوحة «تحديثات التطبيقات»: طريقة تحديث ثالثة «Google Play» لكل إصدار، مع رابط صفحة نزلاً جاهزاً، والإلزامي يحجب التطبيق حتى يُحدَّث كما هو
+
+English:
+
+- App updates from Google Play: a release published to the store shows an "Update from Google Play" button that opens the app page instead of downloading in-app
+- The App updates screen has a third update method, "Google Play", per release, with the Nuzuln store link ready, and a mandatory release still blocks the app until updated
+
 ### 1.2.4 - build 25 - 2026-11-07
 
 Commit `9f11341` - apps: mobile, admin_desktop, admin_android, mobile_play
