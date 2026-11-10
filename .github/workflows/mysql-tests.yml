@@ -1,12 +1,15 @@
 name: MySQL tests
+# عنوانُ التشغيل اسمُه لا رسالةُ الـcommit، والوسمُ يظهر بجانبه.
+run-name: MySQL tests
 
 # اختباراتُ الخادم كلُّها على MySQL. SQLite يُخفي ما يرفضه MySQL: اسمُ فهرسٍ طويل، وترتيبُ التراجع،
 # والمعاملاتُ المتزامنة. ولا يوقف هذا المسارُ النشر، فهو تنبيهٌ يسبق يومَ الانتقال.
+#
+# يجري على وسم الإصدار (apps-v…) مع «Release apps» لا على كل دفعٍ إلى main: قائمةُ Actions إصداراتٌ بوسومها.
 
 on:
   push:
-    branches: [main]
-    paths: ['backend/**', '.github/workflows/mysql-tests.yml']
+    tags: ['apps-v*']
   workflow_dispatch:
 
 permissions:

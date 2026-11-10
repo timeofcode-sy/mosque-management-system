@@ -1,4 +1,6 @@
 name: Release apps
+# عنوانُ التشغيل اسمُه لا رسالةُ الـcommit: الوسمُ يظهر بجانبه، والتشغيلُ اليدوي يذكر وسمَه.
+run-name: Release apps ${{ inputs.tag }}
 
 # يبني تطبيقات نزلاً من وسم apps-v<الإصدار> ويُصدرها — والوسمُ يصنعه scripts/export-apps.ps1 بعد كل تصديرٍ ناجح
 # من commit نظيف، ويرفعه بـ -PushTag (أو: git push origin apps-v1.0.1).
