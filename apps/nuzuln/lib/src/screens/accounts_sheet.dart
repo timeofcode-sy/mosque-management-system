@@ -86,6 +86,7 @@ class AccountTile extends StatelessWidget {
     final details = [
       if (account.institute case final String institute when institute.isNotEmpty) institute,
       if (surfaceLabel(account.surface) case final String role when role.isNotEmpty) role,
+      if (account.needsSignIn) 'يحتاج دخولاً',
     ].join(' · ');
 
     return ListTile(

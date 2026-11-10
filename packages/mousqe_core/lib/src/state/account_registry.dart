@@ -10,6 +10,7 @@ class SavedAccount {
     this.username,
     this.surface,
     this.institute,
+    this.needsSignIn = false,
   });
 
   factory SavedAccount.fromJson(Map<String, dynamic> json) => SavedAccount(
@@ -18,6 +19,7 @@ class SavedAccount {
         username: json['username'] as String?,
         surface: json['surface'] as String?,
         institute: json['institute'] as String?,
+        needsSignIn: json['needs_sign_in'] as bool? ?? false,
       );
 
   /// معرّفُ الحساب الأوّل: يبقى على مفاتيح ما قبل 1.2.0 وملفّها، فيُكمل تثبيتٌ قائمٌ على حسابه.
@@ -37,15 +39,20 @@ class SavedAccount {
   /// اسمُ المعهد، يُعرض تحت الاسم.
   final String? institute;
 
+  /// 🔄 1.3.0 — انتهت جلستُه (`401`) ومخزنُه وطابورُه باقيان: يُفتح على شاشة الدخول لا على واجهته.
+  final bool needsSignIn;
+
   /// مفتاحُ مخزنه الآمن وملفّه: `null` للأوّل.
   String? get namespace => id == primaryId ? null : id;
 
-  SavedAccount copyWith({String? name, String? username, String? surface, String? institute}) => SavedAccount(
+  SavedAccount copyWith({String? name, String? username, String? surface, String? institute, bool? needsSignIn}) =>
+      SavedAccount(
         id: id,
         name: name ?? this.name,
         username: username ?? this.username,
         surface: surface ?? this.surface,
         institute: institute ?? this.institute,
+        needsSignIn: needsSignIn ?? this.needsSignIn,
       );
 
   Map<String, dynamic> toJson() => {
@@ -54,6 +61,7 @@ class SavedAccount {
         'username': username,
         'surface': surface,
         'institute': institute,
+        if (needsSignIn) 'needs_sign_in': true,
       };
 }
 
@@ -118,6 +126,16 @@ class AccountRegistry {
     _accounts.removeWhere((existing) => existing.id == account.id);
     _accounts.insert(0, account);
     _activeId = account.id;
+    await _save();
+  }
+
+  /// يحدّث حساباً محفوظاً في مكانه، بلا رفعٍ إلى الرأس ولا تغييرٍ للعامل.
+  Future<void> update(SavedAccount account) async {
+    final index = _accounts.indexWhere((existing) => existing.id == account.id);
+    if (index < 0) {
+      return;
+    }
+    _accounts[index] = account;
     await _save();
   }
 

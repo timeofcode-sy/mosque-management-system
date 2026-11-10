@@ -21,6 +21,8 @@ class LoginScreen extends StatelessWidget {
     // 🔄 1.2.0 — حساباتٌ محفوظة على الجهاز: «رجوع» لمن فتح الدخولَ ليضيف حساباً، وقائمتُها لمن
     // وصل هنا بعد خروجٍ أو إقفال فيعود إلى أحدها بلا كلمة مرور.
     final saved = accounts?.others ?? const <SavedAccount>[];
+    // 🔄 1.3.0 — حسابٌ محفوظ انتهت جلستُه: اسمُه معبّأ، وطابورُه باقٍ حتى يدخل أو يُزيله بيده.
+    final expired = accounts?.expired;
 
     return Scaffold(
       appBar: accounts != null && accounts.adding
@@ -32,7 +34,10 @@ class LoginScreen extends StatelessWidget {
       body: SafeArea(
         child: LoginForm(
           title: AppConfig.label,
-          subtitle: 'سجّل الدخول باسم المستخدم الذي زوّدك به المعهد',
+          subtitle: expired == null
+              ? 'سجّل الدخول باسم المستخدم الذي زوّدك به المعهد'
+              : 'ادخل ثانيةً إلى ${expired.name.isEmpty ? 'حسابك' : expired.name} — ما لم يُرسل بعد باقٍ على الجهاز',
+          initialUsername: expired?.username,
           notice: session.notice,
           errorMessageBuilder: _messageFor,
           onSubmit: (username, password) => session.signIn(
@@ -46,6 +51,11 @@ class LoginScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (accounts != null && expired != null)
+              TextButton(
+                onPressed: () => _confirmRemove(context, accounts),
+                child: const Text('إزالة هذا الحساب من الجهاز'),
+              ),
             if (accounts != null && !accounts.adding && saved.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: NzSpace.s4),
@@ -63,6 +73,35 @@ class LoginScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// الإزالةُ تمحو مخزنَ الحساب، فيُذكر قبلها ما لم يصل الخادمَ منه.
+  static Future<void> _confirmRemove(BuildContext context, AccountSwitcher accounts) async {
+    final pending = await accounts.pendingOperations();
+    if (!context.mounted) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('إزالة الحساب من الجهاز'),
+        content: Text(
+          pending == 0
+              ? 'يُمحى الحسابُ وبياناتُه من هذا الجهاز، ويمكنك إضافتُه لاحقاً بكلمة المرور.'
+              : 'على الجهاز $pending عملية لهذا الحساب لم تصل الخادم، وتضيع بإزالته. '
+                  'ادخل بكلمة المرور لإرسالها، أو أزِله إن كنت متأكداً.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.of(dialog).pop(true), child: const Text('إزالة')),
+        ],
+      ),
+    );
+
+    if (confirmed ?? false) {
+      await accounts.removeCurrent();
+    }
   }
 
   static String _messageFor(Object failure) => switch (failure) {

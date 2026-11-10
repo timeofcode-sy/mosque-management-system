@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 
@@ -17,8 +18,9 @@ typedef AccountForgetter = Future<void> Function(String? namespace);
 /// ومزامنتُه. فالتبديلُ إغلاقُ هذه وفتحُ تلك — لا مسحٌ ولا دخولٌ جديد: طابورُ أستاذٍ لم يُزامَن يبقى في
 /// ملفّه حتى يعود إليه، ولقطاتُ وليّ الأمر تبقى لتُفتح بلا شبكة.
 ///
-/// والحسابُ يُحفظ في القائمة حين تبلغ جلستُه `ready`، ويُزال منها حين تعود `signedOut` (خروجٌ أو حسابٌ
-/// أُقفل) فيُمحى أثرُه من الجهاز.
+/// والحسابُ يُحفظ في القائمة حين تبلغ جلستُه `ready`، ويُزال منها حين يخرج صاحبُه أو يُقفل الحساب
+/// فيُمحى أثرُه من الجهاز. 🔄 1.3.0 — أمّا انتهاءُ الجلسة (`401`) فيُبقيه ومخزنَه وطابورَه، معلَّماً
+/// [SavedAccount.needsSignIn]، حتى يدخل صاحبُه ثانيةً أو يُزيله بيده ([removeCurrent]).
 class AccountSwitcher extends ChangeNotifier {
   AccountSwitcher({
     required this.registry,
@@ -91,6 +93,39 @@ class AccountSwitcher extends ChangeNotifier {
     }
   }
 
+  /// الحسابُ العامل محفوظٌ وانتهت جلستُه — شاشةُ الدخول تعرض اسمَه وزرَّ إزالته.
+  SavedAccount? get expired {
+    final saved = registry.byId(_currentId);
+
+    return saved != null && saved.needsSignIn ? saved : null;
+  }
+
+  /// عملياتُ الحساب العامل التي لم تصل الخادم — تُذكر قبل إزالته لأنها تُمحى معه.
+  Future<int> pendingOperations() => _current.teacher.db.pendingOperations.count().getSingle();
+
+  /// يُزيل الحسابَ العامل من الجهاز بيد صاحبه — حسابٌ انتهت جلستُه ونُسيت كلمةُ مروره مثلاً — فيُمحى
+  /// مخزنُه وتوكنُه، ويُفتح أحدثُ ما بقي أو دخولٌ جديد.
+  Future<void> removeCurrent() async {
+    if (_busy) {
+      return;
+    }
+
+    _busy = true;
+    try {
+      _returnTo = null;
+      await registry.remove(_currentId);
+      final next = registry.accounts.firstOrNull;
+      if (next != null) {
+        await registry.select(next.id);
+        await _replace(next.id);
+      } else {
+        await _replace(_newId());
+      }
+    } finally {
+      _busy = false;
+    }
+  }
+
   /// العدولُ عن إضافة حساب: رجوعٌ إلى ما كان عاملاً قبلها.
   Future<void> cancelAdding() async {
     final back = _returnTo ?? registry.accounts.firstOrNull?.id;
@@ -155,6 +190,7 @@ class AccountSwitcher extends ChangeNotifier {
       username: session.username,
       surface: session.app,
       institute: snapshot?.institute.name,
+      needsSignIn: false,
     );
 
     if (saved == null ||
@@ -162,6 +198,7 @@ class AccountSwitcher extends ChangeNotifier {
         saved.surface != account.surface ||
         saved.institute != account.institute ||
         saved.username != account.username ||
+        saved.needsSignIn ||
         registry.activeId != id) {
       _returnTo = null;
       await registry.activate(account);
@@ -171,7 +208,19 @@ class AccountSwitcher extends ChangeNotifier {
 
   Future<void> _leave(SessionController session) async {
     final id = _currentId;
-    if (registry.byId(id) == null) {
+    final saved = registry.byId(id);
+    if (saved == null) {
+      return;
+    }
+
+    // جلسةٌ انتهت (`401`) أو حسابٌ أقلع بلا توكن: يبقى محفوظاً ومخزنُه وطابورُه، فيدخل صاحبُه
+    // ثانيةً وتُكمل كتاباتُه طريقَها. الإزالةُ للخروج المتعمَّد والقفل وحدهما.
+    final exit = session.lastExit;
+    if (exit != SessionExit.signedOut && exit != SessionExit.locked) {
+      if (!saved.needsSignIn) {
+        await registry.update(saved.copyWith(needsSignIn: true));
+      }
+      notifyListeners();
       return;
     }
 

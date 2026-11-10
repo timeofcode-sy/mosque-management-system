@@ -23,6 +23,19 @@ enum SessionStage {
   ready,
 }
 
+/// لماذا خرجت الجلسةُ آخرَ مرّة — 🔄 1.3.0: به يعرف الجهازُ متعدّدُ الحسابات أيُّ خروجٍ يُزيل الحسابَ
+/// ومخزنَه وأيُّه يُبقيهما.
+enum SessionExit {
+  /// خروجٌ بيد صاحبه — يُزال الحسابُ ويُمسح مخزنُه.
+  signedOut,
+
+  /// الحسابُ أُقفل على الخادم — يُمسح المخزنُ (بياناتُ معهدٍ لم يعد مخوّلاً بها).
+  locked,
+
+  /// الجلسةُ انتهت (`401`) بلا قفل — **يبقى الحسابُ ومخزنُه وطابورُه** حتى يدخل صاحبُه ثانيةً.
+  expired,
+}
+
 /// المعهد العامل على هذا الجهاز — يُقرأ عند **كل طلب** فتحمله ترويسة `X-Institute`.
 ///
 /// كائنٌ صغير مستقلّ لا حقلٌ في [SessionController]، لأن [ApiClient] يُبنى قبل
@@ -162,6 +175,10 @@ class SessionController extends ChangeNotifier {
   BootstrapSnapshot? _snapshot;
   String? _notice;
   String? _username;
+  SessionExit? _lastExit;
+
+  /// سببُ آخر خروج، أو `null` إن لم تخرج الجلسةُ منذ بُنيت (إقلاعٌ بلا توكن مثلاً).
+  SessionExit? get lastExit => _lastExit;
 
   /// اسمُ الدخول لهذه الجلسة، أو `null` لجلسةٍ بدأت قبل 1.2.0.
   String? get username => _username;
@@ -276,6 +293,7 @@ class SessionController extends ChangeNotifier {
 
     await refreshSnapshot(rethrowErrors: true);
     _notice = null;
+    _lastExit = null;
     _stage = SessionStage.ready;
     notifyListeners();
   }
@@ -383,6 +401,7 @@ class SessionController extends ChangeNotifier {
 
     await _wipe();
     _notice = null;
+    _lastExit = SessionExit.signedOut;
     notifyListeners();
   }
 
@@ -394,6 +413,7 @@ class SessionController extends ChangeNotifier {
   Future<void> handleAccountLocked([String? message]) async {
     await _wipe();
     _notice = message ?? 'هذا الحساب مقفل.';
+    _lastExit = SessionExit.locked;
     notifyListeners();
   }
 
@@ -405,6 +425,7 @@ class SessionController extends ChangeNotifier {
     await _tokenStore.clearToken();
     _leave();
     _notice = message ?? UnauthenticatedException.sessionEnded;
+    _lastExit = SessionExit.expired;
     notifyListeners();
   }
 
@@ -484,7 +505,10 @@ class SessionController extends ChangeNotifier {
       } on Object {
         // التوكنُ يُمسح محلياً على كل حال.
       }
-      await _wipe();
+      // 🔄 1.3.0 — التوكنُ وحده لا المخزن: من عاد بعد انتهاء جلسته ثم عدل عن اختيار صفته يبقى
+      // طابورُه حتى يدخل. ومخزنُ حسابٍ آخر مُسح قبلها في [_prepareForAccount].
+      await _tokenStore.clearToken();
+      _leave();
 
       throw candidates.isEmpty
           ? const AccountNotForThisApp()

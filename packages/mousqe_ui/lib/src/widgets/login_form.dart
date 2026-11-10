@@ -20,10 +20,14 @@ class LoginForm extends StatefulWidget {
     this.notice,
     this.errorMessageBuilder,
     this.maxWidth = 420,
+    this.initialUsername,
   });
 
   final String title;
   final String subtitle;
+
+  /// اسمُ الدخول معبّأً — لحسابٍ محفوظٍ انتهت جلستُه فيُطلب منه كلمةُ المرور وحدها.
+  final String? initialUsername;
 
   /// رسالةٌ تُعرض قبل أي محاولة — «هذا الحساب مقفل» مثلاً.
   final String? notice;
@@ -42,7 +46,7 @@ class LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<LoginForm> {
   final _formKey = GlobalKey<FormState>();
-  final _username = TextEditingController();
+  late final _username = TextEditingController(text: widget.initialUsername);
   final _password = TextEditingController();
 
   bool _busy = false;

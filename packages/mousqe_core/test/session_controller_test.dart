@@ -526,6 +526,57 @@ void main() {
       expect(tokens.token, isNull);
     });
 
+    test('an expired session keeps its queue when the returning user cancels the role choice', () async {
+      session = unified();
+      stubLogin(['guardian', 'teacher']);
+      await session.signIn(
+        username: 'teacher1000',
+        password: 'secret-pass',
+        chooseSurface: (_) async => 'teacher',
+      );
+      await db.into(db.pendingOperations).insert(PendingOperationsCompanion.insert(
+            opUuid: 'op-1',
+            sequence: 1,
+            type: 'attendance.take',
+            payload: '{}',
+            createdAt: DateTime(2026, 11, 8),
+          ));
+
+      await session.handleSessionEnded();
+      expect(session.lastExit, SessionExit.expired);
+
+      await expectLater(
+        session.signIn(
+          username: 'teacher1000',
+          password: 'secret-pass',
+          chooseSurface: (_) async => null,
+        ),
+        throwsA(isA<SurfaceChoiceCancelled>()),
+      );
+
+      expect(await db.pendingOperations.count().getSingle(), 1);
+      expect(tokens.token, isNull);
+    });
+
+    test('each way out records why the session ended', () async {
+      session = unified();
+      stubLogin(['teacher']);
+      expect(session.lastExit, isNull);
+
+      await session.signIn(username: 'teacher1000', password: 'secret-pass');
+      await session.handleSessionEnded();
+      expect(session.lastExit, SessionExit.expired);
+
+      await session.signIn(username: 'teacher1000', password: 'secret-pass');
+      expect(session.lastExit, isNull);
+      await session.handleAccountLocked();
+      expect(session.lastExit, SessionExit.locked);
+
+      await session.signIn(username: 'teacher1000', password: 'secret-pass');
+      await session.signOut();
+      expect(session.lastExit, SessionExit.signedOut);
+    });
+
     test('switching institute keeps the surface', () async {
       session = unified();
       stubLogin(['teacher']);

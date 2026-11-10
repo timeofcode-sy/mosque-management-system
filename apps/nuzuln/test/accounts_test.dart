@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -214,5 +215,92 @@ void main() {
     expect(accounts.accounts.map((a) => a.id), [SavedAccount.primaryId]);
     expect(tokens.containsKey(son), isFalse);
     expect(forgotten, contains(son));
+  });
+
+  /// 🔄 1.3.0 — كانت `401` تُزيل الحسابَ من القائمة، فيُحذف ملفُّه وطابورُه عند أوّل تبديل.
+  group('an expired session (401)', () {
+    Future<String> twoAccountsWithQueuedWork(WidgetTester tester) async {
+      await launch(tester);
+      await signIn(tester, 'guardian1000');
+      await accounts.addAccount();
+      await tester.pumpAndSettle();
+      await signIn(tester, 'student1001');
+      final son = accounts.currentId;
+      await databases[son]!.into(databases[son]!.pendingOperations).insert(PendingOperationsCompanion.insert(
+            opUuid: 'op-1',
+            sequence: 1,
+            type: 'excuse.submit',
+            payload: '{}',
+            createdAt: DateTime(2026, 11, 10),
+          ));
+
+      return son;
+    }
+
+    testWidgets('keeps the account, its store and its queue, even after switching away', (tester) async {
+      final son = await twoAccountsWithQueuedWork(tester);
+
+      await accounts.current.session.handleSessionEnded();
+      await tester.pumpAndSettle();
+
+      // يبقى على شاشة الدخول باسمه معبّأً، لا ينتقل إلى الحساب الآخر.
+      expect(accounts.currentId, son);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('student1001'), findsOneWidget);
+      expect(find.text('إزالة هذا الحساب من الجهاز'), findsOneWidget);
+      expect(accounts.accounts.map((a) => a.id), contains(son));
+      expect(registryFile, contains('needs_sign_in'));
+
+      await accounts.switchTo(SavedAccount.primaryId);
+      await tester.pumpAndSettle();
+      expect(find.byType(GuardianShell), findsOneWidget);
+      expect(forgotten, isNot(contains(son)));
+
+      // يعود فيدخل بكلمة المرور، فيجد طابورَه.
+      await accounts.switchTo(son);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await signIn(tester, 'student1001');
+      expect(find.byType(StudentShell), findsOneWidget);
+      expect(await databases[son]!.pendingOperations.count().getSingle(), 1);
+      expect(accounts.accounts.firstWhere((a) => a.id == son).needsSignIn, isFalse);
+    });
+
+    testWidgets('survives a restart of the app', (tester) async {
+      final son = await twoAccountsWithQueuedWork(tester);
+      await accounts.current.session.handleSessionEnded();
+      await tester.pumpAndSettle();
+
+      final saved = registryFile;
+      await accounts.registry.load();
+      expect(registryFile, saved);
+      expect(accounts.registry.byId(son)?.needsSignIn, isTrue);
+      expect(forgotten, isEmpty);
+    });
+
+    testWidgets('a locked account is still removed from the device', (tester) async {
+      final son = await twoAccountsWithQueuedWork(tester);
+
+      await accounts.current.session.handleAccountLocked('هذا الحساب مقفل.');
+      await tester.pumpAndSettle();
+
+      expect(accounts.accounts.map((a) => a.id), isNot(contains(son)));
+    });
+
+    testWidgets('removing it by hand warns about the queue and wipes it', (tester) async {
+      final son = await twoAccountsWithQueuedWork(tester);
+      await accounts.current.session.handleSessionEnded();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('إزالة هذا الحساب من الجهاز'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 عملية'), findsOneWidget);
+      await tester.tap(find.text('إزالة'));
+      await tester.pumpAndSettle();
+
+      expect(accounts.accounts.map((a) => a.id), [SavedAccount.primaryId]);
+      expect(find.byType(GuardianShell), findsOneWidget);
+      expect(forgotten, contains(son));
+    });
   });
 }
