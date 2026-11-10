@@ -321,6 +321,13 @@ void main() {
   });
 
   group('the bottom-bar shell', () {
+    // الشريطُ السفلي للهاتف — من 600px تحلّ محلَّه القائمةُ الجانبية (🔄 1.3.0).
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(393, 873);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
     testWidgets('a child card opens its memorization tab: the juz bar, then the recitation log', (tester) async {
       when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
       when(() => api.guardianChildProgress('std-1')).thenAnswer((_) async => _response({'data': <String, dynamic>{}}));
@@ -361,7 +368,32 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
+    /// 🔄 1.3.0 — على الحاسوب: قائمةٌ جانبية لا شريطٌ سفلي، والمحتوى في عمودٍ مقروء.
+    for (final size in const [Size(1024, 700), Size(1360, 860)]) {
+      testWidgets('on a ${size.width.toInt()}px window a side menu replaces the bottom bar', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
+
+        await tester.pumpWidget(_wrap(dependencies, const GuardianShell()));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SideNav), findsOneWidget);
+        expect(find.byType(PhoneNavBar), findsNothing);
+        expect(find.text('محمد بن خالد'), findsOneWidget);
+        expect(tester.getSize(find.byType(ReadableWidth)).width, lessThanOrEqualTo(size.width - SideNav.railWidth));
+
+        // بابٌ من القائمة الجانبية، ثم «المزيد» من أسفلها.
+        await tester.tap(find.descendant(of: find.byType(SideNav), matching: find.text('المزيد')));
+        await tester.pumpAndSettle();
+        expect(find.text('تسجيل الخروج'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('back from a tab returns to the home tab instead of leaving the app', (tester) async {
+      phone(tester);
       when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
 
       await tester.pumpWidget(_wrap(dependencies, const GuardianShell()));
@@ -379,6 +411,7 @@ void main() {
     });
 
     testWidgets('signing out from "more" asks first, and cancelling keeps the session', (tester) async {
+      phone(tester);
       when(api.guardianChildren).thenAnswer((_) async => _response(_children()));
       when(api.logout).thenAnswer((_) async => _response(null));
 

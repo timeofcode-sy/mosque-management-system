@@ -8,6 +8,7 @@ import '../brand/brand.dart';
 import '../theme/appearance.dart';
 import '../update/update_gate.dart';
 import '../update/update_screen.dart';
+import '../widgets/adaptive_shell.dart';
 import 'developer.dart';
 import 'legal.dart';
 
@@ -291,9 +292,8 @@ class AboutAppScreen extends StatelessWidget {
 /// اتصالٌ أو واتساب أو نسخُ الرقم — ورقةٌ سفلية لا افتراضٌ عن الطريقة: من في
 /// المسجد قد لا يستطيع الكلام، ومن على الحاسوب لا يتّصل منه.
 Future<void> _reach(BuildContext context, InstituteContact person) {
-  return showModalBottomSheet<void>(
+  return showAdaptiveSheet<void>(
     context: context,
-    showDragHandle: true,
     builder: (sheet) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

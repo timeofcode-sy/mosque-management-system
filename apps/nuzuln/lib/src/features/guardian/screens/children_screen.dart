@@ -61,7 +61,11 @@ class ChildrenScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
               child: Text('أبنائي', style: Theme.of(context).textTheme.titleMedium),
             ),
-            for (final child in children) _ChildCard(child: child, onOpen: onOpenChild),
+            // عمودٌ على الهاتف، وبطاقتان في الصفّ على الحاسوب (🔄 1.3.0).
+            AdaptiveColumns(
+              spacing: 0,
+              children: [for (final child in children) _ChildCard(child: child, onOpen: onOpenChild)],
+            ),
             Card(
               margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: ListTile(

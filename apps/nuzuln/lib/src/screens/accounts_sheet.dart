@@ -20,9 +20,10 @@ int otherAccountsOf(BuildContext context) => AccountsScope.maybeOf(context)?.oth
 
 /// قائمةُ الحسابات المحفوظة على الجهاز — 🔄 1.2.0: لمسةٌ تبدّل بلا خروج، و«إضافة حساب» يفتح الدخول.
 Future<void> showAccountsSheet(BuildContext context, AccountSwitcher accounts) {
-  return showModalBottomSheet<void>(
+  // ورقةٌ على الهاتف، وحوارٌ وسطَ النافذة على الحاسوب (🔄 1.3.0).
+  return showAdaptiveSheet<void>(
     context: context,
-    showDragHandle: true,
+    useRootNavigator: true,
     builder: (sheet) {
       final c = sheet.nz;
 

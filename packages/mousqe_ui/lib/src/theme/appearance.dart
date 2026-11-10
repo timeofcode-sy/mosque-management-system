@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:nuzul_ui/nuzul_ui.dart';
 
+import '../widgets/adaptive_shell.dart';
+
 /// مظهرُ التطبيق كما يختاره صاحبُ الجهاز: الوضعُ (تلقائي، فاتح، داكن) وحجمُ الخط.
 ///
 /// الحفظُ خارج هذه الحزمة: يمرّر التطبيقُ [read] و[write] (ملفُّ تفضيلاتٍ على الجهاز —
@@ -93,10 +95,9 @@ class Appearance extends InheritedNotifier<AppearanceController> {
 
 /// لوحةُ المظهر: الوضعُ وحجمُ الخط، ويُرى الأثرُ لحظةَ الاختيار.
 Future<void> showAppearanceSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  // ورقةٌ على الهاتف، وحوارٌ وسطَ النافذة على الحاسوب (🔄 1.3.0).
+  return showAdaptiveSheet<void>(
     context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
     builder: (_) => const AppearancePanel(),
   );
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../config.dart';
 import '../../../widgets/behavior_section.dart';
 import '../di/app_scope.dart';
 
@@ -287,6 +289,20 @@ class _PhoneButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 🔄 1.3.0 — الحاسوبُ لا يتّصل: يُنسخ الرقمُ ليُطلب من الهاتف.
+    if (AppConfig.isDesktop) {
+      return IconButton(
+        tooltip: 'نسخ رقم $label',
+        icon: const NzIcon(NzIcons.copy),
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: phone));
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('نُسخ الرقم $phone')));
+          }
+        },
+      );
+    }
+
     return IconButton(
       tooltip: label,
       icon: const NzIcon(NzIcons.phone),

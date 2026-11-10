@@ -52,25 +52,24 @@ class _TeacherShellState extends State<TeacherShell> {
   @override
   Widget build(BuildContext context) => BackToHomeTab(atHome: _index == 0, onHome: () => _open(0), child: _tabs(context));
 
+  /// 🔄 1.3.0 — [AdaptiveShell]: الشريطُ السفلي على الهاتف، وقائمةٌ جانبية على الحاسوب و«المزيد» أسفلها.
   Widget _tabs(BuildContext context) {
-    return Scaffold(
+    final items = [
+      for (var i = 0; i < _destinations.length; i++)
+        PhoneNavItem(id: '$i', icon: _destinations[i].icon, label: _destinations[i].label),
+    ];
+
+    return AdaptiveShell(
+      title: 'الأستاذ',
+      selectedId: '$_index',
+      onSelect: (id) => _open(int.parse(id)),
+      items: items.sublist(0, items.length - 1),
+      trailing: [items.last],
       body: IndexedStack(
         index: _index,
         children: [
           for (var i = 0; i < _destinations.length; i++)
-            _visited.contains(i) ? _tab(i) : const SizedBox.shrink(),
-        ],
-      ),
-      bottomNavigationBar: PhoneNavBar(
-        selectedId: '$_index',
-        onSelect: (id) => _open(int.parse(id)),
-        items: [
-          for (var i = 0; i < _destinations.length; i++)
-            PhoneNavItem(
-              id: '$i',
-              icon: _destinations[i].icon,
-              label: _destinations[i].label,
-            ),
+            _visited.contains(i) ? TabNavigator(child: _tab(i)) : const SizedBox.shrink(),
         ],
       ),
     );

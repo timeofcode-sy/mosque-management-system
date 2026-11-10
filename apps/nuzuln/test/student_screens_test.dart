@@ -295,6 +295,10 @@ void main() {
 
   group('الشريط السفلي', () {
     testWidgets('five tabs, and a number on the home opens its own tab', (tester) async {
+      // الشريطُ السفلي للهاتف — من 600px تحلّ محلَّه القائمةُ الجانبية (🔄 1.3.0).
+      tester.view.physicalSize = const Size(393, 873);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       when(api.studentStanding).thenAnswer((_) async => _response(_standing()));
       when(api.studentProgress).thenAnswer((_) async => _response({'data': <dynamic>[]}));
       when(api.studentRecitations).thenAnswer((_) async => _response({'data': <dynamic>[]}));
@@ -315,5 +319,40 @@ void main() {
 
       expect(find.text('سجلّ التسميع'), findsOneWidget);
     });
+
+    /// 🔄 1.3.0 — على الحاسوب: قائمةٌ جانبية لا شريطٌ سفلي، وما يُفتح يُفتح إلى جانبها.
+    for (final size in const [Size(1024, 700), Size(1360, 860)]) {
+      testWidgets('on a ${size.width.toInt()}px window the tabs live in a side menu', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        when(api.studentStanding).thenAnswer((_) async => _response(_standing()));
+        when(api.studentProgress).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+        when(api.studentRecitations).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+        when(api.studentAnnouncements).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+
+        await tester.pumpWidget(_wrap(dependencies, const StudentShell()));
+        await tester.pumpAndSettle();
+
+        final menu = find.byType(SideNav);
+        expect(menu, findsOneWidget);
+        expect(find.byType(PhoneNavBar), findsNothing);
+        for (final label in ['الرئيسية', 'حضوري', 'حفظي', 'سلوكي', 'المزيد']) {
+          expect(find.descendant(of: menu, matching: find.text(label)), findsOneWidget);
+        }
+
+        await tester.tap(find.descendant(of: menu, matching: find.text('حفظي')));
+        await tester.pumpAndSettle();
+        expect(find.text('سجلّ التسميع'), findsOneWidget);
+
+        // الإعلاناتُ تُدفع في ملّاح اللسان: القائمةُ الجانبية باقيةٌ إلى جانبها.
+        await tester.tap(find.descendant(of: menu, matching: find.text('الرئيسية')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('الإعلانات'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SideNav), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

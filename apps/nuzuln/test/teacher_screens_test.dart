@@ -608,6 +608,10 @@ void main() {
   }
 
   testWidgets('the teacher works from five tabs, exams among them', (tester) async {
+    // الشريطُ السفلي للهاتف — من 600px تحلّ محلَّه القائمةُ الجانبية (🔄 1.3.0).
+    tester.view.physicalSize = const Size(393, 873);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await boot();
     await seed();
     when(() => api.teacherExams(any())).thenAnswer((_) async => _response({'data': <dynamic>[]}));
@@ -627,6 +631,38 @@ void main() {
 
     await settle(tester);
   });
+
+  /// 🔄 1.3.0 — على الحاسوب: قائمةٌ جانبية، والحلقاتُ بطاقتان في الصفّ، وما يُفتح يُفتح إلى جانبها.
+  for (final size in const [Size(1024, 700), Size(1360, 860)]) {
+    testWidgets('on a ${size.width.toInt()}px window the teacher works from a side menu', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await boot();
+      await seed();
+      when(() => api.teacherExams(any())).thenAnswer((_) async => _response({'data': <dynamic>[]}));
+      await pump(tester, const TeacherShell());
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      final menu = find.byType(SideNav);
+      expect(menu, findsOneWidget);
+      expect(find.byType(PhoneNavBar), findsNothing);
+      for (final tab in ['الرئيسية', 'سجل الجلسات', 'الاختبارات', 'الإعلانات', 'المزيد']) {
+        expect(find.descendant(of: menu, matching: find.text(tab)), findsOneWidget);
+      }
+
+      await tester.tap(find.descendant(of: menu, matching: find.text('الاختبارات')));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(ExamsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await settle(tester);
+    });
+  }
 
   Future<void> openExams(WidgetTester tester) async {
     await boot();

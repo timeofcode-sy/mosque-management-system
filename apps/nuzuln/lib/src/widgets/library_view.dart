@@ -177,10 +177,8 @@ class LibraryBody extends StatelessWidget {
       return n == n.roundToDouble() ? '${n.round()}' : '$n';
     }
 
-    showModalBottomSheet<void>(
+    showAdaptiveSheet<void>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(NzSpace.s5, 0, NzSpace.s5, NzSpace.s6),
         child: Column(

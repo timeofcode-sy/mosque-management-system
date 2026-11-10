@@ -73,14 +73,15 @@ class CirclesScreen extends StatelessWidget {
           );
         }
 
-        // الحديثُ الذي سُمّي منه النظامُ في رأس الرئيسيّة، ثم الحلقات.
-        return ListView.separated(
+        // الحديثُ الذي سُمّي منه النظامُ في رأس الرئيسيّة، ثم الحلقات — في عمودٍ على الهاتف، وبطاقتين في
+        // الصفّ على الحاسوب (🔄 1.3.0).
+        return ListView(
           padding: const EdgeInsets.all(12),
-          itemCount: circles.length + 1,
-          separatorBuilder: (_, index) => SizedBox(height: index == 0 ? 16 : 8),
-          itemBuilder: (context, index) => index == 0
-              ? const HomeHadith(padding: EdgeInsets.zero)
-              : _CircleCard(circle: circles[index - 1]),
+          children: [
+            const HomeHadith(padding: EdgeInsets.zero),
+            const SizedBox(height: 16),
+            AdaptiveColumns(children: [for (final circle in circles) _CircleCard(circle: circle)]),
+          ],
         );
       },
     );
