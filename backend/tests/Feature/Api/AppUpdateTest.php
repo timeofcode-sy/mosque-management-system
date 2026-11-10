@@ -67,13 +67,35 @@ class AppUpdateTest extends TestCase
     {
         AppRelease::factory()->build(7)->draft()->create();
         AppRelease::factory()->build(8)->create(['published_at' => now()->addDay()]);
-        AppRelease::factory()->build(9)->target(AppTarget::AdminDesktop)->create();
+        AppRelease::factory()->build(9)->target(AppTarget::Windows)->create();
 
         $this->getJson('/api/v1/app-updates/check?target=mobile&build=1')
             ->assertJsonPath('update', null);
 
-        $this->getJson('/api/v1/app-updates/check?target=admin_desktop&build=1')
+        $this->getJson('/api/v1/app-updates/check?target=windows&build=1')
             ->assertJsonPath('update.build_number', 9);
+    }
+
+    /** 🔄 1.3.0 — برنامجُ الإدارة على ويندوز يسأل باسمه القديم فيُعرض عليه التطبيقُ الواحد. */
+    public function test_the_old_windows_admin_app_is_offered_the_unified_windows_build(): void
+    {
+        AppRelease::factory()->build(27)->target(AppTarget::Windows)->create();
+
+        $this->getJson('/api/v1/app-updates/check?target=admin_desktop&build=26&device='.self::DEVICE)
+            ->assertOk()
+            ->assertJsonPath('target', 'windows')
+            ->assertJsonPath('update.build_number', 27);
+
+        $this->assertSame('windows', AppInstall::query()->sole()->target->value);
+    }
+
+    public function test_the_retired_admin_android_target_is_still_answered_with_nothing_new(): void
+    {
+        AppRelease::factory()->build(27)->create();
+
+        $this->getJson('/api/v1/app-updates/check?target=admin_android&build=26')
+            ->assertOk()
+            ->assertJsonPath('update', null);
     }
 
     public function test_the_check_records_what_each_device_runs(): void

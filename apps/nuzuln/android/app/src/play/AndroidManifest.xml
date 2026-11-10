@@ -5,4 +5,11 @@
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:node="remove" />
+
+    <!-- 🔄 1.3.0 — ولا http فيها: http لخادمٍ محلّي بلا شهادة، واختيارُ الخادم المحلّي معطّلٌ في نسخة
+         المتجر (AppConfig.serverChoice)، فلا تكلّم إلا الخادمَ الرئيسي على https. ومزوّدُ ملفات
+         mousqe_installer باقٍ: به تُشارَك صورُ التقارير من شاشات الإدارة. -->
+    <application
+        android:usesCleartextTraffic="false"
+        tools:replace="android:usesCleartextTraffic" />
 </manifest>

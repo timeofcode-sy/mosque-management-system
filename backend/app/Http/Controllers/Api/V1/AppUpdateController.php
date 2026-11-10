@@ -24,6 +24,12 @@ class AppUpdateController extends Controller
 {
     public function check(Request $request, AppUpdateQuery $updates): JsonResponse
     {
+        // 🔄 1.3.0 — برنامجُ الإدارة على ويندوز يسأل بـ`admin_desktop`: يُجاب بإصدار التطبيق الواحد
+        // (`windows`) فيحدّث نفسه إليه — الملفُّ التنفيذيُّ ومجلّدُ البيانات باسمهما.
+        if ($request->query('target') === AppTarget::LEGACY_WINDOWS) {
+            $request->merge(['target' => AppTarget::Windows->value]);
+        }
+
         $validated = $request->validate([
             'target' => ['required', Rule::enum(AppTarget::class)],
             'build' => ['required', 'integer', 'min:0'],

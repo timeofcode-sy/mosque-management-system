@@ -3,10 +3,13 @@
     Builds the Nuzuln Flutter apps in release mode and collects them in dist/.
 
 .DESCRIPTION
-    mobile         -> Android APK            (apps/nuzuln: teacher, guardian and student in one app)
-    admin_desktop  -> Windows folder + zip   (apps/admin_desktop)
-    admin_android  -> Android APK            (apps/admin_desktop, the phone layout)
+    mobile         -> Android APK            (apps/nuzuln: every role - teacher, guardian, student, admin)
+    windows        -> Windows folder + zip   (apps/nuzuln, the same app for Windows)
     mobile_play    -> Android App Bundle     (apps/nuzuln, for Google Play)
+
+    Since 1.3.0 there is one app. The admin app (admin_desktop, admin_android)
+    is gone: its screens are a role inside apps/nuzuln, and the server serves the
+    Windows build to old admin_desktop installs as well (AppUpdateController).
 
     The Play bundle is built with NUZULN_STORE=play: no in-app updater and no
     install permission, which Google Play forbids (docs/APP-UPDATES.md, Google
@@ -53,7 +56,7 @@
     same label and build number, into the same dist/ folder. Its VERSION.md entry
     keeps its notes and gains the apps, with the commit they were built from.
     For an app that failed when that version shipped. Needs -Only.
-    Example: -Amend -Only admin_desktop
+    Example: -Amend -Only windows
 
 .PARAMETER Version
     Rebuild a version already recorded, exactly: its label (1.0.1, 1.1.0-beta.2),
@@ -79,8 +82,8 @@
     and docs/VERSION.md is not touched.
 
 .PARAMETER Only
-    Build only these apps (mobile, admin_desktop, admin_android, mobile_play),
-    e.g. -Only mobile,admin_desktop
+    Build only these apps (mobile, windows, mobile_play),
+    e.g. -Only mobile,windows
 
 .PARAMETER BaseUrl
     Default API address compiled into the apps. Default: https://nuzuln.com/api/v1
@@ -161,10 +164,9 @@ $OutDir = [IO.Path]::GetFullPath($OutDir, (Get-Location).Path)
 $versionFile = Join-Path $root 'docs/VERSION.md'
 
 $apps = @(
-    @{ Name = 'mobile';        Dir = 'apps/nuzuln';        Kind = 'apk' },
-    @{ Name = 'admin_desktop'; Dir = 'apps/admin_desktop'; Kind = 'windows' },
-    @{ Name = 'admin_android'; Dir = 'apps/admin_desktop'; Kind = 'apk' },
-    @{ Name = 'mobile_play';   Dir = 'apps/nuzuln';        Kind = 'aab' }
+    @{ Name = 'mobile';      Dir = 'apps/nuzuln'; Kind = 'apk' },
+    @{ Name = 'windows';     Dir = 'apps/nuzuln'; Kind = 'windows' },
+    @{ Name = 'mobile_play'; Dir = 'apps/nuzuln'; Kind = 'aab' }
 )
 if ($Only) {
     # "pwsh -File x.ps1 -Only a,b" delivers one string "a,b" - split it ourselves.
@@ -396,7 +398,7 @@ else {
 }
 
 $results = @()
-# admin_desktop and admin_android share one project: its tests run once.
+# Every target is apps/nuzuln since 1.3.0: its tests run once.
 $tested = @{}
 
 foreach ($app in $apps) {
@@ -461,6 +463,8 @@ foreach ($app in $apps) {
                     if (Test-Path $source) { Copy-Item -Force $source $built }
                     else { Write-Host "WARNING: $dll not found - the zip needs the VC++ redistributable." -ForegroundColor Yellow }
                 }
+                # Link-time leftovers (.lib/.exp) are not part of the app - firebase_core_plugin.lib among them.
+                Get-ChildItem $built -File -Include '*.lib', '*.exp' -Recurse | Remove-Item -Force
                 $target = Join-Path $OutDir "$stem-windows.zip"
                 if (Test-Path $target) { Remove-Item -Force $target }
                 Compress-Archive -Path (Join-Path $built '*') -DestinationPath $target

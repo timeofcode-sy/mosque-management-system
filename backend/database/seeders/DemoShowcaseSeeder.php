@@ -199,8 +199,8 @@ class DemoShowcaseSeeder extends Seeder
             AppInstall::create([
                 'device_uuid' => $uuid,
                 'target' => match ($app) {
-                    'admin_desktop' => AppTarget::AdminDesktop,
-                    'admin_mobile' => AppTarget::AdminAndroid,
+                    // 🔄 1.3.0 — تطبيقٌ واحد: ويندوز هدفُه، والهاتفُ بكل صفاته على هدف الهاتف.
+                    'admin_desktop' => AppTarget::Windows,
                     default => AppTarget::Mobile,
                 },
                 'build_number' => fake()->randomElement([9, 10, 10, 10]),
@@ -241,13 +241,13 @@ class DemoShowcaseSeeder extends Seeder
     /** «تحديثات التطبيقات»: النسخُ المنشورة لكل تطبيق، وآخرُها مسوّدة لم تُنشر. */
     private function seedAppReleases(User $developer): void
     {
-        $notes = "تصدير تقرير التفقّد من تطبيق الإدارة بشكل الموقع.\nصور الطلاب في التطبيقات كلها.\nالدوام المرتبط بأوقات الصلاة.";
+        $notes = "تصدير تقرير التفقّد من شاشات الإدارة بشكل الموقع.\nصور الطلاب في التطبيقات كلها.\nالدوام المرتبط بأوقات الصلاة.";
 
-        foreach ([AppTarget::Mobile, AppTarget::AdminAndroid, AppTarget::AdminDesktop] as $target) {
+        foreach (AppTarget::active() as $target) {
             foreach ([9 => Carbon::now()->subDays(3), 10 => Carbon::now()->subDay(), 11 => null] as $build => $published) {
                 AppRelease::create([
                     'target' => $target,
-                    'version' => $target === AppTarget::AdminDesktop ? '1.0.0' : "1.0.0-beta.{$build}",
+                    'version' => $target === AppTarget::Windows ? '1.0.0' : "1.0.0-beta.{$build}",
                     'build_number' => $build,
                     'title' => $published === null ? 'قيد التجربة' : null,
                     'notes' => $notes,

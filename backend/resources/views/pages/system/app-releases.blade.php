@@ -100,7 +100,9 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
     public function create(?string $target = null): void
     {
         $this->reset('editingUuid', 'version', 'buildNumber', 'title', 'notes', 'isMandatory', 'source', 'externalUrl', 'package', 'publishNow');
-        $this->target = AppTarget::tryFrom((string) $target)?->value ?? ($this->filterTarget ?: AppTarget::Mobile->value);
+        // هدفٌ متوقّف (admin_android منذ 1.3.0) لا يُفتح له إصدارٌ جديد.
+        $chosen = AppTarget::tryFrom((string) $target) ?? AppTarget::tryFrom($this->filterTarget);
+        $this->target = ($chosen === null || $chosen->isRetired() ? AppTarget::Mobile : $chosen)->value;
 
         // الإصدارُ التالي يُقترح من الأخير: رقمُ البناء يزيد واحداً، والمبرمج يصحّحه إن شاء.
         $last = AppRelease::query()->forTarget(AppTarget::from($this->target))->orderByDesc('build_number')->first();
@@ -161,7 +163,8 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
         $needsFile = $this->source === 'file' && ! ($existing?->hasFile() ?? false);
 
         $validated = $this->validate([
-            'target' => ['required', Rule::enum(AppTarget::class)],
+            // المتوقّفُ يبقى لسجلّاته: يُعدَّل ما رُفع له، ولا يُرفع له جديد.
+            'target' => ['required', $existing === null ? Rule::enum(AppTarget::class)->only(AppTarget::active()) : Rule::enum(AppTarget::class)],
             'version' => ['required', 'string', 'max:32', 'regex:/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/'],
             'buildNumber' => [
                 'required', 'integer', 'min:1', 'max:2000000000',
@@ -286,7 +289,7 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
 
     {{-- بطاقةٌ لكل هدف: الإصدارُ الأخير، ومن بلغه من الأجهزة النشطة. --}}
     <div class="grid gap-4 lg:grid-cols-3">
-        @foreach (AppTarget::cases() as $appTarget)
+        @foreach (AppTarget::active() as $appTarget)
             @php
                 $card = $this->overview[$appTarget->value];
                 $latest = $card['latest'];
@@ -486,7 +489,7 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
             </div>
 
             <flux:radio.group wire:model.live="target" label="التطبيق" variant="segmented" data-test="release-target">
-                @foreach (AppTarget::cases() as $appTarget)
+                @foreach (AppTarget::active() as $appTarget)
                     <flux:radio :value="$appTarget->value" :label="$appTarget->label()" />
                 @endforeach
             </flux:radio.group>
