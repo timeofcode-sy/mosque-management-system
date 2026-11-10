@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * جهاز مسجَّل لاستقبال الإشعارات الفورية.
  */
-#[Fillable(['user_id', 'fcm_token', 'app', 'platform', 'last_seen_at'])]
+#[Fillable(['user_id', 'personal_access_token_id', 'fcm_token', 'app', 'platform', 'last_seen_at'])]
 class Device extends Model
 {
     /**

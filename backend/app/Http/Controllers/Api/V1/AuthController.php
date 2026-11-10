@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Device;
 use App\Models\User;
 use App\Support\ApiScope;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 
 /**
@@ -82,7 +84,15 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+
+        // 🔄 1.3.0 — وإشعاراتُ الجهاز الذي سُجّلت بهذا التوكن: الخارجُ لا يتلقّى بعدها إشعاراتِ حسابه عليه.
+        // التوكنُ المخزَّن وحده: مفتاحٌ فارغ كان سيطابق كلَّ صفٍّ سُجّل قبل 1.3.0 (`where` على null).
+        // ودخولٌ بجلسة الويب (Sanctum يقبلها بـ TransientToken) لا توكنَ مخزَّناً له يُحذف — كان يسقط بـ500.
+        if ($token instanceof PersonalAccessToken && $token->getKey() !== null) {
+            Device::query()->where('personal_access_token_id', $token->getKey())->delete();
+            $token->delete();
+        }
 
         return response()->json(['message' => 'تم تسجيل الخروج.']);
     }

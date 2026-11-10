@@ -82,15 +82,16 @@ class RolesAndPermissionsSeeder extends Seeder
         // أرقامُ المعهد كلِّه لا أرقامُ ابنه. والـAPI لا يقرأ هذه الصلاحية إطلاقاً
         // فلا يفقد تطبيقُ ولي الأمر شيئاً: تقريرُه الدوري يُبنى من `/guardian/*`.
         //
-        // وبقيت `sync.pull` وإن كان التطبيقُ لا يستدعيها (القرار 0.1 في
-        // PHASE-7-STAGES.MD): نزعُها قرارُ كتالوجٍ لا يخدم شيئاً — الصلاحيةُ تصف
-        // ما يحقّ له لا ما يفعله، والحقُّ قائمٌ لو احتاجه سطحٌ آخر.
+        // 🔄 1.3.0 — **ونُزعت `sync.pull`** من وليّ الأمر والطالب. كانت باقيةً وإن لم يستدعِها
+        // تطبيقُهما (القرار 0.1 في PHASE-7-STAGES.MD)، و`sync/pull` يبثّ سجلَّ المعهد كلِّه: أسماءَ الطلاب
+        // وأولياءَ أمورهم وهواتفَهم وحضورَهم — فكان توكنُ أبٍ يسحبه بطلبٍ يكتبه بيده. ونقاطُهما
+        // (`/guardian/*` و`/student/*`) تقرأ ما يخصّهما وحده (SyncAccessByRoleTest).
         'guardian' => [
             'students.view', 'attendance.view', 'progress.view', 'evaluations.view',
-            'excuses.submit', 'announcements.view', 'sync.pull',
+            'excuses.submit', 'announcements.view',
         ],
         'student' => [
-            'attendance.view', 'progress.view', 'evaluations.view', 'announcements.view', 'sync.pull',
+            'attendance.view', 'progress.view', 'evaluations.view', 'announcements.view',
         ],
     ];
 

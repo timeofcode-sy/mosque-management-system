@@ -199,7 +199,7 @@ class CatalogRepository {
       'starts_on': _isoDate(startsOn),
       'ends_on': endsOn == null ? null : _isoDate(endsOn),
       'status': status,
-      if (notes != null) 'notes': notes,
+      'notes': ?notes,
     };
 
     if (uuid == null) {
@@ -226,7 +226,7 @@ class CatalogRepository {
   }) async {
     // طرفٌ مربوطٌ بالصلاة لا ساعةَ له: الخادمُ يكتب فيها وقتَ يوم الحفظ تقريباً لمن لم يُحدَّث.
     final body = <String, dynamic>{
-      if (courseUuid != null) 'course_uuid': courseUuid,
+      'course_uuid': ?courseUuid,
       'name': name,
       if (startsAnchor == null) 'starts_at': _hhmm(startsAt) else ...{
         'starts_anchor': startsAnchor,
@@ -264,8 +264,8 @@ class CatalogRepository {
   }) async {
     final body = <String, dynamic>{
       'name': name,
-      if (level != null) 'level': level,
-      if (color != null) 'color': color,
+      'level': ?level,
+      'color': ?color,
       'is_active': isActive,
       if (shiftUuid != null) ...{
         'shift_uuid': shiftUuid,
@@ -273,7 +273,7 @@ class CatalogRepository {
         'capacity': capacity,
       },
       // 🔄 1.1.0 — واصفاتُ الحلقة المخصّصة؛ والمُفرَغةُ تُرسَل فارغةً فتُمحى.
-      if (customFields != null) 'custom_fields': customFields,
+      'custom_fields': ?customFields,
     };
 
     final response = uuid == null
@@ -297,10 +297,10 @@ class CatalogRepository {
     int? capacity,
   }) {
     return _api.runCircleInCourse(circleUuid, {
-      if (courseUuid != null) 'course_uuid': courseUuid,
+      'course_uuid': ?courseUuid,
       'shift_uuid': shiftUuid,
       if (room != null && room.trim().isNotEmpty) 'room': room.trim(),
-      if (capacity != null) 'capacity': capacity,
+      'capacity': ?capacity,
     });
   }
 
@@ -314,7 +314,7 @@ class CatalogRepository {
     int? capacity,
   }) {
     return _api.updateCircleRun(circleUuid, {
-      if (courseUuid != null) 'course_uuid': courseUuid,
+      'course_uuid': ?courseUuid,
       'shift_uuid': shiftUuid,
       'room': room == null || room.trim().isEmpty ? null : room.trim(),
       'capacity': capacity,
@@ -331,7 +331,7 @@ class CatalogRepository {
     final body = <String, dynamic>{
       'name': name,
       'type': type,
-      if (description != null) 'description': description,
+      'description': ?description,
       'is_active': isActive,
     };
 
@@ -352,7 +352,7 @@ class CatalogRepository {
     final body = <String, dynamic>{
       'name': name,
       if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
-      if (count != null) 'count': count,
+      'count': ?count,
     };
 
     if (uuid == null) {

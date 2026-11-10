@@ -30,6 +30,10 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Kreait\Firebase\Contract\Messaging;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
+use Spatie\Permission\Middleware\PermissionMiddleware;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Spatie\Permission\PermissionRegistrar;
 
 class AppServiceProvider extends ServiceProvider
@@ -87,6 +91,23 @@ class AppServiceProvider extends ServiceProvider
         $this->configureTeacherPermissions();
         $this->configureRateLimits();
         $this->configureBadgeTriggers();
+        $this->configureLivewire();
+    }
+
+    /**
+     * 🔄 1.3.0 — صلاحياتُ الصفحة تُفحص مع كل فعلٍ فيها، لا عند فتحها وحده.
+     *
+     * Livewire يعيد على طلبات التحديث (`/livewire/update`) قائمتَه من الوسطاء (الدخول، و`can`…) دون وسطاء
+     * Spatie: فمشرفٌ نُزعت صلاحيتُه وصفحتُه مفتوحة كان يُكمل الحفظَ والحذفَ فيها حتى يعيد تحميلها. وفريقُ
+     * Spatie يُضبط قبلها لأن طلبَ التحديث يمرّ بمجموعة web (SetPanelInstituteScope).
+     */
+    private function configureLivewire(): void
+    {
+        Livewire::addPersistentMiddleware([
+            PermissionMiddleware::class,
+            RoleMiddleware::class,
+            RoleOrPermissionMiddleware::class,
+        ]);
     }
 
     /**

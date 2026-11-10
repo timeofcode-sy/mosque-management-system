@@ -1,4 +1,4 @@
-library mousqe_core;
+library;
 
 export 'src/models/absence_excuse.dart';
 export 'src/models/admin_user.dart';

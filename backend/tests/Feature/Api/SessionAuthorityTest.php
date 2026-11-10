@@ -3,8 +3,10 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\SessionStatus;
+use App\Enums\TeacherRole;
 use App\Models\AttendanceSession;
 use App\Models\CourseCircle;
+use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Teacher;
@@ -72,7 +74,7 @@ class SessionAuthorityTest extends TestCase
 
     public function test_locking_a_session_needs_the_permission_the_teacher_does_not_hold(): void
     {
-        $this->actingAsTeacher($this->institute);
+        $this->teachesTheCircle($this->actingAsTeacher($this->institute));
 
         $this->postJson('/api/v1/sync/push', ['operations' => [
             $this->op('attendance.session.open'),
@@ -116,7 +118,7 @@ class SessionAuthorityTest extends TestCase
 
     public function test_a_teacher_cannot_record_teacher_attendance_from_their_own_app(): void
     {
-        $teacher = $this->actingAsTeacher($this->institute);
+        $teacher = $this->teachesTheCircle($this->actingAsTeacher($this->institute));
 
         $take = fn (): array => $this->op('attendance.teacher.take', [
             'teacher_attendances' => [
@@ -168,6 +170,14 @@ class SessionAuthorityTest extends TestCase
         // يُرفض ظاهراً لا يُتخطّى بصمت: مثلُه في `attendance.take`، ولا يُكتب منه شيء.
         $this->assertSame($take['op_uuid'], $response->json('failed.0.op_uuid'));
         $this->assertDatabaseCount('teacher_attendances', 0);
+    }
+
+    /** 🔄 1.3.0 — الأستاذُ يكتب في حلقاته وحدها (TeacherCircleScopeTest)، فيُسنَد إلى حلقة الاختبار. */
+    private function teachesTheCircle(Teacher $teacher): Teacher
+    {
+        CourseCircleTeacher::create(['course_circle_id' => $this->courseCircle->id, 'teacher_id' => $teacher->id, 'role' => TeacherRole::Main]);
+
+        return $teacher;
     }
 
     /**

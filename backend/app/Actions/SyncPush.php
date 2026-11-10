@@ -298,6 +298,7 @@ class SyncPush
     private function apply(array $op, User $user, int $instituteId, ?string $deviceUuid): ?Model
     {
         $this->assertPermitted($op, $user);
+        $this->assertWithinTeacherCircles($op, $user, $instituteId);
 
         return match ($op['type'] ?? null) {
             'attendance.session.open' => $this->applyOpenSession($op, $user, $instituteId),
@@ -365,6 +366,66 @@ class SyncPush
         if ($required !== null && ! $user->can($required)) {
             throw new UnauthorizedException("لا تملك صلاحية «{$required}» التي تتطلّبها هذه العملية.");
         }
+    }
+
+    /**
+     * 🔄 1.3.0 — الأستاذُ يكتب في حلقاته وحدها.
+     *
+     * كان `sync.push` يكفيه ليتفقّد ويسمّع ويمنح لأي حلقةٍ في معهده، ويحذف نقاطاً منحها غيرُه. والحكمُ هنا على
+     * «الأستاذ وحده» (AwardStudentBadge::isTeacherOnly): من يحمل `students.manage` (المشرفُ ومن فوقه) يكتب في
+     * أي حلقة، وإن كان أستاذاً أيضاً. والحلقاتُ حلقاتُه القائمة (`left_on` فارغ) — ما ترك حلقةً لا يكتب فيها.
+     *
+     * وما لا يُعثر عليه (جلسةٌ أو صفٌّ لم يعد) يُترك لمعالِجه، فيبقى ردُّه كما كان.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function assertWithinTeacherCircles(array $op, User $user, int $instituteId): void
+    {
+        if (! AwardStudentBadge::isTeacherOnly($user)) {
+            return;
+        }
+
+        try {
+            $allowed = match ($op['type'] ?? null) {
+                'attendance.session.open' => $this->teachesCircle($user, $this->courseCircle($op['course_circle_uuid'] ?? '', $instituteId)->id),
+                'attendance.take', 'attendance.session.complete' => $this->teachesCircle($user, $this->attendanceSession($op, $instituteId)->course_circle_id),
+                'recitation.save' => $this->teachesCircle($user, $this->attendanceSession($op, $instituteId)->course_circle_id)
+                    && AwardStudentBadge::teaches($user, $this->student($op['student_uuid'] ?? '', $instituteId)),
+                'points.award', 'excuse.submit' => AwardStudentBadge::teaches($user, $this->student($op['student_uuid'] ?? '', $instituteId)),
+                'recitation.delete' => $this->teachesRowStudent($user, MemorizationLog::query(), $op['recitation_uuid'] ?? ''),
+                // نقاطٌ منحها هو وحده — لا ما منحه المشرفُ أو أستاذٌ آخر لطالبه.
+                'points.delete' => $this->ownsAward($user, $op['point_uuid'] ?? ''),
+                default => true,
+            };
+        } catch (ModelNotFoundException) {
+            return;
+        }
+
+        if (! $allowed) {
+            throw new UnauthorizedException('هذه الحلقةُ أو هذا الطالبُ ليس في حلقاتك.');
+        }
+    }
+
+    private function teachesCircle(User $user, int $courseCircleId): bool
+    {
+        return $user->teacher?->courseCircles()->wherePivotNull('left_on')->whereKey($courseCircleId)->exists() ?? false;
+    }
+
+    /**
+     * @param  Builder<MemorizationLog>  $query
+     */
+    private function teachesRowStudent(User $user, $query, string $uuid): bool
+    {
+        $row = $query->where('uuid', $uuid)->first();
+
+        return $row === null || AwardStudentBadge::teaches($user, Student::withTrashed()->findOrFail($row->student_id));
+    }
+
+    private function ownsAward(User $user, string $uuid): bool
+    {
+        $award = StudentPoint::query()->where('uuid', $uuid)->first();
+
+        return $award === null || $award->awarded_by === $user->id;
     }
 
     /**

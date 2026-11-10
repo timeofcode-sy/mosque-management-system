@@ -98,6 +98,28 @@ void main() {
       expect(ServerEndpoint.normalizeLocal('ftp://192.168.1.10'), isNull);
       expect(ServerEndpoint.normalizeLocal('http://'), isNull);
     });
+
+    /// 🔄 1.3.0 — http بلا تشفير لحاسوبٍ في الشبكة نفسها وحده: كلمةُ المرور لا تخرج مكشوفةً إلى الإنترنت.
+    test('plain http is only for an address on the local network', () {
+      for (final local in [
+        '10.0.2.2:8123',
+        '192.168.1.10',
+        '172.20.5.1',
+        '127.0.0.1',
+        'localhost',
+        'mosque.local',
+        '169.254.10.2',
+      ]) {
+        expect(ServerEndpoint.normalizeLocal(local), isNotNull, reason: local);
+      }
+
+      for (final public in ['nuzuln.example.com', '8.8.8.8', 'http://172.32.0.1', '192.169.1.1']) {
+        expect(ServerEndpoint.normalizeLocal(public), isNull, reason: public);
+      }
+
+      // وhttps لأيّ مضيف: الاتصالُ مشفَّر.
+      expect(ServerEndpoint.normalizeLocal('https://nuzuln.example.com'), 'https://nuzuln.example.com/api/v1');
+    });
   });
 
   group('selection', () {

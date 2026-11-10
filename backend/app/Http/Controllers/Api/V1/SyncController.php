@@ -6,8 +6,10 @@ use App\Actions\SyncPull;
 use App\Actions\SyncPush;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\ChangeLogResource;
+use App\Models\SyncDevice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SyncController extends Controller
 {
@@ -15,7 +17,7 @@ class SyncController extends Controller
     {
         $validated = $request->validate([
             'since' => ['nullable', 'integer', 'min:0'],
-            'app' => ['required', 'string', 'max:24'],
+            'app' => ['required', 'string', Rule::in(array_keys(SyncDevice::APP_LABELS))],
             'device_uuid' => ['nullable', 'uuid'],
         ]);
 

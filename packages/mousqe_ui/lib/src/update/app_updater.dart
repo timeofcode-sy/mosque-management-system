@@ -508,6 +508,15 @@ class AppUpdater extends ChangeNotifier {
     }
 
     final expected = info.sha256?.toLowerCase();
+
+    // 🔄 1.3.0 — بلا بصمةٍ منشورة لا يشهد للملفّ إلا اتصالٌ مشفَّر: ما وصل على http (خادمٌ محلّي، أو رابطٌ
+    // خارجيّ) قد يُبدَّل في الطريق، فلا يُثبَّت.
+    if ((expected == null || expected.isEmpty) && !_downloadUrl(info).startsWith('https://')) {
+      await file.delete();
+      _fail('لم يُنشر لهذا الإصدار ما يُتحقَّق به من سلامة الملف، ووصل بلا تشفير، فلم يُثبَّت. راجع إدارة المعهد.');
+      return;
+    }
+
     if (expected != null && expected.isNotEmpty) {
       final digest = await sha256.bind(file.openRead()).first;
 

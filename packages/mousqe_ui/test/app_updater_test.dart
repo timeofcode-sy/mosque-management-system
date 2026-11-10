@@ -108,12 +108,15 @@ void main() {
   late List<Uri> opened;
   late bool canOpen;
 
-  AppUpdater updater({UpdateInstallKind kind = UpdateInstallKind.android}) {
+  AppUpdater updater({
+    UpdateInstallKind kind = UpdateInstallKind.android,
+    String base = 'https://nuzuln.test/api/v1',
+  }) {
     final dio = Dio()..httpClientAdapter = server;
 
     return AppUpdater(
       target: 'mobile',
-      baseUrl: () => 'https://nuzuln.test/api/v1',
+      baseUrl: () => base,
       deviceUuid: () async => '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a50',
       installedVersion: () async =>
           const InstalledVersion(version: '1.0.0-beta.5', build: 5),
@@ -260,6 +263,32 @@ void main() {
         server.requests.last.uri.toString(),
         'https://nuzuln.test/api/v1/app-updates/0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/download',
       );
+    });
+
+    /// 🔄 1.3.0 — ملفٌّ بلا بصمةٍ منشورة لا يُثبَّت ما وصل بلا تشفير: لا شيءَ يشهد أنه ما نُشر.
+    test('a file without a published hash is refused over plain http', () async {
+      server
+        ..update = (_update(file: bytes)..['sha256'] = null)
+        ..file = bytes;
+      final subject = updater(base: 'http://192.168.1.10:8000/api/v1');
+      await subject.check(manual: true);
+
+      await subject.download();
+
+      expect(subject.stage, UpdateStage.failed);
+      expect(installer.installed, isEmpty);
+    });
+
+    test('a file without a published hash still installs over https', () async {
+      server
+        ..update = (_update(file: bytes)..['sha256'] = null)
+        ..file = bytes;
+      final subject = updater();
+      await subject.check(manual: true);
+
+      await subject.download();
+
+      expect(installer.installed, hasLength(1));
     });
 
     test('resumes a partial download with a Range request', () async {

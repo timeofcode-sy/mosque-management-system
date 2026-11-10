@@ -6,10 +6,12 @@ use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
 use App\Enums\StudentStatus;
+use App\Enums\TeacherRole;
 use App\Models\AbsenceExcuse;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\CourseCircle;
+use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Institute;
@@ -329,7 +331,12 @@ class AdminOperationsTest extends TestCase
         Enrollment::factory()->create(['course_circle_id' => $this->courseCircle->id, 'student_id' => $student->id]);
 
         $teacher = $this->actingAsTeacher($this->institute);
-        $this->assertNotNull($teacher);
+        // 🔄 1.3.0 — الأستاذُ يكتب في حلقاته وحدها (TeacherCircleScopeTest): التصحيحُ وحده ما يُرفض هنا.
+        CourseCircleTeacher::create([
+            'course_circle_id' => $this->courseCircle->id,
+            'teacher_id' => $teacher->id,
+            'role' => TeacherRole::Main,
+        ]);
 
         $take = fn (): array => [
             'op_uuid' => (string) Str::uuid7(),

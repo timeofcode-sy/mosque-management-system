@@ -7,6 +7,7 @@ use App\Models\SyncDevice;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * تسجيل جهاز عند أول تشغيل للتطبيق أو أول دخول: يفتح له مؤشّر مزامنة (sync_devices)،
@@ -53,9 +54,16 @@ class RegisterDevice
         );
 
         if (! blank($attributes['fcm_token'] ?? null)) {
+            $token = $user->currentAccessToken();
+
             Device::updateOrCreate(
                 ['user_id' => $user->id, 'app' => $attributes['app'], 'fcm_token' => $attributes['fcm_token']],
-                ['platform' => $attributes['platform'] ?? null, 'last_seen_at' => now()],
+                [
+                    'platform' => $attributes['platform'] ?? null,
+                    'last_seen_at' => now(),
+                    // 🔄 1.3.0 — الخروجُ بهذا التوكن يحذف الإشعار (AuthController::logout).
+                    'personal_access_token_id' => $token instanceof PersonalAccessToken ? $token->getKey() : null,
+                ],
             );
         }
 

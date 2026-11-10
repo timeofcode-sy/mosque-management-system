@@ -169,7 +169,7 @@ class AdminRepository {
     String? instituteUuid,
   }) => _api.revokeUserRole(userId, {
     'role': role,
-    if (instituteUuid != null) 'institute_uuid': instituteUuid,
+    'institute_uuid': ?instituteUuid,
   });
 
   /// كلمةُ مرورٍ جديدة — يكتبها المشرف في [password]، أو يولّد الخادمُ ثمانيةَ أرقام إن غابت.

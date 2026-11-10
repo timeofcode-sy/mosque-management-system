@@ -1,0 +1,18 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - '**/*.g.dart'
+    - '**/*.freezed.dart'
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+
+linter:
+  rules:
+    # الحقولُ الخاصّة تُسنَد في قائمة التهيئة: دارت لا يقبل معاملاً مسمّى يبدأ بشرطةٍ سفلية.
+    prefer_initializing_formals: false

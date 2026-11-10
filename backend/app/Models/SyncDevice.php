@@ -21,8 +21,9 @@ class SyncDevice extends Model
         'teacher' => 'نزلاً · الأستاذ',
         'guardian' => 'نزلاً · ولي الأمر',
         'student' => 'نزلاً · الطالب',
-        'admin_mobile' => 'الإدارة · أندرويد',
-        'admin_desktop' => 'الإدارة · ويندوز',
+        // 🔄 1.3.0 — صفةُ الإدارة في التطبيق الواحد، بقيمتَي تطبيق الإدارة القديم.
+        'admin_mobile' => 'نزلاً · الإدارة (أندرويد)',
+        'admin_desktop' => 'نزلاً · الإدارة (ويندوز)',
     ];
 
     public static function appLabel(?string $app): string

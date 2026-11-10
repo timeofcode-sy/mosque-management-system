@@ -87,6 +87,6 @@ class SharedCatalogSyncTest extends TestCase
     {
         $this->actingAsAdministrator($this->institute, 'admin');
 
-        return collect($this->getJson('/api/v1/sync/pull?since=0&app=desktop')->assertOk()->json('changes'))->pluck('row_uuid')->all();
+        return collect($this->getJson('/api/v1/sync/pull?since=0&app=admin_desktop')->assertOk()->json('changes'))->pluck('row_uuid')->all();
     }
 }

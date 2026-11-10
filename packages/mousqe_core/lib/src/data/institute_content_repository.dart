@@ -348,7 +348,7 @@ class InstituteContentRepository {
     final body = <String, dynamic>{
       'entity': entity,
       'label': label,
-      if (fieldKey != null) 'key': fieldKey,
+      'key': ?fieldKey,
       'type': type,
       'options': options,
       'group': (group?.trim().isEmpty ?? true) ? null : group!.trim(),

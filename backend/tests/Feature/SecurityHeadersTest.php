@@ -22,6 +22,8 @@ class SecurityHeadersTest extends TestCase
         $response->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $this->assertStringContainsString("frame-ancestors 'self'", (string) $response->headers->get('Content-Security-Policy'));
+        // 🔄 1.3.0 — النصوصُ من الموقع وحده.
+        $this->assertStringContainsString("script-src 'self'", (string) $response->headers->get('Content-Security-Policy'));
         $response->assertHeaderMissing('X-Powered-By');
     }
 

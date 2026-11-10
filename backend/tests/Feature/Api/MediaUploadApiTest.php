@@ -54,6 +54,38 @@ class MediaUploadApiTest extends TestCase
             ->contains(fn (ChangeLog $row): bool => ($row->payload['photo_path'] ?? null) === $path));
     }
 
+    /**
+     * 🔄 1.3.0 — اسمُ الملفّ معرّفٌ يولّده الجهاز: معرّفُ صورةِ طالبٍ آخر (ولو في معهدٍ آخر) لا يكتب فوقها.
+     */
+    public function test_an_upload_never_overwrites_a_file_that_belongs_to_another_record(): void
+    {
+        $this->actingAsAdministrator($this->institute, 'admin');
+        $victim = Student::factory()->create(['institute_id' => $this->institute->id, 'photo_path' => 'students/taken.jpg']);
+        Storage::disk('public')->put('students/taken.jpg', 'the-original');
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+
+        $path = $this->post("/api/v1/admin/students/{$student->uuid}/photo", [
+            'image' => UploadedFile::fake()->image('face.jpg'),
+            'upload_uuid' => 'taken',
+        ], ['Accept' => 'application/json'])->json('data.photo_path');
+
+        // `taken` ليس uuid فيُردّ؛ والمعرّفُ الصحيح المأخوذ يُعطى اسماً جديداً.
+        $this->assertNull($path);
+
+        $taken = (string) Str::uuid();
+        $victim->update(['photo_path' => "students/{$taken}.jpg"]);
+        Storage::disk('public')->put("students/{$taken}.jpg", 'the-original');
+
+        $path = $this->post("/api/v1/admin/students/{$student->uuid}/photo", [
+            'image' => UploadedFile::fake()->image('face.jpg'),
+            'upload_uuid' => $taken,
+        ], ['Accept' => 'application/json'])->assertOk()->json('data.photo_path');
+
+        $this->assertNotSame("students/{$taken}.jpg", $path);
+        $this->assertSame('the-original', Storage::disk('public')->get("students/{$taken}.jpg"));
+        $this->assertSame($path, $student->refresh()->photo_path);
+    }
+
     public function test_repeating_an_upload_with_the_same_uuid_changes_nothing(): void
     {
         $this->actingAsAdministrator($this->institute, 'admin');

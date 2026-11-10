@@ -219,6 +219,12 @@ class ServerEndpoint extends ChangeNotifier {
       return null;
     }
 
+    // 🔄 1.3.0 — http بلا تشفير لحاسوبٍ في الشبكة نفسها وحده: عليه تمرّ كلمةُ المرور، فلا تخرج مكشوفةً
+    // إلى خادمٍ على الإنترنت كُتب عنوانُه هنا.
+    if (uri.scheme == 'http' && !isLocalHost(uri.host)) {
+      return null;
+    }
+
     final port = uri.hasPort
         ? uri.port
         : (uri.scheme == 'http' ? defaultLocalPort : null);
@@ -230,9 +236,29 @@ class ServerEndpoint extends ChangeNotifier {
     ).toString() + _apiPath;
   }
 
+  /// مضيفٌ في الشبكة المحلّية: عناوينُ IPv4 الخاصّة (10/8 · 172.16/12 · 192.168/16)، والحلقةُ الراجعة،
+  /// و169.254/16، و`localhost`، وأسماءُ `.local`.
+  static bool isLocalHost(String host) {
+    final name = host.toLowerCase();
+
+    if (name == 'localhost' || name.endsWith('.local') || name == '::1') {
+      return true;
+    }
+
+    final parts = name.split('.').map(int.tryParse).toList();
+    if (parts.length != 4 || parts.any((part) => part == null || part < 0 || part > 255)) {
+      return false;
+    }
+
+    final [a, b, ...] = parts.cast<int>();
+
+    return a == 10 || a == 127 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254);
+  }
+
   /// `message` للحقل: `null` إن كان العنوانُ مقبولاً.
-  static String? validateLocal(String input) =>
-      normalizeLocal(input) == null ? 'اكتب عنوان الحاسوب، مثل 192.168.1.10:8000' : null;
+  static String? validateLocal(String input) => normalizeLocal(input) == null
+      ? 'اكتب عنوان حاسوبٍ في شبكتك، مثل 192.168.1.10:8000 — وخادمٌ على الإنترنت بـ https://'
+      : null;
 
   /// نصٌّ يقرؤه الإنسان: `http://` يُحذف لأنه الافتراضي، و`/api/v1` لأنه مفهوم.
   static String _display(String baseUrl) {

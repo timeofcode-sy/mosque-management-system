@@ -40,12 +40,20 @@ class ReplaceStoredImage
      */
     public function store(Model $model, string $column, string $directory, UploadedFile $file, ?string $uploadUuid = null): string
     {
-        $name = Str::lower($uploadUuid ?? (string) Str::uuid7()).'.'.($file->extension() ?: 'jpg');
+        $extension = $file->extension() ?: 'jpg';
+        $name = Str::lower($uploadUuid ?? (string) Str::uuid7()).'.'.$extension;
         $path = $directory.'/'.$name;
         $previous = $model->getAttribute($column);
 
         if ($previous === $path) {
             return $path;
+        }
+
+        // 🔄 1.3.0 — الاسمُ معرّفٌ يرسله الجهاز: ملفٌّ قائمٌ بهذا الاسم ليس لهذا الصفّ (صورةُ طالبٍ آخر، ولو في
+        // معهدٍ آخر) لا يُكتب فوقه — يُعطى الرفعُ اسماً جديداً. والتكرارُ بلا أثر باقٍ بالشرط السابق.
+        if (Storage::disk('public')->exists($path)) {
+            $name = Str::lower((string) Str::uuid7()).'.'.$extension;
+            $path = $directory.'/'.$name;
         }
 
         $file->storeAs($directory, $name, 'public');

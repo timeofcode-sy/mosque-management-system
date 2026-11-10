@@ -1,4 +1,4 @@
-library mousqe_ui;
+library;
 
 // الهويةُ كلُّها (رموز، أيقونات، علامة، نقش، مكوّنات Nz) تُعاد تصديرها فلا تعتمد التطبيقاتُ إلا هذه الحزمة.
 export 'package:nuzul_ui/nuzul_ui.dart';

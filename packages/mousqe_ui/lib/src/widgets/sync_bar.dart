@@ -89,7 +89,7 @@ class SyncBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
                 if (isSyncing)
                   const SizedBox(
                     height: 18,

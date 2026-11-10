@@ -89,9 +89,9 @@ class PaginationBar extends StatelessWidget {
                 tooltip: 'السابق',
                 enabled: page > 0,
                 onTap: () => onPage(page - 1),
+                narrow: false,
                 // السهمُ للخلف يشير إلى اليمين في الواجهة العربية.
                 child: const NzIcon(NzIcons.back, size: 16),
-                narrow: false,
               ),
               for (final p in window)
                 p == null
@@ -122,8 +122,8 @@ class PaginationBar extends StatelessWidget {
                 tooltip: 'التالي',
                 enabled: page < pageCount - 1,
                 onTap: () => onPage(page + 1),
-                child: const NzIcon(NzIcons.chevronLeft, size: 16),
                 narrow: false,
+                child: const NzIcon(NzIcons.chevronLeft, size: 16),
               ),
             ],
           );
