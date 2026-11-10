@@ -10,8 +10,10 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:nuzuln/src/app.dart';
 import 'package:nuzuln/src/di/accounts.dart';
 import 'package:nuzuln/src/di/app_scope.dart';
+import 'package:nuzuln/src/features/admin/shell/desktop_shell.dart';
 import 'package:nuzuln/src/features/guardian/screens/guardian_shell.dart';
 import 'package:nuzuln/src/features/student/screens/student_shell.dart';
+import 'package:nuzuln/src/features/teacher/screens/teacher_shell.dart';
 import 'package:nuzuln/src/screens/login_screen.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -42,14 +44,15 @@ HttpResponse<dynamic> _response(Object? data) =>
 
 DioException _offline() => DioException.connectionError(requestOptions: RequestOptions(), reason: 'offline');
 
-/// حسابان على الهاتف نفسه: أبٌ (وليّ أمر) وابنُه (طالب).
+/// حسابان على الهاتف نفسه: أبٌ (وليّ أمر) وابنُه (طالب) — وأستاذٌ هو مشرفٌ أيضاً (🔄 1.3.0).
 const _people = {
   'guardian1000': ('خالد السعيد', 'guardian', '1|father'),
   'student1001': ('محمد السعيد', 'student', '2|son'),
+  'ahmad': ('أحمد الشيخ', 'teacher,supervisor', '3|ahmad'),
 };
 
-Map<String, dynamic> _bootstrap(String name, String role) => {
-      'user': {'name': name, 'roles': [role], 'permissions': <String>[], 'teacher_uuid': null},
+Map<String, dynamic> _bootstrap(String name, String roles) => {
+      'user': {'name': name, 'roles': roles.split(','), 'permissions': <String>[], 'teacher_uuid': null},
       'institute': {
         'uuid': 'ins-1',
         'name': 'معهد النور',
@@ -91,9 +94,9 @@ void main() {
     String? lastToken;
     when(() => api.login(any())).thenAnswer((invocation) async {
       final body = invocation.positionalArguments.first as Map<String, dynamic>;
-      final (name, role, token) = _people[body['username']]!;
+      final (name, roles, token) = _people[body['username']]!;
       lastToken = token;
-      return _response({'token': token, 'user': {'id': 1, 'name': name, 'roles': [role]}});
+      return _response({'token': token, 'user': {'id': 1, 'name': name, 'roles': roles.split(',')}});
     });
     when(() => api.bootstrap()).thenAnswer((_) async {
       final person = _people.values.firstWhere((p) => p.$3 == lastToken);
@@ -103,6 +106,8 @@ void main() {
     when(() => api.logout()).thenAnswer((_) async => _response(null));
     when(api.guardianChildren).thenThrow(_offline());
     when(api.studentStanding).thenThrow(_offline());
+    when(() => api.institutes()).thenThrow(_offline());
+    when(() => api.syncPull(any(), any(), any())).thenThrow(_offline());
 
     accounts = AccountSwitcher(
       registry: AccountRegistry(read: () async => registryFile, write: (value) async => registryFile = value),
@@ -215,6 +220,64 @@ void main() {
     expect(accounts.accounts.map((a) => a.id), [SavedAccount.primaryId]);
     expect(tokens.containsKey(son), isFalse);
     expect(forgotten, contains(son));
+  });
+
+  /// 🔄 1.3.0 — أستاذٌ ومشرفٌ باسم دخولٍ واحد: حسابان على الجهاز، لكلٍّ مخزنُه وطابورُه.
+  testWidgets('one login saved under two roles switches between them, each with its own queue', (tester) async {
+    // دؤّارُ «قيدَ الإرسال» يدور ما دام حوارُ الصفة مفتوحاً، فلا يستقرّ الإطار.
+    Future<void> submit() async {
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'ahmad');
+      await tester.enterText(fields.at(1), 'secret-pass');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('الدخول بصفة'), findsOneWidget);
+    }
+
+    await launch(tester);
+    await submit();
+    await tester.tap(find.text('الأستاذ'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TeacherShell), findsOneWidget);
+    final teacher = accounts.currentId;
+    expect(teacher, SavedAccount.primaryId);
+    await databases[null]!.into(databases[null]!.pendingOperations).insert(PendingOperationsCompanion.insert(
+          opUuid: 'teacher-op',
+          sequence: 1,
+          type: 'attendance.take',
+          payload: '{}',
+          createdAt: DateTime(2026, 11, 10),
+        ));
+
+    await accounts.addAccount();
+    await tester.pumpAndSettle();
+    // الإدارةُ أوّلاً: الأستاذُ محفوظٌ لهذا الاسم من قبل.
+    await submit();
+    final options = tester.widgetList<SimpleDialogOption>(find.byType(SimpleDialogOption)).toList();
+    expect((options.first.child! as Text).data, 'الإدارة');
+    expect((options.last.child! as Text).data, contains('محفوظ على الجهاز'));
+    await tester.tap(find.text('الإدارة'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DesktopShell), findsOneWidget);
+    final admin = accounts.currentId;
+    expect(admin, isNot(teacher));
+    expect(accounts.accounts.map((a) => a.surface), ['admin', 'teacher']);
+    expect(await databases[admin]!.pendingOperations.count().getSingle(), 0);
+
+    clearInteractions(api);
+    await accounts.switchTo(teacher);
+    await tester.pumpAndSettle();
+    expect(find.byType(TeacherShell), findsOneWidget);
+    verifyNever(() => api.login(any()));
+    expect(await databases[null]!.pendingOperations.count().getSingle(), 1);
+
+    // الخروجُ من الأستاذ يُبقي الإدارةَ ويفتحها — ودورةُ مزامنتها تُوقَف فلا يبقى مؤقّتُها بعد الاختبار.
+    await accounts.current.session.signOut();
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopShell), findsOneWidget);
+    accounts.current.stopSync();
   });
 
   /// 🔄 1.3.0 — كانت `401` تُزيل الحسابَ من القائمة، فيُحذف ملفُّه وطابورُه عند أوّل تبديل.

@@ -88,16 +88,27 @@ class AccountRegistry {
 
   SavedAccount? byId(String id) => _accounts.where((account) => account.id == id).firstOrNull;
 
-  /// الحسابُ نفسُه إن كان محفوظاً بغير هذا المعرّف — يُعرف باسم الدخول.
-  SavedAccount? duplicateOf(String id, String? username) {
+  /// الحسابُ نفسُه إن كان محفوظاً بغير هذا المعرّف — يُعرف باسم الدخول **وصفته** (🔄 1.3.0): أستاذٌ
+  /// ومشرفٌ باسم دخولٍ واحد حسابان على الجهاز، لكلٍّ مخزنُه وطابورُه، ويُبدَّل بينهما بلا كلمة مرور.
+  SavedAccount? duplicateOf(String id, String? username, [String? surface]) {
     if (username == null || username.isEmpty) {
       return null;
     }
 
     return _accounts
-        .where((account) => account.id != id && account.username?.toLowerCase() == username.toLowerCase())
+        .where((account) =>
+            account.id != id &&
+            account.username?.toLowerCase() == username.toLowerCase() &&
+            (surface == null || account.surface == null || account.surface == surface))
         .firstOrNull;
   }
+
+  /// صفاتُ اسم الدخول المحفوظة على الجهاز — فيُقترح عند إضافته ثانيةً ما لم يُحفظ منها.
+  Set<String> surfacesOf(String username) => {
+        for (final account in _accounts)
+          if (account.username?.toLowerCase() == username.trim().toLowerCase() && account.surface != null)
+            account.surface!,
+      };
 
   Future<void> load() async {
     _accounts.clear();

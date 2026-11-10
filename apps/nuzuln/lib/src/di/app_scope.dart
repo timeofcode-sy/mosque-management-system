@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 
 import '../config.dart';
+import '../features/admin/di/app_scope.dart' as admin_surface;
 import '../features/guardian/di/app_scope.dart' as guardian_surface;
 import '../features/student/di/app_scope.dart' as student_surface;
 import '../features/teacher/di/app_scope.dart' as teacher_surface;
@@ -20,6 +21,7 @@ class NuzulDependencies {
     required this.teacher,
     required this.guardian,
     required this.student,
+    required this.admin,
   });
 
   /// الخادمُ الذي يكلّمه هذا التثبيت — يُبدَّل من شاشة البدء ([ServerEndpoint]).
@@ -36,9 +38,18 @@ class NuzulDependencies {
   final guardian_surface.AppDependencies guardian;
   final student_surface.AppDependencies student;
 
+  /// 🔄 1.3.0 — صفةُ الإدارة على مخزن الحساب نفسه، بمحرّك مزامنتها ومبدّل معاهدها.
+  final admin_surface.AppDependencies admin;
+
+  /// يوقف مزامنةَ الصفتين اللتين تزامنان (الأستاذ والإدارة) — والعاملةُ واحدةٌ منهما على الأكثر.
+  void stopSync() {
+    teacher.sync.stop();
+    admin.sync.stop();
+  }
+
   /// يُغلق مخزنَ الحساب حين يُبدَّل إلى غيره — بعد أن توقّفت مزامنتُه.
   Future<void> close() async {
-    teacher.sync.stop();
+    stopSync();
     await teacher.db.close();
   }
 
@@ -68,11 +79,16 @@ class NuzulDependencies {
       await server.load();
     }
 
+    // المعهدُ العامل لهذا الحساب — يحمله كلُّ طلبٍ في ترويسة `X-Institute` حين يبدّله مشرفٌ، ويبقى
+    // فارغاً لغيره فلا تُرسل الترويسة.
+    final activeInstitute = ActiveInstitute();
+
     final apiClient = api ??
         ApiClient.create(
           tokenStore: tokenStore,
           baseUrl: server.baseUrl,
           baseUrlReader: () => server.baseUrl,
+          instituteUuid: () => activeInstitute.uuid,
         );
 
     // الإشعاراتُ لولي الأمر وحده (`NotifyGuardians`)، فلا يُسأل غيرُه إذنَها: طالبٌ
@@ -85,7 +101,10 @@ class NuzulDependencies {
       tokenStore: tokenStore,
       deviceUuid: deviceUuid,
       surfaces: Surface.all,
+      surfaceRoles: Surface.roles,
+      appIdOf: Surface.appId,
       appLabel: AppConfig.label,
+      activeInstitute: activeInstitute,
       pushToken: () async =>
           session.app == Surface.guardian ? readPushToken() : null,
       deviceDetails: deviceDetails,
@@ -100,10 +119,21 @@ class NuzulDependencies {
     );
     final circles = CircleRepository(db: db, syncEngine: syncEngine, prayerZone: () => session.snapshot?.institute.prayerZone ?? PrayerZone.damascus);
 
+    final media = MediaStore.inSupportDirectory(urlOf: server.mediaUrl);
+
     return NuzulDependencies(
       endpoint: server,
-      media: MediaStore.inSupportDirectory(urlOf: server.mediaUrl),
+      media: media,
       session: session,
+      admin: admin_surface.AppDependencies.forAccount(
+        db: db,
+        tokenStore: tokenStore,
+        endpoint: server,
+        apiClient: apiClient,
+        session: session,
+        deviceUuid: deviceUuid,
+        mediaStore: media,
+      ),
       teacher: teacher_surface.AppDependencies(
         db: db,
         tokenStore: tokenStore,

@@ -44,6 +44,32 @@ void main() {
     expect(registry.duplicateOf('k3', null), isNull);
   });
 
+  test('the same username under another role is a separate account (1.3.0)', () async {
+    await registry.activate(const SavedAccount(id: 't', name: 'أحمد', username: 'ahmad', surface: 'teacher'));
+
+    expect(registry.duplicateOf('new', 'ahmad', 'teacher')?.id, 't');
+    expect(registry.duplicateOf('new', 'ahmad', 'admin'), isNull);
+    // حسابٌ محفوظٌ بلا صفة (قبل 1.2.0) يبقى يطابق اسمَه أيّاً كانت الصفة.
+    await registry.activate(const SavedAccount(id: 'old', name: 'سعيد', username: 'saeed'));
+    expect(registry.duplicateOf('new', 'saeed', 'admin')?.id, 'old');
+
+    await registry.activate(const SavedAccount(id: 'a', name: 'أحمد', username: 'Ahmad', surface: 'admin'));
+    expect(registry.surfacesOf(' AHMAD '), {'teacher', 'admin'});
+  });
+
+  test('an expired account keeps its place and its flag survives a reload', () async {
+    await registry.activate(const SavedAccount(id: 'a', name: 'أ'));
+    await registry.activate(const SavedAccount(id: 'b', name: 'ب'));
+
+    await registry.update(registry.byId('a')!.copyWith(needsSignIn: true));
+    expect(registry.accounts.map((a) => a.id), ['b', 'a']);
+    expect(registry.activeId, 'b');
+
+    await registry.load();
+    expect(registry.byId('a')!.needsSignIn, isTrue);
+    expect(registry.byId('b')!.needsSignIn, isFalse);
+  });
+
   test('removing the active account hands over to the most recent one left', () async {
     await registry.activate(const SavedAccount(id: 'a', name: 'أ'));
     await registry.activate(const SavedAccount(id: 'b', name: 'ب'));

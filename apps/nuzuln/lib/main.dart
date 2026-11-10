@@ -10,6 +10,8 @@ import 'src/app.dart';
 import 'src/config.dart';
 import 'src/di/accounts.dart';
 import 'src/di/app_scope.dart';
+import 'src/di/windows_migration.dart';
+import 'src/window/desktop_window.dart';
 
 /// داخل تقارير الأعطال: ما يسقط في التطبيق يصل Sentry بنسخته — [CrashReports].
 Future<void> main() => CrashReports.run(_start);
@@ -17,12 +19,20 @@ Future<void> main() => CrashReports.run(_start);
 Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await _initialiseFirebase();
+  // الإشعاراتُ (FCM) على أندرويد وحده — 🔄 1.3.0: والتطبيقُ نفسُه على ويندوز بلا إشعارات.
+  if (!AppConfig.isDesktop) {
+    await _initialiseFirebase();
+  }
+
+  // 🔄 1.3.0 — حاسوبٌ كان عليه برنامجُ الإدارة: مخزنُه وجلستُه يصيران الحسابَ الأوّل في التطبيق الواحد.
+  if (AppConfig.isDesktop) {
+    await migrateAdminDesktopStore();
+  }
 
   // المخزن والتوكن ومعرّف الجهاز تُقرأ قبل أول إطار، فتفتح الشاشةُ الأولى على
   // حالةٍ محسومة بدل أن تومض بين «داخل» و«خارج».
   // 🔄 1.2.0 — والحسابُ العامل من الحسابات المحفوظة، ولكلٍّ مخزنُه؛ والخادمُ واحدٌ لها كلِّها.
-  final endpoint = ServerEndpoint(fallbackBaseUrl: AppConfig.baseUrl);
+  final endpoint = ServerEndpoint(fallbackBaseUrl: AppConfig.startUrl);
   await endpoint.load();
   final registryFile = PreferencesFile('accounts.json');
   final accounts = AccountSwitcher(
@@ -35,26 +45,36 @@ Future<void> _start() async {
   );
   await accounts.start();
 
+  // ثم النافذة على ويندوز: تُضبط وتُظهَر قبل `runApp` مباشرةً، فلا يرى صاحبُها نافذةً بحجم المحرّك
+  // الافتراضي تقفز إلى مقاسها المحفوظ.
+  if (AppConfig.isDesktop) {
+    await DesktopWindow.restoreAndShow();
+  }
+
   runApp(
     NuzulAccountsApp(
       accounts: accounts,
       appearance: await _appearance(),
-      updater: AppConfig.selfUpdates ? await _updater(endpoint) : null,
+      updater: AppConfig.selfUpdates ? await _updater(endpoint, accounts) : null,
     ),
   );
 }
 
-/// التحديثُ من داخل التطبيق: يسأل الخادمَ الآن، فيكون الجوابُ غالباً قد وصل حين تنسحب شاشةُ
-/// البدء — وإصدارٌ إلزاميّ يظهر مكانَ التطبيق من أول نظرة.
-Future<AppUpdater> _updater(ServerEndpoint endpoint) async {
+/// التحديثُ من داخل التطبيق: APK على الهاتف، ومجلّدُ ويندوز مضغوطاً على الحاسوب يُستبدل به التطبيقُ
+/// ويعود وحده. يسأل الخادمَ الآن، فيكون الجوابُ غالباً قد وصل حين تنسحب شاشةُ البدء — وإصدارٌ
+/// إلزاميّ يظهر مكانَ التطبيق من أول نظرة.
+Future<AppUpdater> _updater(ServerEndpoint endpoint, AccountSwitcher accounts) async {
   final file = PreferencesFile('updates.json');
   final updater = AppUpdater(
     target: AppConfig.updateTarget,
     baseUrl: () => endpoint.baseUrl,
-    // معرّفُ التثبيت لا الحساب: التحديثُ يُعدّ لكلّ هاتفٍ مرّةً مهما حمل من حسابات.
+    // معرّفُ التثبيت لا الحساب: التحديثُ يُعدّ لكلّ جهازٍ مرّةً مهما حمل من حسابات.
     deviceUuid: () => TokenStore().deviceUuid(),
     read: file.read,
     write: file.write,
+    // قبل أن يُغلق ويندوز التطبيقَ ليستبدله: تتوقّف المزامنة ويُغلق مخزنُ الحساب العامل، فلا يُقطع
+    // طلبٌ في منتصفه ولا كتابة.
+    beforeRestart: () async => accounts.current.close(),
   );
   await updater.load();
   unawaited(updater.check());

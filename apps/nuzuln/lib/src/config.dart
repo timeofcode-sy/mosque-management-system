@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 /// إعدادات البناء — تُمرَّر بـ`--dart-define` ولا تُقرأ من ملفٍ في زمن التشغيل.
@@ -12,6 +13,14 @@ class AppConfig {
     'MOUSQE_API_BASE_URL',
     defaultValue: 'http://10.0.2.2:8000/api/v1',
   );
+
+  /// عنوانُ الإقلاع الأول: [baseUrl] إن مُرّر، وإلا الخادمُ المحلّي على الحاسوب نفسه في نسخة ويندوز
+  /// التطويرية — فهي لا تعمل داخل محاكٍ.
+  static String get startUrl =>
+      bool.hasEnvironment('MOUSQE_API_BASE_URL') || !isDesktop ? baseUrl : 'http://127.0.0.1:8000/api/v1';
+
+  /// 🔄 1.3.0 — التطبيقُ نفسُه على ويندوز: نافذةٌ تُدار، وتحديثٌ بمجلّدٍ مضغوط، وبلا إشعارات.
+  static bool get isDesktop => defaultTargetPlatform == TargetPlatform.windows;
 
   /// اسمُ التطبيق كما يظهر لصاحبه — على شاشة الدخول، وفي `device_name` الذي
   /// يقرؤه المشرف في `system/devices` (يتبعه السطحُ في حقل `app`).
@@ -33,30 +42,47 @@ class AppConfig {
   /// المستخدمين على الخادم الرئيسي، والخادمُ المحلّي للمعاهد التي توزّع الـAPK بنفسها.
   static const bool serverChoice = store == '';
 
-  /// هدفُ التحديث على الخادم (`App\Enums\AppTarget`) — اسمُ هذا التطبيق في `scripts/export-apps.ps1`.
-  static const String updateTarget = 'mobile';
+  /// هدفُ التحديث على الخادم (`App\Enums\AppTarget`) — اسمُ النسخة في `scripts/export-apps.ps1`:
+  /// APK على أندرويد، ومجلّدُ ويندوز مضغوطاً على الحاسوب.
+  static String get updateTarget => isDesktop ? 'windows' : 'mobile';
 
   /// «حول التطبيق» — والنظامُ ومطوّرُه مشتركان في `mousqe_ui`.
   static const AboutAppInfo about = AboutAppInfo(
     title: launcherName,
-    summary: 'تطبيقُ الهاتف للأستاذ ووليّ الأمر والطالب: دخولٌ واحد، '
-        'ولكلٍّ شاشاتُه بحسب حسابه.',
+    summary: 'تطبيقُ «نزلاً» للأستاذ ووليّ الأمر والطالب والإدارة، على الهاتف والحاسوب: '
+        'دخولٌ واحد، ولكلٍّ شاشاتُه بحسب حسابه، ويعمل دون اتصال ويتزامن حين يعود.',
   );
 }
 
-/// أسطحُ التطبيق، وكلٌّ منها **اسمُ دورٍ** على الخادم وقيمةُ `app` التي يُسجَّل
-/// بها الجهاز — `NotifyGuardians` يرشّح بـ`app = guardian`، و`sync/pull?app=`
-/// يقبل `teacher`.
+/// أسطحُ التطبيق (صفاتُ الدخول)، والترتيبُ ترتيبُ عرضها على حسابٍ يحمل أكثر من دور.
 ///
-/// والترتيبُ ترتيبُ عرضها على حسابٍ يحمل أكثر من دور.
+/// الأستاذُ ووليُّ الأمر والطالب كلٌّ منها **اسمُ دورٍ** على الخادم وقيمةُ `app` التي يُسجَّل بها
+/// الجهاز — `NotifyGuardians` يرشّح بـ`app = guardian`. 🔄 1.3.0 — والإدارةُ صفةٌ واحدة لخمسة أدوار
+/// ([roles])، تُسجَّل بقيمة تطبيق الإدارة القديم ([appId]) فلا يتغيّر شيءٌ على الخادم.
 abstract final class Surface {
   static const String teacher = 'teacher';
   static const String guardian = 'guardian';
   static const String student = 'student';
+  static const String admin = 'admin';
 
-  static const List<String> all = [teacher, guardian, student];
+  static const List<String> all = [admin, teacher, guardian, student];
+
+  /// أدوارُ الخادم التي تفتح كلَّ صفة (`RolesAndPermissionsSeeder::ROLES`).
+  static const Map<String, Set<String>> roles = {
+    admin: {'developer', 'super_admin', 'region_supervisor', 'admin', 'supervisor'},
+    teacher: {teacher},
+    guardian: {guardian},
+    student: {student},
+  };
+
+  /// قيمةُ `app` في `devices/register` و`sync/pull?app=` — والإدارةُ بقيمتها قبل التطبيق الواحد.
+  static String appId(String surface) => switch (surface) {
+        admin => defaultTargetPlatform == TargetPlatform.windows ? 'admin_desktop' : 'admin_mobile',
+        _ => surface,
+      };
 
   static String label(String surface) => switch (surface) {
+        admin => 'الإدارة',
         teacher => 'الأستاذ',
         guardian => 'ولي الأمر',
         student => 'الطالب',

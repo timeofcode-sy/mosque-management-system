@@ -13,7 +13,6 @@ workspace:
   - packages/mousqe_ui
   - packages/mousqe_installer
   - apps/nuzuln
-  - apps/admin_desktop
 
 melos:
   name: mousqe

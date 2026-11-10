@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:nuzuln/src/app.dart';
+import 'package:nuzuln/src/config.dart';
 import 'package:nuzuln/src/di/app_scope.dart';
+import 'package:nuzuln/src/features/admin/shell/desktop_shell.dart';
 import 'package:nuzuln/src/features/guardian/screens/guardian_shell.dart';
 import 'package:nuzuln/src/features/student/screens/student_shell.dart';
 import 'package:nuzuln/src/screens/login_screen.dart';
@@ -163,14 +165,68 @@ void main() {
     expect(pushTokenReads, 1);
   });
 
-  testWidgets('a staff account is turned away with a pointer to the admin app', (tester) async {
-    account('supervisor');
+  /// 🔄 1.3.0 — كان المشرفُ يُردّ إلى تطبيق الإدارة؛ والإدارةُ الآن صفةٌ في التطبيق الواحد.
+  testWidgets('a staff account opens the admin surface and registers as the admin app did', (tester) async {
+    for (final role in ['supervisor', 'admin', 'super_admin']) {
+      account(role);
+      when(() => api.institutes()).thenThrow(_offline());
+      await launch(tester);
+
+      await signIn(tester, 'staff@nuzuln.com');
+
+      expect(find.byType(DesktopShell), findsOneWidget, reason: role);
+      expect(dependencies.session.app, Surface.admin);
+      final registration =
+          verify(() => api.registerDevice(captureAny())).captured.single as Map<String, dynamic>;
+      // قيمةُ تطبيق الإدارة على الهاتف: مؤشّرُ المزامنة وتسميةُ «الأجهزة المزامِنة» كما كانا.
+      expect(registration['app'], 'admin_mobile', reason: role);
+      expect(registration.containsKey('fcm_token'), isFalse);
+
+      await dependencies.session.signOut();
+      await tester.pumpAndSettle();
+      clearInteractions(api);
+    }
+  });
+
+  testWidgets('an account with no role the app serves is turned away', (tester) async {
+    account('applicant');
     await launch(tester);
 
-    await signIn(tester, 'supervisor@nuzuln.com');
+    await signIn(tester, 'someone');
 
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.textContaining('تطبيق الإدارة'), findsOneWidget);
+    expect(find.textContaining('لا يحمل صفةً'), findsOneWidget);
     expect(tokens.token, isNull);
+  });
+
+  testWidgets('a teacher who is also a supervisor is asked which one to sign in as', (tester) async {
+    when(() => api.login(any())).thenAnswer(
+      (_) async => _response({
+        'token': '12|secret',
+        'user': {'id': 41, 'name': 'أحمد بن سعيد', 'roles': ['teacher', 'supervisor']},
+      }),
+    );
+    when(() => api.bootstrap()).thenAnswer((_) async => _response(_bootstrap('supervisor')));
+    when(() => api.institutes()).thenThrow(_offline());
+    await launch(tester);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'teacher1000');
+    await tester.enterText(fields.at(1), 'secret-pass');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('الدخول بصفة'), findsOneWidget);
+    expect(find.text('الإدارة'), findsOneWidget);
+    expect(find.text('الأستاذ'), findsOneWidget);
+
+    await tester.tap(find.text('الإدارة'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DesktopShell), findsOneWidget);
+
+    // الخروجُ يوقف دورةَ المزامنة فلا يبقى مؤقّتُها بعد الاختبار.
+    await dependencies.session.signOut();
+    await tester.pumpAndSettle();
   });
 }

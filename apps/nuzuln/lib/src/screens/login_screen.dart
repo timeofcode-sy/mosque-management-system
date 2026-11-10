@@ -43,7 +43,11 @@ class LoginScreen extends StatelessWidget {
           onSubmit: (username, password) => session.signIn(
             username: username,
             password: password,
-            chooseSurface: (candidates) => _chooseSurface(context, candidates),
+            chooseSurface: (candidates) => _chooseSurface(
+              context,
+              candidates,
+              saved: accounts?.registry.surfacesOf(username) ?? const {},
+            ),
           ),
         ),
       ),
@@ -110,19 +114,28 @@ class LoginScreen extends StatelessWidget {
         _ => fieldMessageFor(failure),
       };
 
+  /// 🔄 1.3.0 — اسمُ دخولٍ محفوظٌ بصفةٍ يُضاف ثانيةً: ما لم يُحفظ من صفاته أوّلاً، والمحفوظةُ معلَّمة.
   static Future<String?> _chooseSurface(
     BuildContext context,
-    List<String> candidates,
-  ) {
+    List<String> candidates, {
+    Set<String> saved = const {},
+  }) {
+    final ordered = [
+      ...candidates.where((surface) => !saved.contains(surface)),
+      ...candidates.where(saved.contains),
+    ];
+
     return showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('الدخول بصفة'),
         children: [
-          for (final surface in candidates)
+          for (final surface in ordered)
             SimpleDialogOption(
               onPressed: () => Navigator.of(context).pop(surface),
-              child: Text(Surface.label(surface)),
+              child: Text(
+                saved.contains(surface) ? '${Surface.label(surface)} — محفوظ على الجهاز' : Surface.label(surface),
+              ),
             ),
         ],
       ),

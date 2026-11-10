@@ -138,7 +138,7 @@ class AccountSwitcher extends ChangeNotifier {
     final previous = _current;
     final previousId = _currentId;
     previous.session.removeListener(_onSession);
-    previous.teacher.sync.stop();
+    previous.stopSync();
 
     await _open(id);
 
@@ -174,9 +174,10 @@ class AccountSwitcher extends ChangeNotifier {
 
   Future<void> _remember(SessionController session) async {
     final id = _currentId;
-    final duplicate = registry.duplicateOf(id, session.username);
+    final duplicate = registry.duplicateOf(id, session.username, session.app);
 
-    // الحسابُ نفسُه أُضيف مرّةً ثانية: يُفتح المحفوظُ ويُترك الجديد — فلا يكون للحساب مخزنان.
+    // الحسابُ نفسُه بالصفة نفسها أُضيف مرّةً ثانية: يُفتح المحفوظُ ويُترك الجديد — فلا يكون له مخزنان.
+    // وبصفةٍ أخرى (أستاذٌ ومشرف) حسابٌ ثانٍ يُحفظ بجانبه.
     if (duplicate != null && registry.byId(id) == null) {
       await session.signOut();
       await switchTo(duplicate.id);

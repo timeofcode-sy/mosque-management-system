@@ -101,6 +101,11 @@ class AppDependencies {
 /// وترمي حين تكون Firebase غير مهيَّأة (جهازٌ بلا Google Play Services مثلاً)،
 /// و[SessionController] يبتلع ذلك بنفسه فلا يُسقط الدخول.
 Future<String?> readPushToken() async {
+  // 🔄 1.3.0 — ويندوز بلا FCM (`firebase_messaging` لا يدعمه): يُسجَّل الجهازُ بلا توكن.
+  if (AppConfig.isDesktop) {
+    return null;
+  }
+
   final messaging = FirebaseMessaging.instance;
   final settings = await messaging.requestPermission();
 

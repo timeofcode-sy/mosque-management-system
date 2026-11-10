@@ -64,11 +64,10 @@ typedef DeviceDetailsReader = Future<Map<String, Object?>> Function();
 /// أو `null` إن عدل صاحبُه عن الدخول.
 typedef SurfaceChooser = Future<String?> Function(List<String> candidates);
 
-/// يُرمى حين يدخل التطبيقَ الموحَّدَ حسابٌ لا يحمل دوراً من أدواره — مشرفٌ مثلاً،
-/// وبابُه تطبيقُ الإدارة.
+/// يُرمى حين يدخل التطبيقَ الموحَّدَ حسابٌ لا يحمل دوراً من أدواره.
 class AccountNotForThisApp implements Exception {
   const AccountNotForThisApp([
-    this.message = 'هذا الحساب لا يفتح هذا التطبيق — حسابات الإدارة تدخل من تطبيق الإدارة.',
+    this.message = 'هذا الحساب لا يحمل صفةً يفتحها هذا التطبيق. راجع إدارة المعهد.',
   ]);
 
   final String message;
@@ -125,6 +124,8 @@ class SessionController extends ChangeNotifier {
     required String deviceUuid,
     String? app,
     List<String> surfaces = const [],
+    Map<String, Set<String>> surfaceRoles = const {},
+    String Function(String surface)? appIdOf,
     required String appLabel,
     ActiveInstitute? activeInstitute,
     PushTokenReader? pushToken,
@@ -139,6 +140,8 @@ class SessionController extends ChangeNotifier {
         _deviceUuid = deviceUuid,
         _app = app,
         _surfaces = surfaces,
+        _surfaceRoles = surfaceRoles,
+        _appIdOf = appIdOf,
         _appLabel = appLabel,
         _activeInstitute = activeInstitute ?? ActiveInstitute(),
         _pushTokenReader = pushToken,
@@ -162,6 +165,12 @@ class SessionController extends ChangeNotifier {
   final TokenStore _tokenStore;
   final String _deviceUuid;
   final List<String> _surfaces;
+
+  /// 🔄 1.3.0 — أدوارُ الخادم التي تفتح كلَّ سطح؛ والسطحُ الغائبُ عنها يفتحه الدورُ الذي باسمه.
+  final Map<String, Set<String>> _surfaceRoles;
+
+  /// قيمةُ `app` المرسلة للخادم لكلّ سطح — والسطحُ نفسُه حين لا تُمرَّر.
+  final String Function(String surface)? _appIdOf;
   String? _app;
   final String _appLabel;
   final ActiveInstitute _activeInstitute;
@@ -195,6 +204,10 @@ class SessionController extends ChangeNotifier {
   /// السطحُ العامل: ثابتُ التطبيق، أو ما حُسم عند الدخول في التطبيق الموحَّد —
   /// و`null` فيه قبل الدخول.
   String? get app => _app;
+
+  /// ما يُرسَل في `devices/register` و`sync/pull?app=` للسطح العامل — `admin_mobile` لصفة الإدارة
+  /// على الهاتف مثلاً، والسطحُ نفسُه لغيرها.
+  String? get appId => _app == null ? null : (_appIdOf?.call(_app!) ?? _app);
 
   String? get teacherUuid => _snapshot?.teacherUuid;
 
@@ -488,7 +501,7 @@ class SessionController extends ChangeNotifier {
     final roles = (user['roles'] as List<dynamic>? ?? const []).cast<String>();
     final candidates = [
       for (final surface in _surfaces)
-        if (roles.contains(surface)) surface,
+        if ((_surfaceRoles[surface] ?? {surface}).any(roles.contains)) surface,
     ];
 
     final chosen = switch (candidates) {
@@ -546,7 +559,7 @@ class SessionController extends ChangeNotifier {
     await _apiClient.registerDevice({
       ...details,
       'device_uuid': _deviceUuid,
-      'app': _app,
+      'app': appId,
       if (await _pushToken() case final String token) 'fcm_token': token,
     });
 

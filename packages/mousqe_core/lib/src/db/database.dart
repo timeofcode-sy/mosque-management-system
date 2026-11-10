@@ -46,9 +46,16 @@ part 'database.g.dart';
 /// ملفُّ مخزن الحساب الأوّل — ولكلّ حسابٍ أُضيف بعده ملفُّه ([AppDatabase.fileFor]).
 const String defaultDatabaseFile = 'mousqe.sqlite';
 
+/// مجلّدُ ملفّات المخزن: «مستنداتُ» التطبيق الخاصّة على أندرويد كما كانت، ومجلّدُ بياناته على ويندوز.
+///
+/// 🔄 1.3.0 — `getApplicationDocumentsDirectory` على ويندوز هو مجلّدُ «المستندات» الذي يفتحه صاحبُ
+/// الحاسوب كلَّ يوم، فلا يليق أن يجد فيه ملفّاتِ قاعدةٍ لا تعنيه. وهو ما كان برنامجُ الإدارة يتجنّبه.
+Future<Directory> databaseDirectory() =>
+    Platform.isWindows ? getApplicationSupportDirectory() : getApplicationDocumentsDirectory();
+
 QueryExecutor _openConnection([String name = defaultDatabaseFile]) {
   return LazyDatabase(() async {
-    final directory = await getApplicationDocumentsDirectory();
+    final directory = await databaseDirectory();
     final file = File(p.join(directory.path, name));
     return NativeDatabase.createInBackground(
       file,
@@ -129,7 +136,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// يحذف ملفَّ مخزن حسابٍ أُزيل — بعد إغلاقه.
   static Future<void> deleteFile(String file) async {
-    final directory = await getApplicationDocumentsDirectory();
+    final directory = await databaseDirectory();
     for (final suffix in const ['', '-wal', '-shm', '-journal']) {
       final target = File(p.join(directory.path, '$file$suffix'));
       if (await target.exists()) {

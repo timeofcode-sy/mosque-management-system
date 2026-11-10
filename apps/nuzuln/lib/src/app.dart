@@ -5,6 +5,9 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 import 'config.dart';
 import 'di/accounts.dart';
 import 'di/app_scope.dart';
+import 'features/admin/di/app_scope.dart' as admin;
+import 'features/admin/shell/desktop_shell.dart';
+import 'features/admin/theme.dart';
 import 'features/guardian/di/app_scope.dart' as guardian;
 import 'features/guardian/screens/guardian_shell.dart';
 import 'features/student/di/app_scope.dart' as student;
@@ -86,15 +89,30 @@ class _NuzulAppState extends State<NuzulApp> {
     super.dispose();
   }
 
-  /// دورةُ المزامنة للأستاذ وحده: وليُّ الأمر والطالب خارجَ `sync/pull` كلِّه،
+  /// دورةُ المزامنة للأستاذ وللإدارة (🔄 1.3.0) وحدهما: وليُّ الأمر والطالب خارجَ `sync/pull` كلِّه،
   /// يقرآن عند فتح كل شاشة ([CHECKPOINT-PHASE-7.1.MD §2](../../../../docs/checkpoints/CHECKPOINT-PHASE-7.1.MD)).
+  /// والعاملةُ دورةُ صفة الحساب وحدها.
   void _onSessionChanged() {
-    final sync = widget.dependencies.teacher.sync;
+    final deps = widget.dependencies;
+    final ready = _session.stage == SessionStage.ready;
 
-    if (_session.stage == SessionStage.ready && _session.app == Surface.teacher) {
-      sync.start();
+    if (ready && _session.app == Surface.teacher) {
+      deps.teacher.sync.start();
     } else {
-      sync.stop();
+      deps.teacher.sync.stop();
+    }
+
+    if (ready && _session.app == Surface.admin) {
+      deps.admin.sync.start();
+
+      // قائمةُ المعاهد تُجلب مرّةً عند الجهوز لا في كل بناء: بها وحدها يُعرف هل يظهر المبدّل أصلاً،
+      // وهي طلبُ شبكةٍ لا يصحّ أن يتكرّر مع كل إطار.
+      if (deps.admin.institutes.options.isEmpty) {
+        deps.admin.institutes.load();
+      }
+    } else {
+      deps.admin.sync.stop();
+      deps.admin.institutes.clear();
     }
 
     setState(() {});
@@ -103,11 +121,14 @@ class _NuzulAppState extends State<NuzulApp> {
   @override
   Widget build(BuildContext context) {
     final deps = widget.dependencies;
+    // ثيمُ الإدارة (الزرُّ العائم وهامشُ الحوار على الهاتف) لصفتها وحدها، عند `MousqeApp` لا حول هيكلها:
+    // الحواراتُ والشاشاتُ المدفوعة تُبنى تحت `MaterialApp`.
+    final ThemeData Function(ThemeData) themed = _session.app == Surface.admin ? adaptTheme : (theme) => theme;
 
     final app = MousqeApp(
       title: AppConfig.launcherName,
-      theme: MousqeTheme.light(),
-      darkTheme: MousqeTheme.dark(),
+      theme: themed(MousqeTheme.light()),
+      darkTheme: themed(MousqeTheme.dark()),
       appearance: widget.appearance,
       home: SplashGate(
         ready: _session.stage != SessionStage.starting,
@@ -146,13 +167,16 @@ class _NuzulAppState extends State<NuzulApp> {
           dependencies: deps.guardian,
           child: student.AppScope(
             dependencies: deps.student,
-            child: updater == null
-                ? contacted
-                : AppUpdateScope(
-                    updater: updater,
-                    appName: AppConfig.launcherName,
-                    child: contacted,
-                  ),
+            child: admin.AppScope(
+              dependencies: deps.admin,
+              child: updater == null
+                  ? contacted
+                  : AppUpdateScope(
+                      updater: updater,
+                      appName: AppConfig.launcherName,
+                      child: contacted,
+                    ),
+            ),
           ),
         ),
       ),
@@ -164,6 +188,8 @@ class _NuzulAppState extends State<NuzulApp> {
   Widget _home(String? surface) => KeyedSubtree(
         key: ValueKey(surface),
         child: switch (surface) {
+          // هيكلُ الإدارة نفسُه على الحاسوب والهاتف: قائمةٌ جانبية، ودون 600px شريطٌ سفلي و«المزيد».
+          Surface.admin => const DesktopShell(),
           Surface.teacher => const TeacherShell(),
           Surface.guardian => const GuardianShell(),
           Surface.student => const StudentShell(),
