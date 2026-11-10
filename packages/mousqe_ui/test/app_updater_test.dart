@@ -74,6 +74,7 @@ Map<String, dynamic> _update({
   bool mandatory = false,
   List<int>? file,
   String? sha,
+  String? openUrl,
 }) => {
   'uuid': '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
   'version': '1.0.0-beta.$build',
@@ -85,6 +86,7 @@ Map<String, dynamic> _update({
   'size': file?.length,
   'sha256': sha ?? (file == null ? null : sha256.convert(file).toString()),
   'download_url': null,
+  'open_url': openUrl,
   'download_path': 'app-updates/0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b/download',
   'changes': [
     {
@@ -103,6 +105,8 @@ void main() {
   late _FakeServer server;
   late _FakeInstaller installer;
   String? saved;
+  late List<Uri> opened;
+  late bool canOpen;
 
   AppUpdater updater({UpdateInstallKind kind = UpdateInstallKind.android}) {
     final dio = Dio()..httpClientAdapter = server;
@@ -119,10 +123,16 @@ void main() {
       installKind: kind,
       read: () async => saved,
       write: (value) async => saved = value,
+      openUrl: (url) async {
+        opened.add(url);
+        return canOpen;
+      },
     );
   }
 
   setUp(() async {
+    opened = [];
+    canOpen = true;
     work = await Directory.systemTemp.createTemp('nuzuln-update-test');
     server = _FakeServer();
     installer = _FakeInstaller();
@@ -157,6 +167,7 @@ void main() {
         expect(query['target'], 'mobile');
         expect(query['build'], 5);
         expect(query['device'], '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a50');
+        expect(query['links'], 1);
       },
     );
 
@@ -390,6 +401,39 @@ void main() {
     expect(const DownloadProgress(received: 1).fraction, isNull);
   });
 
+  group('open externally', () {
+    const play =
+        'https://play.google.com/store/apps/details?id=com.timeofcode.nuzuln';
+
+    test('opens the store link instead of downloading anything', () async {
+      server.update = _update(openUrl: play);
+      final subject = updater();
+      await subject.check(manual: true);
+
+      expect(subject.info!.opensPlayStore, isTrue);
+
+      await subject.download();
+
+      expect(opened, [Uri.parse(play)]);
+      expect(subject.stage, UpdateStage.available);
+      expect(installer.installed, isEmpty);
+      // سؤالُ التحقّق وحده: لا طلبَ تنزيل.
+      expect(server.requests, hasLength(1));
+    });
+
+    test('says so when the link cannot be opened', () async {
+      server.update = _update(openUrl: play);
+      canOpen = false;
+      final subject = updater();
+      await subject.check(manual: true);
+
+      await subject.download();
+
+      expect(subject.stage, UpdateStage.failed);
+      expect(subject.error, contains('Google Play'));
+    });
+  });
+
   group('screen', () {
     Widget host(AppUpdater subject, {Widget? child}) => MousqeApp(
       theme: MousqeTheme.light(),
@@ -416,6 +460,27 @@ void main() {
       expect(find.text('تحديث الآن'), findsOneWidget);
       expect(find.text('لاحقاً'), findsOneWidget);
       expect(find.text('تحديث إلزامي'), findsNothing);
+    });
+
+    testWidgets('a store release sends the user to Google Play', (
+      tester,
+    ) async {
+      server.update = _update(
+        mandatory: true,
+        openUrl: 'https://play.google.com/store/apps/details?id=com.timeofcode.nuzuln',
+      );
+      final subject = updater();
+      await tester.runAsync(() => subject.check(manual: true));
+
+      await tester.pumpWidget(host(subject));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('تحديث الآن'), findsNothing);
+      await tester.ensureVisible(find.text('التحديث من Google Play'));
+      await tester.tap(find.text('التحديث من Google Play'));
+      await tester.pump();
+
+      expect(opened, hasLength(1));
     });
 
     testWidgets('a mandatory update replaces the app and cannot be put off', (

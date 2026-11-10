@@ -18,7 +18,8 @@ use Livewire\WithFileUploads;
  * تحديثاتُ التطبيقات — أداة مبرمج (system.debug).
  *
  * ما يُنشر هنا يسأل عنه كلُّ تطبيقٍ عند فتحه (`GET /app-updates/check`)، فيعرض على صاحبه
- * الإصدارَ وسجلَّ تغييراته، وينزّله ويثبّته من داخله. والإصدارُ الإلزاميّ يحجب التطبيقَ حتى يُحدَّث.
+ * الإصدارَ وسجلَّ تغييراته، وينزّله ويثبّته من داخله — أو يفتح رابطَه خارجه (Google Play) إن
+ * نُشر كذلك. والإصدارُ الإلزاميّ يحجب التطبيقَ حتى يُحدَّث.
  *
  * وبطاقاتُ الأهداف في رأس الشاشة تجيب السؤالَ الذي وُجدت الميزةُ له: كم جهازاً بلغه الإصدار
  * الأخير، وكم بقي خلفه، وعلى أيّ بناء.
@@ -43,7 +44,8 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
 
     public bool $isMandatory = false;
 
-    /** مصدرُ الملف: مرفوعٌ إلى هذا الخادم، أو رابطٌ خارجي. */
+    /** مصدرُ التحديث: ملفٌّ مرفوعٌ إلى هذا الخادم (`file`)، أو رابطٌ مباشرٌ إلى الملف (`url`)، أو
+     * رابطٌ يفتحه التطبيقُ خارجه فيُحدَّث من هناك (`store` — صفحتُه في Google Play مثلاً). */
     public string $source = 'file';
 
     public string $externalUrl = '';
@@ -119,7 +121,11 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
         $this->title = (string) $release->title;
         $this->notes = (string) $release->notes;
         $this->isMandatory = $release->is_mandatory;
-        $this->source = $release->hasFile() || blank($release->external_url) ? 'file' : 'url';
+        $this->source = match (true) {
+            $release->hasFile() || blank($release->external_url) => 'file',
+            $release->opens_externally => 'store',
+            default => 'url',
+        };
         $this->externalUrl = (string) $release->external_url;
         $this->package = null;
         $this->publishNow = $release->published_at !== null;
@@ -166,9 +172,9 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
             'title' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'isMandatory' => ['boolean'],
-            'source' => ['required', 'in:file,url'],
+            'source' => ['required', 'in:file,url,store'],
             'package' => [$needsFile ? 'required' : 'nullable', 'file', 'max:307200', 'extensions:'.$target->extension()],
-            'externalUrl' => ['required_if:source,url', 'nullable', 'url:https,http', 'max:2048'],
+            'externalUrl' => ['required_if:source,url,store', 'nullable', 'url:https,http', 'max:2048'],
         ], [
             'version.regex' => 'اكتب الإصدار بصيغة 1.2.0 أو 1.2.0-beta.3.',
             'buildNumber.unique' => 'لهذا التطبيق إصدارٌ بهذا الرقم من قبل — رقمُ البناء يزيد مع كل نسخة.',
@@ -180,7 +186,7 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
             'title' => 'العنوان',
             'notes' => 'سجل التغييرات',
             'package' => 'الملف',
-            'externalUrl' => 'رابط التنزيل',
+            'externalUrl' => $this->source === 'store' ? 'رابط التحديث' : 'رابط التنزيل',
         ]);
 
         app(SaveAppRelease::class)->handle(
@@ -191,7 +197,8 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
                 'title' => $validated['title'],
                 'notes' => $validated['notes'],
                 'is_mandatory' => $this->isMandatory,
-                'external_url' => $this->source === 'url' ? $validated['externalUrl'] : null,
+                'external_url' => $this->source === 'file' ? null : $validated['externalUrl'],
+                'opens_externally' => $this->source === 'store',
                 // التعديلُ لا يغيّر تاريخ النشر الأول: هو ما تُرتَّب به سجلّاتُ التغيير على الأجهزة.
                 'published_at' => $this->publishNow ? ($existing?->published_at ?? now()) : null,
             ],
@@ -431,13 +438,18 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
                                     <span class="inline-flex items-center gap-1"><flux:icon name="document-arrow-down" class="size-4" />{{ $release->file_name }} · {{ $size($release->file_size) }}</span>
                                     <span class="inline-flex items-center gap-1" title="{{ $release->sha256 }}"><flux:icon name="finger-print" class="size-4" />SHA-256 {{ Str::limit((string) $release->sha256, 12, '…') }}</span>
                                 @elseif ($release->external_url)
+                                    @if ($release->opens_externally)
+                                        <span class="inline-flex items-center gap-1 text-ink"><flux:icon name="building-storefront" class="size-4" />يُفتح خارج التطبيق</span>
+                                    @endif
                                     <a href="{{ $release->external_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 underline decoration-dotted underline-offset-4" dir="ltr">
                                         <flux:icon name="link" class="size-4" />{{ Str::limit($release->external_url, 60) }}
                                     </a>
                                 @else
                                     <span class="inline-flex items-center gap-1 text-danger"><flux:icon name="exclamation-triangle" class="size-4" />بلا ملفّ</span>
                                 @endif
-                                <span>{{ number_format($release->downloads) }} تنزيل</span>
+                                @unless ($release->opens_externally)
+                                    <span>{{ number_format($release->downloads) }} تنزيل</span>
+                                @endunless
                                 @if ($release->published_at)
                                     <span>نُشر {{ $release->published_at->format('Y-m-d H:i') }}</span>
                                 @endif
@@ -489,9 +501,10 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
             <flux:textarea wire:model="notes" label="سجل التغييرات" rows="6" placeholder="بندٌ في كل سطر" description="كلُّ سطرٍ بندٌ يراه المستخدم في شاشة التحديث." data-test="release-notes" />
 
             <div class="flex flex-col gap-3">
-                <flux:radio.group wire:model.live="source" label="الملف" variant="segmented">
+                <flux:radio.group wire:model.live="source" label="طريقة التحديث" variant="segmented" data-test="release-source">
                     <flux:radio value="file" label="رفعه إلى الخادم" icon="arrow-up-tray" />
-                    <flux:radio value="url" label="رابط خارجي" icon="link" />
+                    <flux:radio value="url" label="رابط مباشر" icon="link" />
+                    <flux:radio value="store" label="Google Play" icon="building-storefront" />
                 </flux:radio.group>
 
                 @if ($source === 'file')
@@ -538,8 +551,21 @@ new #[Title('تحديثات التطبيقات')] class extends Component {
                         </flux:text>
                         <flux:error name="package" />
                     </div>
+                @elseif ($source === 'url')
+                    <flux:input wire:model="externalUrl" type="url" placeholder="https://…" dir="ltr" description="رابطٌ مباشر إلى الملف نفسِه، لا إلى صفحةٍ فيها زرّ تنزيل. ينزّله التطبيق ويثبّته من داخله." data-test="release-url" />
                 @else
-                    <flux:input wire:model="externalUrl" type="url" placeholder="https://…" dir="ltr" description="رابطٌ مباشر إلى الملف نفسِه، لا إلى صفحةٍ فيها زرّ تنزيل." data-test="release-url" />
+                    <div class="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+                        <div class="flex flex-wrap items-end gap-2">
+                            <flux:input wire:model="externalUrl" type="url" placeholder="https://play.google.com/store/apps/details?id=…" dir="ltr" label="رابط التحديث" class="min-w-0 flex-1" data-test="release-url" />
+                            @if ($target === AppTarget::Mobile->value)
+                                <flux:button wire:click="$set('externalUrl', '{{ AppRelease::PLAY_URL }}')" size="sm" variant="ghost" icon="building-storefront">صفحة نزلاً</flux:button>
+                            @endif
+                        </div>
+                        <flux:text size="sm" class="text-muted">
+                            لا يُنزَّل شيءٌ داخل التطبيق: يرى المستخدم سجلَّ التغييرات وزرّ «التحديث من Google Play» يفتح هذا الرابط، فيحدّث من المتجر.
+                            ولا يصل هذا الإصدارُ إلا النسخَ التي تعرف فتحَ الرابط — الأقدمُ منها لا تراه.
+                        </flux:text>
+                    </div>
                 @endif
             </div>
 

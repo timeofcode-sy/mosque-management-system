@@ -12,6 +12,7 @@ class AppUpdateInfo {
     this.size,
     this.sha256,
     this.downloadUrl,
+    this.openUrl,
     this.changes = const [],
   });
 
@@ -26,6 +27,7 @@ class AppUpdateInfo {
     size: (json['size'] as num?)?.toInt(),
     sha256: json['sha256'] as String?,
     downloadUrl: json['download_url'] as String?,
+    openUrl: json['open_url'] as String?,
     downloadPath: json['download_path'] as String,
     changes: [
       for (final change in (json['changes'] as List? ?? const []))
@@ -54,6 +56,19 @@ class AppUpdateInfo {
 
   /// نسبةً إلى عنوان الـ API: `app-updates/<uuid>/download`.
   final String downloadPath;
+
+  /// رابطٌ يُفتح خارج التطبيق (صفحتُه في Google Play مثلاً) فيُحدَّث من هناك — لا يُنزَّل شيءٌ
+  /// داخل التطبيق. `null` للملفّ الذي يُنزَّل ويُثبَّت من داخله.
+  final String? openUrl;
+
+  bool get opensExternally => openUrl != null && openUrl!.isNotEmpty;
+
+  /// الرابطُ إلى Google Play: يُسمّى المتجرُ باسمه على الزرّ.
+  bool get opensPlayStore {
+    final host = Uri.tryParse(openUrl ?? '')?.host ?? '';
+
+    return host == 'play.google.com' || (openUrl ?? '').startsWith('market:');
+  }
 
   /// كلُّ ما فات الجهازَ، الأحدثُ أوّلاً.
   final List<ReleaseChange> changes;

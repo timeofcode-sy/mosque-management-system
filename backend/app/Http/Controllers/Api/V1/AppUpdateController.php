@@ -29,6 +29,8 @@ class AppUpdateController extends Controller
             'build' => ['required', 'integer', 'min:0'],
             'version' => ['nullable', 'string', 'max:32'],
             'device' => ['nullable', 'uuid'],
+            // نسخةٌ تعرف فتحَ رابطِ التحديث خارجها (Google Play).
+            'links' => ['nullable', 'boolean'],
         ]);
 
         $target = AppTarget::from($validated['target']);
@@ -41,7 +43,7 @@ class AppUpdateController extends Controller
         return response()->json([
             'target' => $target->value,
             'current_build' => $build,
-            'update' => $updates->check($target, $build),
+            'update' => $updates->check($target, $build, (bool) ($validated['links'] ?? false)),
         ]);
     }
 

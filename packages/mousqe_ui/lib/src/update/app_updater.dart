@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mousqe_installer/mousqe_installer.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_update_info.dart';
 import 'windows_update.dart';
@@ -46,7 +47,8 @@ enum UpdateInstallKind {
 }
 
 /// تحديثُ التطبيق من داخله: يسأل الخادمَ عن إصدارٍ أحدث، وينزّله بتقدّمٍ وسرعةٍ ظاهرين ويستأنف ما
-/// انقطع، ويتحقّق من بصمته، ثم يثبّته.
+/// انقطع، ويتحقّق من بصمته، ثم يثبّته. وإصدارٌ نُشر رابطاً خارجياً (Google Play) يُفتح رابطُه
+/// ويُحدَّث من هناك ([AppUpdateInfo.openUrl]).
 ///
 /// كائنٌ واحد لكل تطبيق يعيش ما عاش، فإغلاقُ شاشة التحديث لا يوقف تنزيلاً جارياً.
 class AppUpdater extends ChangeNotifier {
@@ -63,8 +65,10 @@ class AppUpdater extends ChangeNotifier {
     this.read,
     this.write,
     this.beforeRestart,
+    Future<bool> Function(Uri url)? openUrl,
     bool? checkInDebug,
   }) : _baseUrl = baseUrl,
+       _openUrl = openUrl ?? _launchExternally,
        _deviceUuid = deviceUuid,
        _installedVersion = installedVersion ?? _readInstalledVersion,
        _workDirectory = workDirectory ?? getTemporaryDirectory,
@@ -94,6 +98,7 @@ class AppUpdater extends ChangeNotifier {
   final Dio _dio;
   final ApkInstaller _installer;
   final Future<void> Function(File archive) _applyWindowsUpdate;
+  final Future<bool> Function(Uri url) _openUrl;
   final bool _checkInDebug;
 
   /// ما بين سؤالين تلقائيين للخادم حين يعود التطبيقُ إلى الواجهة.
@@ -193,6 +198,8 @@ class AppUpdater extends ChangeNotifier {
           'build': installed.build,
           'version': installed.version,
           if (device != null && device.isNotEmpty) 'device': device,
+          // تعرف فتحَ رابط التحديث خارجها: الخادمُ يعرض عليها ما نُشر لـ Google Play أيضاً.
+          'links': 1,
         },
         options: Options(
           headers: {'Accept': 'application/json'},
@@ -267,6 +274,9 @@ class AppUpdater extends ChangeNotifier {
   }
 
   /// ينزّل الإصدار ثم يتحقّق منه ثم يثبّته. ما انقطع يُستأنف من حيث وقف (`Range`).
+  ///
+  /// وإصدارٌ رابطُه يُفتح خارج التطبيق لا يُنزَّل: يُفتح الرابطُ (Google Play) ويبقى متاحاً، فإن
+  /// عاد صاحبُ الجهاز دون أن يحدّث وجد الزرَّ نفسَه. ومن حدّث عاد إلى تطبيقٍ جديد لا يرى العرض.
   Future<void> download() async {
     final info = _info;
 
@@ -274,6 +284,10 @@ class AppUpdater extends ChangeNotifier {
         _stage == UpdateStage.downloading ||
         _stage == UpdateStage.verifying) {
       return;
+    }
+
+    if (info.opensExternally) {
+      return _openExternally(info);
     }
 
     _stage = UpdateStage.downloading;
@@ -458,6 +472,30 @@ class AppUpdater extends ChangeNotifier {
     super.dispose();
   }
 
+  Future<void> _openExternally(AppUpdateInfo info) async {
+    _error = null;
+    var opened = false;
+
+    try {
+      final url = Uri.tryParse(info.openUrl!);
+      opened = url != null && await _openUrl(url);
+    } catch (_) {
+      opened = false;
+    }
+
+    if (opened) {
+      _stage = UpdateStage.available;
+    } else {
+      _fail(
+        info.opensPlayStore
+            ? 'تعذّر فتح Google Play. حدّث التطبيق من المتجر مباشرةً، أو أعد المحاولة.'
+            : 'تعذّر فتح رابط التحديث. أعد المحاولة بعد قليل.',
+      );
+    }
+
+    notifyListeners();
+  }
+
   Future<void> _verifyAndInstall(File file, AppUpdateInfo info) async {
     _stage = UpdateStage.verifying;
     notifyListeners();
@@ -540,6 +578,10 @@ class AppUpdater extends ChangeNotifier {
       'الخادم لم يُرسل ملفَّ التحديث. أعد المحاولة بعد قليل.',
     _ => 'انقطع الاتصال أثناء التنزيل. أعد المحاولة — يُستأنف من حيث وقف.',
   };
+
+  /// في تطبيقه لا داخل هذا التطبيق: رابطُ Google Play يفتحه المتجرُ نفسُه على أندرويد.
+  static Future<bool> _launchExternally(Uri url) =>
+      launchUrl(url, mode: LaunchMode.externalApplication);
 
   static UpdateInstallKind _platformKind() {
     if (kIsWeb) {

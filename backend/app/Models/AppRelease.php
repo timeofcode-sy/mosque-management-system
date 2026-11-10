@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'target', 'version', 'build_number', 'title', 'notes', 'is_mandatory',
-    'file_path', 'file_name', 'file_size', 'sha256', 'external_url', 'published_at', 'created_by',
+    'file_path', 'file_name', 'file_size', 'sha256', 'external_url', 'opens_externally', 'published_at', 'created_by',
 ])]
 class AppRelease extends Model
 {
@@ -29,6 +29,9 @@ class AppRelease extends Model
 
     public const DIRECTORY = 'app-releases';
 
+    /** صفحةُ «نزلاً» في Google Play — يقترحها النموذجُ لإصدارٍ يُحدَّث من المتجر. */
+    public const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.timeofcode.nuzuln';
+
     /**
      * @return array<string, string>
      */
@@ -38,6 +41,7 @@ class AppRelease extends Model
             'target' => AppTarget::class,
             'build_number' => 'integer',
             'is_mandatory' => 'boolean',
+            'opens_externally' => 'boolean',
             'file_size' => 'integer',
             'downloads' => 'integer',
             'published_at' => 'datetime',
@@ -73,6 +77,14 @@ class AppRelease extends Model
     public function hasFile(): bool
     {
         return $this->file_path !== null;
+    }
+
+    /**
+     * رابطٌ يفتحه التطبيقُ خارجه (Google Play مثلاً) فيُحدَّث من هناك — لا ملفٌّ ينزّله ويثبّته هو.
+     */
+    public function opensExternally(): bool
+    {
+        return ! $this->hasFile() && $this->opens_externally && ! blank($this->external_url);
     }
 
     /**

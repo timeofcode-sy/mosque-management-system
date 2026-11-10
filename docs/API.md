@@ -1274,6 +1274,7 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 | `target` | `mobile` (نزلاً للهاتف) · `admin_android` · `admin_desktop` — أسماءُ `scripts/export-apps.ps1` نفسُها |
 | `build` | رقمُ البناء المثبَّت — **وحده ما يُقارَن** |
 | `version` · `device` | اختياريان: يُحفظان في `app_installs` فيرى المبرمج كم جهازاً على كل بناء |
+| `links` | `1`: النسخةُ تعرف فتحَ رابط التحديث خارجها (`open_url`). بدونه لا تُعرض عليها إصداراتُ Google Play |
 
 ```json
 {
@@ -1283,7 +1284,7 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
     "uuid": "…", "version": "1.0.0-beta.6", "build_number": 6, "title": "…",
     "mandatory": false, "published_at": "…",
     "file_name": "nuzuln-mobile-1.0.0-beta.6-b6.apk", "size": 40023456, "sha256": "…",
-    "download_url": null, "download_path": "app-updates/<uuid>/download",
+    "download_url": null, "open_url": null, "download_path": "app-updates/<uuid>/download",
     "changes": [{ "version": "1.0.0-beta.6", "build_number": 6, "title": "…", "mandatory": false, "notes": ["…"], "published_at": "…" }]
   }
 }
@@ -1293,4 +1294,5 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 - **`mandatory` يُحسب من كل ما فات الجهاز** لا من الأخير وحده: جهازٌ على 3، والبناءُ 4 إلزاميّ والبناءُ 5 اختياريّ، يُعرض عليه 5 إلزامياً.
 - `changes`: كلُّ ما فات الجهازَ، الأحدثُ أولاً، ≤10. والبنودُ أسطرُ الحقل في اللوحة بلا علامات القوائم.
 - الملفُّ المرفوع يُنزَّل من **`download_path` نسبةً إلى عنوان الـ API الذي سأله التطبيق** (فيعمل على الخادم المحلّي كما على الرئيسي)، ومعه `size` و`sha256` يتحقّق منهما التطبيق قبل التثبيت. والرابطُ الخارجي في `download_url` بلا بصمة.
+- **`open_url`**: إصدارٌ نُشر «Google Play» — رابطٌ يفتحه التطبيقُ خارجه فيُحدَّث من المتجر، ولا يُنزَّل شيء (`download_url` و`size` و`sha256` فارغة). لا يصل إلا سؤالاً فيه `links=1`، ولا يُحسب إلزامُه لما سواه: النسخُ الأقدم كانت ستنزّل صفحةَ المتجر ملفّاً.
 - `GET /app-updates/{uuid}/download`: الإصدارُ المنشور وحده (المسودّة 404). يدعم `Range` فيُستأنف التنزيلُ المنقطع، ويُعدّ التنزيلُ مرّةً عند أول طلبٍ لا عند كل استئناف. والرابطُ الخارجي يُحوَّل إليه (302).

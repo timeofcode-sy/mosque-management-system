@@ -15,13 +15,16 @@ use Illuminate\Support\Facades\Storage;
  * وصله هو ما رُفع بايتاً ببايت قبل أن يعرضه على المثبّت. والرابطُ الخارجي بلا بصمة: لا يُنزَّل
  * إلى الخادم ليُحسب، والتطبيقُ يكتفي معه بالحجم الذي يرسله المصدر.
  *
+ * والرابطُ نوعان: **مباشرٌ** إلى الملف ينزّله التطبيقُ ويثبّته كالمرفوع، أو **يُفتح خارج التطبيق**
+ * (`opens_externally`) — صفحةُ التطبيق في Google Play مثلاً — فيُحدَّث صاحبُ الجهاز من هناك.
+ *
  * ملفٌّ يُستبدل، أو إصدارٌ يتحوّل إلى رابطٍ خارجي، يُحذف ملفُّه القديم — لا يبقى على القرص ما
  * لا يشير إليه صفّ.
  */
 class SaveAppRelease
 {
     /**
-     * @param  array{target: string, version: string, build_number: int|string, title?: string|null, notes?: string|null, is_mandatory?: bool, external_url?: string|null, published_at?: mixed}  $attributes
+     * @param  array{target: string, version: string, build_number: int|string, title?: string|null, notes?: string|null, is_mandatory?: bool, external_url?: string|null, opens_externally?: bool, published_at?: mixed}  $attributes
      */
     public function handle(array $attributes, ?UploadedFile $file = null, ?User $author = null, ?AppRelease $existing = null): AppRelease
     {
@@ -52,6 +55,7 @@ class SaveAppRelease
                 'file_size' => $disk->size($path),
                 'sha256' => hash_file('sha256', $disk->path($path)),
                 'external_url' => null,
+                'opens_externally' => false,
             ];
 
             if ($existing?->file_path !== null && $existing->file_path !== $path) {
@@ -60,6 +64,7 @@ class SaveAppRelease
         } elseif (! blank($attributes['external_url'] ?? null)) {
             $payload += [
                 'external_url' => trim((string) $attributes['external_url']),
+                'opens_externally' => (bool) ($attributes['opens_externally'] ?? false),
                 'file_path' => null,
                 'file_name' => null,
                 'file_size' => null,

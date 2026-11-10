@@ -103,6 +103,33 @@ class AppReleasesScreenTest extends TestCase
             ->assertHasNoErrors();
     }
 
+    public function test_a_release_can_send_users_to_google_play(): void
+    {
+        Livewire::test('pages::system.app-releases')
+            ->call('create', 'mobile')
+            ->set('version', '1.2.5')
+            ->set('buildNumber', 26)
+            ->set('source', 'store')
+            ->call('save')
+            ->assertHasErrors(['externalUrl' => 'required_if'])
+            ->set('externalUrl', AppRelease::PLAY_URL)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $release = AppRelease::query()->where('build_number', 26)->sole();
+        $this->assertTrue($release->opensExternally());
+        $this->assertSame(AppRelease::PLAY_URL, $release->external_url);
+
+        Livewire::test('pages::system.app-releases')
+            ->call('edit', $release->uuid)
+            ->assertSet('source', 'store')
+            ->assertSee('يُفتح خارج التطبيق')
+            ->set('source', 'url')
+            ->call('save');
+
+        $this->assertFalse($release->refresh()->opens_externally);
+    }
+
     public function test_a_new_release_suggests_the_next_build_number(): void
     {
         AppRelease::factory()->build(6)->create();

@@ -154,6 +154,28 @@ class AppUpdateTest extends TestCase
             ->assertRedirect('https://downloads.example.com/n.apk');
     }
 
+    public function test_a_store_release_is_opened_not_downloaded_and_only_by_apps_that_can(): void
+    {
+        AppRelease::factory()->build(6)->create(['external_url' => 'https://downloads.example.com/n.apk']);
+        AppRelease::factory()->build(7)->mandatory()->create([
+            'external_url' => AppRelease::PLAY_URL,
+            'opens_externally' => true,
+        ]);
+
+        $update = $this->getJson('/api/v1/app-updates/check?target=mobile&build=5&links=1')->json('update');
+
+        $this->assertSame(7, $update['build_number']);
+        $this->assertSame(AppRelease::PLAY_URL, $update['open_url']);
+        $this->assertNull($update['download_url']);
+        $this->assertTrue($update['mandatory']);
+
+        // نسخةٌ لا تعرف فتحَ الرابط كانت ستنزّل صفحةَ المتجر ملفّاً: لا تراه ولا إلزامَه.
+        $this->getJson('/api/v1/app-updates/check?target=mobile&build=5')
+            ->assertJsonPath('update.build_number', 6)
+            ->assertJsonPath('update.open_url', null)
+            ->assertJsonPath('update.mandatory', false);
+    }
+
     public function test_a_draft_cannot_be_downloaded(): void
     {
         $release = AppRelease::factory()->build(6)->draft()->create();
@@ -180,5 +202,26 @@ class AppUpdateTest extends TestCase
 
         Storage::disk(AppRelease::DISK)->assertMissing($path);
         $this->assertNull($release->refresh()->sha256);
+    }
+
+    public function test_uploading_a_file_over_a_store_link_makes_it_a_download_again(): void
+    {
+        Storage::fake(AppRelease::DISK);
+        $save = app(SaveAppRelease::class);
+
+        $release = $save->handle([
+            'target' => 'mobile', 'version' => '1.0.0', 'build_number' => 7,
+            'external_url' => AppRelease::PLAY_URL, 'opens_externally' => true,
+        ]);
+        $this->assertTrue($release->opensExternally());
+
+        $release = $save->handle(
+            ['target' => 'mobile', 'version' => '1.0.0', 'build_number' => 7],
+            UploadedFile::fake()->createWithContent('app.apk', 'apk'),
+            existing: $release,
+        );
+
+        $this->assertFalse($release->opens_externally);
+        $this->assertFalse($release->opensExternally());
     }
 }

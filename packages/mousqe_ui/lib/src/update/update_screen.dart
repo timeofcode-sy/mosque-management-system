@@ -388,7 +388,7 @@ class _Available extends StatelessWidget {
               icon: info.mandatory ? NzIcons.lockClosed : NzIcons.star,
             ),
             const Spacer(),
-            if (size != null)
+            if (size != null && !info.opensExternally)
               Text(
                 ltr(formatBytes(size)),
                 style: NzType.caption.copyWith(color: c.inkMuted),
@@ -430,8 +430,15 @@ class _Available extends StatelessWidget {
         const SizedBox(height: NzSpace.s5),
         FilledButton.icon(
           onPressed: updater.download,
-          icon: const NzIcon(NzIcons.download, size: 20),
-          label: const Text('تحديث الآن'),
+          icon: NzIcon(
+            info.opensExternally ? NzIcons.externalLink : NzIcons.download,
+            size: 20,
+          ),
+          label: Text(switch (info) {
+            _ when info.opensPlayStore => 'التحديث من Google Play',
+            _ when info.opensExternally => 'فتح رابط التحديث',
+            _ => 'تحديث الآن',
+          }),
         ),
         if (onLater != null) ...[
           const SizedBox(height: NzSpace.s2),
@@ -439,7 +446,13 @@ class _Available extends StatelessWidget {
         ],
         const SizedBox(height: NzSpace.s2),
         Text(
-          'يُنزَّل التحديث ويُثبَّت من داخل التطبيق، دون متصفّح ولا ملفّاتٍ تبحث عنها.',
+          switch (info) {
+            _ when info.opensPlayStore =>
+              'يُفتح $appName في Google Play: اضغط «تحديث» هناك، وتبقى بياناتك كما هي.',
+            _ when info.opensExternally =>
+              'يُفتح رابطُ التحديث خارج التطبيق، وتبقى بياناتك كما هي.',
+            _ => 'يُنزَّل التحديث ويُثبَّت من داخل التطبيق، دون متصفّح ولا ملفّاتٍ تبحث عنها.',
+          },
           textAlign: TextAlign.center,
           style: NzType.caption.copyWith(color: c.inkMuted),
         ),
