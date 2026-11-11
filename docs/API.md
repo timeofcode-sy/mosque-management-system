@@ -60,14 +60,14 @@
 | الطريقة | المسار | الغرض | الحارس |
 |---|---|---|---|
 | `POST` | `/auth/login` | توكن Sanctum مقابل `username` + كلمة المرور | — (مفتوحة) |
-| `POST` | `/auth/logout` | إبطال التوكن الحالي وحده | `auth:sanctum` |
+| `POST` | `/auth/logout` | إبطال التوكن الحالي وحده، وإشعاراتِ الجهاز التي سُجّلت به (🔄 1.3.0) | `auth:sanctum` |
 | `GET` | `/auth/me` | هوية صاحب التوكن | `auth:sanctum` |
 | `POST` | `/devices/register` | فتح مؤشّر مزامنة للجهاز + تسجيل `fcm_token` | `auth:sanctum` |
 | `GET` | `/app-updates/check` | هل لهذه النسخة تحديث؟ وسجلُّ ما فاتها — [التفصيل](#تحديثات-التطبيقات) | — (مفتوحة، 60/دقيقة) |
 | `GET` | `/app-updates/{uuid}/download` | ملفُّ الإصدار، بدعم `Range` للاستئناف | — (مفتوحة، 120/دقيقة) |
 | `GET` | `/bootstrap` | لقطة أولى لنطاق المستخدم — أول استدعاء بعد الدخول | `institute.scope` |
 | `GET` | `/institutes` ✅ م.6.1 | معاهد صاحب التوكن — مصدر مبدّل المعاهد | `institute.scope` |
-| `GET` | `/sync/pull` | تغييرات `change_log` منذ `since` ضمن نطاق المستخدم | `permission:sync.pull` |
+| `GET` | `/sync/pull` | تغييرات `change_log` منذ `since` ضمن نطاق المستخدم. 🔄 1.3.0: ليست لوليّ الأمر ولا للطالب | `permission:sync.pull` |
 | `POST` | `/sync/push` | دفعة عمليات أوف-لاين بـ`op_uuid` (idempotent)، والردّ `applied` · `skipped` · `deferred` · `failed` (🔄 1.2.4) | `permission:sync.push` |
 | `GET` | `/sync/conflicts` ✅ م.6.1 | تعارضات المعهد — معلّقةً أو مراجَعة | `permission:conflicts.review` |
 | `POST` | `/sync/conflicts/{uuid}/resolve` ✅ م.6.1 | الحكم: قيمة الجهاز أم قيمة الخادم | `permission:conflicts.review` |
@@ -184,7 +184,10 @@ spatie غير مضبوط. صار `AuthController::identity()` يحسم النط�
 ### 3.2 `POST /auth/logout` · `GET /auth/me`
 
 `logout` يحذف **التوكن الحالي وحده** (`currentAccessToken()->delete()`) فلا يُخرج بقيةَ أجهزة
-المستخدم ⇒ `{"message":"تم تسجيل الخروج."}`.
+المستخدم ⇒ `{"message":"تم تسجيل الخروج."}`. 🔄 1.3.0 — **ويحذف صفَّ الإشعارات (`devices`) الذي سجّله هذا
+التوكن** (`devices.personal_access_token_id`): كان هاتفُ العائلة يبقى يتلقّى إشعاراتِ أبٍ خرج منه. وصفوفُ ما قبل
+1.3.0 بلا توكنٍ مربوط، فتُربط حين يعيد الجهازُ تسجيلَه بعد التحديث. ودخولٌ بجلسة الويب (لا توكنَ مخزَّناً) يخرج
+بلا خطأ — كان يسقط بـ500.
 `me` يعيد نفس كائن `user` أعلاه بلا تغليف (`id`, `name`, `username`, `email`, `roles`).
 
 ### 3.3 `POST /devices/register`
@@ -193,7 +196,7 @@ spatie غير مضبوط. صار `AuthController::identity()` يحسم النط�
 // الطلب
 {
   "device_uuid": "0199…",     // مطلوب · uuid يولّده العميل ويثبت مدى عمر التثبيت
-  "app": "teacher",           // مطلوب · ≤24 — نفس القيمة تُرسل لاحقاً في sync/pull
+  "app": "teacher",           // مطلوب — teacher · guardian · student · admin_mobile · admin_desktop (🔄 1.3.0: كان نصّاً حرّاً)، ونفسُها في sync/pull
   "platform": "android",      // اختياري ≤32
   "app_version": "1.0.0",     // اختياري ≤32
   "fcm_token": "…",           // اختياري ≤512 — يُكتب في devices
@@ -1011,6 +1014,22 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `badge.award` · `badge.revoke` ✅ م.10.4 | `badges.award` — وحدودُ الأستاذ (حلقاتُه، والشاراتُ المأذونة) في `AwardStudentBadge` نفسِه |
 | ما عداها | كما كان: `sync.push` على المسار وحدها |
 
+### 🔄 1.3.0 — الأستاذُ يكتب في حلقاته وحدها
+
+`SyncPush::assertWithinTeacherCircles`: حاملُ دور الأستاذ **بلا `students.manage`** (المشرفُ ومن فوقه يكتبون في أي
+حلقة، ولو كانوا أساتذةً أيضاً) لا يكتب إلا في حلقاته القائمة (`course_circle_teacher.left_on` فارغ):
+
+| النوع | يُرفض حين |
+|---|---|
+| `attendance.session.open` · `attendance.take` · `attendance.session.complete` | الحلقةُ (أو حلقةُ الجلسة) ليست من حلقاته |
+| `recitation.save` | الجلسةُ ليست في حلقاته، أو الطالبُ ليس فيها |
+| `points.award` · `excuse.submit` | الطالبُ ليس مسجَّلاً في حلقةٍ من حلقاته |
+| `recitation.delete` | التسميعُ لطالبٍ ليس في حلقاته |
+| `points.delete` | **المنحةُ ليست منه** (`awarded_by`) — لا يحذف ما منحه المشرفُ أو أستاذٌ آخر |
+
+وما لا يُعثر عليه (جلسةٌ أو صفٌّ زال) يُترك لمعالِجه كما كان. والرفضُ في `failed[]` برسالة «هذه الحلقةُ أو هذا
+الطالبُ ليس في حلقاتك.» — والأستاذُ البديل يُسنَد إلى الحلقة أوّلاً.
+
 ### صلاحياتُ الأستاذ الفردية 🔄 2026-10-23
 
 ثلاثُ صلاحياتٍ لا يمنحها دورُ «أستاذ» كلُّه بل بطاقةُ كلِّ أستاذ (شاشة «الأساتذة» في اللوحة والديسكتوب):
@@ -1271,7 +1290,7 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 
 | المعامل | |
 |---|---|
-| `target` | `mobile` (نزلاً للهاتف) · `admin_android` · `admin_desktop` — أسماءُ `scripts/export-apps.ps1` نفسُها |
+| `target` | `mobile` (أندرويد) · `windows` — أسماءُ `scripts/export-apps.ps1` نفسُها. 🔄 1.3.0: `admin_desktop` (برنامجُ الإدارة القديم) يُقرأ `windows` فيحدّث نفسه إلى التطبيق الواحد، و`admin_android` متوقّفٌ يُجاب بلا جديد |
 | `build` | رقمُ البناء المثبَّت — **وحده ما يُقارَن** |
 | `version` · `device` | اختياريان: يُحفظان في `app_installs` فيرى المبرمج كم جهازاً على كل بناء |
 | `links` | `1`: النسخةُ تعرف فتحَ رابط التحديث خارجها (`open_url`). بدونه لا تُعرض عليها إصداراتُ Google Play |

@@ -32,11 +32,11 @@ mousqe/
 │    └─ mousqe_ui     ← ثيم التطبيقات فوق nuzul_ui + ودجتس مشتركة (الشارات، البطاقات، المزامنة، الدخول)
 │
 └─ apps/
-     ├─ nuzuln/        🔄 2026-10-11 · Android — تطبيقٌ واحد بثلاثة أسطح يحسمها دورُ الحساب:
-     │    ├─ features/teacher/   ✅ م.5.3–5.4 ── REST /api/v1 + مزامنة أوف-لاين
-     │    ├─ features/guardian/  ✅ م.7.1–7.4 ── بلا مزامنة — REST + لقطات
-     │    └─ features/student/   ✅ م.8.1–8.2 ── بلا مزامنة — REST + لقطات
-     └─ admin_desktop/ ✅ م.6.1–6.6 · Windows + Android ── REST /api/v1 + مزامنة أوف-لاين
+     └─ nuzuln/        🔄 1.3.0 · Android + Windows — تطبيقٌ واحد بأربع صفات يحسمها دورُ الحساب:
+          ├─ features/admin/     ✅ م.6.1–6.6 ── REST /api/v1 + مزامنة أوف-لاين (كان apps/admin_desktop حتى 1.2.5)
+          ├─ features/teacher/   ✅ م.5.3–5.4 ── REST /api/v1 + مزامنة أوف-لاين
+          ├─ features/guardian/  ✅ م.7.1–7.4 ── بلا مزامنة — REST + لقطات
+          └─ features/student/   ✅ م.8.1–8.2 ── بلا مزامنة — REST + لقطات
 ```
 
 مسار البيانات — الكتابة تلتقي في `app/Actions/` مهما كان مصدرها:
@@ -218,7 +218,7 @@ REST مباشر     ┘                                              (صفٌّ �
 5. المشرف على اللوحة
    لا مزامنة أصلاً — pages::attendance.index يقرأ AttendanceBoardQuery من نفس الجداول فوراً.
 
-6. الديسكتوب
+6. صفةُ الإدارة في التطبيق (admin_mobile على أندرويد، admin_desktop على ويندوز)
    GET /api/v1/sync/pull?since={last_pulled_seq}&app=admin_desktop&device_uuid=…
    ⇒ SyncPull يعيد صفوف change_log ضمن scope_key نفسه ⇒ يحدّث sync_devices.last_pulled_seq
    ⇒ mousqe_core يطبّقها على drift المحلي.
