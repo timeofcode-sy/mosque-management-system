@@ -16,6 +16,28 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.3.0 - build 27 - 2026-11-11
+
+Commit `3723862` - apps: mobile, windows, mobile_play
+
+- تطبيق واحد لكل الصفات: الأستاذ وولي الأمر والطالب والإدارة على أندرويد (Google Play) وويندوز
+- الإدارة صارت صفة في نزلاً، وتطبيق الإدارة المنفصل توقف وبرنامج ويندوز يحدّث نفسه إلى التطبيق الواحد
+- الحساب الذي يحمل صفتين (أستاذ ومشرف) يُحفظ مرتين ويُبدَّل بينهما بلا كلمة مرور
+- انتهاء الجلسة لا يحذف الحساب ولا ما لم يُرسل بعد
+- واجهة حاسوب للأستاذ وولي الأمر والطالب: قائمة جانبية وعمود مقروء
+- أمان: ولي الأمر والطالب خارج تيار المزامنة، والأستاذ يكتب في حلقاته وحدها، وصلاحيات اللوحة تسري على الصفحات المفتوحة
+- إصلاحات: الخروج يوقف إشعارات الجهاز، ورفع الصور لا يكتب فوق صورة أخرى، وتحديثات أمنية لمكتبات الخادم
+
+English:
+
+- One app for every role: teacher, guardian, student and administration on Android (Google Play) and Windows
+- Administration is now a role in Nuzuln. The separate admin app is retired and the Windows program updates itself into the one app
+- An account with two roles (teacher and supervisor) is saved twice and switched without a password
+- An expired session no longer removes the account or what has not been sent yet
+- A desktop layout for teachers, guardians and students: a side menu and a readable column
+- Security: guardians and students are out of the sync stream, teachers write only in their own circles, and panel permissions apply to open pages
+- Fixes: signing out stops that device's notifications, an image upload never overwrites another, and security updates to server libraries
+
 ### 1.2.5 - build 26 - 2026-11-10
 
 Commit `641132b` - apps: mobile, admin_desktop, admin_android, mobile_play
