@@ -163,7 +163,9 @@ class AuthController extends Controller
             'name' => $user->name,
             'username' => $user->username,
             'email' => $user->email,
-            'roles' => $user->getRoleNames(),
+            // 🔄 1.3.1 — والأدوارُ العابرة (المبرمج والمشرف الأعلى) على فريقها الخاص لا على المعهد: بدونها كان
+            // التطبيقُ يرى حسابَهما بلا دورٍ فيردّه (LoginRolesTest).
+            'roles' => $user->getRoleNames()->merge($user->globalRoleNames())->unique()->values(),
         ];
     }
 }

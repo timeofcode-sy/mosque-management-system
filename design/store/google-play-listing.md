@@ -53,6 +53,19 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.3.1 (build 28) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.3.1:
+• حسابات المبرمج والمشرف الأعلى تدخل التطبيق بصفة الإدارة
+</ar>
+<en-US>
+Update 1.3.1:
+• Developer and super administrator accounts now sign in to the app as administration
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.3.0 (build 27) (حدّها 500 محرف لكل لغة)
 
 ```text
