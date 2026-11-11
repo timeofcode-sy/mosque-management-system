@@ -16,6 +16,16 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.3.1 - build 28 - 2026-11-11
+
+Commit `ea85360` - apps: mobile, windows, mobile_play
+
+- حسابات المبرمج والمشرف الأعلى تدخل التطبيق بصفة الإدارة، وكانت تُرد برسالة أن الحساب لا يحمل صفة
+
+English:
+
+- Developer and super administrator accounts now sign in to the app as administration, instead of being told the account carries no role
+
 ### 1.3.0 - build 27 - 2026-11-11
 
 Commit `3723862` - apps: mobile, windows, mobile_play
