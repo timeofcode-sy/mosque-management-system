@@ -14,6 +14,7 @@ import 'package:nuzuln/src/features/admin/shell/desktop_shell.dart';
 import 'package:nuzuln/src/features/guardian/screens/guardian_shell.dart';
 import 'package:nuzuln/src/features/student/screens/student_shell.dart';
 import 'package:nuzuln/src/features/teacher/screens/teacher_shell.dart';
+import 'package:nuzuln/src/screens/accounts_sheet.dart';
 import 'package:nuzuln/src/screens/login_screen.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -327,6 +328,19 @@ void main() {
       expect(find.byType(StudentShell), findsOneWidget);
       expect(await databases[son]!.pendingOperations.count().getSingle(), 1);
       expect(accounts.accounts.firstWhere((a) => a.id == son).needsSignIn, isFalse);
+    });
+
+    testWidgets('closes whatever was open over the surface', (tester) async {
+      await twoAccountsWithQueuedWork(tester);
+      showAccountsSheet(tester.element(find.byType(StudentShell)), accounts);
+      await tester.pumpAndSettle();
+      expect(find.text('الحسابات على هذا الجهاز'), findsOneWidget);
+
+      await accounts.current.session.handleSessionEnded();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('الحسابات على هذا الجهاز'), findsNothing);
     });
 
     testWidgets('survives a restart of the app', (tester) async {

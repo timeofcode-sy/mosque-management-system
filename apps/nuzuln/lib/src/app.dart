@@ -74,6 +74,8 @@ class NuzulApp extends StatefulWidget {
 }
 
 class _NuzulAppState extends State<NuzulApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+
   SessionController get _session => widget.dependencies.session;
 
   @override
@@ -95,6 +97,12 @@ class _NuzulAppState extends State<NuzulApp> {
   void _onSessionChanged() {
     final deps = widget.dependencies;
     final ready = _session.stage == SessionStage.ready;
+
+    // 🔄 1.3.0 — جلسةٌ انتهت (خروجٌ أو `401` أو قفل) وفوق الرئيسية ورقةٌ أو حوارٌ أو شاشةٌ من سطحها: يُغلق
+    // كلُّه، فلا تبقى ورقةُ المزامنة مثلاً فوق شاشة الدخول.
+    if (!ready) {
+      _navigator.currentState?.popUntil((route) => route.isFirst);
+    }
 
     if (ready && _session.app == Surface.teacher) {
       deps.teacher.sync.start();
@@ -126,6 +134,7 @@ class _NuzulAppState extends State<NuzulApp> {
     final ThemeData Function(ThemeData) themed = _session.app == Surface.admin ? adaptTheme : (theme) => theme;
 
     final app = MousqeApp(
+      navigatorKey: _navigator,
       title: AppConfig.launcherName,
       theme: themed(MousqeTheme.light()),
       darkTheme: themed(MousqeTheme.dark()),

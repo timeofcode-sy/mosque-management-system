@@ -162,10 +162,10 @@ class MoreScreen extends StatelessWidget {
             children: [
               // 🔄 1.3.0 — الحساباتُ المحفوظة على الجهاز والتبديلُ بينها، كما في صفات التطبيق الأخرى.
               if (accountsAction(context) case final VoidCallback open)
+                // كما في «المزيد» لصفات التطبيق الأخرى (MorePage): بلا شارةٍ حمراء — ليس أمراً ينتظر صاحبه.
                 _DoorTile(
-                  icon: NzIcons.userPlus,
-                  label: 'تبديل الحساب',
-                  badge: otherAccountsOf(context),
+                  icon: otherAccountsOf(context) == 0 ? NzIcons.userPlus : NzIcons.review,
+                  label: otherAccountsOf(context) == 0 ? 'إضافة حساب' : 'تبديل الحساب',
                   onTap: open,
                 ),
               const _SignOutTile(),

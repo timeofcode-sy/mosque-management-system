@@ -14,10 +14,13 @@ class AppConfig {
     defaultValue: 'http://10.0.2.2:8000/api/v1',
   );
 
+  /// مُرّر عنوانُ الخادم عند البناء؟ — **ثابتاً لا في دالّة**: `bool.hasEnvironment` لا يُضمن إلا في سياقٍ
+  /// ثابت، وخارجه يعيد `false` في البناء المترجَم، فكانت نسخةُ ويندوز تكلّم `127.0.0.1` مهما مُرّر.
+  static const bool _baseUrlGiven = bool.hasEnvironment('MOUSQE_API_BASE_URL');
+
   /// عنوانُ الإقلاع الأول: [baseUrl] إن مُرّر، وإلا الخادمُ المحلّي على الحاسوب نفسه في نسخة ويندوز
   /// التطويرية — فهي لا تعمل داخل محاكٍ.
-  static String get startUrl =>
-      bool.hasEnvironment('MOUSQE_API_BASE_URL') || !isDesktop ? baseUrl : 'http://127.0.0.1:8000/api/v1';
+  static String get startUrl => _baseUrlGiven || !isDesktop ? baseUrl : 'http://127.0.0.1:8000/api/v1';
 
   /// 🔄 1.3.0 — التطبيقُ نفسُه على ويندوز: نافذةٌ تُدار، وتحديثٌ بمجلّدٍ مضغوط، وبلا إشعارات.
   static bool get isDesktop => defaultTargetPlatform == TargetPlatform.windows;

@@ -18,9 +18,13 @@ class MousqeApp extends StatefulWidget {
     this.themeMode,
     this.appearance,
     this.title = Brand.name,
+    this.navigatorKey,
   });
 
   final Widget home;
+
+  /// ملّاحُ التطبيق الجذر — به يُغلق ما فُتح فوق الرئيسية حين تنتهي الجلسة (🔄 1.3.0).
+  final GlobalKey<NavigatorState>? navigatorKey;
   final ThemeData theme;
 
   /// السمةُ الليلية.
@@ -57,6 +61,7 @@ class _MousqeAppState extends State<MousqeApp> {
       child: ListenableBuilder(
         listenable: _appearance,
         builder: (context, _) => MaterialApp(
+          navigatorKey: widget.navigatorKey,
           debugShowCheckedModeBanner: false,
           title: widget.title,
           theme: widget.theme,
