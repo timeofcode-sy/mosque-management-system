@@ -89,15 +89,17 @@ class ImportInstitute
      * @param  array<string, list<list<?string>>>  $sheets  أوراق المصنّف كما يقرؤها XlsxReader
      * @param  bool  $dryRun  يكتب كلَّ شيء ثم يتراجع — أصدقُ تحقّقٍ لأنه يمرّ بالقيود كلِّها
      * @param  bool  $withoutPasswords  الحسابات بأسماء دخولها وبلا كلمات حتى تُصدَر (accounts:issue-passwords)
+     * @param  ?Institute  $into  معهدٌ قائم تُضاف إليه حلقاتُ المصنّف وطلابُه بدل إنشاء معهدٍ جديد: ورقة «المعهد» فيه
+     *                            اختيارية، والدوامُ والأستاذ الموجودان باسمهما يُستعملان، والحلقةُ الموجودة باسمها تُرفض
      * @return array{errors: list<string>, warnings: list<string>, counts: array<string, int>, institute: ?Institute}
      */
-    public function handle(array $sheets, bool $dryRun = false, bool $withoutPasswords = false): array
+    public function handle(array $sheets, bool $dryRun = false, bool $withoutPasswords = false, ?Institute $into = null): array
     {
         $this->errors = [];
         $this->warnings = [];
 
         // مصنّفُ الحلقات (ورقةٌ لكل حلقة) يُترجَم إلى الترتيب الذي تقرؤه القواعدُ أدناه؛ والترتيبُ القديم يمرّ كما هو.
-        $plan = $this->parse(InstituteWorkbookLayout::canonical($sheets));
+        $plan = $this->parse(InstituteWorkbookLayout::canonical($sheets), $into);
 
         if ($this->errors !== []) {
             return $this->result([], null);
@@ -144,17 +146,22 @@ class ImportInstitute
      * @param  array<string, list<list<?string>>>  $sheets
      * @return array<string, mixed>
      */
-    private function parse(array $sheets): array
+    private function parse(array $sheets, ?Institute $into = null): array
     {
-        $institute = collect($this->table($sheets, self::SHEET_INSTITUTE, ['البند', 'القيمة']))
-            ->mapWithKeys(fn (array $row) => [(string) $row['البند'] => $row['القيمة']]);
+        // المعهدُ القائم لا يحتاج ورقته: بنودُها (الاسم والإعدادات) له أصلاً، والدورةُ تُختار من دوراته.
+        $institute = $into !== null && ! isset($sheets[self::SHEET_INSTITUTE])
+            ? collect()
+            : collect($this->table($sheets, self::SHEET_INSTITUTE, ['البند', 'القيمة']))
+                ->mapWithKeys(fn (array $row) => [(string) $row['البند'] => $row['القيمة']]);
 
         $name = trim((string) $institute->get('الاسم'));
 
-        if ($name === '') {
+        if ($into !== null) {
+            $name = $into->name;
+        } elseif ($name === '') {
             $this->errors[] = 'ورقة «المعهد»: الاسم مطلوب.';
         } elseif (Institute::query()->where('name', $name)->exists()) {
-            $this->errors[] = "معهدٌ باسم «{$name}» موجودٌ أصلاً — الاستيراد ينشئ معهداً جديداً ولا يدمج في قائم.";
+            $this->errors[] = "معهدٌ باسم «{$name}» موجودٌ أصلاً — الاستيراد ينشئ معهداً جديداً ولا يدمج في قائم (أو أضِف إليه بـ--into).";
         }
 
         $settings = $institute->get('الإعدادات');
@@ -175,6 +182,8 @@ class ImportInstitute
                 'starts_on' => $this->date($institute->get('بداية الدورة'), 'المعهد: بداية الدورة') ?? Carbon::today()->toDateString(),
                 'ends_on' => $this->date($institute->get('نهاية الدورة'), 'المعهد: نهاية الدورة') ?? Carbon::today()->addMonths(3)->toDateString(),
             ],
+            'into' => $into,
+            'existing_course' => $into === null ? null : $this->existingCourse($into, $institute->get('الدورة')),
         ];
 
         $plan['shifts'] = [];
@@ -227,6 +236,15 @@ class ImportInstitute
                 'is_active' => ($row['مفعّلة'] ?? null) === null || $this->yes($row['مفعّلة']),
                 'sort_order' => (int) ($row['الترتيب'] ?? 0),
             ];
+        }
+
+        // الإضافةُ لا تدمج حلقتين: حلقةٌ بالاسم نفسه في المعهد تعني مصنّفاً استُورد قبل، فإعادتُه تكرّر طلابها.
+        if ($into !== null) {
+            $taken = $into->circles()->pluck('name')->map(fn (string $name) => $this->key($name))->all();
+
+            foreach (array_intersect(array_keys($plan['circles']), $taken) as $circle) {
+                $this->errors[] = "الحلقة «{$circle}» موجودةٌ أصلاً في «{$into->name}» — الإضافة تنشئ حلقاتٍ جديدة ولا تدمج في قائمة.";
+            }
         }
 
         $plan['custom_fields'] = [];
@@ -333,6 +351,30 @@ class ImportInstitute
         }
 
         return $plan;
+    }
+
+    /**
+     * دورةُ المعهد القائم التي تعمل فيها الحلقات المضافة: المسمّاةُ في بند «الدورة» إن كُتب، وإلا الجارية،
+     * وإلا الوحيدة. ولا تُفعَّل هنا: جعلُ دورةٍ جاريةً قرارُ صاحب المعهد (ActivateCourse).
+     */
+    private function existingCourse(Institute $institute, ?string $name): ?Course
+    {
+        $name = $this->key($name);
+        $courses = $institute->courses()->get();
+
+        if ($name !== '') {
+            $course = $courses->first(fn (Course $course) => $this->key($course->name) === $name);
+            $course ?? $this->errors[] = "لا دورةَ باسم «{$name}» في «{$institute->name}».";
+        } else {
+            $course = $institute->currentCourse() ?? ($courses->count() === 1 ? $courses->first() : null);
+            $course ?? $this->errors[] = "«{$institute->name}» بلا دورةٍ جارية — اكتب اسم الدورة في بند «الدورة» من ورقة «المعهد».";
+        }
+
+        if ($course !== null && ! $course->is_current) {
+            $this->warnings[] = "الدورة «{$course->name}» ليست الجارية في «{$institute->name}» — فعّلها من «الدورات» لتظهر حلقاتها.";
+        }
+
+        return $course;
     }
 
     /**
@@ -498,22 +540,27 @@ class ImportInstitute
      */
     private function write(array $plan): array
     {
-        $institute = Institute::create([...$plan['institute'], 'is_active' => true]);
+        $institute = $plan['into'] ?? Institute::create([...$plan['institute'], 'is_active' => true]);
+        $guardiansBefore = $institute->guardians()->count();
 
-        $course = Course::create([
+        $course = $plan['existing_course'] ?? Course::create([
             ...$plan['course'],
             'institute_id' => $institute->id,
             'status' => CourseStatus::Active,
             'is_current' => true,
         ]);
 
-        $shifts = collect($plan['shifts'])->map(fn (array $shift): Shift => $this->saveShift->handle(
+        // في الإضافة إلى معهدٍ قائم: الدوامُ والأستاذ الموجودان باسمهما يُستعملان ولا يُكرَّران.
+        $existingShifts = $course->shifts()->get()->keyBy(fn (Shift $shift) => $this->key($shift->name));
+        $existingTeachers = $institute->teachers()->get()->keyBy(fn (Teacher $teacher) => $this->key($teacher->display_name));
+
+        $shifts = collect($plan['shifts'])->map(fn (array $shift, string $key): Shift => $existingShifts[$key] ?? $this->saveShift->handle(
             $course,
             [...collect($shift)->except('weekdays')->all(), 'is_active' => true],
             $shift['weekdays'],
         ));
 
-        $teachers = collect($plan['teachers'])->map(fn (array $teacher): Teacher => Teacher::create([
+        $teachers = collect($plan['teachers'])->map(fn (array $teacher, string $key): Teacher => $existingTeachers[$key] ?? Teacher::create([
             'institute_id' => $institute->id,
             'display_name' => $teacher['name'],
             'phone' => $teacher['phone'],
@@ -547,7 +594,9 @@ class ImportInstitute
             }
         }
 
-        $customFields = collect($plan['custom_fields'])->values()->map(fn (array $field, int $index): CustomField => CustomField::create([
+        $existingFields = $institute->customFields()->get()->keyBy('label');
+
+        $customFields = collect($plan['custom_fields'])->values()->map(fn (array $field, int $index): CustomField => $existingFields[$field['label']] ?? CustomField::create([
             ...$field,
             'institute_id' => $institute->id,
             'entity' => 'student',
@@ -673,7 +722,7 @@ class ImportInstitute
             'الحلقات المفعّلة في الدورة' => count($courseCircles),
             'الطلاب' => count($plan['students']),
             'المسجّلون في حلقات' => $enrolled,
-            'أولياء الأمور' => $institute->guardians()->count(),
+            'أولياء الأمور' => $institute->guardians()->count() - $guardiansBefore,
         ], $institute];
     }
 

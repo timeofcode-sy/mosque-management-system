@@ -5,11 +5,14 @@ namespace Tests\Feature\Actions;
 use App\Actions\ImportInstitute;
 use App\Enums\GuardianRelation;
 use App\Models\ChangeLog;
+use App\Models\Circle;
+use App\Models\Course;
 use App\Models\CourseCircleTeacher;
 use App\Models\CustomFieldValue;
 use App\Models\Guardian;
 use App\Models\Institute;
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Support\XlsxReader;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,6 +186,94 @@ class ImportInstituteTest extends TestCase
 
         $this->assertStringContainsString('موجودٌ أصلاً', $result['errors'][0]);
         $this->assertSame(1, Institute::query()->count());
+    }
+
+    /**
+     * معهدٌ قائم بدورته وأستاذه: المصنّف بلا ورقة «المعهد» يضيف إليه حلقاته وطلابه، ويستعمل الأستاذ الموجود.
+     */
+    public function test_circles_and_students_are_added_into_an_existing_institute(): void
+    {
+        $institute = Institute::factory()->create(['name' => 'معهد قائم']);
+        $course = Course::factory()->for($institute)->create(['name' => 'دورة الشتاء']);
+        $teacher = Teacher::factory()->for($institute)->create(['display_name' => 'يوسف البري']);
+        $workbook = $this->workbook();
+        unset($workbook['المعهد']);
+
+        $result = app(ImportInstitute::class)->handle($workbook, into: $institute);
+
+        $this->assertSame([], $result['errors']);
+        // الدورة الوحيدة تُستعمل ولا تُفعَّل: تفعيلُها قرارُ صاحب المعهد.
+        $this->assertContains('الدورة «دورة الشتاء» ليست الجارية في «معهد قائم» — فعّلها من «الدورات» لتظهر حلقاتها.', $result['warnings']);
+        $this->assertFalse($course->fresh()->is_current);
+
+        $this->assertSame(1, Institute::query()->count());
+        $this->assertSame(1, $institute->courses()->count());
+        $this->assertSame(1, $institute->teachers()->count());
+        $this->assertSame(4, $institute->students()->count());
+        $this->assertSame(3, $result['counts']['أولياء الأمور']);
+
+        $jaber = Student::query()->where('first_name', 'جابر')->sole();
+        $courseCircle = $jaber->activeEnrollment()->courseCircle;
+        $this->assertTrue($courseCircle->course->is($course));
+        $this->assertTrue(CourseCircleTeacher::query()->sole()->teacher->is($teacher));
+        $this->assertSame([0, 2, 4], $courseCircle->shift->days()->orderBy('weekday')->pluck('weekday')->all());
+    }
+
+    public function test_adding_refuses_a_circle_the_institute_already_has(): void
+    {
+        $institute = Institute::factory()->create();
+        Course::factory()->for($institute)->current()->create();
+        Circle::factory()->for($institute)->create(['name' => 'الإمام النووي']);
+        $workbook = $this->workbook();
+        unset($workbook['المعهد']);
+
+        $result = app(ImportInstitute::class)->handle($workbook, into: $institute);
+
+        $this->assertSame(["الحلقة «الإمام النووي» موجودةٌ أصلاً في «{$institute->name}» — الإضافة تنشئ حلقاتٍ جديدة ولا تدمج في قائمة."], $result['errors']);
+        $this->assertSame(0, Student::query()->count());
+    }
+
+    public function test_adding_needs_a_course_when_none_is_current(): void
+    {
+        $institute = Institute::factory()->create();
+        Course::factory()->for($institute)->count(2)->sequence(['name' => 'الأولى'], ['name' => 'الثانية'])->create();
+        $workbook = $this->workbook();
+        unset($workbook['المعهد']);
+
+        $result = app(ImportInstitute::class)->handle($workbook, into: $institute);
+        $this->assertStringContainsString('بلا دورةٍ جارية', $result['errors'][0]);
+
+        $workbook['المعهد'] = [['البند', 'القيمة'], ['الدورة', 'الثانية']];
+        $result = app(ImportInstitute::class)->handle($workbook, into: $institute);
+
+        $this->assertSame([], $result['errors']);
+        $this->assertSame('الثانية', Student::query()->where('first_name', 'جابر')->sole()->activeEnrollment()->courseCircle->course->name);
+    }
+
+    public function test_the_command_adds_into_an_existing_institute(): void
+    {
+        $institute = Institute::factory()->create(['name' => 'معهد قائم']);
+        // بند «الدورة» في ورقة المعهد يختار دورةً من دورات القائم، ولو لم تكن الجارية.
+        Course::factory()->for($institute)->current()->create(['name' => 'الجارية']);
+        $course = Course::factory()->for($institute)->create(['name' => 'دورة 2026']);
+        $path = $this->writeXlsx($this->workbook());
+
+        $this->artisan('institute:import', ['file' => $path, '--into' => 'لا يوجد'])->assertFailed();
+
+        $this->artisan('institute:import', ['file' => $path, '--into' => (string) $institute->id, '--dry-run' => true])
+            ->expectsOutputToContain('المصنّف سليم')
+            ->assertSuccessful();
+        $this->assertSame(0, Student::query()->count());
+
+        $this->artisan('institute:import', ['file' => $path, '--into' => 'معهد قائم'])
+            ->expectsOutputToContain('أُضيف إلى «معهد قائم»')
+            ->assertSuccessful();
+
+        // ورقةُ «المعهد» في المصنّف لا تنشئ معهداً ولا تغيّر القائم.
+        $this->assertSame(1, Institute::query()->count());
+        $this->assertSame('معهد قائم', $institute->fresh()->name);
+        $this->assertSame(4, $institute->students()->count());
+        $this->assertSame(1, $course->courseCircles()->count());
     }
 
     public function test_the_command_reads_the_xlsx_file(): void
