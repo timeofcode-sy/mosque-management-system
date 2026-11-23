@@ -240,3 +240,4 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (76, '2026_11_10_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (77, '2026_11_11_100000_rename_admin_desktop_target_to_windows', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (78, '2026_11_11_100100_revoke_sync_from_guardians_and_students', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (79, '2026_11_11_100200_add_access_token_to_devices', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (80, '2026_11_24_100000_create_backup_uploads_table', 1);

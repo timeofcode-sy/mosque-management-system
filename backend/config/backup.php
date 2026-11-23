@@ -45,4 +45,27 @@ return [
 
     'offsite_disk' => env('BACKUP_OFFSITE_DISK'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Telegram — المرحلة 11.4
+    |--------------------------------------------------------------------------
+    |
+    | كلُّ أرشيفٍ يُرسل مشفَّراً إلى قناةٍ خاصّة يكون البوتُ مشرفاً فيها، فيحتفظ الخادمُ بآخر نسخةٍ وحدها
+    | والقديمُ في القناة. والأرشيفُ الأكبرُ من `part_bytes` يُقسم أجزاءً (.zip.001 …) يفتحها 7-Zip معاً:
+    | حدُّ رفع الملف في Bot API خمسون ميغابايت. و`pause_ms` بين رسالتين احتراماً لحدود Telegram.
+    |
+    | في `per_institute` يُنسخ ملفُّ المعهد الذي تغيّر منذ آخر نسخةٍ أُرسلت، وكلُّ ملفٍّ كاملاً مرّةً في
+    | `full_every_days` ولو لم يتغيّر.
+    |
+    */
+
+    'telegram' => [
+        'token' => env('BACKUP_TELEGRAM_BOT_TOKEN'),
+        'chat_id' => env('BACKUP_TELEGRAM_CHAT_ID'),
+        'part_bytes' => (int) env('BACKUP_TELEGRAM_PART_BYTES', 45 * 1024 * 1024),
+        'pause_ms' => (int) env('BACKUP_TELEGRAM_PAUSE_MS', 3000),
+    ],
+
+    'full_every_days' => (int) env('BACKUP_FULL_EVERY_DAYS', 7),
+
 ];

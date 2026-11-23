@@ -111,7 +111,7 @@ jobs:
 
       # المرحلة 11: اختباراتُ التخطيط per_institute على ملفّاتٍ حقيقية — في خطوةٍ باسمها ليُرى فشلُها وحده.
       - name: Tests (per-institute layout)
-        run: php artisan test --compact --filter='PerInstitute|InstituteDatabase|InstituteSchema|InstituteMembership|InstituteScopeDatabaseWiring'
+        run: php artisan test --compact --filter='PerInstitute|InstituteDatabase|InstituteSchema|InstituteMembership|InstituteScopeDatabaseWiring|InstitutesSplit'
 
       - name: Tests
         run: php artisan test --parallel --compact

@@ -37,6 +37,7 @@ class InstituteSchema
     public const array CENTRAL_TABLES = [
         'app_installs',
         'app_releases',
+        'backup_uploads',
         'cache',
         'cache_locks',
         'contact_messages',

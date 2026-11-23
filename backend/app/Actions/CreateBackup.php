@@ -196,7 +196,7 @@ class CreateBackup
             }
         }
 
-        $this->encrypt($zip);
+        self::encrypt($zip);
 
         if (! $zip->close()) {
             throw new RuntimeException('تعذَّر إغلاقُ الأرشيف — لم تُكتب النسخة.');
@@ -206,8 +206,10 @@ class CreateBackup
     /**
      * النسخةُ تحمل المعهدَ كلَّه وتخرج من الخادم، فتُشفَّر بـ AES-256 متى ضُبطت كلمةُ مرورها.
      * وكلمةُ المرور تُحفظ خارج الخادم: من دونها لا تُفتح النسخة.
+     *
+     * ✅ م.11.4 — عامّةٌ: أرشيفاتُ ملفّات المعاهد (BackUpInstituteFiles) تُشفَّر بها أيضاً.
      */
-    private function encrypt(ZipArchive $zip): void
+    public static function encrypt(ZipArchive $zip): void
     {
         $password = (string) config('backup.password');
 

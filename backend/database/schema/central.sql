@@ -3,6 +3,7 @@
 
 CREATE TABLE "app_installs" ("id" integer primary key autoincrement not null, "device_uuid" varchar not null, "target" varchar not null, "build_number" integer not null, "version" varchar, "last_checked_at" datetime not null, "created_at" datetime, "updated_at" datetime);
 CREATE TABLE "app_releases" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "target" varchar not null, "version" varchar not null, "build_number" integer not null, "title" varchar, "notes" text, "is_mandatory" tinyint(1) not null default '0', "file_path" varchar, "file_name" varchar, "file_size" integer, "sha256" varchar, "external_url" varchar, "downloads" integer not null default '0', "published_at" datetime, "created_by" integer, "created_at" datetime, "updated_at" datetime, "opens_externally" tinyint(1) not null default '0', foreign key("created_by") references "users"("id") on delete set null);
+CREATE TABLE "backup_uploads" ("id" integer primary key autoincrement not null, "institute_id" integer, "archive" varchar not null, "sha256" varchar not null, "bytes" integer not null, "parts" integer not null default '1', "message_ids" text, "marker" integer, "status" varchar not null, "error" text, "created_at" datetime, "updated_at" datetime);
 CREATE TABLE "cache" ("key" varchar not null, "value" text not null, "expiration" integer not null, primary key ("key"));
 CREATE TABLE "cache_locks" ("key" varchar not null, "owner" varchar not null, "expiration" integer not null, primary key ("key"));
 CREATE TABLE "contact_messages" ("id" integer primary key autoincrement not null, "name" varchar not null, "phone" varchar, "email" varchar, "subject" varchar not null, "message" text not null, "status" varchar not null default 'new', "handled_by" integer, "handled_at" datetime, "ip_address" varchar, "created_at" datetime, "updated_at" datetime, foreign key("handled_by") references "users"("id") on delete set null);
@@ -28,6 +29,7 @@ CREATE INDEX "app_installs_target_last_checked_at_index" on "app_installs" ("tar
 CREATE UNIQUE INDEX "app_releases_target_build_number_unique" on "app_releases" ("target", "build_number");
 CREATE INDEX "app_releases_target_published_at_index" on "app_releases" ("target", "published_at");
 CREATE UNIQUE INDEX "app_releases_uuid_unique" on "app_releases" ("uuid");
+CREATE INDEX "backup_uploads_institute_id_created_at_index" on "backup_uploads" ("institute_id", "created_at");
 CREATE INDEX "cache_expiration_index" on "cache" ("expiration");
 CREATE INDEX "cache_locks_expiration_index" on "cache_locks" ("expiration");
 CREATE INDEX "contact_messages_status_created_at_index" on "contact_messages" ("status", "created_at");
@@ -134,6 +136,7 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (76, '2026_11_10_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (77, '2026_11_11_100000_rename_admin_desktop_target_to_windows', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (78, '2026_11_11_100100_revoke_sync_from_guardians_and_students', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (79, '2026_11_11_100200_add_access_token_to_devices', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (80, '2026_11_24_100000_create_backup_uploads_table', 1);
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (1, 'institutes.view', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (2, 'institutes.manage', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (3, 'institutes.overview', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');

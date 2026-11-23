@@ -6,6 +6,7 @@ use App\Models\ChangeLog;
 use App\Models\SyncDevice;
 use App\Models\User;
 use App\Support\ApiScope;
+use App\Support\InstituteSyncEpoch;
 use App\Support\SyncSequence;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -38,7 +39,8 @@ class SyncPull
      */
     public function handle(User $user, int $since, string $app, ?string $deviceUuid = null): array
     {
-        $scopeKey = ApiScope::for($user)->scopeKey();
+        $institute = ApiScope::for($user)->institute();
+        $scopeKey = 'institute:'.$institute->uuid;
 
         $changes = ChangeLog::query()
             ->where('scope_key', $scopeKey)
@@ -60,7 +62,8 @@ class SyncPull
         return [
             'server_seq' => $serverSeq,
             'changes' => $changes,
-            'sync_epoch' => (int) config('nuzuln.sync.epoch'),
+            // ✅ م.11.4 — حقبةُ المعهد: العامّةُ وإزاحتُه، فاستعادةُ ملفّه وحده تعيد بناءَ أجهزته وحدها.
+            'sync_epoch' => InstituteSyncEpoch::for($institute),
             // مؤشّرٌ أبعدُ من العدّاد يعني أن الخادمَ رجع إلى نسخةٍ أقدم ممّا رآه الجهاز.
             'resync' => $changes->isEmpty() && $since > SyncSequence::current($scopeKey),
         ];
