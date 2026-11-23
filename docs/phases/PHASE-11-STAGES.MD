@@ -7,8 +7,8 @@
 | **11.0** | التوثيق والقرارات | ✅ `acf4320` |
 | **11.1** | طبقة البيانات بتخطيطين (`single` / `per_institute`) دون أي تغيير في السلوك | ✅ `94a43d2` · [CHECKPOINT-PHASE-11.1.MD](../checkpoints/CHECKPOINT-PHASE-11.1.MD) |
 | **11.2** | العمليات على كل معهد، مقسَّمة أربعة: | ⏳ جارية |
-| ↳ 11.2a | تقسيم المخطّط (`central.sql` / `institute.sql`)، والترحيلات بعد خط الأساس، و`institutes:migrate`، وإنشاء ملف المعهد | ✅ [CHECKPOINT-PHASE-11.2a.MD](../checkpoints/CHECKPOINT-PHASE-11.2a.MD) |
-| ↳ 11.2b | مسارات الطلب في `per_institute`: الدخول، و`bootstrap`، والمزامنة، واللوحة، والاستيراد | ⏳ لم تبدأ |
+| ↳ 11.2a | تقسيم المخطّط (`central.sql` / `institute.sql`)، والترحيلات بعد خط الأساس، و`institutes:migrate`، وإنشاء ملف المعهد | ✅ `8c9ef74` · [CHECKPOINT-PHASE-11.2a.MD](../checkpoints/CHECKPOINT-PHASE-11.2a.MD) |
+| ↳ 11.2b | مسارات الطلب في `per_institute`: الدخول، و`bootstrap`، والمزامنة، واللوحة، والاستيراد | ✅ [CHECKPOINT-PHASE-11.2b.MD](../checkpoints/CHECKPOINT-PHASE-11.2b.MD) |
 | ↳ 11.2c | الأوامر المجدولة على المعاهد، والكتالوج العام، و`institute_stats` | ⏳ لم تبدأ |
 | ↳ 11.2d | مسار CI بتخطيط `per_institute` | ⏳ لم تبدأ |
 | **11.3** | أمر النقل `institutes:split`، سكربتات النشر، دليل نقل الإنتاج من MySQL | ⏳ لم تبدأ |

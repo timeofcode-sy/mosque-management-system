@@ -67,7 +67,9 @@ new #[Title('بيانات المعهد')] class extends Component {
             return;
         }
 
-        $this->fill($institute->only('name', 'short_name', 'is_active'));
+        $this->fill($institute->only('name', 'is_active'));
+        // ✅ م.11.2b — العمودُ يقبل null (معهدٌ من الـ API أو الاستيراد أو التسجيل الذاتي بلا اسمٍ مختصر)، والخاصيّةُ نصّ.
+        $this->short_name = (string) $institute->short_name;
         $this->phone = (string) $institute->phone;
         $this->email = (string) $institute->email;
         $this->address = (string) $institute->address;

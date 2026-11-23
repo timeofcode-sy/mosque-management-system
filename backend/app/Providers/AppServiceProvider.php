@@ -22,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +111,9 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(ConnectionEstablished::class, fn (ConnectionEstablished $event) => $this->app
             ->make(InstituteDatabase::class)
             ->attachCentral($event));
+
+        // ✅ م.11.2 — كلُّ طلبٍ يبدأ على المركزية، ولو خدمت العمليةُ طلباً قبله.
+        Event::listen(RequestHandled::class, fn () => $this->app->make(InstituteDatabase::class)->reset());
     }
 
     /**

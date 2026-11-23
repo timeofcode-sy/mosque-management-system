@@ -21,6 +21,7 @@ use App\Models\Institute;
 use App\Models\MemorizationLog;
 use App\Models\Shift;
 use App\Models\Teacher;
+use App\Support\InstituteDatabase;
 use App\Support\InstituteWorkbookLayout;
 use App\Support\Quran;
 use App\Support\SyncRecorder;
@@ -83,6 +84,7 @@ class ImportInstitute
         private readonly EnrollStudent $enrollStudent,
         private readonly RefreshJuzProgress $juzProgress,
         private readonly SyncRecorder $recorder,
+        private readonly InstituteDatabase $databases,
     ) {}
 
     /**
@@ -95,6 +97,11 @@ class ImportInstitute
      */
     public function handle(array $sheets, bool $dryRun = false, bool $withoutPasswords = false, ?Institute $into = null): array
     {
+        // ✅ م.11.2b — الإضافةُ إلى معهدٍ قائم تقرأ دوراته وأساتذته من أوّل التحقّق، فتجري كلُّها في ملفّه.
+        if (InstituteDatabase::isPerInstitute() && $into !== null && $this->databases->current()?->id !== $into->id) {
+            return $this->databases->run($into, fn (): array => $this->handle($sheets, $dryRun, $withoutPasswords, $into));
+        }
+
         $this->errors = [];
         $this->warnings = [];
 
@@ -105,6 +112,59 @@ class ImportInstitute
             return $this->result([], null);
         }
 
+        if (InstituteDatabase::isPerInstitute()) {
+            return $this->writeIntoItsFile($plan, $dryRun, $withoutPasswords, $into);
+        }
+
+        return $this->writeInTransaction($plan, $dryRun, $withoutPasswords);
+    }
+
+    /**
+     * ✅ م.11.2b — في `per_institute` يُكتب المعهدُ في ملفّه: المعهدُ الجديد يُنشأ بملفّه أوّلاً (سجلٌّ مركزيٌّ ثم
+     * InstituteDatabase::create)، ثم تجري المعاملةُ نفسُها داخل الملف. ولا يُبدَّل ملفٌّ داخل معاملة، فإن رُفض
+     * المصنّف أو كان التشغيلُ جافّاً أو فشلت الكتابة مُحي المعهدُ الجديد بملفّه — لا يبقى معهدٌ فارغٌ من محاولة.
+     *
+     * @param  array<string, mixed>  $plan
+     * @return array{errors: list<string>, warnings: list<string>, counts: array<string, int>, institute: ?Institute}
+     */
+    private function writeIntoItsFile(array $plan, bool $dryRun, bool $withoutPasswords, ?Institute $into): array
+    {
+        $institute = $into ?? $this->recorder->without(fn (): Institute => Institute::create([...$plan['institute'], 'is_active' => true]));
+        $discard = function () use ($institute, $into): void {
+            if ($into === null) {
+                $this->databases->forget($institute);
+                $this->recorder->without(fn () => $institute->forceDelete());
+            }
+        };
+
+        try {
+            if ($into === null) {
+                $this->databases->create($institute);
+                $plan['provisioned'] = $institute;
+            }
+
+            $result = $this->databases->run($institute, fn (): array => $this->writeInTransaction($plan, $dryRun, $withoutPasswords));
+        } catch (Throwable $exception) {
+            $discard();
+
+            throw $exception;
+        }
+
+        if ($result['institute'] === null) {
+            $discard();
+        }
+
+        return $result;
+    }
+
+    /**
+     * الكتابةُ في معاملةٍ واحدة تُلغى كلُّها عند أول خطأ، ثم ردمُ التيّار مرّةً في آخرها.
+     *
+     * @param  array<string, mixed>  $plan
+     * @return array{errors: list<string>, warnings: list<string>, counts: array<string, int>, institute: ?Institute}
+     */
+    private function writeInTransaction(array $plan, bool $dryRun, bool $withoutPasswords): array
+    {
         DB::beginTransaction();
 
         try {
@@ -540,7 +600,8 @@ class ImportInstitute
      */
     private function write(array $plan): array
     {
-        $institute = $plan['into'] ?? Institute::create([...$plan['institute'], 'is_active' => true]);
+        // ✅ م.11.2b — `provisioned`: معهدٌ جديد أنشأه writeIntoItsFile بملفّه قبل المعاملة.
+        $institute = $plan['into'] ?? $plan['provisioned'] ?? Institute::create([...$plan['institute'], 'is_active' => true]);
         $guardiansBefore = $institute->guardians()->count();
 
         $course = $plan['existing_course'] ?? Course::create([

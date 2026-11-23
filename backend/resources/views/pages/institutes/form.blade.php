@@ -71,7 +71,9 @@ new #[Title('معهد')] class extends Component {
         }
 
         $this->institute = $institute;
-        $this->fill($institute->only('name', 'short_name', 'is_active'));
+        $this->fill($institute->only('name', 'is_active'));
+        // ✅ م.11.2b — العمودُ يقبل null، والخاصيّةُ نصّ: معهدٌ بلا اسمٍ مختصر كان يُسقط الصفحة بخطأ خادم.
+        $this->short_name = (string) $institute->short_name;
         $this->phone = (string) $institute->phone;
         $this->email = (string) $institute->email;
         $this->address = (string) $institute->address;

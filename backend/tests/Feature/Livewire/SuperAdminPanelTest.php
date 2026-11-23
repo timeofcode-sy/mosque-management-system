@@ -57,6 +57,19 @@ class SuperAdminPanelTest extends TestCase
         }
     }
 
+    /**
+     * ✅ م.11.2b — اسمٌ مختصر null (من الـ API أو الاستيراد) كان يُسقط صفحتَي المعهد بخطأ خادم:
+     * العمودُ يقبله وخاصيّةُ Livewire نصّ.
+     */
+    public function test_an_institute_without_a_short_name_opens_in_both_forms(): void
+    {
+        $this->institute->forceFill(['short_name' => null])->save();
+        $this->withSession(['institute_id' => $this->institute->id]);
+
+        $this->get(route('institutes.edit', $this->institute))->assertOk();
+        $this->get(route('institute.edit'))->assertOk();
+    }
+
     public function test_the_devices_page_counts_active_devices_by_their_description(): void
     {
         $user = User::factory()->create();

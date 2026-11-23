@@ -38,6 +38,7 @@ use App\Models\StudentTransfer;
 use App\Models\Tag;
 use App\Models\Teacher;
 use App\Models\TeacherAttendance;
+use App\Support\InstituteDatabase;
 use App\Support\SyncRecorder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
@@ -116,7 +117,7 @@ class BackfillChangeLog extends Command
         LibraryLoan::class,
     ];
 
-    public function handle(SyncRecorder $recorder): int
+    public function handle(SyncRecorder $recorder, InstituteDatabase $databases): int
     {
         if (($missing = $this->unorderedModels()) !== []) {
             $this->error('نماذجُ تُزامَن ولم تُرتَّب في BackfillChangeLog::ORDER:');
@@ -126,12 +127,30 @@ class BackfillChangeLog extends Command
             return self::FAILURE;
         }
 
+        // ✅ م.11.2b — في `per_institute` لكل ملفٍّ تيّارُه: يُردم الملفُّ المفتوح وحده (استيرادٌ داخل ملفّه)، أو
+        // كلُّ ملفٍّ على حدة إن شُغّل الأمرُ بلا معهد (من الطرفية).
+        if (InstituteDatabase::isPerInstitute() && $databases->current() === null) {
+            foreach (Institute::query()->orderBy('id')->get() as $institute) {
+                $this->line("— {$institute->name}");
+                $databases->run($institute, fn () => $this->backfillAll($recorder, $databases));
+            }
+
+            return self::SUCCESS;
+        }
+
+        $this->backfillAll($recorder, $databases);
+
+        return self::SUCCESS;
+    }
+
+    private function backfillAll(SyncRecorder $recorder, InstituteDatabase $databases): void
+    {
         $dryRun = (bool) $this->option('dry-run');
         $total = 0;
         $orphans = 0;
 
         foreach (self::ORDER as $class) {
-            [$written, $skipped] = $this->backfill($class, $recorder, $dryRun);
+            [$written, $skipped] = $this->backfill($class, $recorder, $dryRun, $databases->current());
             $total += $written;
             $orphans += $skipped;
 
@@ -142,7 +161,10 @@ class BackfillChangeLog extends Command
 
         // العامُّ في نطاق كل معهد — بعد الحلقة لأنها تكتب المعاهدَ نفسها قبله.
         if (! $dryRun) {
-            $shared = Institute::query()->orderBy('id')->get()->sum(fn (Institute $institute): int => $recorder->recordSharedCatalogFor($institute));
+            $institutes = $databases->current() !== null
+                ? collect([$databases->current()])
+                : Institute::query()->orderBy('id')->get();
+            $shared = $institutes->sum(fn (Institute $institute): int => $recorder->recordSharedCatalogFor($institute));
             $total += $shared;
 
             if ($shared > 0) {
@@ -158,15 +180,14 @@ class BackfillChangeLog extends Command
         $this->info($dryRun
             ? "سيُكتب {$total} صفّاً في change_log (تشغيلٌ جافّ — لم يُكتب شيء)."
             : "كُتب {$total} صفّاً في change_log.");
-
-        return self::SUCCESS;
     }
 
     /**
      * @param  class-string<Model>  $class
+     * @param  ?Institute  $within  الملفُّ المفتوح في `per_institute`: سجلُّ المعهد المركزيُّ يُردم له وحده
      * @return array{0: int, 1: int} المكتوبُ فعلاً، والمتخطّى لأنه بلا معهد
      */
-    private function backfill(string $class, SyncRecorder $recorder, bool $dryRun): array
+    private function backfill(string $class, SyncRecorder $recorder, bool $dryRun, ?Institute $within = null): array
     {
         $model = new $class;
 
@@ -181,32 +202,35 @@ class BackfillChangeLog extends Command
         $skipped = 0;
 
         // الصفوفُ المحذوفة ليّناً تُترَك: العميلُ لم يعرفها قطّ فلا معنى لأن نأمره بحذفها.
-        $class::query()->orderBy('id')->chunkById(500, function ($rows) use ($recorded, $recorder, $dryRun, &$written, &$skipped): void {
-            foreach ($rows as $row) {
-                if ($recorded->has($row->getAttribute('uuid'))) {
-                    continue;
-                }
-
-                // صفٌّ لا يحسم معهده: العامُّ (منهجٌ عامّ أو صفةٌ عامّة) يُزرع في كل معهد بعد الحلقة
-                // (recordSharedCatalogFor)، واليتيمُ يتخطّاه المسجّل صامتاً فيُعدّ هنا على حدة — وإلا أعلن
-                // الأمرُ عدداً أكبر ممّا كتب فعلاً.
-                if ($row->syncInstituteId() === null) {
-                    if (! $row instanceof SharedAcrossInstitutes || ! $row->isShared()) {
-                        $skipped++;
+        $class::query()
+            ->when($within !== null && $class === Institute::class, fn ($query) => $query->whereKey($within->id))
+            ->orderBy('id')
+            ->chunkById(500, function ($rows) use ($recorded, $recorder, $dryRun, &$written, &$skipped): void {
+                foreach ($rows as $row) {
+                    if ($recorded->has($row->getAttribute('uuid'))) {
+                        continue;
                     }
 
-                    continue;
-                }
+                    // صفٌّ لا يحسم معهده: العامُّ (منهجٌ عامّ أو صفةٌ عامّة) يُزرع في كل معهد بعد الحلقة
+                    // (recordSharedCatalogFor)، واليتيمُ يتخطّاه المسجّل صامتاً فيُعدّ هنا على حدة — وإلا أعلن
+                    // الأمرُ عدداً أكبر ممّا كتب فعلاً.
+                    if ($row->syncInstituteId() === null) {
+                        if (! $row instanceof SharedAcrossInstitutes || ! $row->isShared()) {
+                            $skipped++;
+                        }
 
-                // record() هو نفسه مسارُ المراقب: نفس شكل الحمولة ونفس حسم scope_key.
-                // فلا ينشأ شكلان للصفّ الواحد بحسب من كتبه.
-                if (! $dryRun) {
-                    $recorder->record($row, SyncOperation::Create);
-                }
+                        continue;
+                    }
 
-                $written++;
-            }
-        });
+                    // record() هو نفسه مسارُ المراقب: نفس شكل الحمولة ونفس حسم scope_key.
+                    // فلا ينشأ شكلان للصفّ الواحد بحسب من كتبه.
+                    if (! $dryRun) {
+                        $recorder->record($row, SyncOperation::Create);
+                    }
+
+                    $written++;
+                }
+            });
 
         return [$written, $skipped];
     }
