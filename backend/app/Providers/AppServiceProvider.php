@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\EvaluateMilestoneBadges;
 use App\Contracts\PushNotifier;
 use App\Enums\PanelRole;
+use App\Models\Circle;
 use App\Models\JuzExam;
 use App\Models\MemorizationLog;
 use App\Models\PersonalAccessToken;
@@ -17,6 +18,7 @@ use App\Notifications\NullPushNotifier;
 use App\Support\AccountAdministration;
 use App\Support\Demo;
 use App\Support\InstituteDatabase;
+use App\Support\InstituteLimits;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -99,6 +101,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureTeacherPermissions();
         $this->configureRateLimits();
         $this->configureBadgeTriggers();
+        $this->configureInstituteLimits();
         $this->configureLivewire();
     }
 
@@ -138,6 +141,16 @@ class AppServiceProvider extends ServiceProvider
      * في الطابور بعد اكتمال المعاملة: تسميعٌ يُحفظ من دفعة مزامنة لا ينتظر حسابَ الأوسمة، ولا
      * يسقط إن تعثّر. والمسحُ الليلي (`mousqe:award-badges`) يلتقط ما فات.
      */
+    /**
+     * ✅ م.11.5 — حدودُ المعهد عند إنشاء الصفّ نفسه: لوحةٌ أو API أو مزامنةٌ أو استيراد، لا يفلت منها طريق.
+     */
+    private function configureInstituteLimits(): void
+    {
+        Student::creating(fn (Student $student) => InstituteLimits::assertCanAdd($student->institute_id, 'students'));
+        Teacher::creating(fn (Teacher $teacher) => InstituteLimits::assertCanAdd($teacher->institute_id, 'teachers'));
+        Circle::creating(fn (Circle $circle) => InstituteLimits::assertCanAdd($circle->institute_id, 'circles'));
+    }
+
     private function configureBadgeTriggers(): void
     {
         $evaluate = static function (Model $record): void {

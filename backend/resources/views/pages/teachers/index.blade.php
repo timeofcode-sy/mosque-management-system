@@ -3,11 +3,13 @@
 use App\Actions\ReplaceStoredImage;
 use App\Actions\SaveTeacher;
 use App\Concerns\InteractsWithInstitute;
+use App\Exceptions\InstituteLimitReached;
 use App\Enums\TeacherStatus;
 use App\Models\CustomField;
 use App\Models\Teacher;
 use App\Queries\InstituteCatalogQuery;
 use App\Queries\StudentFormQuery;
+use App\Support\InstituteLimits;
 use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -140,6 +142,17 @@ new #[Title('الأساتذة')] class extends Component {
 
     public function save(): void
     {
+        // ✅ م.11.5 — الأستاذُ الجديد في معهدٍ بلغ حدَّه.
+        if ($this->editingId === null) {
+            try {
+                InstituteLimits::assertCanAdd($this->institute, 'teachers');
+            } catch (InstituteLimitReached $exception) {
+                Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+                return;
+            }
+        }
+
         // القواعدُ والكتابةُ نفسُها في برنامج الإدارة (`/admin/teachers`).
         $validated = $this->validate(
             // الواصفاتُ هنا في `customFields` بمعرّفاتها لا في حقل `custom_fields` الذي يرسله البرنامج.

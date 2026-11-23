@@ -35,4 +35,19 @@ return [
         'enabled' => (bool) env('NUZULN_DEMO', false),
         'password' => env('NUZULN_DEMO_PASSWORD', 'demo1234'),
     ],
+
+    /*
+     * ✅ م.11.5 — نموذج SaaS: حدودُ المعهد (InstituteLimits). المعهدُ الذي أنشأه الفريقُ أو استورده بلا حدود (null)،
+     * والمسجَّلُ ذاتياً (11.6) يبدأ بـ`defaults` — «حدودٌ كاملة» بقرار المالك — ويعدّلها الفريقُ لكل معهد.
+     */
+    'tenancy' => [
+        'limits' => [
+            'defaults' => [
+                'students' => (int) env('TENANCY_MAX_STUDENTS', 1000),
+                'teachers' => (int) env('TENANCY_MAX_TEACHERS', 100),
+                'circles' => (int) env('TENANCY_MAX_CIRCLES', 100),
+                'admins' => (int) env('TENANCY_MAX_ADMINS', 10),
+            ],
+        ],
+    ],
 ];

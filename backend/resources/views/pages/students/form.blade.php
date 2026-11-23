@@ -2,6 +2,7 @@
 
 use App\Actions\SaveStudentRegistration;
 use App\Concerns\InteractsWithInstitute;
+use App\Exceptions\InstituteLimitReached;
 use App\Enums\CurriculumType;
 use App\Enums\Gender;
 use App\Enums\GuardianRelation;
@@ -15,6 +16,7 @@ use App\Models\PersonalTrait;
 use App\Models\Student;
 use App\Queries\StudentFormQuery;
 use App\Support\HijriDate;
+use App\Support\InstituteLimits;
 use App\Support\PanelScope;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
@@ -291,6 +293,17 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
 
     public function save(SaveStudentRegistration $saveStudentRegistration): void
     {
+        // ✅ م.11.5 — الطالبُ الجديد في معهدٍ بلغ حدَّه: يُقال قبل أن تُرفع صورةٌ أو تُسأل الأخوّة.
+        if ($this->student === null) {
+            try {
+                InstituteLimits::assertCanAdd($this->institute, 'students');
+            } catch (InstituteLimitReached $exception) {
+                Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+                return;
+            }
+        }
+
         $validated = $this->validate([
             'registration_date' => ['nullable', 'date'],
             'status' => ['required', Rule::enum(StudentStatus::class)],

@@ -22,6 +22,7 @@ use App\Models\MemorizationLog;
 use App\Models\Shift;
 use App\Models\Teacher;
 use App\Support\InstituteDatabase;
+use App\Support\InstituteLimits;
 use App\Support\InstituteWorkbookLayout;
 use App\Support\Quran;
 use App\Support\SyncRecorder;
@@ -112,11 +113,51 @@ class ImportInstitute
             return $this->result([], null);
         }
 
+        // ✅ م.11.5 — الإضافةُ إلى معهدٍ له حدود: يُقال أين يتجاوزها قبل أن يُكتب شيء، كأيّ خطأٍ في المصنّف.
+        if ($into !== null) {
+            $this->checkLimits($into, $plan);
+
+            if ($this->errors !== []) {
+                return $this->result([], null);
+            }
+        }
+
         if (InstituteDatabase::isPerInstitute()) {
             return $this->writeIntoItsFile($plan, $dryRun, $withoutPasswords, $into);
         }
 
         return $this->writeInTransaction($plan, $dryRun, $withoutPasswords);
+    }
+
+    /**
+     * ما يضيفه المصنّفُ مقابلَ ما بقي من حدود المعهد. الأستاذُ الموجودُ باسمه يُستعمل فلا يُعدّ، والحلقةُ الموجودة
+     * باسمها مرفوضةٌ أصلاً (parse) فكلُّ حلقات المصنّف جديدة.
+     *
+     * @param  array<string, mixed>  $plan
+     */
+    private function checkLimits(Institute $institute, array $plan): void
+    {
+        $existingTeachers = $institute->teachers()->get()->keyBy(fn (Teacher $teacher) => $this->key($teacher->display_name));
+
+        $adding = [
+            'students' => count($plan['students']),
+            'teachers' => count(array_diff_key($plan['teachers'], $existingTeachers->all())),
+            'circles' => count($plan['circles']),
+        ];
+
+        foreach ($adding as $key => $count) {
+            $limit = InstituteLimits::limitOf($institute, $key);
+
+            if ($limit !== null && $count > 0 && InstituteLimits::usage($institute, $key) + $count > $limit) {
+                $this->errors[] = sprintf(
+                    'المصنّفُ يضيف %d من %s، ويبقى في حدّ المعهد (%d) %d. تواصل مع فريق نزلاً لرفعه.',
+                    $count,
+                    InstituteLimits::label($key),
+                    $limit,
+                    max(0, $limit - InstituteLimits::usage($institute, $key)),
+                );
+            }
+        }
     }
 
     /**

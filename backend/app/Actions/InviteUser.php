@@ -6,6 +6,7 @@ use App\Enums\PanelRole;
 use App\Models\Institute;
 use App\Models\User;
 use App\Support\Credentials;
+use App\Support\InstituteLimits;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -38,6 +39,11 @@ class InviteUser
 
         if (! $role->isGlobal() && $institute === null) {
             throw new RuntimeException('الدور المرتبط بمعهد يحتاج تحديد المعهد.');
+        }
+
+        // ✅ م.11.5 — حسابُ إدارةٍ جديد في المعهد (مديرٌ أو مشرف) يحجز مكاناً من حدّه.
+        if (in_array($role, [PanelRole::Admin, PanelRole::Supervisor], true)) {
+            InstituteLimits::assertCanAdd($institute, 'admins');
         }
 
         $password = Credentials::password();
