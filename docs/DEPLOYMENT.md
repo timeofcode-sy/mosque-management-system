@@ -415,6 +415,22 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 **بعد استعادة نسخةٍ قديمة على الخادم، أيّاً كان المحرّك،** ارفع `SYNC_EPOCH` في `.env` ثم `php artisan optimize`، فتعيد الأجهزةُ
 بناء مخزنها وتُبقي طوابيرها، وإلا فاتتها صفوفٌ بصمت.
 
+> نُفّذ الانتقال إلى MySQL في 2026-11-21، ثم قرّر المالك في 2026-11-23 الانتقال إلى ملف لكل معهد (ب.12).
+
+### ب.12 ملف SQLite لكل معهد (المرحلة 11)
+
+**الشكل:**
+- مركزية في `shared/databases/central.sqlite`.
+- ملف لكل معهد في `shared/databases/institutes/{uuid}.sqlite`.
+- يُختار بـ`DB_LAYOUT=per_institute` في `.env`. الافتراض `single`، أي قاعدة واحدة كما كان.
+- الأسباب والبنية في [PHASE-11-STAGES.MD](phases/PHASE-11-STAGES.MD).
+
+**النقل من MySQL:** خطوات المالك في [per-institute-db/CUTOVER.md](per-institute-db/CUTOVER.md) (`institutes:split`).
+
+**بعد النقل:**
+- `deploy-release.sh` يرحّل المركزية ثم كل ملف (`institutes:migrate`)، ويرفض الإصدار إن فشل ملف.
+- الأوامر الليلية تمر على كل ملف.
+
 ---
 
 ## ج. نسخة العرض (`demo.nuzuln.com`)

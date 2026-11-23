@@ -36,8 +36,15 @@ echo "php: $PHP ($("$PHP" -r 'echo PHP_VERSION;'))"
 # الملفُّ شرطٌ على SQLite وحدها: بعد الانتقال إلى MySQL تبقى بياناتُ القاعدة في .env.
 DB_DRIVER="$(sed -nE 's/^DB_CONNECTION=["'"'"']?([a-z]+).*/\1/p' "$SHARED/.env" | tail -1)"
 DB_DRIVER="${DB_DRIVER:-sqlite}"
-echo "قاعدة البيانات: $DB_DRIVER"
-if [ "$DB_DRIVER" = "sqlite" ]; then
+# المرحلة 11: per_institute = مركزيةٌ في shared/databases/central.sqlite وملفٌّ لكل معهد في shared/databases/institutes/
+# (docs/per-institute-db/CUTOVER.md). مسارُهما مطلقٌ في .env، فلا رابطَ لهما داخل النسخة.
+DB_LAYOUT="$(sed -nE 's/^DB_LAYOUT=["'"'"']?([a-z_]+).*/\1/p' "$SHARED/.env" | tail -1)"
+DB_LAYOUT="${DB_LAYOUT:-single}"
+echo "قاعدة البيانات: $DB_DRIVER · التخطيط: $DB_LAYOUT"
+if [ "$DB_LAYOUT" = "per_institute" ]; then
+    [ -f "$SHARED/databases/central.sqlite" ] || { echo "FAIL: لا يوجد $SHARED/databases/central.sqlite"; exit 1; }
+    [ -d "$SHARED/databases/institutes" ] || { echo "FAIL: لا يوجد $SHARED/databases/institutes"; exit 1; }
+elif [ "$DB_DRIVER" = "sqlite" ]; then
     [ -f "$SHARED/database.sqlite" ] || { echo "FAIL: لا يوجد $SHARED/database.sqlite"; exit 1; }
 fi
 [ -d "$SHARED/storage" ] || { echo "FAIL: لا يوجد $SHARED/storage"; exit 1; }
@@ -48,13 +55,18 @@ echo "الحالية: ${CURRENT:-لا شيء}"
 
 cd "$NEW"
 ln -sfn ../../shared/.env .env
-if [ "$DB_DRIVER" = "sqlite" ]; then
+if [ "$DB_LAYOUT" = "single" ] && [ "$DB_DRIVER" = "sqlite" ]; then
     ln -sfn ../../../shared/database.sqlite database/database.sqlite
 fi
 rm -rf storage
 ln -sfn ../../shared/storage storage
 chmod -R u+rwX,g+rwX "$SHARED/storage" 2>/dev/null || true
-[ "$DB_DRIVER" = "sqlite" ] && chmod u+rw,g+rw "$SHARED/database.sqlite" 2>/dev/null || true
+if [ "$DB_LAYOUT" = "per_institute" ]; then
+    # كلُّ ملفٍّ يكتب -wal و-shm بجانبه: المجلّدان قابلان للكتابة.
+    chmod -R u+rwX,g+rwX "$SHARED/databases" 2>/dev/null || true
+elif [ "$DB_DRIVER" = "sqlite" ]; then
+    chmod u+rw,g+rw "$SHARED/database.sqlite" 2>/dev/null || true
+fi
 # SQLite يكتب ملفّي -wal و-shm بجانب القاعدة: المجلّدُ نفسُه قابلٌ للكتابة.
 chmod u+rwX "$SHARED"
 
@@ -71,6 +83,10 @@ else
 fi
 
 "$PHP" artisan migrate --force --no-interaction
+# ملفُّ كلِّ معهد بعد المركزية. فشلُ ملفٍّ يوقف النشرَ هنا والموقعُ على نسخته السابقة (set -e).
+if [ "$DB_LAYOUT" = "per_institute" ]; then
+    "$PHP" artisan institutes:migrate --no-interaction
+fi
 "$PHP" artisan storage:link --force --no-interaction
 "$PHP" artisan optimize --no-interaction
 
