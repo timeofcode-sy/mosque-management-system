@@ -12,7 +12,7 @@
 | ↳ 11.2c | الأوامر المجدولة على المعاهد، والكتالوج العام، ومقارنة المعاهد من ملفاتها | ✅ `f0d1a50` · [CHECKPOINT-PHASE-11.2c.MD](../checkpoints/CHECKPOINT-PHASE-11.2c.MD) |
 | ↳ 11.2d | مسار CI بتخطيط `per_institute` | ✅ [CHECKPOINT-PHASE-11.2d.MD](../checkpoints/CHECKPOINT-PHASE-11.2d.MD) |
 | **11.3** | أمر النقل `institutes:split`، سكربتات النشر، دليل نقل الإنتاج من MySQL | ✅ `ad8d8c1` · [CHECKPOINT-PHASE-11.3.MD](../checkpoints/CHECKPOINT-PHASE-11.3.MD) · [CUTOVER.md](../per-institute-db/CUTOVER.md) |
-| **11.4** | النسخ الاحتياطية المشفّرة إلى Telegram، واستعادة معهد واحد | ✅ [CHECKPOINT-PHASE-11.4.MD](../checkpoints/CHECKPOINT-PHASE-11.4.MD) |
+| **11.4** | النسخ الاحتياطية المشفّرة إلى Telegram، واستعادة معهد واحد | ✅ `477fd74` · [CHECKPOINT-PHASE-11.4.MD](../checkpoints/CHECKPOINT-PHASE-11.4.MD) |
 | **11.5** | حالة المعهد وحدوده وميزاته، ولوحة الفريق | ⏳ لم تبدأ |
 | **11.6** | التسجيل الذاتي: الخادم والموقع | ⏳ لم تبدأ |
 | **11.7** | التسجيل الذاتي: التطبيق (إصدار 1.5.0) | ⏳ لم تبدأ |
