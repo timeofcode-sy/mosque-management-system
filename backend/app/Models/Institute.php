@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
+use App\Support\InstituteDatabase;
 use App\Support\SyncRecorder;
 use Database\Factories\InstituteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,10 +22,16 @@ class Institute extends Model implements Syncable
 
     /**
      * المعهدُ الجديد يرى في أجهزته الصفاتِ العامّة والمناهجَ العامّة التي سبقته (SharedAcrossInstitutes).
+     *
+     * ✅ م.11.2 — وفي `per_institute` يزرعها CreateInstitute داخل ملفّه: هنا لا ملفَّ له بعد.
      */
     protected static function booted(): void
     {
-        static::created(fn (Institute $institute) => app(SyncRecorder::class)->recordSharedCatalogFor($institute));
+        static::created(function (Institute $institute): void {
+            if (! InstituteDatabase::isPerInstitute()) {
+                app(SyncRecorder::class)->recordSharedCatalogFor($institute);
+            }
+        });
     }
 
     /**

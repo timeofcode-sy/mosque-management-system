@@ -7,7 +7,9 @@ use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\Artisan;
 use RuntimeException;
+use Throwable;
 
 /**
  * ✅ م.11.1 — قاعدةُ المعهد العامل: ملفُّ SQLite لكل معهد، والقاعدةُ المركزية ملحقةٌ به.
@@ -113,6 +115,19 @@ class InstituteDatabase
     }
 
     /**
+     * ✅ م.11.2 — بعد كل طلب: الطلبُ التالي في العملية نفسها يبدأ على المركزية كأوّل طلب، لا على ملف معهدِ
+     * من سبقه. لا يُبدَّل إن بقيت معاملةٌ مفتوحة (اختبارٌ يغلّف الطلبَ بمعاملته).
+     */
+    public function reset(): void
+    {
+        if ($this->current === null || $this->database->connection($this->connectionName())->transactionLevel() > 0) {
+            return;
+        }
+
+        $this->use(null);
+    }
+
+    /**
      * ينفّذ على ملف معهدٍ بعينه ثم يعيد الاتصالَ إلى ما كان عليه — للأوامر المجدولة التي تمرّ على المعاهد.
      *
      * @template TResult
@@ -129,6 +144,63 @@ class InstituteDatabase
             return $callback();
         } finally {
             $this->use($previous);
+        }
+    }
+
+    /**
+     * ✅ م.11.2 — ينشئ ملفَّ معهدٍ جديد: خطُّ الأساس (InstituteSchema) ثم ترحيلاتُ InstituteMigration بعده.
+     * وما يُزرع فيه بعد ذلك (الدورةُ الأولى والكتالوج) شأنُ CreateInstitute.
+     *
+     * يرفض ملفاً قائماً — لا يُكتب خطُّ أساسٍ فوق معهدٍ له بيانات — ويمحو ما كتبه إن فشل في منتصفه.
+     */
+    public function create(Institute $institute): void
+    {
+        if (! self::isPerInstitute()) {
+            return;
+        }
+
+        $path = $this->path($institute);
+
+        if (file_exists($path)) {
+            throw new RuntimeException("لملفّ المعهد «{$institute->name}» وجودٌ سابق.");
+        }
+
+        if (! is_dir(dirname($path)) && ! mkdir(dirname($path), 0755, true) && ! is_dir(dirname($path))) {
+            throw new RuntimeException('تعذّر إنشاء مجلد ملفّات المعاهد.');
+        }
+
+        try {
+            touch($path);
+            app(InstituteSchema::class)->load(InstituteSchema::INSTITUTE, $path);
+
+            $exitCode = $this->run($institute, fn (): int => Artisan::call('migrate', ['--force' => true]));
+
+            if ($exitCode !== 0) {
+                throw new RuntimeException('فشل ترحيلُ ملف المعهد: '.trim(Artisan::output()));
+            }
+        } catch (Throwable $exception) {
+            $this->forget($institute);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * يحذف ملفَّ المعهد وملحقاتِ WAL. لا يُستدعى إلا لمعهدٍ لم يُكتب فيه شيءٌ بعد (فشلُ الإنشاء)،
+     * أو بعد نسخةٍ أخيرة (11.8 و11.9).
+     */
+    public function forget(Institute $institute): void
+    {
+        if ($this->current?->id === $institute->id) {
+            $this->use(null);
+        }
+
+        $this->database->purge($this->connectionName());
+
+        foreach (['', '-wal', '-shm', '-journal'] as $suffix) {
+            if (is_file($this->path($institute).$suffix)) {
+                @unlink($this->path($institute).$suffix);
+            }
         }
     }
 
