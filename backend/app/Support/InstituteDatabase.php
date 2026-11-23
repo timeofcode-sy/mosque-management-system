@@ -170,6 +170,8 @@ class InstituteDatabase
         }
 
         try {
+            $catalog = $this->catalogFromAnotherFile($institute);
+
             touch($path);
             app(InstituteSchema::class)->load(InstituteSchema::INSTITUTE, $path);
 
@@ -178,11 +180,33 @@ class InstituteDatabase
             if ($exitCode !== 0) {
                 throw new RuntimeException('فشل ترحيلُ ملف المعهد: '.trim(Artisan::output()));
             }
+
+            // ✅ م.11.2c — الكتالوجُ العامّ: نسخةٌ من ملف معهدٍ قائم، أو البذورُ للملف الأوّل. بلا تسجيل هنا — يُسجَّل
+            // في تيّار المعهد مع إنشائه (CreateInstitute و sync:backfill-change-log في الاستيراد).
+            $this->run($institute, fn () => app(SyncRecorder::class)->without(fn () => $catalog === null
+                ? app(SharedCatalog::class)->seed()
+                : app(SharedCatalog::class)->import($catalog)));
         } catch (Throwable $exception) {
             $this->forget($institute);
 
             throw $exception;
         }
+    }
+
+    /**
+     * الكتالوجُ العامّ من ملفّ أقدمِ معهدٍ له ملف — أو null إن كان هذا الأوّل.
+     *
+     * @return array{traits: list<array<string, mixed>>, curricula: list<array<string, mixed>>, items: list<array<string, mixed>>}|null
+     */
+    private function catalogFromAnotherFile(Institute $institute): ?array
+    {
+        $source = Institute::query()
+            ->whereKeyNot($institute->id)
+            ->orderBy('id')
+            ->get()
+            ->first(fn (Institute $other): bool => is_file($this->path($other)));
+
+        return $source === null ? null : $this->run($source, fn (): array => app(SharedCatalog::class)->export());
     }
 
     /**

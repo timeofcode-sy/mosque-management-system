@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Concerns\RunsInInstituteFiles;
 use App\Models\Guardian;
 use App\Models\Institute;
 use App\Models\Student;
@@ -20,6 +21,8 @@ use Illuminate\Console\Command;
  */
 class IssuePasswordsCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'accounts:issue-passwords
                             {institute : معرّف المعهد أو اسمه}
                             {--dry-run : يعدّ الحسابات بلا كتابة}';
@@ -37,6 +40,12 @@ class IssuePasswordsCommand extends Command
             return self::FAILURE;
         }
 
+        // ✅ م.11.2c — سجلّاتُه في ملفّه، وحساباتُها في المركزية الملحقة به.
+        return $this->inInstituteFile($institute, fn (): int => $this->issue($institute));
+    }
+
+    private function issue(Institute $institute): int
+    {
         $ids = collect([Teacher::class, Guardian::class, Student::class])
             ->flatMap(fn (string $model) => $model::query()->where('institute_id', $institute->id)->whereNotNull('user_id')->pluck('user_id'))
             ->unique();

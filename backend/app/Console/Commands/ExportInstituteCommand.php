@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Concerns\RunsInInstituteFiles;
 use App\Models\Institute;
 use App\Queries\InstituteWorkbookQuery;
 use App\Support\InstituteWorkbookLayout;
@@ -12,6 +13,8 @@ use Illuminate\Console\Command;
  */
 class ExportInstituteCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'institute:export
                             {institute : معرّف المعهد أو اسمه}
                             {file : مسار المصنّف الناتج (xlsx)}';
@@ -29,7 +32,8 @@ class ExportInstituteCommand extends Command
             return self::FAILURE;
         }
 
-        $sheets = $query->sheets($institute);
+        // ✅ م.11.2c — يُقرأ المعهدُ من ملفّه.
+        $sheets = $this->inInstituteFile($institute, fn (): array => $query->sheets($institute));
         // ورقةٌ لكل حلقةٍ بطلابها — المصنّفُ نفسُه الذي يُملأ ويُستورد.
         $sheets = InstituteWorkbookLayout::perCircle($sheets);
         InstituteWorkbookLayout::write((string) $this->argument('file'), $sheets);

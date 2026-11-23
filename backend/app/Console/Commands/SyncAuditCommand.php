@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Concerns\RunsInInstituteFiles;
 use App\Models\ChangeLog;
+use App\Models\Institute;
 use App\Support\SyncSequence;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -16,11 +18,27 @@ use RuntimeException;
  */
 class SyncAuditCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'sync:audit';
 
     protected $description = 'يرقّم صفوف change_log الناقصة ويتحقّق من عدّادات المزامنة وفجواتها';
 
+    /**
+     * ✅ م.11.2c — في `per_institute` لكل ملفٍّ تيّارُه وعدّاداته، فيُفحص كلٌّ على حدة.
+     */
     public function handle(): int
+    {
+        return $this->inEachInstituteFile(function (?Institute $institute): int {
+            if ($institute !== null) {
+                $this->line("— {$institute->name}");
+            }
+
+            return $this->audit();
+        });
+    }
+
+    private function audit(): int
     {
         $numbered = $this->numberOrphans();
         $problems = $this->findProblems();
