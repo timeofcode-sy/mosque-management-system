@@ -45,17 +45,24 @@ trait UsesInstituteFiles
     {
         DB::purge('sqlite');
 
-        $paths = glob($this->instituteFilesDirectory.DIRECTORY_SEPARATOR.'{,institutes'.DIRECTORY_SEPARATOR.',migrations'.DIRECTORY_SEPARATOR.'}*', GLOB_BRACE) ?: [];
+        $this->removeDirectory($this->instituteFilesDirectory);
+    }
 
-        foreach ($paths as $path) {
-            if (is_file($path)) {
-                @unlink($path);
+    /**
+     * يحذف المجلدَ وما تحته — بلا GLOB_BRACE، فهو غائبٌ عن بعض أنظمة لينكس (musl).
+     */
+    private function removeDirectory(string $directory): void
+    {
+        foreach (scandir($directory) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
             }
+
+            $path = $directory.DIRECTORY_SEPARATOR.$entry;
+            is_dir($path) ? $this->removeDirectory($path) : @unlink($path);
         }
 
-        @rmdir($this->instituteFilesDirectory.DIRECTORY_SEPARATOR.'institutes');
-        @rmdir($this->instituteFilesDirectory.DIRECTORY_SEPARATOR.'migrations');
-        @rmdir($this->instituteFilesDirectory);
+        @rmdir($directory);
     }
 
     protected function instituteDatabases(): InstituteDatabase
