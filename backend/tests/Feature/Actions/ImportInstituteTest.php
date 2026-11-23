@@ -17,12 +17,13 @@ use App\Support\XlsxReader;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Tests\Concerns\BuildsImportWorkbook;
 use Tests\Concerns\WritesXlsx;
 use Tests\TestCase;
 
 class ImportInstituteTest extends TestCase
 {
-    use RefreshDatabase, WritesXlsx;
+    use BuildsImportWorkbook, RefreshDatabase, WritesXlsx;
 
     protected function setUp(): void
     {
@@ -290,58 +291,5 @@ class ImportInstituteTest extends TestCase
         $this->assertSame(2, Guardian::query()
             ->whereHas('students', fn ($query) => $query->where('guardian_student.relation', GuardianRelation::Mother->value))
             ->count());
-    }
-
-    /**
-     * مصنّفٌ صغير بالبنية التي يكتبها scripts/import: أخوان من عائلةٍ واحدة، أحدهما في حلقة.
-     *
-     * @return array<string, list<list<?string>>>
-     */
-    private function workbook(): array
-    {
-        return [
-            'المعهد' => [
-                ['البند', 'القيمة'],
-                ['الاسم', 'معهد التجربة'],
-                ['الاسم المختصر', 'التجربة'],
-                ['الدورة', 'دورة 2026'],
-                ['بداية الدورة', '2026-09-19'],
-                ['نهاية الدورة', '2026-12-20'],
-                ['الإعدادات', '{"theme": {"primary": "#7d0a0a"}}'],
-            ],
-            'الدوامات' => [
-                ['الدوام', 'البداية', 'النهاية', 'الترتيب', 'الأيام'],
-                ['ثانوي', '20:00', '21:30', '1', 'الأحد، الثلاثاء، الخميس'],
-            ],
-            'الأساتذة' => [
-                ['الاسم', 'الجوال'],
-                ['يوسف البري', '960982416'],
-            ],
-            'الحلقات' => [
-                ['الحلقة', 'الدوام', 'الأستاذ', 'الطاقة', 'مفعّلة', 'الترتيب'],
-                ['الإمام النووي', 'ثانوي', 'يوسف البري', '15', 'نعم', '1'],
-                ['سلمان الفارسي', null, null, null, 'نعم', '2'],
-                ['حلقة قديمة', null, null, null, 'لا', '3'],
-            ],
-            'الواصفات' => [
-                ['العنوان', 'المفتاح', 'النوع', 'الخيارات', 'المجموعة', 'مطلوبة'],
-                ['السكن', 'housing', 'select', 'ملك، أجار، عائلي', 'البيانات العائلية', 'لا'],
-            ],
-            'الطلاب' => [
-                ['المرجع', 'الاسم', 'اسم الأب', 'الكنية', 'تاريخ الولادة', 'جوال الطالب', 'رمز الأب', 'جوال الأب', 'الأب متوفى',
-                    'الحلقة', 'الأجزاء المحفوظة', 'محفوظات أخرى', 'اسم الأم', 'كنية الأم', 'السكن', 'عمود للمراجعة فقط',
-                    'رمز الأم', 'السور المحفوظة'],
-                ['ط001', 'جابر', 'فواز', 'الزغلول', '41401', '947344640', 'أ001', '0951320273', 'نعم',
-                    'الإمام النووي', '30، 29', 'تحفة الأطفال', 'هنادي', 'الشيخ حسن', 'ملك', 'يُتجاهل', 'م001', null],
-                ['ط002', 'حمزة', 'فواز', 'الزغلول', '2011', null, 'أ001', null, null,
-                    null, null, null, 'هنادي', 'الشيخ حسن', null, null, 'م001', 'الكهف، يس'],
-                // أخٌ لأب: يشارك أخويه سجلّ الأب وحده.
-                ['ط003', 'عبد الرحمن', 'فواز', 'الزغلول', null, null, 'أ001', null, null,
-                    null, null, null, 'حنان', 'السيد حسن', null, null, null, null],
-                // اسم أبٍ مجهول: لا يُنشأ له وليّ أمر.
-                ['ط004', 'قيصر', 'بن', 'رمضان', null, null, null, null, null,
-                    null, null, null, null, null, null, null, null, null],
-            ],
-        ];
     }
 }

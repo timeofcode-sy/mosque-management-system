@@ -15,6 +15,7 @@ use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * سياقُ تسجيل التغييرات: من يكتب الآن، ومن أي جهاز، وتحت أي op_uuid.
@@ -49,6 +50,12 @@ class SyncRecorder
     public function record(Model $model, SyncOperation $operation): void
     {
         if (! $this->enabled || ! $model instanceof Syncable) {
+            return;
+        }
+
+        if ($model instanceof Institute && $this->belongsToAnotherFile($model)) {
+            $this->recordInItsOwnFile($model, $operation);
+
             return;
         }
 
@@ -171,6 +178,31 @@ class SyncRecorder
         }
     }
 
+    /**
+     * ✅ م.11.2 — في `per_institute` سجلُّ المعهد مركزيّ وتيّارُه في ملفّه: المشرفُ الأعلى يعدّل معهداً وهو يعمل
+     * في غيره، فلا يُكتب التغييرُ في change_log الملفِّ المفتوح.
+     */
+    private function belongsToAnotherFile(Institute $institute): bool
+    {
+        return InstituteDatabase::isPerInstitute()
+            && app(InstituteDatabase::class)->current()?->id !== $institute->id;
+    }
+
+    /**
+     * يُكتب في ملف المعهد بعد التزام المعاملة الجارية: لا يُبدَّل الملفُّ داخلها (InstituteDatabase::use).
+     */
+    private function recordInItsOwnFile(Institute $institute, SyncOperation $operation): void
+    {
+        $actor = $this->actor ?? Auth::user();
+        $deviceUuid = $this->deviceUuid;
+        $opUuid = $this->consumeOpUuid();
+
+        DB::afterCommit(fn () => app(InstituteDatabase::class)->run(
+            $institute,
+            fn () => $this->recordChange->handle($institute, $operation, 'institute:'.$institute->uuid, $actor, $deviceUuid, $opUuid),
+        ));
+    }
+
     private function consumeOpUuid(): ?string
     {
         $opUuid = $this->pendingOpUuid;
@@ -194,6 +226,14 @@ class SyncRecorder
 
         if (! $model instanceof SharedAcrossInstitutes || ! $model->isShared()) {
             return [];
+        }
+
+        // ✅ م.11.2 — في `per_institute` الصفُّ العامّ نسخةٌ في كل ملف، فيُسجَّل في نطاق الملفّ المفتوح وحده.
+        // وتوزيعُ التعديل على بقيّة الملفّات شأنُ institutes:sync-catalog (11.2c).
+        if (InstituteDatabase::isPerInstitute()) {
+            $current = app(InstituteDatabase::class)->current();
+
+            return $current === null ? [] : ['institute:'.$current->uuid];
         }
 
         return Institute::query()->orderBy('id')->pluck('uuid')->map(fn (string $uuid): string => 'institute:'.$uuid)->all();

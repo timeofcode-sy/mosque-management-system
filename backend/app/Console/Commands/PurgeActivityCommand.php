@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Actions\ImportInstitute;
 use App\Actions\RefreshJuzProgress;
+use App\Concerns\RunsInInstituteFiles;
 use App\Enums\PrayerAnchor;
 use App\Enums\ProgressStatus;
 use App\Models\AbsenceExcuse;
@@ -24,6 +25,7 @@ use App\Models\StudentTrait;
 use App\Models\SyncConflict;
 use App\Models\SyncDevice;
 use App\Models\TeacherAttendance;
+use App\Support\InstituteDatabase;
 use App\Support\PrayerTimes;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -52,6 +54,8 @@ use Throwable;
  */
 class PurgeActivityCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'mousqe:purge-activity
         {--institute= : معرّف المعهد (uuid)، وإلا فكل المعاهد}
         {--before= : يمحو ما قبل هذه اللحظة وحده (2026-10-20 أو "2026-10-20 18:00")}
@@ -61,7 +65,27 @@ class PurgeActivityCommand extends Command
 
     protected $description = 'محو نشاط التجربة: الجلسات والتفقّد والتسميع والنقاط وأعذار الغياب والسبر — كلّه أو ما قبل لحظة';
 
+    /**
+     * ✅ م.11.2c — في `per_institute` يعمل في ملف معهدٍ واحد يُسمّى صراحةً: محوٌ نهائيٌّ لا يمرّ على المعاهد كلّها.
+     */
     public function handle(RefreshJuzProgress $refresh): int
+    {
+        if (! InstituteDatabase::isPerInstitute()) {
+            return $this->purge($refresh);
+        }
+
+        if ($this->option('institute') === null) {
+            $this->error('في تخطيط per_institute حدّد المعهد: --institute=<uuid>.');
+
+            return self::FAILURE;
+        }
+
+        $institute = Institute::query()->where('uuid', $this->option('institute'))->firstOrFail();
+
+        return $this->inInstituteFile($institute, fn (): int => $this->purge($refresh));
+    }
+
+    private function purge(RefreshJuzProgress $refresh): int
     {
         $institute = $this->option('institute') === null
             ? null

@@ -13,6 +13,7 @@ use App\Models\StudentCurriculumProgress;
 use App\Models\StudentPoint;
 use App\Support\AttendanceRate;
 use App\Support\DateRange;
+use App\Support\InstituteDatabase;
 use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -59,16 +60,20 @@ class InstituteAdminQuery
      */
     public function overview(DateRange $range, ?array $instituteIds = null): array
     {
-        $institutes = Institute::query()
-            ->when($instituteIds !== null, fn ($query) => $query->whereIn('id', $instituteIds))
-            ->withCount(['circles', 'students', 'teachers'])
-            ->orderByDesc('is_active')
-            ->orderBy('name')
-            ->get();
+        if (InstituteDatabase::isPerInstitute()) {
+            [$institutes, $attendance, $points] = $this->acrossFiles($range, $instituteIds);
+        } else {
+            $institutes = Institute::query()
+                ->when($instituteIds !== null, fn ($query) => $query->whereIn('id', $instituteIds))
+                ->withCount(['circles', 'students', 'teachers'])
+                ->orderByDesc('is_active')
+                ->orderBy('name')
+                ->get();
 
-        // المجاميعُ تُقرأ لكل المعاهد ثم تُقصَر على المعروضة، فلا يتسرّب إلى «متوسّط الحضور» معهدٌ لا يراه صاحبُ اللوحة.
-        $attendance = array_intersect_key($this->attendanceByInstitute($range), $institutes->keyBy('id')->all());
-        $points = $this->pointsByInstitute($institutes, $range);
+            // المجاميعُ تُقرأ لكل المعاهد ثم تُقصَر على المعروضة، فلا يتسرّب إلى «متوسّط الحضور» معهدٌ لا يراه صاحبُ اللوحة.
+            $attendance = array_intersect_key($this->attendanceByInstitute($range), $institutes->keyBy('id')->all());
+            $points = $this->pointsByInstitute($institutes, $range);
+        }
 
         $rows = $institutes->map(function (Institute $institute) use ($attendance, $points): array {
             $counts = $attendance[$institute->id] ?? ['present' => 0, 'late' => 0, 'excused' => 0, 'total' => 0, 'sessions' => 0];
@@ -99,6 +104,40 @@ class InstituteAdminQuery
                 ]),
             ],
         ];
+    }
+
+    /**
+     * ✅ م.11.2c — في `per_institute` لا يجمع استعلامٌ واحد المعاهدَ: لكلٍّ ملفُّه، فيُعدّ كلُّ معهدٍ في ملفّه بالاستعلامات
+     * نفسها. ومعهدٌ بلا ملفٍّ يظهر بأصفار لا يُسقط الصفحة.
+     *
+     * @param  array<int, int>|null  $instituteIds
+     * @return array{0: Collection<int, Institute>, 1: array<int, array<string, int>>, 2: array<int, float>}
+     */
+    private function acrossFiles(DateRange $range, ?array $instituteIds): array
+    {
+        $databases = app(InstituteDatabase::class);
+        $attendance = [];
+        $points = [];
+
+        $institutes = Institute::query()
+            ->when($instituteIds !== null, fn ($query) => $query->whereIn('id', $instituteIds))
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Institute $institute) use ($databases, $range, &$attendance, &$points): Institute {
+                if (! is_file($databases->path($institute))) {
+                    return $institute->forceFill(['circles_count' => 0, 'students_count' => 0, 'teachers_count' => 0]);
+                }
+
+                return $databases->run($institute, function () use ($institute, $range, &$attendance, &$points): Institute {
+                    $attendance += array_intersect_key($this->attendanceByInstitute($range), [$institute->id => true]);
+                    $points += $this->pointsByInstitute($institute->newCollection([$institute]), $range);
+
+                    return Institute::query()->whereKey($institute->id)->withCount(['circles', 'students', 'teachers'])->sole();
+                });
+            });
+
+        return [$institutes, $attendance, $points];
     }
 
     /**

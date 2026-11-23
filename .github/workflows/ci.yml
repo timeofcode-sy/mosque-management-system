@@ -105,5 +105,13 @@ jobs:
       - name: Code style
         run: vendor/bin/pint --test
 
+      # المرحلة 11: خطّا أساس التخطيط per_institute يطابقان الترحيلات — وإلا خرج ملفُّ معهدٍ جديد بمخطّطٍ قديم.
+      - name: Per-institute schema baselines
+        run: php artisan institutes:schema --check
+
+      # المرحلة 11: اختباراتُ التخطيط per_institute على ملفّاتٍ حقيقية — في خطوةٍ باسمها ليُرى فشلُها وحده.
+      - name: Tests (per-institute layout)
+        run: php artisan test --compact --filter='PerInstitute|InstituteDatabase|InstituteSchema|InstituteMembership|InstituteScopeDatabaseWiring|InstitutesSplit'
+
       - name: Tests
         run: php artisan test --parallel --compact

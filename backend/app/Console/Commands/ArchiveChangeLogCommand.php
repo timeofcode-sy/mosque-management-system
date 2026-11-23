@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Concerns\RunsInInstituteFiles;
+use App\Models\Institute;
 use App\Support\ChangeLogArchive;
 use Illuminate\Console\Command;
 
@@ -11,12 +13,28 @@ use Illuminate\Console\Command;
  */
 class ArchiveChangeLogCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'mousqe:archive-change-log
         {--no-compact : يؤرشف ولا يحذف شيئاً من القاعدة}';
 
     protected $description = 'أرشفة سجل التغييرات في ملف لكل يوم، وحذف نسخه القديمة من القاعدة';
 
+    /**
+     * ✅ م.11.2c — في `per_institute` لكل ملفٍّ تيّارُه وأرشيفُه في مجلدٍ باسم معهده (ChangeLogArchive::make).
+     */
     public function handle(): int
+    {
+        return $this->inEachInstituteFile(function (?Institute $institute): int {
+            if ($institute !== null) {
+                $this->line("— {$institute->name}");
+            }
+
+            return $this->archive();
+        });
+    }
+
+    private function archive(): int
     {
         $archive = ChangeLogArchive::make();
 

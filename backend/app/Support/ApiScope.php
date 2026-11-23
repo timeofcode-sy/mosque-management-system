@@ -58,6 +58,9 @@ class ApiScope
 
         App::make(PermissionRegistrar::class)->setPermissionsTeamId($institute->id);
 
+        // ✅ م.11.1 — ومعه ملفُّ المعهد: مفتاحُ الفريق وقاعدةُ المعهد يُحسمان معاً في موضعٍ واحد.
+        App::make(InstituteDatabase::class)->use($institute);
+
         return $institute;
     }
 

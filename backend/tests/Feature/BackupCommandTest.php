@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\BackupUpload;
 use App\Models\Institute;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use PDO;
 use Tests\TestCase;
 use ZipArchive;
@@ -174,6 +178,42 @@ class BackupCommandTest extends TestCase
             // يُعاد قبل الهدم: تفكيكُ الهجرات يحتاج اتصالاً حقيقياً.
             config(['database.default' => $original]);
         }
+    }
+
+    /**
+     * ✅ م.11.4 — والقاعدةُ الواحدة (MySQL اليوم) تُرسل إلى Telegram أيضاً، فيُجرَّب البوتُ قبل نقل الإنتاج إلى الملفّات.
+     * وبعد الإرسال الناجح يبقى على الخادم آخرُ أرشيفٍ وحده.
+     */
+    public function test_with_telegram_the_archive_is_sent_and_only_the_latest_stays(): void
+    {
+        Sleep::fake();
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 7]])]);
+        config([
+            'backup.password' => 'كلمة-النسخ',
+            'backup.telegram.token' => 'test-token',
+            'backup.telegram.chat_id' => '-100123',
+        ]);
+
+        File::ensureDirectoryExists($this->directory);
+        $yesterday = $this->directory.'/mousqe-2026-09-09_020000.zip';
+        file_put_contents($yesterday, 'نسخة الأمس');
+
+        $this->artisan('mousqe:backup', ['--path' => $this->directory])->assertSuccessful();
+
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/sendDocument'));
+        $this->assertFileDoesNotExist($yesterday);
+        $this->onlyArchive();
+        $this->assertSame([7], BackupUpload::query()->sole()->message_ids);
+    }
+
+    public function test_telegram_without_a_password_sends_nothing(): void
+    {
+        Http::fake();
+        config(['backup.password' => null, 'backup.telegram.token' => 'test-token', 'backup.telegram.chat_id' => '-100123']);
+
+        $this->artisan('mousqe:backup', ['--path' => $this->directory])->assertFailed();
+
+        Http::assertNothingSent();
     }
 
     private function onlyArchive(): string

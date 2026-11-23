@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\AwardPeriodBadges;
 use App\Actions\EvaluateMilestoneBadges;
 use App\Actions\SeedDefaultBadges;
+use App\Concerns\RunsInInstituteFiles;
 use App\Models\Institute;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,8 @@ use Illuminate\Support\Carbon;
  */
 class AwardBadgesCommand extends Command
 {
+    use RunsInInstituteFiles;
+
     protected $signature = 'mousqe:award-badges
         {--institute= : معرّف المعهد، وإلا فكل المعاهد}
         {--date= : اليوم الذي يُحسب كأنه اليوم (Y-m-d)}';
@@ -34,14 +37,17 @@ class AwardBadgesCommand extends Command
             ->orderBy('id')
             ->get();
 
-        foreach ($institutes as $institute) {
-            $seed->ensure($institute);
+        // ✅ م.11.2c — شاراتُ كل معهدٍ وطلابُه في ملفّه.
+        return $this->inEachInstituteFile(function (?Institute $institute) use ($institutes, $seed, $periods, $milestones, $today): int {
+            foreach ($institute === null ? $institutes : [$institute] as $each) {
+                $seed->ensure($each);
 
-            $awarded = $periods->handle($institute, $today) + $milestones->handle($institute, today: $today);
+                $awarded = $periods->handle($each, $today) + $milestones->handle($each, today: $today);
 
-            $this->components->twoColumnDetail((string) $institute->name, "{$awarded} وساماً");
-        }
+                $this->components->twoColumnDetail((string) $each->name, "{$awarded} وساماً");
+            }
 
-        return self::SUCCESS;
+            return self::SUCCESS;
+        }, $institutes);
     }
 }

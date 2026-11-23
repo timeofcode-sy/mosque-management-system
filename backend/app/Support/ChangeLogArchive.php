@@ -25,7 +25,16 @@ class ChangeLogArchive
 
     public static function make(): self
     {
-        return new self((string) config('nuzuln.change_log.archive_path'), (int) config('nuzuln.change_log.keep_days'));
+        $root = (string) config('nuzuln.change_log.archive_path');
+
+        // ✅ م.11.2c — في `per_institute` لكل ملفٍّ أرشيفُه: يومٌ واحد في معهدين كان سيُكتب في ملفٍّ واحد فيمحو أحدُهما الآخر.
+        $institute = app(InstituteDatabase::class)->current();
+
+        if ($institute !== null) {
+            $root = rtrim($root, '/\\').DIRECTORY_SEPARATOR.$institute->uuid;
+        }
+
+        return new self($root, (int) config('nuzuln.change_log.keep_days'));
     }
 
     public function path(string $date): string
