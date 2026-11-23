@@ -1,11 +1,11 @@
 # المرحلة 11: نزلاً SaaS · قاعدة SQLite لكل معهد وتسجيل ذاتي · مقسَّمة إحدى عشرة
 
-الحالة: **2026-11-23**. وافق المالك على الخطة، ونُفّذت 11.0 (هذا الملف).
+الحالة: **2026-11-23**. وافق المالك على الخطة، ونُفّذت 11.0 و11.1 على الفرع `feat/phase-11-saas`.
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
-| **11.0** | التوثيق والقرارات | ✅ هذا الملف |
-| **11.1** | طبقة البيانات بتخطيطين (`single` / `per_institute`) دون أي تغيير في السلوك | ⏳ لم تبدأ |
+| **11.0** | التوثيق والقرارات | ✅ `acf4320` |
+| **11.1** | طبقة البيانات بتخطيطين (`single` / `per_institute`) دون أي تغيير في السلوك | ✅ [CHECKPOINT-PHASE-11.1.MD](../checkpoints/CHECKPOINT-PHASE-11.1.MD) |
 | **11.2** | العمليات على كل معهد: الترحيلات، الأوامر المجدولة، الكتالوج العام، الإحصاءات، الاختبارات بالتخطيطين | ⏳ لم تبدأ |
 | **11.3** | أمر النقل `institutes:split`، سكربتات النشر، دليل نقل الإنتاج من MySQL | ⏳ لم تبدأ |
 | **11.4** | النسخ الاحتياطية المشفّرة إلى Telegram، واستعادة معهد واحد | ⏳ لم تبدأ |
@@ -97,7 +97,13 @@ shared/databases/central.sqlite              ← قاعدة مركزية واح�
 shared/databases/institutes/{uuid}.sqlite    ← ملف لكل معهد
 ```
 
-**المركزية (اتصال `central`):**
+**الاتصال (قرار 11.1):** اتصال واحد لا اتصالان.
+- حين يُحسم المعهد العامل يصير ملفه القاعدة الرئيسة للاتصال الافتراضي.
+- تُلحق المركزية به باسم `central` (`ATTACH DATABASE`).
+- اسم الجدول غير المؤهَّل يجد ملفه وحده، فلا Trait على النماذج، وتبقى `unique:users` واستعلامات Spatie و`join` تعمل كما هي.
+- التفاصيل في [CHECKPOINT-PHASE-11.1.MD](../checkpoints/CHECKPOINT-PHASE-11.1.MD) §2.
+
+**المركزية:**
 - `users`، `personal_access_tokens`، `password_reset_tokens`.
 - `roles`، `permissions`، `model_has_roles`، `model_has_permissions` (فريق Spatie = `institute_id` كما اليوم).
 - `institutes` (السجل)، `mosque_registrations`، `contact_messages`.
@@ -105,7 +111,7 @@ shared/databases/institutes/{uuid}.sqlite    ← ملف لكل معهد
 - `jobs`، `failed_jobs`.
 - جديد: `institute_stats`، `institute_events`، `backup_uploads`.
 
-**ملف المعهد (اتصال `institute`):**
+**ملف المعهد:**
 - كل جداول الدومين: الدورات، الدوامات، الحلقات، الطلاب، الأساتذة، أولياء الأمور، الحضور، التسميع، النقاط، الشارات، المكتبة، الحقول المخصّصة، الإعدادات.
 - `change_log`، `sync_sequences`، `sync_conflicts`، `sync_failures`، `sync_devices`، `report_exports`.
 - **الكتالوج العام** (المناهج والصفات حيث `institute_id IS NULL`): يُنسخ إلى كل ملف عند إنشائه، فيبقى `SyncRecorder::recordSharedCatalogFor` يعمل كما هو.
@@ -122,7 +128,13 @@ shared/databases/institutes/{uuid}.sqlite    ← ملف لكل معهد
 
 ## 2. المراحل الفرعية
 
-### 11.1 طبقة البيانات بتخطيطين
+### 11.1 طبقة البيانات بتخطيطين ✅
+
+> **نُفّذت بملحقة (ATTACH)** بدل اتصالين وTrait. ما أُجّل:
+> - `create()` والترحيلات الخاصة بالمعهد: إلى 11.2.
+> - Job middleware: لا مهام مؤجلة في الكود اليوم.
+>
+> التفاصيل في [CHECKPOINT-PHASE-11.1.MD](../checkpoints/CHECKPOINT-PHASE-11.1.MD). وما يلي هو الخطة الأصلية كما وُوفق عليها.
 
 **التغييرات:**
 - `config/database.php`: اتصالا `central` و`institute`. في `single` يكونان نسختين من الاتصال الافتراضي.

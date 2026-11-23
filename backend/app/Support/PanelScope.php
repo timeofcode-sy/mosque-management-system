@@ -126,6 +126,9 @@ class PanelScope
         Session::put('institute_id', $institute->id);
 
         App::make(PermissionRegistrar::class)->setPermissionsTeamId($institute->id);
+
+        // ✅ م.11.1 — والثالثُ ملفُّ المعهد (InstituteDatabase): بلاه تبقى اللوحةُ على المركزية فلا ترى جدولاً.
+        App::make(InstituteDatabase::class)->use($institute);
     }
 
     /**

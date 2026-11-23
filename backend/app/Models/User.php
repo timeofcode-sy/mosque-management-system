@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\DateOnly;
 use App\Enums\CurriculumType;
 use App\Enums\PanelRole;
+use App\Support\InstituteDatabase;
 use App\Support\PointsSettings;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
@@ -263,10 +264,17 @@ class User extends Authenticatable implements PasskeyUser
      * عمداً، فكان يُرفض بـ422. وهي ليست معرفةً «لوحية» أصلاً بل صفةٌ في المستخدم
      * نفسه، فموضعُها هنا ليقرأها السطحان معاً.
      *
+     * ✅ م.11.1 — في التخطيط `per_institute` الأدوارُ وحدها: سجلُّ الأستاذ أو الطالب في ملف معهده، ولا
+     * يُقرأ ملفٌّ قبل أن يُعرف أيُّه. والأدوارُ تكفي، فـ GenerateAccount يُسند دورَ صاحب السجلّ في معهده.
+     *
      * @return array<int, int>
      */
     public function instituteIds(): array
     {
+        if (InstituteDatabase::isPerInstitute()) {
+            return $this->roleInstituteIds();
+        }
+
         $ids = array_filter([
             $this->teacher?->institute_id,
             $this->guardian?->institute_id,
@@ -293,9 +301,15 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * معهدُ المستخدم الأصلي — سجلُّه أولاً، ثم أوّلُ معهدٍ أُسند له فيه دور.
+     *
+     * ✅ م.11.1 — في `per_institute` أوّلُ معهدٍ له فيه دور، لما في instituteIds().
      */
     public function homeInstituteId(): ?int
     {
+        if (InstituteDatabase::isPerInstitute()) {
+            return $this->roleInstituteIds()[0] ?? null;
+        }
+
         return $this->teacher?->institute_id
             ?? $this->guardian?->institute_id
             ?? $this->student?->institute_id

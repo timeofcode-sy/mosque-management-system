@@ -16,13 +16,16 @@ use App\Notifications\FcmPushNotifier;
 use App\Notifications\NullPushNotifier;
 use App\Support\AccountAdministration;
 use App\Support\Demo;
+use App\Support\InstituteDatabase;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -46,6 +49,9 @@ class AppServiceProvider extends ServiceProvider
         // سياق تسجيل التغييرات حالةُ طلبٍ لا حالةُ نموذج: SyncPush يضبطه مرّة لكل عملية،
         // ومراقبُ RecordsSyncChanges يقرؤه من حيث لا يملك تمرير وسيط. ولذلك نسخةٌ واحدة.
         $this->app->singleton(SyncRecorder::class);
+
+        // ✅ م.11.1 — نسخةٌ واحدة: هي التي تعرف أيَّ ملفِّ معهدٍ يحمله الاتصالُ الآن، ومسارَ المركزية قبل أن يُبدَّل.
+        $this->app->singleton(InstituteDatabase::class);
 
         $this->bindPushNotifier();
 
@@ -86,12 +92,24 @@ class AppServiceProvider extends ServiceProvider
         // آخرُ استعمالٍ للرمز مرّةً كلَّ عشر دقائق لا مع كل طلب (PersonalAccessToken).
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 
+        $this->configureInstituteDatabases();
         $this->configureDefaults();
         $this->configureGlobalRoles();
         $this->configureTeacherPermissions();
         $this->configureRateLimits();
         $this->configureBadgeTriggers();
         $this->configureLivewire();
+    }
+
+    /**
+     * ✅ م.11.1 — كلُّ اتصالٍ بملف معهدٍ تُلحق به القاعدةُ المركزية (InstituteDatabase). في `single` لا يُحسم
+     * معهدٌ على الاتصال أبداً، فيعود المستمعُ من أوّل سطر.
+     */
+    private function configureInstituteDatabases(): void
+    {
+        Event::listen(ConnectionEstablished::class, fn (ConnectionEstablished $event) => $this->app
+            ->make(InstituteDatabase::class)
+            ->attachCentral($event));
     }
 
     /**
