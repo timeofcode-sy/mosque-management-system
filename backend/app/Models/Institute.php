@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Concerns\HasUuid;
 use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
+use App\Enums\InstituteStatus;
 use App\Support\InstituteDatabase;
 use App\Support\SyncRecorder;
 use Database\Factories\InstituteFactory;
@@ -35,6 +36,17 @@ class Institute extends Model implements Syncable
     }
 
     /**
+     * ✅ م.11.5 — أعمدةُ الفريق لا تسافر إلى الأجهزة: حمولةُ المزامنة `toArray()` (RecordChange)، وفيها عنوانُ
+     * المسجِّل وسببُ الإيقاف والحدود. الأجهزةُ تعرف من الخادم ما يُسمح لها به (الصلاحيات) لا كيف حُسب.
+     *
+     * @var list<string>
+     */
+    protected $hidden = [
+        'status', 'suspended_reason', 'source', 'owner_user_id', 'governorate', 'area', 'audience',
+        'limits', 'features', 'signed_up_at', 'last_activity_at', 'signup_ip',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -42,7 +54,30 @@ class Institute extends Model implements Syncable
         return [
             'settings' => 'array',
             'is_active' => 'boolean',
+            'status' => InstituteStatus::class,
+            'limits' => 'array',
+            'features' => 'array',
+            'signed_up_at' => 'datetime',
+            'last_activity_at' => 'datetime',
         ];
+    }
+
+    /**
+     * ✅ م.11.5 — هل يدخله أهلُه؟ الموقوفُ والمؤرشفُ لا (EnsureInstituteIsOperational)، والفريقُ يدخلهما.
+     */
+    public function isOperational(): bool
+    {
+        return ($this->status ?? InstituteStatus::Active) === InstituteStatus::Active;
+    }
+
+    public function blockedMessage(): string
+    {
+        return ($this->status ?? InstituteStatus::Active)->blockedMessage($this->suspended_reason);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(InstituteEvent::class)->latest('id');
     }
 
     public function courses(): HasMany

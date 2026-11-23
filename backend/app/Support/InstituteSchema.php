@@ -43,6 +43,7 @@ class InstituteSchema
         'contact_messages',
         'devices',
         'failed_jobs',
+        'institute_events',
         'institutes',
         'job_batches',
         'jobs',

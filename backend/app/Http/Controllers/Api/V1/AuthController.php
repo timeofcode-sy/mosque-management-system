@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\User;
 use App\Support\ApiScope;
+use App\Support\InstituteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,6 +73,11 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'username' => ['هذا الحساب مقفل.'],
             ]);
+        }
+
+        // ✅ م.11.5 — معاهدُه كلُّها موقوفة: لا توكنَ يُصدر، والسببُ يُقال.
+        if (($blocked = InstituteAccess::loginBlockedMessage($user)) !== null) {
+            throw ValidationException::withMessages(['username' => [$blocked]])->status(403);
         }
 
         $token = $user->createToken($credentials['device_name'])->plainTextToken;

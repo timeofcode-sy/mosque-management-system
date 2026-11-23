@@ -9,7 +9,8 @@ CREATE TABLE "cache_locks" ("key" varchar not null, "owner" varchar not null, "e
 CREATE TABLE "contact_messages" ("id" integer primary key autoincrement not null, "name" varchar not null, "phone" varchar, "email" varchar, "subject" varchar not null, "message" text not null, "status" varchar not null default 'new', "handled_by" integer, "handled_at" datetime, "ip_address" varchar, "created_at" datetime, "updated_at" datetime, foreign key("handled_by") references "users"("id") on delete set null);
 CREATE TABLE "devices" ("id" integer primary key autoincrement not null, "user_id" integer not null, "fcm_token" varchar not null, "app" varchar not null, "platform" varchar, "last_seen_at" datetime, "created_at" datetime, "updated_at" datetime, "personal_access_token_id" integer, foreign key("user_id") references "users"("id") on delete cascade);
 CREATE TABLE "failed_jobs" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "connection" varchar not null, "queue" varchar not null, "payload" text not null, "exception" text not null, "failed_at" datetime not null default CURRENT_TIMESTAMP);
-CREATE TABLE "institutes" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "name" varchar not null, "short_name" varchar, "logo_path" varchar, "phone" varchar, "email" varchar, "address" varchar, "settings" text, "is_active" tinyint(1) not null default '1', "created_at" datetime, "updated_at" datetime, "deleted_at" datetime);
+CREATE TABLE "institute_events" ("id" integer primary key autoincrement not null, "institute_id" integer not null, "actor_user_id" integer, "event" varchar not null, "data" text, "created_at" datetime);
+CREATE TABLE "institutes" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "name" varchar not null, "short_name" varchar, "logo_path" varchar, "phone" varchar, "email" varchar, "address" varchar, "settings" text, "is_active" tinyint(1) not null default '1', "created_at" datetime, "updated_at" datetime, "deleted_at" datetime, "status" varchar not null default 'active', "suspended_reason" text, "source" varchar not null default 'admin', "owner_user_id" integer, "governorate" varchar, "area" varchar, "audience" varchar, "limits" text, "features" text, "signed_up_at" datetime, "last_activity_at" datetime, "signup_ip" varchar);
 CREATE TABLE "job_batches" ("id" varchar not null, "name" varchar not null, "total_jobs" integer not null, "pending_jobs" integer not null, "failed_jobs" integer not null, "failed_job_ids" text not null, "options" text, "cancelled_at" integer, "created_at" integer not null, "finished_at" integer, primary key ("id"));
 CREATE TABLE "jobs" ("id" integer primary key autoincrement not null, "queue" varchar not null, "payload" text not null, "attempts" integer not null, "reserved_at" integer, "available_at" integer not null, "created_at" integer not null);
 CREATE TABLE "migrations" ("id" integer primary key autoincrement not null, "migration" varchar not null, "batch" integer not null);
@@ -37,6 +38,8 @@ CREATE INDEX "devices_personal_access_token_id_index" on "devices" ("personal_ac
 CREATE INDEX "devices_user_id_app_index" on "devices" ("user_id", "app");
 CREATE INDEX "failed_jobs_connection_queue_failed_at_index" on "failed_jobs" ("connection", "queue", "failed_at");
 CREATE UNIQUE INDEX "failed_jobs_uuid_unique" on "failed_jobs" ("uuid");
+CREATE INDEX "institute_events_institute_id_created_at_index" on "institute_events" ("institute_id", "created_at");
+CREATE INDEX "institutes_status_index" on "institutes" ("status");
 CREATE UNIQUE INDEX "institutes_uuid_unique" on "institutes" ("uuid");
 CREATE INDEX "jobs_queue_index" on "jobs" ("queue");
 CREATE INDEX "model_has_permissions_model_id_model_type_index" on "model_has_permissions" ("model_id", "model_type");
@@ -137,6 +140,7 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (77, '2026_11_11_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (78, '2026_11_11_100100_revoke_sync_from_guardians_and_students', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (79, '2026_11_11_100200_add_access_token_to_devices', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (80, '2026_11_24_100000_create_backup_uploads_table', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (81, '2026_11_24_110000_add_saas_columns_to_institutes_table', 1);
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (1, 'institutes.view', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (2, 'institutes.manage', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (3, 'institutes.overview', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CanonicalHost;
+use App\Http\Middleware\EnsureInstituteIsOperational;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetApiInstituteScope;
@@ -48,6 +49,9 @@ return Application::configure(basePath: dirname(__DIR__))
         /** الحساب المقفل لا تنفعه جلسةٌ قائمة ولا رمزٌ سابق */
         $middleware->appendToGroup('web', EnsureUserIsActive::class);
         $middleware->appendToGroup('api', EnsureUserIsActive::class);
+
+        /** ✅ م.11.5 — ولا جلسةٌ قائمة في معهدٍ أوقفه الفريق (والـ API في SetApiInstituteScope) */
+        $middleware->appendToGroup('web', EnsureInstituteIsOperational::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);

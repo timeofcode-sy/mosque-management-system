@@ -24,6 +24,15 @@ class SetApiInstituteScope
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
+        // ✅ م.11.5 — المعهدُ الموقوفُ أو المؤرشف لا يدخله أهلُه، والفريقُ يدخله. والتوكنُ يبقى: إن فُعّل المعهدُ عاد
+        // الجهازُ إلى عمله بلا دخولٍ جديد.
+        if (! $institute->isOperational() && ! $request->user()->hasGlobalRole()) {
+            return response()->json([
+                'message' => $institute->blockedMessage(),
+                'code' => 'institute_'.$institute->status->value,
+            ], 403);
+        }
+
         // حاملُ الدور العابر يدير المعاهدَ كلَّها، فلا يُحصر في واحد.
         return InstituteGuard::within(
             $request->user()->hasGlobalRole() ? null : $institute->id,
