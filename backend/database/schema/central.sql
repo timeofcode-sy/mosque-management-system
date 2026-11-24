@@ -16,7 +16,7 @@ CREATE TABLE "jobs" ("id" integer primary key autoincrement not null, "queue" va
 CREATE TABLE "migrations" ("id" integer primary key autoincrement not null, "migration" varchar not null, "batch" integer not null);
 CREATE TABLE "model_has_permissions" ("permission_id" integer not null, "model_type" varchar not null, "model_id" integer not null, "institute_id" integer not null, foreign key("permission_id") references "permissions"("id") on delete cascade, primary key ("institute_id", "permission_id", "model_id", "model_type"));
 CREATE TABLE "model_has_roles" ("role_id" integer not null, "model_type" varchar not null, "model_id" integer not null, "institute_id" integer not null, foreign key("role_id") references "roles"("id") on delete cascade, primary key ("institute_id", "role_id", "model_id", "model_type"));
-CREATE TABLE "mosque_registrations" ("id" integer primary key autoincrement not null, "mosque_name" varchar not null, "manager_name" varchar not null, "whatsapp" varchar not null, "governorate" varchar not null, "area" varchar not null, "audience" varchar not null, "notes" text, "status" varchar not null default 'pending', "reviewed_by" integer, "reviewed_at" datetime, "ip_address" varchar, "created_at" datetime, "updated_at" datetime, foreign key("reviewed_by") references "users"("id") on delete set null);
+CREATE TABLE "mosque_registrations" ("id" integer primary key autoincrement not null, "mosque_name" varchar not null, "manager_name" varchar not null, "whatsapp" varchar not null, "governorate" varchar not null, "area" varchar not null, "audience" varchar not null, "notes" text, "status" varchar not null default 'pending', "reviewed_by" integer, "reviewed_at" datetime, "ip_address" varchar, "created_at" datetime, "updated_at" datetime, "institute_id" integer, "possible_duplicate" tinyint(1) not null default '0', foreign key("reviewed_by") references "users"("id") on delete set null);
 CREATE TABLE "passkeys" ("id" integer primary key autoincrement not null, "user_id" integer not null, "name" varchar not null, "credential_id" varchar not null, "credential" text not null, "last_used_at" datetime, "created_at" datetime, "updated_at" datetime, foreign key("user_id") references "users"("id") on delete cascade);
 CREATE TABLE "password_reset_tokens" ("email" varchar not null, "token" varchar not null, "created_at" datetime, primary key ("email"));
 CREATE TABLE "permissions" ("id" integer primary key autoincrement not null, "name" varchar not null, "guard_name" varchar not null, "created_at" datetime, "updated_at" datetime);
@@ -46,6 +46,7 @@ CREATE INDEX "model_has_permissions_model_id_model_type_index" on "model_has_per
 CREATE INDEX "model_has_permissions_team_foreign_key_index" on "model_has_permissions" ("institute_id");
 CREATE INDEX "model_has_roles_model_id_model_type_index" on "model_has_roles" ("model_id", "model_type");
 CREATE INDEX "model_has_roles_team_foreign_key_index" on "model_has_roles" ("institute_id");
+CREATE INDEX "mosque_registrations_institute_id_index" on "mosque_registrations" ("institute_id");
 CREATE INDEX "mosque_registrations_status_created_at_index" on "mosque_registrations" ("status", "created_at");
 CREATE UNIQUE INDEX "passkeys_credential_id_unique" on "passkeys" ("credential_id");
 CREATE INDEX "passkeys_user_id_index" on "passkeys" ("user_id");
@@ -141,6 +142,7 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (78, '2026_11_11_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (79, '2026_11_11_100200_add_access_token_to_devices', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (80, '2026_11_24_100000_create_backup_uploads_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (81, '2026_11_24_110000_add_saas_columns_to_institutes_table', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (82, '2026_11_24_120000_link_registrations_to_institutes', 1);
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (1, 'institutes.view', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (2, 'institutes.manage', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (3, 'institutes.overview', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');

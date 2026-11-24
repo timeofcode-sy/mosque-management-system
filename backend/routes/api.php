@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\BootstrapController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\GuardianController;
 use App\Http\Controllers\Api\V1\InstituteController;
+use App\Http\Controllers\Api\V1\SignupController;
 use App\Http\Controllers\Api\V1\StudentSelfController;
 use App\Http\Controllers\Api\V1\SyncConflictController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -28,6 +29,9 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     /** ✅ م.9.1 — سقفٌ على العنوان يسبق bcrypt؛ والقفلُ على الحساب في المتحكّم نفسِه */
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
+
+    /** ✅ م.11.6 — «أنشئ معهدك» من التطبيق: ثلاثُ مرّاتٍ في الساعة لكل عنوان، ومعها المصيدةُ و Turnstile */
+    Route::post('/signup', [SignupController::class, 'store'])->middleware('throttle:signup');
 
     /**
      * تحديثاتُ التطبيقات: بلا توكن، فالتطبيقُ يسأل قبل الدخول أيضاً — تحديثٌ إلزاميّ يصلح

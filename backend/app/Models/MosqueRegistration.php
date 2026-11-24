@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'mosque_name', 'manager_name', 'whatsapp', 'governorate', 'area', 'audience', 'notes',
-    'status', 'reviewed_by', 'reviewed_at', 'ip_address',
+    'status', 'reviewed_by', 'reviewed_at', 'ip_address', 'institute_id', 'possible_duplicate',
 ])]
 class MosqueRegistration extends Model
 {
@@ -37,7 +37,16 @@ class MosqueRegistration extends Model
             'audience' => RegistrationAudience::class,
             'status' => RegistrationStatus::class,
             'reviewed_at' => 'datetime',
+            'possible_duplicate' => 'boolean',
         ];
+    }
+
+    /**
+     * ✅ م.11.6 — المعهدُ الذي وُلد من هذا التسجيل (التسجيلُ الذاتي).
+     */
+    public function institute(): BelongsTo
+    {
+        return $this->belongsTo(Institute::class)->withTrashed();
     }
 
     public function reviewer(): BelongsTo

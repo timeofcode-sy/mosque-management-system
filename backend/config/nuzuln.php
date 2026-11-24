@@ -41,6 +41,9 @@ return [
      * والمسجَّلُ ذاتياً (11.6) يبدأ بـ`defaults` — «حدودٌ كاملة» بقرار المالك — ويعدّلها الفريقُ لكل معهد.
      */
     'tenancy' => [
+        // ✅ م.11.6 — «أنشئ معهدك» مفتوحٌ للعموم. يُطفأ بسطرٍ في .env إن أُسيء استعمالُه، فتعود الصفحةُ تدعو إلى «سجّل مسجدك».
+        'signup_enabled' => (bool) env('TENANCY_SIGNUP_ENABLED', true),
+
         'limits' => [
             'defaults' => [
                 'students' => (int) env('TENANCY_MAX_STUDENTS', 1000),

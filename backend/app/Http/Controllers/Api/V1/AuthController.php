@@ -155,7 +155,7 @@ class AuthController extends Controller
      *
      * @return array<string, mixed>
      */
-    private static function identity(User $user): array
+    public static function identity(User $user): array
     {
         try {
             // بلا ترويسةِ معهد: الدخول يسبق اختيارَ المعهد، ولا يصحّ أن يفشل بسببه.

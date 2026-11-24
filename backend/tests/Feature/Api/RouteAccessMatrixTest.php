@@ -36,6 +36,8 @@ class RouteAccessMatrixTest extends TestCase
 
     private const PUBLIC = [
         'api/v1/auth/login',
+        // ✅ م.11.6 — «أنشئ معهدك»: عامٌّ عمداً، وحرّاسُه الحدُّ على العنوان والمصيدة و Turnstile (SignupApiTest).
+        'api/v1/signup',
         'api/v1/app-updates/check',
         'api/v1/app-updates/{uuid}/download',
     ];

@@ -133,6 +133,26 @@ class PerInstituteRequestPathsTest extends TestCase
         $this->actingAs($admin)->get(route('circles.index'))->assertOk();
     }
 
+    /**
+     * ✅ م.11.6 — «أنشئ معهدك» في هذا التخطيط: المعهدُ الجديد بملفّه، وحسابُ مديره في المركزية، وتوكنُه يفتح ملفَّه.
+     */
+    public function test_a_self_signup_gets_its_own_file_and_opens_it(): void
+    {
+        $response = $this->postJson('/api/v1/signup', [
+            'institute_name' => 'مسجد الرحمن', 'manager_first_name' => 'محمود', 'manager_last_name' => 'الحلبي',
+            'phone' => '0944123456', 'governorate' => 'damascus', 'area' => 'المزة', 'audience' => 'male',
+            'username' => 'abu.mahmoud', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD,
+            'terms' => true, 'device_name' => 'هاتف المدير',
+        ])->assertCreated();
+
+        $institute = Institute::query()->where('name', 'مسجد الرحمن')->sole();
+        $this->assertFileExists($this->instituteDatabases()->path($institute));
+
+        $this->withToken($response->json('token'))->getJson('/api/v1/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('institute.uuid', $institute->uuid);
+    }
+
     public function test_the_panel_sign_in_form_works_against_the_central_database(): void
     {
         $admin = $this->administrator($this->institute, PanelRole::Admin);

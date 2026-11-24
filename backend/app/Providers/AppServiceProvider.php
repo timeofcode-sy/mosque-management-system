@@ -240,6 +240,9 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('api-login', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
 
+        // ✅ م.11.6 — «أنشئ معهدك» (الموقع والتطبيق معاً): ثلاثةُ معاهد في الساعة من عنوانٍ واحد تكفي مسجداً وجاره.
+        RateLimiter::for('signup', fn (Request $request) => Limit::perHour(3)->by('signup|'.$request->ip()));
+
         /**
          * السقفُ العامّ على الـ API بعد الدخول — مئةٌ وعشرون في الدقيقة لكل حساب، وثلاثمئة لسحب المزامنة.
          *

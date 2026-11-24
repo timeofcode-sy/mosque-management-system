@@ -215,6 +215,11 @@ class InstituteDatabase
      */
     public function forget(Institute $institute): void
     {
+        // ✅ م.11.6 — في `single` لا ملفَّ للمعهد: إغلاقُ الاتصال هنا كان يُسقط قاعدةَ الطلب كلَّها (وفي الاختبار قاعدتَه في الذاكرة).
+        if (! self::isPerInstitute()) {
+            return;
+        }
+
         if ($this->current?->id === $institute->id) {
             $this->use(null);
         }

@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // ✅ م.11.6 — Cloudflare Turnstile على «أنشئ معهدك» (App\Support\Turnstile). بلا مفتاحين لا يُطلب.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
 ];
