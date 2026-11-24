@@ -243,3 +243,4 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (79, '2026_11_11_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (80, '2026_11_24_100000_create_backup_uploads_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (81, '2026_11_24_110000_add_saas_columns_to_institutes_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (82, '2026_11_24_120000_link_registrations_to_institutes', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (83, '2026_11_24_130000_add_institute_self_service_permissions', 1);

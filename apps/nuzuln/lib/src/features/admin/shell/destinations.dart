@@ -14,6 +14,7 @@ import '../screens/enrollments_screen.dart';
 import '../screens/exams_screen.dart';
 import '../screens/excuses_screen.dart';
 import '../screens/fields_traits_screen.dart';
+import '../screens/institute_data_screen.dart';
 import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
 import '../screens/library_screen.dart';
@@ -226,6 +227,15 @@ const List<DesktopSection> desktopSections = [
     permissions: ['settings.manage'],
     builder: _fields,
   ),
+  // ✅ م.11.8 — بياناتُ المعهد في Excel وإغلاقُه، للمدير كصفحتها في اللوحة.
+  DesktopSection(
+    id: 'institute-data',
+    label: 'الاستيراد والتصدير',
+    icon: NzIcons.grid,
+    group: SectionGroup.institute,
+    permissions: ['institute.import', 'institute.export', 'institute.close'],
+    builder: _instituteData,
+  ),
   DesktopSection(
     id: 'institutes',
     label: 'المعاهد',
@@ -306,6 +316,8 @@ Widget _teachers(BuildContext context) => const TeachersScreen();
 Widget _announcements(BuildContext context) => const AnnouncementsScreen();
 
 Widget _library(BuildContext context) => const LibraryScreen();
+
+Widget _instituteData(BuildContext context) => const InstituteDataScreen();
 
 Widget _fields(BuildContext context) => const FieldsTraitsScreen();
 

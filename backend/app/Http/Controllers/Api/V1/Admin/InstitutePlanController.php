@@ -112,6 +112,7 @@ class InstitutePlanController extends Controller
             ])->values()->all(),
             'events' => $institute->events()->with('actor')->limit(20)->get()->map(fn (InstituteEvent $event): array => [
                 'event' => $event->event,
+                'label' => $event->label(),
                 'data' => $event->data,
                 'actor' => $event->actor?->name,
                 'created_at' => $event->created_at?->toIso8601String(),

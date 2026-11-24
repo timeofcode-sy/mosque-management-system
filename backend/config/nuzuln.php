@@ -66,6 +66,7 @@ return [
             'hadith_mutun' => ['label' => 'تسميع الحديث والمتون', 'permissions' => ['recitations.hadith', 'recitations.mutun']],
             'custom_fields' => ['label' => 'الحقول المخصّصة', 'permissions' => ['customfields.manage']],
             'reports_export' => ['label' => 'تصدير التقارير', 'permissions' => ['reports.export']],
+            'import' => ['label' => 'الاستيراد من Excel', 'permissions' => ['institute.import']],
         ],
     ],
 ];

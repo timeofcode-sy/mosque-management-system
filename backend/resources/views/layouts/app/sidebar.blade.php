@@ -182,9 +182,10 @@
                     </flux:sidebar.group>
                 @endcanany
 
-                @can('settings.manage')
+                @canany(['settings.manage', 'institute.import', 'institute.export', 'institute.close'])
                     <flux:sidebar.group heading="الإعدادات" class="grid">
-                        <flux:sidebar.item icon="identification" :href="route('institute.edit')" :current="request()->routeIs('institute.*')" wire:navigate>
+                        @can('settings.manage')
+                        <flux:sidebar.item icon="identification" :href="route('institute.edit')" :current="request()->routeIs('institute.edit')" wire:navigate>
                             بيانات المعهد
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="adjustments-horizontal" :href="route('custom-fields.index')" :current="request()->routeIs('custom-fields.*')" wire:navigate>
@@ -193,8 +194,16 @@
                         <flux:sidebar.item icon="sparkles" :href="route('traits.index')" :current="request()->routeIs('traits.*')" wire:navigate>
                             الصفات
                         </flux:sidebar.item>
+                        @endcan
+
+                        {{-- ✅ م.11.8 — بياناتُ المعهد في Excel وإغلاقُه، للمدير. --}}
+                        @canany(['institute.import', 'institute.export', 'institute.close'])
+                            <flux:sidebar.item icon="table-cells" :href="route('institute.data')" :current="request()->routeIs('institute.data')" wire:navigate data-test="nav-institute-data">
+                                الاستيراد والتصدير
+                            </flux:sidebar.item>
+                        @endcanany
                     </flux:sidebar.group>
-                @endcan
+                @endcanany
 
                 @canany(['conflicts.review', 'system.debug'])
                     <flux:sidebar.group heading="النظام" class="grid">

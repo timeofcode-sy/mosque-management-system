@@ -40,6 +40,8 @@ class RolesAndPermissionsSeeder extends Seeder
         // م.10.2: للمدير بالنجمة، ولمشرفٍ بعينه صلاحيةً مباشرة يمنحها المدير (GrantLibrarian).
         'library.manage',
         'settings.manage', 'users.view', 'users.manage', 'users.invite',
+        // ✅ م.11.8 — مديرُ المعهد يدير بياناتِ معهده بنفسه: يضيف إليها من Excel، ويصدّرها، ويطلب إغلاقه.
+        'institute.import', 'institute.export', 'institute.close',
         'credentials.export', 'credentials.manage',
         'sync.pull', 'sync.push', 'conflicts.review',
         'system.debug',

@@ -8,8 +8,12 @@ use App\Models\Institute;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
+use App\Support\InstituteWorkbookLayout;
+use App\Support\XlsxReader;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\BuildsImportWorkbook;
 use Tests\Concerns\UsesInstituteFiles;
 use Tests\TestCase;
 
@@ -20,7 +24,7 @@ use Tests\TestCase;
  */
 class PerInstituteRequestPathsTest extends TestCase
 {
-    use UsesInstituteFiles;
+    use BuildsImportWorkbook, UsesInstituteFiles;
 
     private const string PASSWORD = 'كلمة-سر-الاختبار-1';
 
@@ -183,6 +187,32 @@ class PerInstituteRequestPathsTest extends TestCase
             ->assertOk()
             ->assertSee('أستاذ النور')
             ->assertDontSee('أستاذ الفرقان');
+    }
+
+    /**
+     * ✅ م.11.8b — المديرُ يضيف إلى معهده من Excel عبر التطبيق: يُكتب في ملفّه وحده، ثم يصدّره من ملفّه.
+     */
+    public function test_a_director_imports_a_workbook_into_their_own_file_and_exports_it(): void
+    {
+        $token = $this->tokenFor($this->administrator($this->institute, PanelRole::Admin));
+
+        $sheets = $this->workbook();
+        unset($sheets['المعهد']);
+        $path = tempnam(sys_get_temp_dir(), 'own').'.xlsx';
+        InstituteWorkbookLayout::write($path, $sheets);
+        $upload = UploadedFile::fake()->createWithContent('institute.xlsx', (string) file_get_contents($path));
+
+        $this->withToken($token)
+            ->post('/api/v1/admin/institute/workbook/import', ['file' => $upload], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', true);
+
+        $this->assertSame(4, $this->instituteDatabases()->run($this->institute, fn (): int => Student::query()->count()));
+        $this->assertSame(0, $this->instituteDatabases()->run($this->other, fn (): int => Student::query()->count()));
+
+        $export = $this->withToken($token)->get('/api/v1/admin/institute/workbook/export')->assertOk();
+        $exported = XlsxReader::read($export->baseResponse->getFile()->getPathname());
+        $this->assertArrayHasKey('الإمام النووي', $exported, 'ورقةٌ لكل حلقةٍ من ملفّ المعهد');
     }
 
     private function teacherAccount(Institute $institute): User

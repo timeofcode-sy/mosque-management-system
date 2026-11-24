@@ -111,6 +111,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('system.backups.download');
     });
 
+    // ✅ م.11.8 — المديرُ وبياناتُ معهده كلِّها: الإضافةُ من Excel، والتصدير، وطلبُ الإغلاق.
+    Route::middleware('permission:institute.import|institute.export|institute.close')->group(function () {
+        Route::livewire('institute/data', 'pages::institute.data')->name('institute.data');
+    });
+
+    Route::middleware('permission:institute.import')->group(function () {
+        Route::get('institute/data/template', [InstituteWorkbookController::class, 'template'])->name('institute.data.template');
+    });
+
+    Route::middleware('permission:institute.export')->group(function () {
+        Route::get('institute/data/export', [InstituteWorkbookController::class, 'exportCurrent'])
+            ->middleware('throttle:20,60')
+            ->name('institute.data.export');
+    });
+
     Route::middleware('permission:settings.manage')->group(function () {
         Route::livewire('institute', 'pages::institute.edit')->name('institute.edit');
         Route::livewire('settings/custom-fields', 'pages::custom-fields.index')->name('custom-fields.index');

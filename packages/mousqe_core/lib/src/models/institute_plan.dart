@@ -60,6 +60,8 @@ abstract class PlanEvent with _$PlanEvent {
 
   const factory PlanEvent({
     required String event,
+    // ✅ م.11.8 — سطرُ الحدث من الخادم (InstituteEvent::label)؛ ما بعده احتياطٌ لخادمٍ أقدم.
+    String? label,
     Map<String, dynamic>? data,
     String? actor,
     String? createdAt,
@@ -67,7 +69,7 @@ abstract class PlanEvent with _$PlanEvent {
 
   factory PlanEvent.fromJson(Map<String, dynamic> json) => _$PlanEventFromJson(json);
 
-  String get description => switch (event) {
+  String get description => label ?? switch (event) {
         'status_changed' => switch (data?['to']) {
             'active' => 'فُعّل المعهد',
             'suspended' => 'أُوقف المعهد${(data?['reason'] as String?)?.isNotEmpty == true ? ': ${data!['reason']}' : ''}',

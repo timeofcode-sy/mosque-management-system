@@ -270,12 +270,7 @@ new #[Title('معهد')] class extends Component {
                         <li>
                             <span class="latin-numerals">{{ $event->created_at?->format('Y-m-d H:i') }}</span>
                             · {{ $event->actor?->name ?? '—' }}
-                            · {{ match ($event->event) {
-                                'status_changed' => 'الحالة: '.(\App\Enums\InstituteStatus::tryFrom($event->data['to'] ?? '')?->label() ?? '').(($event->data['reason'] ?? null) ? ' — '.$event->data['reason'] : ''),
-                                'limits_changed' => 'عُدّلت الحدود',
-                                'features_changed' => 'عُدّلت الميزات',
-                                default => $event->event,
-                            } }}
+                            · {{ $event->label() }}
                         </li>
                     @endforeach
                 </ul>

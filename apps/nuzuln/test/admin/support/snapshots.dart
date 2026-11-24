@@ -31,6 +31,7 @@ class SeededRoles {
     'announcements.view', 'announcements.manage',
     'badges.manage', 'badges.award', 'library.manage',
     'settings.manage', 'users.view', 'users.manage', 'users.invite',
+    'institute.import', 'institute.export', 'institute.close',
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
     'system.debug',

@@ -225,6 +225,23 @@ abstract class ApiClient {
   @GET('/admin/institute/onboarding')
   Future<HttpResponse<dynamic>> instituteOnboarding();
 
+  /// ✅ م.11.8b — مصنّفُ المعهد العامل: النموذجُ الفارغ (`institute.import`)، والتصدير (`institute.export`)،
+  /// والإضافةُ منه — `dry_run` يتحقّق ويعدّ بلا كتابة.
+  @GET('/admin/institute/workbook/template')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> instituteWorkbookTemplate();
+
+  @GET('/admin/institute/workbook/export')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> exportInstituteWorkbook();
+
+  @POST('/admin/institute/workbook/import')
+  @MultiPart()
+  Future<HttpResponse<dynamic>> importInstituteWorkbook(
+    @Part(name: 'file') MultipartFile file,
+    @Part(name: 'dry_run') String dryRun,
+  );
+
   /// ✅ م.11.7 — «حساب المعهد في نزلاً»: الحالةُ والحدودُ والميزات، للفريق وحده (`institutes.manage`).
   @GET('/admin/institutes/{uuid}/plan')
   Future<HttpResponse<dynamic>> institutePlan(@Path('uuid') String uuid);

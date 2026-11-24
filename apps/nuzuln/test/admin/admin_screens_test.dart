@@ -10,6 +10,7 @@ import 'package:nuzuln/src/features/admin/di/app_scope.dart';
 import 'package:nuzuln/src/features/admin/screens/announcements_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/catalog_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/circles_screen.dart';
+import 'package:nuzuln/src/features/admin/screens/institute_data_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/institute_settings_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/stats_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/curricula_screen.dart';
@@ -1047,6 +1048,38 @@ void main() {
       // مديرُ المعهد يحرّر صفاتِ معهده ويرتّبها، والعامّةُ لمن يكتب العامّة وحده.
       expect(find.byTooltip('إجراءات'), findsOneWidget);
       expect(find.byType(ReorderableDragStartListener), findsOneWidget);
+
+      await settle(tester);
+    });
+  });
+
+  // ✅ م.11.8b — «الاستيراد والتصدير»: كلُّ بطاقةٍ بصلاحيتها، والإضافةُ لا تبدأ بلا مصنّف.
+  group('the institute data screen', () {
+    testWidgets('export alone without the import permission, both with it', (tester) async {
+      await boot(['institute.export']);
+      await pump(tester, const InstituteDataScreen());
+
+      expect(find.byKey(const ValueKey('export-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('import-card')), findsNothing);
+
+      await settle(tester);
+      await boot(SeededRoles.admin);
+      await pump(tester, const InstituteDataScreen());
+
+      expect(find.byKey(const ValueKey('export-card')), findsOneWidget);
+      expect(find.byKey(const ValueKey('import-card')), findsOneWidget);
+
+      await settle(tester);
+    });
+
+    testWidgets('checking without a workbook asks for one first', (tester) async {
+      await boot(SeededRoles.admin);
+      await pump(tester, const InstituteDataScreen());
+
+      await tester.tap(find.byKey(const ValueKey('check-workbook')));
+      await tester.pump();
+
+      expect(find.text('اختر المصنّف أولاً.'), findsOneWidget);
 
       await settle(tester);
     });

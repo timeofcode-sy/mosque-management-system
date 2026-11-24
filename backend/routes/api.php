@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
 use App\Http\Controllers\Api\V1\Admin\InstitutePlanController;
+use App\Http\Controllers\Api\V1\Admin\InstituteWorkbookController;
 use App\Http\Controllers\Api\V1\Admin\LibraryAdminController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
@@ -82,6 +83,16 @@ Route::prefix('v1')->group(function (): void {
 
                 // ✅ م.11.8a — «ابدأ هنا» للمدير في التطبيق كما في اللوحة.
                 Route::get('/institute/onboarding', [InstituteAdminController::class, 'onboarding']);
+            });
+
+            // ✅ م.11.8b — مصنّفُ المعهد العامل: الإضافةُ إليه من Excel ميزةٌ يطفئها الفريق، والتصديرُ لمديره دائماً.
+            Route::middleware('permission:institute.import')->group(function (): void {
+                Route::get('/institute/workbook/template', [InstituteWorkbookController::class, 'template']);
+                Route::post('/institute/workbook/import', [InstituteWorkbookController::class, 'import'])->middleware('throttle:20,60');
+            });
+
+            Route::middleware('permission:institute.export')->group(function (): void {
+                Route::get('/institute/workbook/export', [InstituteWorkbookController::class, 'export'])->middleware('throttle:20,60');
             });
 
             // الصور: multipart لا أنواعَ عملياتٍ في الطابور — الملفُّ لا يُحمل في دفعة JSON،

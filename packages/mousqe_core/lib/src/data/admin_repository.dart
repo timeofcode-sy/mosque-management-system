@@ -1,8 +1,13 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart' show MultipartFile;
+
 import '../api/api_client.dart';
 import '../models/admin_user.dart';
 import '../models/institute_option.dart';
 import '../models/institute_plan.dart';
 import '../models/onboarding_step.dart';
+import '../models/workbook_import_report.dart';
 import '../models/mosque_registration.dart';
 
 /// صفحةٌ من قائمةٍ يقطّعها الخادم (`data` و`meta`) — 🔄 1.1.0: المستخدمون وبياناتُ الدخول كانا يُجلبان
@@ -270,6 +275,19 @@ class AdminRepository {
     return steps is List
         ? steps.map((step) => OnboardingStep.fromJson(Map<String, dynamic>.from(step as Map))).toList()
         : const [];
+  }
+
+  // ------------------------------------------------- مصنّفُ المعهد (م.11.8b)
+
+  Future<Uint8List> instituteWorkbookTemplate() async => Uint8List.fromList((await _api.instituteWorkbookTemplate()).data);
+
+  Future<Uint8List> exportInstituteWorkbook() async => Uint8List.fromList((await _api.exportInstituteWorkbook()).data);
+
+  /// يتحقّق من المصنّف (`dryRun`) أو يضيفه إلى المعهد العامل، ويعيد تقريرَه في الحالتين.
+  Future<WorkbookImportReport> importInstituteWorkbook(List<int> bytes, String filename, {required bool dryRun}) async {
+    final body = (await _api.importInstituteWorkbook(MultipartFile.fromBytes(bytes, filename: filename), dryRun ? '1' : '0')).data;
+
+    return WorkbookImportReport.fromJson(Map<String, dynamic>.from((body is Map ? body['data'] : null) as Map? ?? const {}));
   }
 
   // ------------------------------------------------- حسابُ المعهد في نزلاً
