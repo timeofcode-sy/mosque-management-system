@@ -127,14 +127,15 @@ function student(n) {
 }
 
 function adminDesktop(n) {
-    const { token } = pick(DATA.admins, n);
+    // ✅ م.11.9c — في per_institute لكل ملفٍّ تيّارُه وعدّادُه، فلكل حسابٍ موضعُ سحبه.
+    const { token, since } = pick(DATA.admins, n);
     const device = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     if (exec.vu.iterationInInstance % 3 === 0) {
         api('/devices/register', token, 'device_write', 'POST', JSON.stringify({
             device_uuid: device, app: 'admin_desktop', platform: 'windows', app_version: '1.0.0-beta.10',
         }));
     } else {
-        api(`/sync/pull?since=${DATA.since}&app=admin_desktop&device_uuid=${device}`, token, 'sync_pull');
+        api(`/sync/pull?since=${since ?? DATA.since}&app=admin_desktop&device_uuid=${device}`, token, 'sync_pull');
     }
     think();
 }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Support\Demo;
+use App\Support\InstituteDatabase;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -26,6 +27,14 @@ class DemoResetCommand extends Command
     {
         if (! Demo::enabled()) {
             $this->error('هذه ليست نسخة عرض: NUZULN_DEMO غير مفعّل. الأمر يمسح القاعدة كلَّها فلا يعمل هنا.');
+
+            return self::FAILURE;
+        }
+
+        // ✅ م.11.9c — بياناتُ العرض تُبذر في قاعدةٍ واحدة. وفي per_institute لا جداولَ للمعاهد في المركزية، فنسخةُ عرضٍ
+        // لاختبار الحمل بهذا التخطيط تُبنى بمعاهدها المصطنعة من loadtest/prepare.php (README هناك).
+        if (InstituteDatabase::isPerInstitute()) {
+            $this->error('demo:reset يبذر قاعدةً واحدة (DB_LAYOUT=single). لنسخة عرضٍ بـper_institute: migrate:fresh ثم loadtest/prepare.php بعدد المعاهد.');
 
             return self::FAILURE;
         }
