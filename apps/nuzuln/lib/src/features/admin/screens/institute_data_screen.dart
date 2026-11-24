@@ -9,7 +9,7 @@ import '../di/app_scope.dart';
 import '../widgets/sync_bar.dart';
 
 /// ✅ م.11.8 — المديرُ وبياناتُ معهده كلِّها، كصفحة «الاستيراد والتصدير» في اللوحة: يصدّرها في Excel، ويضيف إليها
-/// من مصنّفٍ بعد تحقّقٍ لا يكتب شيئاً.
+/// من مصنّفٍ بعد تحقّقٍ لا يكتب شيئاً، ويغلق المعهدَ بكتابة اسمه.
 ///
 /// كلُّه متّصل: الملفُّ يُبنى ويُقرأ على الخادم، والإضافةُ تعود إلى الجهاز في السحب كأيّ تغيير.
 class InstituteDataScreen extends StatelessWidget {
@@ -26,6 +26,7 @@ class InstituteDataScreen extends StatelessWidget {
         children: [
           if (session.can('institute.export')) const _ExportCard(),
           if (session.can('institute.import')) const _ImportCard(),
+          if (session.can('institute.close')) const _CloseCard(),
         ],
       ),
     );
@@ -290,6 +291,160 @@ class _ReportBox extends StatelessWidget {
           for (final warning in report.warnings) Text('تنبيه: $warning', style: NzType.caption.copyWith(color: c.warning)),
         ],
       ),
+    );
+  }
+}
+
+/// ✅ م.11.8c — إغلاقُ المعهد: يُؤرشف فوراً، ويُحذف بعد المهلة ما لم يعده الفريق. وبعده يخرج المديرُ من التطبيق:
+/// كلُّ طلبٍ بعده 403 `institute_archived`، ولا معنى لمخزنٍ لمعهدٍ أغلقه صاحبُه.
+class _CloseCard extends StatelessWidget {
+  const _CloseCard();
+
+  Future<void> _close(BuildContext context) async {
+    final deps = AppScope.of(context);
+    final purgeAfter = await showDialog<String>(
+      context: context,
+      builder: (_) => _CloseDialog(admin: deps.admin, name: deps.session.snapshot?.institute.name ?? ''),
+    );
+
+    if (purgeAfter == null || !context.mounted) {
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('أُغلق المعهد'),
+        content: Text(
+          'أُرشف المعهد، وتُحذف بياناتُه نهائياً بعد $purgeAfter. '
+          'إن غيّرت رأيك قبل ذلك فتواصل مع فريق نزلاً ليعيده كما كان.',
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('حسناً'))],
+      ),
+    );
+
+    await deps.session.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+
+    return Card(
+      key: const ValueKey('close-card'),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: c.danger.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(NzRadius.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(NzSpace.s4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: NzSpace.s3,
+          children: [
+            Text('إغلاق المعهد', style: NzType.title.copyWith(color: c.danger)),
+            const Text(
+              'يُؤرشف المعهدُ فوراً فلا يدخله أحدٌ من أهله، وتتوقّف تطبيقاتُهم. ويبقى مدّةً يستطيع فريقُ نزلاً في أثنائها '
+              'إعادتَه كما كان، ثم تُحذف بياناتُه نهائياً. نزّل بيانات المعهد قبل الإغلاق إن أردت الاحتفاظ بها.',
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('open-close-institute'),
+              style: OutlinedButton.styleFrom(foregroundColor: c.danger),
+              onPressed: () => _close(context),
+              icon: const NzIcon(NzIcons.archive, size: 18),
+              label: const Text('إغلاق المعهد…'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CloseDialog extends StatefulWidget {
+  const _CloseDialog({required this.admin, required this.name});
+
+  final AdminRepository admin;
+  final String name;
+
+  @override
+  State<_CloseDialog> createState() => _CloseDialogState();
+}
+
+class _CloseDialogState extends State<_CloseDialog> {
+  final _confirmation = TextEditingController();
+  final _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _confirmation.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    try {
+      final purgeAfter = await widget.admin.closeInstitute(confirmation: _confirmation.text, reason: _reason.text);
+
+      if (mounted) {
+        Navigator.pop(context, purgeAfter ?? '');
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = messageFor(error);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+
+    return AlertDialog(
+      title: Text('إغلاق «${widget.name}»'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: NzSpace.s3,
+          children: [
+            const Text('للتأكيد، اكتب اسم المعهد كما هو.'),
+            TextField(
+              key: const ValueKey('close-confirmation'),
+              controller: _confirmation,
+              decoration: const InputDecoration(labelText: 'اسم المعهد'),
+              onChanged: (_) => setState(() {}),
+            ),
+            TextField(
+              controller: _reason,
+              decoration: const InputDecoration(labelText: 'السبب (اختياري)'),
+              maxLines: 2,
+            ),
+            if (_error != null) Text(_error!, style: NzType.label.copyWith(color: c.danger)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('تراجع')),
+        FilledButton(
+          key: const ValueKey('confirm-close-institute'),
+          style: FilledButton.styleFrom(backgroundColor: c.danger),
+          // الاسمُ يُطابَق على الخادم، والزرُّ يُفتح حين يُكتب شيءٌ وحده.
+          onPressed: _busy || _confirmation.text.trim().isEmpty ? null : _submit,
+          child: const Text('أغلق المعهد'),
+        ),
+      ],
     );
   }
 }

@@ -95,6 +95,11 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/institute/workbook/export', [InstituteWorkbookController::class, 'export'])->middleware('throttle:20,60');
             });
 
+            // ✅ م.11.8c — المديرُ يغلق معهدَه: يُؤرشف الآن، ويُحذف ملفُّه بعد المهلة ما لم يعده الفريق.
+            Route::middleware('permission:institute.close')->group(function (): void {
+                Route::post('/institute/close', [InstituteAdminController::class, 'close'])->middleware('throttle:5,60');
+            });
+
             // الصور: multipart لا أنواعَ عملياتٍ في الطابور — الملفُّ لا يُحمل في دفعة JSON،
             // فيصفّها الجهازُ ويرسل كلَّ صورةٍ في طلبها بعد الدفعة (MediaController).
             Route::middleware('permission:students.manage')->group(function (): void {

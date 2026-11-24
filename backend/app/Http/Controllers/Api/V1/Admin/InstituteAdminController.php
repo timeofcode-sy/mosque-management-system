@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Actions\CloseOwnInstitute;
 use App\Actions\CreateInstitute;
 use App\Http\Controllers\Controller;
 use App\Models\Institute;
@@ -15,6 +16,8 @@ use App\Support\SabrSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * بياناتُ المعهد وألوانُه وإعداداتُه — سطحُ الإدارة في الـ API، ✅ م.6.2.
@@ -68,6 +71,26 @@ class InstituteAdminController extends Controller
             'steps' => $steps,
             'complete' => $steps->every(fn (array $step): bool => $step['done']),
         ]]);
+    }
+
+    /**
+     * ✅ م.11.8c — المديرُ يغلق **المعهدَ العامل** بكتابة اسمه (CloseOwnInstitute). وما بعده من طلباتِ أهله 403
+     * `institute_archived` (SetApiInstituteScope)، فيخرج التطبيقُ بنفسه.
+     */
+    public function close(Request $request, CloseOwnInstitute $close): JsonResponse
+    {
+        $validated = $request->validate([
+            'confirmation' => ['required', 'string', 'max:255'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], attributes: ['confirmation' => 'اسم المعهد', 'reason' => 'السبب']);
+
+        try {
+            $purgeAfter = $close->handle($request->user(), ApiScope::for($request->user())->institute(), $validated['confirmation'], $validated['reason'] ?? null);
+        } catch (RuntimeException $exception) {
+            throw ValidationException::withMessages(['confirmation' => $exception->getMessage()]);
+        }
+
+        return response()->json(['data' => ['status' => 'archived', 'purge_after' => $purgeAfter->toDateString()]]);
     }
 
     /**

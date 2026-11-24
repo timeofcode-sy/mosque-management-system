@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Actions\CloseOwnInstitute;
+use App\Actions\SetInstituteStatus;
+use App\Enums\InstituteStatus;
 use App\Models\Circle;
 use App\Models\InstituteEvent;
 use App\Models\Student;
@@ -147,6 +150,88 @@ class InstituteSelfServiceDataTest extends TestCase
         $this->post('/api/v1/admin/institute/workbook/import', ['file' => UploadedFile::fake()->create('notes.txt', 3)], ['Accept' => 'application/json'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('file');
+    }
+
+    // ✅ م.11.8c — الإغلاق: بكتابة الاسم، يُؤرشف الآن ويُخرج أهلَه، ويُحذف بعد المهلة ما لم يعده الفريق.
+
+    public function test_closing_needs_the_institutes_exact_name(): void
+    {
+        $this->buildInstitute();
+
+        Livewire::test('pages::institute.data')
+            ->set('closeConfirmation', 'اسمٌ آخر')
+            ->call('closeInstitute')
+            ->assertHasErrors('closeConfirmation');
+
+        $this->assertSame(InstituteStatus::Active, $this->institute->refresh()->status);
+        $this->assertSame(0, InstituteEvent::query()->count());
+    }
+
+    public function test_the_director_closes_the_institute_and_is_signed_out(): void
+    {
+        $this->buildInstitute();
+        $this->travelTo(now()->setDate(2026, 11, 24));
+
+        Livewire::test('pages::institute.data')
+            ->set('closeConfirmation', '  '.$this->institute->name.' ')
+            ->set('closeReason', 'انتهى نشاطُ المسجد')
+            ->call('closeInstitute')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertSame(InstituteStatus::Archived, $this->institute->refresh()->status);
+
+        $closed = InstituteEvent::query()->where('event', InstituteEvent::CLOSE_REQUESTED)->sole();
+        $this->assertSame(['reason' => 'انتهى نشاطُ المسجد', 'purge_after' => '2026-12-24'], $closed->data);
+        $this->assertSame($this->admin->id, $closed->actor_user_id);
+        $this->assertStringContainsString('أغلق المديرُ المعهد', $closed->label());
+        $this->assertSame(1, InstituteEvent::query()->where('event', InstituteEvent::STATUS_CHANGED)->count());
+
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_the_team_brings_a_closed_institute_back_by_activating_it(): void
+    {
+        $this->buildInstitute();
+        $this->app->make(CloseOwnInstitute::class)->handle($this->admin, $this->institute, $this->institute->name);
+
+        $team = User::factory()->create();
+        $team->assignGlobalRole('developer');
+        $this->app->make(SetInstituteStatus::class)->handle($team, $this->institute->refresh(), InstituteStatus::Active);
+
+        $this->assertTrue($this->institute->refresh()->isOperational());
+        $this->get(route('institute.data'))->assertOk();
+    }
+
+    public function test_the_app_closes_through_the_api_and_is_refused_afterwards(): void
+    {
+        $this->buildInstitute();
+        Sanctum::actingAs($this->admin, ['*']);
+
+        $this->postJson('/api/v1/admin/institute/close', ['confirmation' => 'خطأ'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('confirmation');
+
+        $this->postJson('/api/v1/admin/institute/close', ['confirmation' => $this->institute->name])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'archived')
+            ->assertJsonPath('data.purge_after', now()->addDays(30)->toDateString());
+
+        $this->getJson('/api/v1/admin/institute')
+            ->assertForbidden()
+            ->assertJsonPath('code', 'institute_archived');
+    }
+
+    public function test_a_supervisor_cannot_close_the_institute(): void
+    {
+        $this->buildInstitute();
+        $supervisor = User::factory()->create();
+        $this->assignRole($supervisor, 'supervisor');
+        Sanctum::actingAs($supervisor, ['*']);
+
+        $this->postJson('/api/v1/admin/institute/close', ['confirmation' => $this->institute->name])->assertForbidden();
+        $this->assertSame(InstituteStatus::Active, $this->institute->refresh()->status);
     }
 
     private function upload(): UploadedFile

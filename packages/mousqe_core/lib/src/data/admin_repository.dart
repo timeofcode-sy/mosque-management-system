@@ -290,6 +290,17 @@ class AdminRepository {
     return WorkbookImportReport.fromJson(Map<String, dynamic>.from((body is Map ? body['data'] : null) as Map? ?? const {}));
   }
 
+  /// ✅ م.11.8c — يغلق المعهدَ العامل ويعيد موعدَ حذفه (`yyyy-mm-dd`). الاسمُ الخاطئ 422 برسالته.
+  Future<String?> closeInstitute({required String confirmation, String? reason}) async {
+    final body = (await _api.closeInstitute({
+      'confirmation': confirmation,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    }))
+        .data;
+
+    return ((body is Map ? body['data'] : null) as Map?)?['purge_after'] as String?;
+  }
+
   // ------------------------------------------------- حسابُ المعهد في نزلاً
 
   /// ✅ م.11.7 — الحالةُ والحدودُ والميزات — للفريق وحده (`institutes.manage`)، وتُقرأ من الخادم كلَّ مرّة:

@@ -24,7 +24,7 @@ class InstituteEvent extends Model
     /** ✅ م.11.8b — المديرُ أضاف إلى معهده من Excel. */
     public const string WORKBOOK_IMPORTED = 'workbook_imported';
 
-    /** ✅ م.11.8c — المديرُ طلب إغلاقَ معهده. */
+    /** ✅ م.11.8c — المديرُ أغلق معهدَه: أُرشف، ويُحذف ملفُّه بعد المهلة (`purge_after`) ما لم يعده الفريق. */
     public const string CLOSE_REQUESTED = 'close_requested';
 
     public const UPDATED_AT = null;
@@ -51,7 +51,8 @@ class InstituteEvent extends Model
             self::LIMITS_CHANGED => 'عُدّلت الحدود',
             self::FEATURES_CHANGED => 'عُدّلت الميزات',
             self::WORKBOOK_IMPORTED => 'استورد المديرُ من Excel: '.collect($data['counts'] ?? [])->map(fn ($count, $label) => "{$label} {$count}")->implode('، '),
-            self::CLOSE_REQUESTED => 'طلب المديرُ إغلاقَ المعهد'.(($data['reason'] ?? null) ? ' — '.$data['reason'] : ''),
+            self::CLOSE_REQUESTED => 'أغلق المديرُ المعهد'.(($data['reason'] ?? null) ? ' — '.$data['reason'] : '')
+                .(($data['purge_after'] ?? null) ? " (يُحذف ملفُّه بعد {$data['purge_after']} ما لم يُفعَّل)" : ''),
             default => $this->event,
         };
     }

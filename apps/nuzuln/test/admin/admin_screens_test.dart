@@ -1083,5 +1083,38 @@ void main() {
 
       await settle(tester);
     });
+
+    // ✅ م.11.8c — الإغلاقُ بالاسم المكتوب، ثم موعدُ الحذف، ثم الخروج.
+    testWidgets('closing sends the typed name, tells the purge date and signs out', (tester) async {
+      await boot(SeededRoles.admin);
+      when(() => api.closeInstitute(any()))
+          .thenAnswer((_) async => _response({'data': {'status': 'archived', 'purge_after': '2026-12-24'}}));
+      when(() => api.logout()).thenAnswer((_) async => _response(null));
+
+      await pump(tester, const InstituteDataScreen());
+      await tester.ensureVisible(find.byKey(const ValueKey('open-close-institute')));
+      await tester.tap(find.byKey(const ValueKey('open-close-institute')));
+      await tester.pumpAndSettle();
+
+      final confirm = find.byKey(const ValueKey('confirm-close-institute'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull, reason: 'لا يُفتح الزرّ قبل كتابة الاسم');
+
+      await tester.enterText(find.byKey(const ValueKey('close-confirmation')), 'معهد النور');
+      await tester.pump();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      final body = verify(() => api.closeInstitute(captureAny())).captured.single as Map<String, dynamic>;
+      expect(body, {'confirmation': 'معهد النور'});
+      expect(find.textContaining('2026-12-24'), findsOneWidget);
+
+      await tester.tap(find.text('حسناً'));
+      await tester.pumpAndSettle();
+
+      verify(() => api.logout()).called(1);
+      expect(dependencies.session.snapshot, isNull);
+
+      await settle(tester);
+    });
   });
 }

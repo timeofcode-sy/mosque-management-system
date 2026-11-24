@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\CloseOwnInstitute;
 use App\Actions\ImportIntoOwnInstitute;
 use App\Concerns\InteractsWithInstitute;
 use Flux\Flux;
@@ -21,6 +22,10 @@ new #[Title('الاستيراد والتصدير')] class extends Component {
      * @var array{checked: bool, errors: list<string>, warnings: list<string>, counts: list<array{label: string, count: int}>, imported: bool}|null
      */
     public ?array $report = null;
+
+    public string $closeConfirmation = '';
+
+    public string $closeReason = '';
 
     public function checkWorkbook(): void
     {
@@ -50,10 +55,33 @@ new #[Title('الاستيراد والتصدير')] class extends Component {
             Flux::toast(variant: 'success', text: 'أُضيفت بياناتُ المصنّف إلى المعهد.');
         }
     }
+
+    /**
+     * ✅ م.11.8c — يُؤرشف المعهدُ الآن، فيُخرج الطلبُ التالي أهلَه كلَّهم (EnsureInstituteIsOperational)، ومنهم المدير.
+     */
+    public function closeInstitute(): void
+    {
+        abort_unless(Auth::user()->can('institute.close') && $this->institute !== null, 403);
+
+        $this->validate(
+            ['closeConfirmation' => ['required', 'string', 'max:255'], 'closeReason' => ['nullable', 'string', 'max:500']],
+            attributes: ['closeConfirmation' => 'اسم المعهد', 'closeReason' => 'السبب'],
+        );
+
+        try {
+            app(CloseOwnInstitute::class)->handle(Auth::user(), $this->institute, $this->closeConfirmation, $this->closeReason);
+        } catch (\RuntimeException $exception) {
+            $this->addError('closeConfirmation', $exception->getMessage());
+
+            return;
+        }
+
+        $this->redirect(route('dashboard'), navigate: false);
+    }
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="الاستيراد والتصدير" subheading="بياناتُ معهدك في Excel: تنزيلُها كاملةً، والإضافةُ إليها من مصنّف" />
+    <x-page-header heading="الاستيراد والتصدير" subheading="بياناتُ معهدك في Excel: تنزيلُها كاملةً، والإضافةُ إليها من مصنّف — وإغلاقُ المعهد" />
 
     @can('institute.export')
         <section class="max-w-3xl space-y-3 rounded-xl border border-line bg-raised p-6" data-test="export-section">
@@ -132,6 +160,38 @@ new #[Title('الاستيراد والتصدير')] class extends Component {
                     أضِف إلى المعهد
                 </flux:button>
             </div>
+        </section>
+    @endcan
+
+    @can('institute.close')
+        <section class="max-w-3xl space-y-3 rounded-xl border border-red-300 bg-raised p-6 dark:border-red-900" data-test="close-section">
+            <flux:heading size="lg">إغلاق المعهد</flux:heading>
+            <flux:text>
+                يُؤرشف المعهدُ فوراً فلا يدخله أحدٌ من أهله — أنت والمشرفون والأساتذة والطلاب وأولياؤهم — وتتوقّف تطبيقاتُهم.
+                ويبقى {{ \App\Actions\CloseOwnInstitute::graceDays() }} يوماً يستطيع فريقُ نزلاً في أثنائها إعادتَه كما كان، ثم تُحذف بياناتُه نهائياً.
+                نزّل بيانات المعهد قبل الإغلاق إن أردت الاحتفاظ بها.
+            </flux:text>
+
+            <flux:modal.trigger name="close-institute">
+                <flux:button variant="danger" icon="archive-box-x-mark" data-test="open-close-institute">إغلاق المعهد…</flux:button>
+            </flux:modal.trigger>
+
+            <flux:modal name="close-institute" class="md:w-lg">
+                <form wire:submit="closeInstitute" class="space-y-4">
+                    <flux:heading size="lg">إغلاق «{{ $this->institute?->name }}»</flux:heading>
+                    <flux:text>للتأكيد، اكتب اسم المعهد كما هو.</flux:text>
+
+                    <flux:input wire:model="closeConfirmation" :label="'اسم المعهد'" autocomplete="off" data-test="close-confirmation" />
+                    <flux:textarea wire:model="closeReason" label="السبب (اختياري)" rows="2" />
+
+                    <div class="flex justify-end gap-2">
+                        <flux:modal.close>
+                            <flux:button variant="ghost">تراجع</flux:button>
+                        </flux:modal.close>
+                        <flux:button type="submit" variant="danger" data-test="confirm-close-institute">أغلق المعهد</flux:button>
+                    </div>
+                </form>
+            </flux:modal>
         </section>
     @endcan
 </div>

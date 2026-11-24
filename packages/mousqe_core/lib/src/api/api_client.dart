@@ -242,6 +242,10 @@ abstract class ApiClient {
     @Part(name: 'dry_run') String dryRun,
   );
 
+  /// ✅ م.11.8c — المديرُ يغلق المعهدَ العامل بكتابة اسمه (`institute.close`): يُؤرشف، ويُحذف بعد المهلة.
+  @POST('/admin/institute/close')
+  Future<HttpResponse<dynamic>> closeInstitute(@Body() Map<String, dynamic> body);
+
   /// ✅ م.11.7 — «حساب المعهد في نزلاً»: الحالةُ والحدودُ والميزات، للفريق وحده (`institutes.manage`).
   @GET('/admin/institutes/{uuid}/plan')
   Future<HttpResponse<dynamic>> institutePlan(@Path('uuid') String uuid);
