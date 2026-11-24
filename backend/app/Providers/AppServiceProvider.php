@@ -18,6 +18,7 @@ use App\Notifications\NullPushNotifier;
 use App\Support\AccountAdministration;
 use App\Support\Demo;
 use App\Support\InstituteDatabase;
+use App\Support\InstituteFeatures;
 use App\Support\InstituteLimits;
 use App\Support\SyncRecorder;
 use Carbon\CarbonImmutable;
@@ -61,6 +62,12 @@ class AppServiceProvider extends ServiceProvider
         // 🔄 1.1.0 — قبل إقلاع مزوّدات الحزم: فحصُ Spatie (Gate::before) يمنح الصلاحيةَ بالدور ويُنهي الفحص، فلا بدّ أن
         // يسبقه منعُ مشرف المعاهد المطّلع.
         $this->app->booting(fn () => $this->configureRegionViewers());
+
+        // ✅ م.11.5c — وكذا ميزاتُ المعهد المطفأة: تُحجب قبل أن يمنحها Spatie بالدور.
+        $this->app->scoped(InstituteFeatures::class);
+        $this->app->booting(fn () => Gate::before(
+            fn (User $user, string $ability): ?bool => $this->app->make(InstituteFeatures::class)->gate($user, $ability),
+        ));
     }
 
     /**

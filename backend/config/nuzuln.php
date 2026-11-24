@@ -49,5 +49,20 @@ return [
                 'admins' => (int) env('TENANCY_MAX_ADMINS', 10),
             ],
         ],
+
+        /*
+         * ✅ م.11.5c — ميزاتُ المعهد (InstituteFeatures): الميزةُ المطفأة تحجب صلاحياتها عن أهل المعهد، فتختفي
+         * شاشاتُها في اللوحة والتطبيق ويرفض الخادمُ نقاطها. كلُّها مفعّلةٌ ما لم يُطفئها الفريق.
+         */
+        'features' => [
+            'library' => ['label' => 'المكتبة', 'permissions' => ['library.manage']],
+            'badges' => ['label' => 'الشارات', 'permissions' => ['badges.manage', 'badges.award']],
+            'exams' => ['label' => 'السبر', 'permissions' => ['exams.conduct']],
+            'evaluations' => ['label' => 'التقييمات الدورية', 'permissions' => ['evaluations.view', 'evaluations.manage']],
+            'announcements' => ['label' => 'الإعلانات', 'permissions' => ['announcements.view', 'announcements.manage']],
+            'hadith_mutun' => ['label' => 'تسميع الحديث والمتون', 'permissions' => ['recitations.hadith', 'recitations.mutun']],
+            'custom_fields' => ['label' => 'الحقول المخصّصة', 'permissions' => ['customfields.manage']],
+            'reports_export' => ['label' => 'تصدير التقارير', 'permissions' => ['reports.export']],
+        ],
     ],
 ];
