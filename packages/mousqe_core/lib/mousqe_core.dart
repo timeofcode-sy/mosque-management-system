@@ -4,6 +4,7 @@ export 'src/models/absence_excuse.dart';
 export 'src/models/admin_user.dart';
 export 'src/models/bootstrap_snapshot.dart';
 export 'src/models/institute_option.dart';
+export 'src/models/institute_plan.dart';
 export 'src/models/announcement.dart';
 export 'src/models/attendance.dart';
 export 'src/models/attendance_session.dart';

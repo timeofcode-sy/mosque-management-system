@@ -77,7 +77,12 @@ class AuthController extends Controller
 
         // ✅ م.11.5 — معاهدُه كلُّها موقوفة: لا توكنَ يُصدر، والسببُ يُقال.
         if (($blocked = InstituteAccess::loginBlockedMessage($user)) !== null) {
-            throw ValidationException::withMessages(['username' => [$blocked]])->status(403);
+            // ✅ م.11.7 — برمزٍ صريح: التطبيقُ يميّز إيقافَ المعهد من قفل الحساب به لا بنصّ الرسالة، فلا يمسح شيئاً.
+            return response()->json([
+                'message' => $blocked,
+                'code' => 'institute_blocked',
+                'errors' => ['username' => [$blocked]],
+            ], 403);
         }
 
         $token = $user->createToken($credentials['device_name'])->plainTextToken;

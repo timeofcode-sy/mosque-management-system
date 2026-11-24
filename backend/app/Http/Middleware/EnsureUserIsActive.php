@@ -26,7 +26,8 @@ class EnsureUserIsActive
         if ($request->is('api/*')) {
             $user->currentAccessToken()?->delete();
 
-            return response()->json(['message' => 'هذا الحساب مقفل.'], Response::HTTP_FORBIDDEN);
+            // ✅ م.11.7 — `code` يقرؤه التطبيقُ من 1.5.0 بدل البحث عن «مقفل» في النص؛ والنصُّ باقٍ لما قبله.
+            return response()->json(['message' => 'هذا الحساب مقفل.', 'code' => 'account_locked'], Response::HTTP_FORBIDDEN);
         }
 
         Auth::guard('web')->logout();

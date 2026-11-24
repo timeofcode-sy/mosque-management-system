@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../models/admin_user.dart';
 import '../models/institute_option.dart';
+import '../models/institute_plan.dart';
 import '../models/mosque_registration.dart';
 
 /// صفحةٌ من قائمةٍ يقطّعها الخادم (`data` و`meta`) — 🔄 1.1.0: المستخدمون وبياناتُ الدخول كانا يُجلبان
@@ -253,6 +254,29 @@ class AdminRepository {
 
   Future<void> updateInstituteByUuid(String uuid, Map<String, dynamic> body) =>
       _api.updateInstituteByUuid(uuid, body);
+
+  // ------------------------------------------------- حسابُ المعهد في نزلاً
+
+  /// ✅ م.11.7 — الحالةُ والحدودُ والميزات — للفريق وحده (`institutes.manage`)، وتُقرأ من الخادم كلَّ مرّة:
+  /// قرارٌ على لقطةٍ قديمة قد يُطفئ ما أشعله زميلٌ قبل دقيقة.
+  Future<InstitutePlan> loadInstitutePlan(String uuid) async =>
+      _plan((await _api.institutePlan(uuid)).data);
+
+  /// الحدُّ `null` بلا حد.
+  Future<InstitutePlan> saveInstitutePlan(
+    String uuid, {
+    required Map<String, int?> limits,
+    required Map<String, bool> features,
+  }) async =>
+      _plan((await _api.updateInstitutePlan(uuid, {'limits': limits, 'features': features})).data);
+
+  /// الإيقافُ يحتاج سبباً: يقرؤه أهلُ المعهد عند الدخول، والخادمُ يرفضه بلا سبب.
+  Future<InstitutePlan> setInstituteStatus(String uuid, String status, {String? reason}) async =>
+      _plan((await _api.setInstituteStatus(uuid, {'status': status, 'reason': ?reason})).data);
+
+  InstitutePlan _plan(Object? body) => InstitutePlan.fromJson(
+        Map<String, dynamic>.from((body is Map ? body['data'] : null) as Map? ?? const {}),
+      );
 
   /// المعاهدُ التي يعمل فيها صاحبُ الحساب — نفسُ نقطةِ مبدّل المعاهد (م.6.1).
   Future<List<InstituteOption>> loadInstitutes() async {

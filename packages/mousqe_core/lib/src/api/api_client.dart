@@ -64,16 +64,13 @@ class _AuthInterceptor extends Interceptor {
 
     final body = response.data;
     final message = body is Map ? body['message'] as String? : null;
+    final code = body is Map ? body['code'] as String? : null;
 
     switch (response.statusCode) {
       case 401:
         handler.next(_wrap(err, const UnauthenticatedException()));
       case 403:
-        final locked = message?.contains('مقفل') ?? false;
-        handler.next(_wrap(
-          err,
-          locked ? AccountLockedException(message!) : ForbiddenException(message ?? 'Forbidden'),
-        ));
+        handler.next(_wrap(err, forbiddenFrom(code: code, message: message)));
       case 404:
         handler.next(_wrap(err, ForbiddenException(message ?? 'Not found')));
       case 422:
@@ -220,6 +217,22 @@ abstract class ApiClient {
 
   @PUT('/admin/institutes/{uuid}')
   Future<HttpResponse<dynamic>> updateInstituteByUuid(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  /// ✅ م.11.7 — «حساب المعهد في نزلاً»: الحالةُ والحدودُ والميزات، للفريق وحده (`institutes.manage`).
+  @GET('/admin/institutes/{uuid}/plan')
+  Future<HttpResponse<dynamic>> institutePlan(@Path('uuid') String uuid);
+
+  @PUT('/admin/institutes/{uuid}/plan')
+  Future<HttpResponse<dynamic>> updateInstitutePlan(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @PUT('/admin/institutes/{uuid}/status')
+  Future<HttpResponse<dynamic>> setInstituteStatus(
     @Path('uuid') String uuid,
     @Body() Map<String, dynamic> body,
   );

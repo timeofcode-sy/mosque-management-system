@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../di/accounts.dart';
@@ -59,6 +60,18 @@ class LoginScreen extends StatelessWidget {
               TextButton(
                 onPressed: () => _confirmRemove(context, accounts),
                 child: const Text('إزالة هذا الحساب من الجهاز'),
+              ),
+            // ✅ م.11.7 — «أنشئ معهدك مجاناً» على الخادم الرئيسي وحده: التسجيلُ في الموقع بحمايته كاملة (Turnstile)،
+            // ثم يعود المديرُ فيدخل هنا باسمه وكلمته. وخادمُ المعهد المحلّي لا تسجيلَ فيه.
+            if (NuzulScope.of(context).endpoint.usesPrimary && expired == null)
+              TextButton.icon(
+                key: const ValueKey('create-institute'),
+                onPressed: () => launchUrl(
+                  Uri.parse('https://${ServerEndpoint.primaryHost}/start'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const NzIcon(NzIcons.mosque, size: 18),
+                label: const Text('ليس لمعهدك حسابٌ بعد؟ أنشئه مجاناً'),
               ),
             if (accounts != null && !accounts.adding && saved.isNotEmpty)
               Padding(

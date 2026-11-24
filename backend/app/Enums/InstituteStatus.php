@@ -36,6 +36,10 @@ enum InstituteStatus: string
      */
     public function blockedMessage(?string $reason = null): string
     {
+        // ✅ م.11.7 — تطبيقاتُ 1.3 تقرأ كلَّ 403 فيها «مقفل» قفلاً للحساب فتمسح مخزنَها وطابورَها (api_client.dart).
+        // والسببُ نصٌّ حرٌّ يكتبه الفريق، فلا تصلها الكلمةُ منه أبداً.
+        $reason = $reason === null ? null : str_replace('مقفل', 'موقوف', $reason);
+
         return match ($this) {
             self::Active => '',
             self::Suspended => 'أُوقف هذا المعهد'.(filled($reason) ? ": {$reason}" : '').'. تواصل مع فريق نزلاً.',

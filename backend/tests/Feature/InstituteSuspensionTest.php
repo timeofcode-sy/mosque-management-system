@@ -51,6 +51,20 @@ class InstituteSuspensionTest extends TestCase
             ->assertJsonPath('message', 'أُوقف هذا المعهد: مخالفةٌ لشروط الاستخدام. تواصل مع فريق نزلاً.');
     }
 
+    /**
+     * ✅ م.11.7 — تطبيقُ 1.3 يقرأ «مقفل» في 403 قفلاً للحساب فيمسح مخزنَه وطابورَه: لا تصله الكلمةُ من سببٍ كتبه الفريق.
+     */
+    public function test_the_word_that_wipes_old_devices_never_reaches_them(): void
+    {
+        $this->actingAsTeacher($this->institute);
+        $this->suspend('المعهد مقفل للصيانة');
+
+        $message = (string) $this->getJson('/api/v1/bootstrap')->assertForbidden()->json('message');
+
+        $this->assertStringNotContainsString('مقفل', $message);
+        $this->assertStringContainsString('المعهد موقوف للصيانة', $message);
+    }
+
     public function test_reactivation_lets_the_same_device_back_in(): void
     {
         $this->actingAsTeacher($this->institute);
@@ -78,7 +92,8 @@ class InstituteSuspensionTest extends TestCase
 
         $this->postJson('/api/v1/auth/login', ['username' => $teacher->username, 'password' => self::PASSWORD, 'device_name' => 'هاتف'])
             ->assertForbidden()
-            ->assertJsonPath('errors.username.0', 'أُوقف هذا المعهد: مراجعة. تواصل مع فريق نزلاً.');
+            ->assertJsonPath('errors.username.0', 'أُوقف هذا المعهد: مراجعة. تواصل مع فريق نزلاً.')
+            ->assertJsonPath('code', 'institute_blocked');
 
         $this->assertSame(0, PersonalAccessToken::query()->count());
     }

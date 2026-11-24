@@ -188,6 +188,26 @@ void main() {
     }
   });
 
+  // ✅ م.11.7 — «أنشئ معهدك مجاناً» يفتح الموقع، ولا معنى له على خادم معهدٍ محلّي.
+  testWidgets('the sign-in screen offers to create an institute on the main server only', (tester) async {
+    await launch(tester);
+    expect(find.byKey(const ValueKey('create-institute')), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    dependencies = await NuzulDependencies.create(
+      endpoint: ServerEndpoint(fallbackBaseUrl: ServerEndpoint.primaryBaseUrl),
+      database: db,
+      tokens: tokens,
+      api: api,
+      pushToken: () async => 'fcm-1',
+      deviceDetails: () async => const {'platform': 'android', 'app_version': '1.0.0'},
+    );
+    await launch(tester);
+
+    expect(find.byKey(const ValueKey('create-institute')), findsOneWidget);
+    expect(find.text('ليس لمعهدك حسابٌ بعد؟ أنشئه مجاناً'), findsOneWidget);
+  });
+
   testWidgets('an account with no role the app serves is turned away', (tester) async {
     account('applicant');
     await launch(tester);

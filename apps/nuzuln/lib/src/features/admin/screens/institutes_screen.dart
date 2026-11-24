@@ -6,6 +6,7 @@ import '../config.dart';
 import '../di/app_scope.dart';
 import '../widgets/connected_action.dart';
 import '../widgets/sync_bar.dart';
+import 'institute_plan_screen.dart';
 
 /// إدارةُ المعاهد — ✅ م.6.5، خلف `institutes.manage`.
 ///
@@ -128,9 +129,23 @@ class _InstitutesScreenState extends State<InstitutesScreen> {
                     ],
                   ),
                   subtitle: Text(institute.isActive ? 'فعّال' : 'موقوف'),
-                  trailing: IconButton(
-                    icon: const NzIcon(NzIcons.edit, size: 18),
-                    onPressed: () => _edit(context, institute),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // ✅ م.11.7 — حالتُه وحدودُه وميزاتُه: قرارُ الفريق وحده.
+                      IconButton(
+                        tooltip: 'حساب المعهد في نزلاً',
+                        icon: const NzIcon(NzIcons.shield, size: 18),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => InstitutePlanScreen(uuid: institute.uuid, name: institute.name),
+                        )),
+                      ),
+                      IconButton(
+                        tooltip: 'تحرير',
+                        icon: const NzIcon(NzIcons.edit, size: 18),
+                        onPressed: () => _edit(context, institute),
+                      ),
+                    ],
                   ),
                 );
               },
