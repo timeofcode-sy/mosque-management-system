@@ -52,8 +52,8 @@
                     نزلاً يجمع كلّ ما تحتاجه حلقتك في نظامٍ واحد لإدارة حلقات تحفيظ القرآن الكريم، من تفقّد الحضور إلى الختم ونيل الإجازة: يسجّل الأستاذ الحضور والتسميع بنقرةٍ لكل طالب، ويتابع المشرف الحلقات كلَّها من لوحةٍ واحدة، ويطمئنّ وليّ الأمر على حفظ ابنه، على الجوال والحاسوب، حتى دون اتصال.
                 </p>
                 <div class="flex flex-wrap gap-3">
-                    <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">
-                        ابدأ بتسجيل مسجدك
+                    <a href="{{ route('signup') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)" data-test="hero-signup">
+                        أنشئ معهدك مجاناً
                         <flux:icon icon="arrow-left" variant="mini" class="size-5" />
                     </a>
                     <a href="{{ route('about') }}" class="nz-btn site-btn-ghost">تعرّف على النظام</a>
@@ -190,7 +190,8 @@
         <div class="nz-container grid items-start gap-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-16">
             <div class="lg:sticky lg:top-28">
                 <x-site.section-heading eyebrow="كيف تبدأ؟" id="steps-title" title="من الطلب إلى أول تفقّد، في أربع خطوات" lead="لا تحتاج إلى خبرةٍ تقنية: نرافقك من أول رسالةٍ حتى يعمل معهدك كاملاً على النظام." class="mb-6!" />
-                <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--primary" data-reveal>أرسل طلب التسجيل</a>
+                <a href="{{ route('signup') }}" class="nz-btn nz-btn--primary" data-reveal>أنشئ معهدك الآن</a>
+                <p class="mt-3 text-sm text-muted">أو <a href="{{ route('mosque-registration.create') }}" class="font-semibold text-primary underline-offset-4 hover:underline">دعنا نجهّزه عنك</a>.</p>
             </div>
             <x-site.steps :steps="config('site.steps')" />
         </div>
@@ -217,10 +218,10 @@
             <div class="nz-container flex flex-wrap items-center justify-between gap-6" data-reveal>
                 <div>
                     <h2 id="cta-title" class="font-display text-[26px] leading-[1.4] font-bold sm:text-[32px]">جاهزٌ لتنظيم حلقاتك؟</h2>
-                    <p class="mt-2 text-[#D9E2DD]">أرسل طلبك اليوم، ونتواصل معك لنجهّز معهدك.</p>
+                    <p class="mt-2 text-[#D9E2DD]">مجاناً وفي دقيقتين: أنشئ معهدك وابدأ بإضافة حلقاتك اليوم.</p>
                 </div>
                 <div class="flex flex-wrap gap-3">
-                    <a href="{{ route('mosque-registration.create') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">سجّل مسجدك اليوم</a>
+                    <a href="{{ route('signup') }}" class="nz-btn site-btn-glow" style="background: var(--bronze); color: var(--night)">أنشئ معهدك اليوم</a>
                     <a href="{{ route('contact') }}" class="nz-btn site-btn-ghost">تحدّث إلينا</a>
                 </div>
             </div>

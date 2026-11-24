@@ -144,7 +144,8 @@ class PublicSiteSeoTest extends TestCase
         preg_match('#<nav aria-label="صفحات الموقع" [^>]*data-test="site-nav">(.+?)</nav>#s', $html, $nav);
         $this->assertNotEmpty($nav);
 
-        foreach (['home', 'about', 'contact', 'mosque-registration.create', 'developer'] as $route) {
+        // ✅ م.11.6b — «أنشئ معهدك» في الشريط مكانَ «سجّل مسجدك»، وهذه في التذييل وفي صفحة التسجيل.
+        foreach (['home', 'about', 'contact', 'signup', 'developer'] as $route) {
             $this->assertStringContainsString('href="'.route($route).'"', $nav[1]);
         }
 

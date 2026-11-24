@@ -120,7 +120,7 @@ new #[Title('طلبات التسجيل')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="طلبات التسجيل" subheading="المساجد التي طلبت التسجيل من زرّ «سجّل مسجدك» في الموقع — تواصل مع أصحابها وقيّد أين وصل كل طلب">
+    <x-page-header heading="طلبات التسجيل والمعاهد الجديدة" subheading="من «أنشئ معهدك» (أنشأه صاحبُه بنفسه) ومن «سجّل مسجدك» (ينتظر تواصلنا) — رحّب بالجدد، وتواصل مع أصحاب الطلبات">
         <x-slot:actions>
             <flux:button size="sm" variant="ghost" icon="arrow-top-right-on-square" :href="route('mosque-registration.create')" target="_blank">
                 الاستمارة العامة
@@ -170,7 +170,16 @@ new #[Title('طلبات التسجيل')] class extends Component {
                     @foreach ($this->registrations as $registration)
                         <flux:table.row :key="$registration->id" data-test="registration-row">
                             <flux:table.cell class="font-medium">
-                                {{ $registration->mosque_name }}
+                                {{-- ✅ م.11.6b — المعهدُ الذي أنشأه صاحبُه بنفسه: رابطٌ إليه، وعلامةُ تكرارٍ إن سبقه رقمُه أو اسمُه. --}}
+                                @if ($registration->institute_id && $registration->institute)
+                                    <a href="{{ route('institutes.edit', $registration->institute) }}" wire:navigate class="hover:underline" data-test="self-signup-institute">{{ $registration->mosque_name }}</a>
+                                    <flux:badge size="sm" color="sky" inset="top bottom">أنشأه بنفسه</flux:badge>
+                                @else
+                                    {{ $registration->mosque_name }}
+                                @endif
+                                @if ($registration->possible_duplicate)
+                                    <flux:badge size="sm" color="amber" inset="top bottom" data-test="possible-duplicate">مكرّرٌ محتمَل</flux:badge>
+                                @endif
                                 @if (filled($registration->notes))
                                     <flux:icon icon="chat-bubble-bottom-center-text" variant="micro" class="inline size-4 text-muted" aria-label="فيه ملاحظات" />
                                 @endif

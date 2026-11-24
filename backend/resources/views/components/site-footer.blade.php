@@ -16,7 +16,7 @@
             <p class="mt-4 max-w-[30em] leading-[1.9]">
                 نظامٌ لإدارة حلقات تحفيظ القرآن الكريم في المساجد والمعاهد: الحضورُ والتسميعُ والنقاطُ والتقارير، على الهاتف والحاسوب، حتى دون اتصال.
             </p>
-            <a href="{{ route('mosque-registration.create') }}" class="nz-btn nz-btn--sm mt-5" style="background: var(--bronze); color: var(--night)">انضمّ إلى نزلاً</a>
+            <a href="{{ route('signup') }}" class="nz-btn nz-btn--sm mt-5" style="background: var(--bronze); color: var(--night)">انضمّ إلى نزلاً</a>
         </div>
 
         <nav aria-label="صفحات الموقع">

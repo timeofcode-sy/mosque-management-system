@@ -7,6 +7,7 @@ use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
 use App\Http\Controllers\MosqueRegistrationController;
 use App\Http\Controllers\ReportPrintController;
+use App\Http\Controllers\SignupPageController;
 use App\Http\Controllers\SitemapController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +32,12 @@ Route::view('terms', 'site.legal', ['key' => 'terms'])->name('terms');
 
 /** كيف يُطلب حذفُ الحساب وبياناته — رابطُ «Delete account URL» في Google Play. */
 Route::view('delete-account', 'site.delete-account')->name('account-deletion');
+
+/** ✅ م.11.6b — «أنشئ معهدك مجاناً»: المديرُ ينشئ معهدَه بنفسه ويدخل لوحتَه. ثلاثُ مرّاتٍ في الساعة لكل عنوان. */
+Route::get('start', [SignupPageController::class, 'create'])->name('signup');
+Route::post('start', [SignupPageController::class, 'store'])
+    ->middleware('throttle:signup')
+    ->name('signup.store');
 
 /** «سجّل مسجدك» من الواجهة — استمارةٌ عامة، وإرسالُها محدودٌ لكل عنوان كي لا تُغرق بالطلبات. */
 Route::get('register-mosque', [MosqueRegistrationController::class, 'create'])->name('mosque-registration.create');

@@ -35,6 +35,15 @@ class SecurityHeaders
     /** يُلحق بسياسة المحتوى خارجَ التطوير — انظر رأس الصنف. */
     public const SCRIPT_SOURCES = "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
 
+    /**
+     * ✅ م.11.6 — سياسةٌ كاملة تأذن بنصوص نطاقٍ بعينه، لصفحةٍ واحدة تحتاجه (Turnstile في «أنشئ معهدك»). تُضبط على
+     * الاستجابة نفسها فتتركها الوسيطةُ كما هي، ولا يتّسع الإذنُ لغير تلك الصفحة.
+     */
+    public static function policyAllowingScriptsFrom(string ...$origins): string
+    {
+        return self::HEADERS['Content-Security-Policy'].'; '.trim(self::SCRIPT_SOURCES.' '.implode(' ', $origins));
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);

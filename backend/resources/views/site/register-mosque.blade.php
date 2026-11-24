@@ -34,8 +34,15 @@
                         <li class="flex items-center gap-2"><flux:icon icon="check-circle" variant="mini" class="size-5 shrink-0 text-primary" />{{ $point }}</li>
                     @endforeach
                 </ul>
+                {{-- ✅ م.11.6b — من أراد أن يبدأ بنفسه الآن لا ينتظر تواصلنا. --}}
+                @if (config('nuzuln.tenancy.signup_enabled'))
+                    <p class="mt-6 text-muted">
+                        تريد أن تبدأ بنفسك الآن؟
+                        <a href="{{ route('signup') }}" class="font-semibold text-primary underline-offset-4 hover:underline" data-test="self-signup-link">أنشئ معهدك مجاناً في دقيقتين</a>.
+                    </p>
+                @endif
             </div>
-            <x-site.steps :steps="config('site.steps')" />
+            <x-site.steps :steps="config('site.assisted_steps')" />
         </div>
     </section>
 

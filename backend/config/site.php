@@ -12,7 +12,7 @@ return [
         'home' => 'الرئيسية',
         'about' => 'حول التطبيق',
         'contact' => 'تواصل معنا',
-        'mosque-registration.create' => 'سجّل مسجدك',
+        'signup' => 'أنشئ معهدك',
         'developer' => 'حول المطوِّر',
     ],
 
@@ -23,14 +23,16 @@ return [
         'home' => 'الصفحة الرئيسية',
         'about' => 'عن تطبيق نزلاً',
         'contact' => 'راسل فريق نزلاً',
-        'mosque-registration.create' => 'طلب تسجيل مسجد',
+        'signup' => 'سجّل معهدك بنفسك',
+        'mosque-registration.create' => 'نجهّز معهدك عنك',
         'developer' => 'الشركة المطوِّرة',
     ],
 
     'pages' => [
         'home' => ['view' => 'welcome', 'priority' => '1.0', 'changefreq' => 'weekly'],
         'about' => ['view' => 'site.about', 'priority' => '0.9', 'changefreq' => 'monthly'],
-        'mosque-registration.create' => ['view' => 'site.register-mosque', 'priority' => '0.9', 'changefreq' => 'monthly'],
+        'signup' => ['view' => 'site.signup', 'priority' => '0.9', 'changefreq' => 'monthly'],
+        'mosque-registration.create' => ['view' => 'site.register-mosque', 'priority' => '0.8', 'changefreq' => 'monthly'],
         'contact' => ['view' => 'site.contact', 'priority' => '0.8', 'changefreq' => 'monthly'],
         'developer' => ['view' => 'site.developer', 'priority' => '0.6', 'changefreq' => 'yearly'],
         'privacy' => ['view' => 'site.legal', 'priority' => '0.3', 'changefreq' => 'yearly'],
@@ -45,8 +47,16 @@ return [
     'name' => 'نزلاً',
     'tagline' => 'نظام إدارة حلقات تحفيظ القرآن في المساجد والمعاهد',
 
-    /** «كيف تبدأ»: في الرئيسية وفوق استمارة «سجّل مسجدك». */
+    /** ✅ م.11.6b — «كيف تبدأ»: في الرئيسية وفوق «أنشئ معهدك» — المديرُ يبدأ بنفسه. */
     'steps' => [
+        ['title' => 'أنشئ معهدك في دقيقتين', 'text' => 'اسمُ المسجد والمدير ورقمُ الواتساب، ثم اسمُ دخولك وكلمةُ مرورك — فتدخل لوحةَ معهدك مباشرةً.'],
+        ['title' => 'أضف حلقاتك وطلابك', 'text' => 'من اللوحة واحداً واحداً، أو استوردهم جميعاً من ملف Excel، وتُولَّد حساباتُ الأساتذة والطلاب وأوليائهم.'],
+        ['title' => 'وزّع بطاقات الدخول', 'text' => 'اطبعها من «بيانات الدخول»: لكل أستاذٍ وطالبٍ ووليّ أمرٍ اسمُه وكلمةُ مروره.'],
+        ['title' => 'ابدأ أول تفقّد', 'text' => 'يثبّت الأساتذة التطبيق ويبدؤون التفقّد والتسميع، ويتابع المشرف كلّ شيءٍ من لوحته.'],
+    ],
+
+    /** «كيف تبدأ» حين نجهّز المعهد عن صاحبه: فوق استمارة «سجّل مسجدك». */
+    'assisted_steps' => [
         ['title' => 'أرسل طلب التسجيل', 'text' => 'املأ استمارة «سجّل مسجدك» في دقيقة: اسم المسجد والمدير ورقم الواتساب والمحافظة.'],
         ['title' => 'نتواصل معك ونعرّفك بالنظام', 'text' => 'نتصل بك على واتساب، ونعرض عليك النظام في نسخةٍ تجريبيّة، ونجيب عن أسئلتك.'],
         ['title' => 'نجهّز معهدك', 'text' => 'ندخل الحلقات والأساتذة والطلاب أو نستوردهم من ملف Excel، وتُولَّد حسابات الجميع.'],
