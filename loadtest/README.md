@@ -58,7 +58,7 @@ php loadtest/prepare.php backend users-100.json 100     # نحو دقيقةٍ ل
 ```
 
 ```powershell
-.oadtestun.ps1 -Users users-100.json -BaseUrl https://demo.nuzuln.com -Levels 50,100,200 -Label per-institute-100 -NoMonitor
+.\loadtest\run.ps1 -Users users-100.json -BaseUrl https://demo.nuzuln.com -Levels 50,100,200 -Label per-institute-100 -NoMonitor
 ```
 
 - **اقرأ مع النتائج مراقبة hPanel** (المعالج، وعمّال PHP، والقرص).
