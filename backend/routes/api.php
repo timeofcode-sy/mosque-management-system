@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\CatalogController;
 use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
+use App\Http\Controllers\Api\V1\Admin\InstitutePlanController;
 use App\Http\Controllers\Api\V1\Admin\LibraryAdminController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
@@ -86,6 +87,11 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:institutes.manage')->group(function (): void {
                 Route::post('/institutes', [InstituteAdminController::class, 'store']);
                 Route::put('/institutes/{uuid}', [InstituteAdminController::class, 'update']);
+
+                // ✅ م.11.5d — ما يقرّره الفريقُ وحده: الحالة والحدود والميزات.
+                Route::get('/institutes/{uuid}/plan', [InstitutePlanController::class, 'show']);
+                Route::put('/institutes/{uuid}/plan', [InstitutePlanController::class, 'update']);
+                Route::put('/institutes/{uuid}/status', [InstitutePlanController::class, 'status']);
 
                 // طلباتُ «سجّل مسجدك» — كما في اللوحة: عند من يُنشئ المعاهد.
                 Route::get('/registrations', [RegistrationAdminController::class, 'index']);

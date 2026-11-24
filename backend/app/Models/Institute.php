@@ -47,6 +47,17 @@ class Institute extends Model implements Syncable
     ];
 
     /**
+     * ✅ م.11.5 — افتراضُ العمودين في النموذج أيضاً: المعهدُ المنشأُ للتوّ لا يُعاد قراءتُه من القاعدة، فلولاهما كانت
+     * حالتُه null حتى يُحدَّث.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => 'active',
+        'source' => 'admin',
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

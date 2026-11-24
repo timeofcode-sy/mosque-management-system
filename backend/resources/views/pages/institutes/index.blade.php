@@ -202,9 +202,14 @@ new #[Title('المعاهد')] class extends Component {
                             <flux:table.cell class="latin-numerals">{{ $institute->teachers_count }}</flux:table.cell>
                             <flux:table.cell>{{ $institute->courses->first()?->name ?: '—' }}</flux:table.cell>
                             <flux:table.cell>
-                                <flux:badge size="sm" :color="$institute->is_active ? 'lime' : 'zinc'">
-                                    {{ $institute->is_active ? 'فعّال' : 'معطّل' }}
-                                </flux:badge>
+                                {{-- ✅ م.11.5d — قرارُ الفريق (status) يسبق مفتاحَ المدير (is_active). --}}
+                                @if (! $institute->isOperational())
+                                    <flux:badge size="sm" :color="$institute->status->color()">{{ $institute->status->label() }}</flux:badge>
+                                @else
+                                    <flux:badge size="sm" :color="$institute->is_active ? 'lime' : 'zinc'">
+                                        {{ $institute->is_active ? 'فعّال' : 'معطّل' }}
+                                    </flux:badge>
+                                @endif
                             </flux:table.cell>
                             <flux:table.cell>
                                 <flux:dropdown position="bottom" align="end">

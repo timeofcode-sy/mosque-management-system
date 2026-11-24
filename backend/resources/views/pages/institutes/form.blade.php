@@ -1,13 +1,21 @@
 <?php
 
 use App\Actions\CreateInstitute;
+use App\Actions\SetInstituteStatus;
+use App\Actions\UpdateInstitutePlan;
+use App\Enums\InstituteStatus;
 use App\Models\Institute;
 use App\Support\AttendanceSettings;
+use App\Support\InstituteDatabase;
+use App\Support\InstituteFeatures;
 use App\Support\InstituteForm;
+use App\Support\InstituteLimits;
 use App\Support\InstituteTheme;
 use App\Support\PointsSettings;
 use App\Support\SabrSettings;
 use Flux\Flux;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -59,6 +67,20 @@ new #[Title('معهد')] class extends Component {
      */
     public array $sabr = [];
 
+    /**
+     * ✅ م.11.5d — «حساب المعهد في نزلاً»: الحدود (فارغٌ بلا حد) والميزات، وسببُ الإيقاف.
+     *
+     * @var array<string, mixed>
+     */
+    public array $limits = [];
+
+    /**
+     * @var array<string, bool>
+     */
+    public array $features = [];
+
+    public string $statusReason = '';
+
     public function mount(?Institute $institute = null): void
     {
         $this->points = PointsSettings::for($institute)->toArray();
@@ -77,6 +99,78 @@ new #[Title('معهد')] class extends Component {
         $this->phone = (string) $institute->phone;
         $this->email = (string) $institute->email;
         $this->address = (string) $institute->address;
+
+        $this->fillPlan();
+    }
+
+    private function fillPlan(): void
+    {
+        foreach (InstituteLimits::KEYS as $key) {
+            $this->limits[$key] = (string) (InstituteLimits::limitOf($this->institute, $key) ?? '');
+        }
+
+        foreach (array_keys(InstituteFeatures::catalog()) as $feature) {
+            $this->features[$feature] = InstituteFeatures::enabled($this->institute, $feature);
+        }
+    }
+
+    /**
+     * الاستهلاكُ الآن مقابلَ كل حد — يُعدّ في ملف المعهد المعدَّل لا في المعهد العامل (per_institute).
+     *
+     * @return array<string, int>
+     */
+    #[Computed]
+    public function usage(): array
+    {
+        if ($this->institute === null) {
+            return [];
+        }
+
+        return app(InstituteDatabase::class)->run($this->institute, fn (): array => collect(InstituteLimits::KEYS)
+            ->mapWithKeys(fn (string $key): array => [$key => InstituteLimits::usage($this->institute, $key)])
+            ->all());
+    }
+
+    #[Computed]
+    public function events(): Collection
+    {
+        return $this->institute?->events()->with('actor')->limit(8)->get() ?? collect();
+    }
+
+    public function savePlan(UpdateInstitutePlan $plan): void
+    {
+        $this->validate([
+            'limits.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'features.*' => ['boolean'],
+        ], attributes: ['limits.*' => 'الحد']);
+
+        try {
+            $plan->handle(auth()->user(), $this->institute, $this->limits, $this->features);
+        } catch (\RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        $this->institute->refresh();
+        unset($this->events);
+        Flux::toast(variant: 'success', text: 'حُفظت حدودُ المعهد وميزاتُه.');
+    }
+
+    public function setStatus(string $status, SetInstituteStatus $action): void
+    {
+        try {
+            $action->handle(auth()->user(), $this->institute, InstituteStatus::from($status), $this->statusReason);
+        } catch (\RuntimeException $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        $this->institute->refresh();
+        $this->statusReason = '';
+        unset($this->events);
+        Flux::toast(variant: 'success', text: 'صار المعهد: '.$this->institute->status->label().'.');
     }
 
     public function save(): void
@@ -118,4 +212,74 @@ new #[Title('معهد')] class extends Component {
 
         <flux:button type="submit" variant="primary" data-test="save-institute">حفظ</flux:button>
     </form>
+
+    @if ($institute)
+        {{-- ✅ م.11.5d — ما يقرّره فريقُ نزلاً وحده: الحالة والحدود والميزات (SetInstituteStatus و UpdateInstitutePlan). --}}
+        <section class="max-w-2xl space-y-6 rounded-xl border border-line bg-raised p-6" data-test="institute-plan">
+            <div class="flex items-center justify-between gap-4">
+                <flux:heading size="lg">حساب المعهد في نزلاً</flux:heading>
+                <flux:badge :color="$institute->status->color()">{{ $institute->status->label() }}</flux:badge>
+            </div>
+
+            @if ($institute->suspended_reason)
+                <flux:callout variant="danger" icon="no-symbol" :heading="'السبب: '.$institute->suspended_reason" />
+            @endif
+
+            <div class="space-y-3">
+                <flux:input wire:model="statusReason" label="سبب الإيقاف" description="يقرؤه أهلُ المعهد عند الدخول. مطلوبٌ للإيقاف." />
+
+                <div class="flex flex-wrap gap-2">
+                    @if ($institute->isOperational())
+                        <flux:button wire:click="setStatus('suspended')" variant="danger" icon="pause" data-test="suspend-institute">إيقاف</flux:button>
+                        <flux:button wire:click="setStatus('archived')" variant="ghost" icon="archive-box" wire:confirm="يُؤرشف المعهد فلا يدخله أحدٌ من أهله. متابعة؟">أرشفة</flux:button>
+                    @else
+                        <flux:button wire:click="setStatus('active')" variant="primary" icon="play" data-test="activate-institute">تفعيل</flux:button>
+                    @endif
+                </div>
+            </div>
+
+            <flux:separator text="الحدود" />
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                @foreach (\App\Support\InstituteLimits::KEYS as $key)
+                    <flux:input
+                        wire:model="limits.{{ $key }}"
+                        type="number" min="0"
+                        :label="\App\Support\InstituteLimits::label($key)"
+                        :description="'المستعمل الآن: '.($this->usage[$key] ?? 0).' · فارغٌ بلا حد'"
+                        class="latin-numerals"
+                    />
+                @endforeach
+            </div>
+
+            <flux:separator text="الميزات" />
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                @foreach (\App\Support\InstituteFeatures::catalog() as $feature => $definition)
+                    <flux:switch wire:model="features.{{ $feature }}" :label="$definition['label']" />
+                @endforeach
+            </div>
+
+            <flux:button wire:click="savePlan" variant="primary" data-test="save-plan">حفظ الحدود والميزات</flux:button>
+
+            @if ($this->events->isNotEmpty())
+                <flux:separator text="آخر القرارات" />
+
+                <ul class="space-y-1 text-sm text-ink-muted">
+                    @foreach ($this->events as $event)
+                        <li>
+                            <span class="latin-numerals">{{ $event->created_at?->format('Y-m-d H:i') }}</span>
+                            · {{ $event->actor?->name ?? '—' }}
+                            · {{ match ($event->event) {
+                                'status_changed' => 'الحالة: '.(\App\Enums\InstituteStatus::tryFrom($event->data['to'] ?? '')?->label() ?? '').(($event->data['reason'] ?? null) ? ' — '.$event->data['reason'] : ''),
+                                'limits_changed' => 'عُدّلت الحدود',
+                                'features_changed' => 'عُدّلت الميزات',
+                                default => $event->event,
+                            } }}
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
 </div>
