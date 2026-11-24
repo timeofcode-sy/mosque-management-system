@@ -57,6 +57,28 @@ return [
         'archive_grace_days' => (int) env('TENANCY_ARCHIVE_GRACE_DAYS', 30),
 
         /*
+         * ✅ م.11.9a — السعة (`institutes:usage` كلَّ ليلة): حجمُ ملفّ كل معهد، والقرصُ والـinodes، وتنبيهٌ عند كل عتبة.
+         * حصّةُ الاستضافة لا يراها PHP (القرصُ الذي يقيسه قرصُ الخادم كلِّه)، فتُكتب هنا من hPanel ويُقاس مجلّدُ الحساب.
+         */
+        'usage' => [
+            'path' => env('TENANCY_USAGE_PATH', env('HOME')),
+            'disk_quota_gb' => env('TENANCY_DISK_QUOTA_GB'),
+            'inode_quota' => env('TENANCY_INODE_QUOTA'),
+            'warn_at' => [60, 80],
+        ],
+
+        /*
+         * ✅ م.11.9b — المعاهدُ الخاملة (`institutes:prune-inactive` كلَّ ليلة). الخمولُ أيامٌ بلا كتابةٍ تُزامَن.
+         * التنبيهُ للفريق في كل معهد، أمّا الأرشفةُ ثم الحذفُ الآليّان فلمعهدٍ سجّل نفسَه **ولم يبدأ قط** (لا تفقّد):
+         * معهدٌ له بيانات قد يكون في عطلةٍ بين دورتين، فقرارُه للفريق لا للجدول.
+         */
+        'inactivity' => [
+            'warn_days' => (int) env('TENANCY_INACTIVE_WARN_DAYS', 30),
+            'archive_days' => (int) env('TENANCY_INACTIVE_ARCHIVE_DAYS', 60),
+            'purge_days' => (int) env('TENANCY_INACTIVE_PURGE_DAYS', 120),
+        ],
+
+        /*
          * ✅ م.11.5c — ميزاتُ المعهد (InstituteFeatures): الميزةُ المطفأة تحجب صلاحياتها عن أهل المعهد، فتختفي
          * شاشاتُها في اللوحة والتطبيق ويرفض الخادمُ نقاطها. كلُّها مفعّلةٌ ما لم يُطفئها الفريق.
          */

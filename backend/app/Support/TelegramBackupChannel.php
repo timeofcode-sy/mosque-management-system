@@ -66,6 +66,14 @@ class TelegramBackupChannel
      */
     public function test(string $text): int
     {
+        return $this->message($text);
+    }
+
+    /**
+     * ✅ م.11.9 — رسالةٌ نصّية إلى القناة: تنبيهاتُ السعة والمعاهد الخاملة تصل الفريقَ حيث تصله النسخ.
+     */
+    public function message(string $text): int
+    {
         return $this->messageId(Http::timeout(30)->asForm()->post($this->endpoint('sendMessage'), [
             'chat_id' => (string) config('backup.telegram.chat_id'),
             'text' => $text,

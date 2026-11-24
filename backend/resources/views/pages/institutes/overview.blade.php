@@ -70,6 +70,19 @@ new #[Title('لوحة المعاهد')] class extends Component {
         @endcan
     </x-page-header>
 
+    {{-- ✅ م.11.9a — السعة كما قاسها institutes:usage آخرَ مرّة، للفريق وحده. --}}
+    @can('institutes.manage')
+        @php($usage = \Illuminate\Support\Facades\Cache::get(\App\Console\Commands\InstitutesUsageCommand::CACHE_KEY))
+        @if ($usage)
+            <flux:text class="latin-numerals" data-test="capacity">
+                السعة ({{ \Illuminate\Support\Carbon::parse($usage['measured_at'])->format('Y-m-d H:i') }}):
+                {{ $usage['institutes'] }} معهداً · قواعدها {{ \App\Console\Commands\InstitutesUsageCommand::human($usage['databases_bytes']) }}
+                @if ($usage['disk_percent'] !== null) · القرص {{ $usage['disk_percent'] }}% @endif
+                @if ($usage['inodes_percent'] !== null) · الـinodes {{ $usage['inodes_percent'] }}% @endif
+            </flux:text>
+        @endif
+    @endcan
+
     <flux:radio.group wire:model.live="range" variant="segmented" size="sm">
         @foreach (\App\Support\DateRange::options() as $value => $label)
             @continue($value === \App\Support\DateRange::CUSTOM)

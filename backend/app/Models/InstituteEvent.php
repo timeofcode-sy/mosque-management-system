@@ -27,6 +27,18 @@ class InstituteEvent extends Model
     /** ✅ م.11.8c — المديرُ أغلق معهدَه: أُرشف، ويُحذف ملفُّه بعد المهلة (`purge_after`) ما لم يعده الفريق. */
     public const string CLOSE_REQUESTED = 'close_requested';
 
+    /** ✅ م.11.9b — مضى على المعهد `warn_days` بلا كتابة: نُبّه الفريق مرّةً لكل فترة خمول. */
+    public const string INACTIVITY_WARNED = 'inactivity_warned';
+
+    /** ✅ م.11.9b — أُرشف آلياً معهدٌ سجّل نفسَه ولم يبدأ قط، ويُحذف بعد `purge_after` ما لم يُفعَّل. */
+    public const string INACTIVE_ARCHIVED = 'inactive_archived';
+
+    /** ✅ م.11.9b — حُذف ملفُّ المعهد وحساباتُ أهله بعد نسخةٍ أخيرة إلى Telegram. */
+    public const string PURGED = 'purged';
+
+    /** الأحداثُ التي تضرب موعداً للحذف (`purge_after`). */
+    public const array SCHEDULES_PURGE = [self::CLOSE_REQUESTED, self::INACTIVE_ARCHIVED];
+
     public const UPDATED_AT = null;
 
     /**
@@ -53,6 +65,10 @@ class InstituteEvent extends Model
             self::WORKBOOK_IMPORTED => 'استورد المديرُ من Excel: '.collect($data['counts'] ?? [])->map(fn ($count, $label) => "{$label} {$count}")->implode('، '),
             self::CLOSE_REQUESTED => 'أغلق المديرُ المعهد'.(($data['reason'] ?? null) ? ' — '.$data['reason'] : '')
                 .(($data['purge_after'] ?? null) ? " (يُحذف ملفُّه بعد {$data['purge_after']} ما لم يُفعَّل)" : ''),
+            self::INACTIVITY_WARNED => "خاملٌ منذ {$data['days']} يوماً",
+            self::INACTIVE_ARCHIVED => "أُرشف آلياً: خاملٌ منذ {$data['days']} يوماً ولم يبدأ (يُحذف بعد {$data['purge_after']} ما لم يُفعَّل)",
+            self::PURGED => 'حُذف نهائياً'.(($data['reason'] ?? null) ? ' — '.$data['reason'] : '')
+                .' ('.($data['accounts_removed'] ?? 0).' حساباً)',
             default => $this->event,
         };
     }

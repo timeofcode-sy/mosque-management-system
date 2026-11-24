@@ -146,7 +146,7 @@ class BackUpInstituteFiles
     /**
      * @return list<string>
      */
-    private function uploadsOf(Institute $institute): array
+    public function uploadsOf(Institute $institute): array
     {
         $paths = array_filter([$institute->logo_path]);
 

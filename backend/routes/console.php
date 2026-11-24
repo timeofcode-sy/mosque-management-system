@@ -54,3 +54,19 @@ Schedule::command('mousqe:archive-change-log')
     ->dailyAt('01:30')
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشلت أرشفةُ سجلّ التغييرات.'));
+
+/**
+ * ✅ م.11.9 — السعةُ ثم المعاهدُ الخاملة، بعد النسخة الليلية وفحص التيّار: الأوّلُ يحدّث آخرَ نشاطٍ لكل معهد،
+ * والثاني يقرؤه — وحذفُه لا يكون إلا بعد نسخةٍ أخيرة وصلت Telegram.
+ */
+Schedule::command('institutes:usage')
+    ->dailyAt('05:00')
+    ->skip(Demo::enabled(...))
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل قياسُ السعة.'));
+
+Schedule::command('institutes:prune-inactive')
+    ->dailyAt('05:20')
+    ->skip(Demo::enabled(...))
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل فحصُ المعاهد الخاملة.'));
