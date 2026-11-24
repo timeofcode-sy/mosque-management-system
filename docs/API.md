@@ -1319,3 +1319,40 @@ late_minutes = max(0, minutes(recorded_at − shift.starts_at) − late_grace_mi
 - الملفُّ المرفوع يُنزَّل من **`download_path` نسبةً إلى عنوان الـ API الذي سأله التطبيق** (فيعمل على الخادم المحلّي كما على الرئيسي)، ومعه `size` و`sha256` يتحقّق منهما التطبيق قبل التثبيت. والرابطُ الخارجي في `download_url` بلا بصمة.
 - **`open_url`**: إصدارٌ نُشر «Google Play» — رابطٌ يفتحه التطبيقُ خارجه فيُحدَّث من المتجر، ولا يُنزَّل شيء (`download_url` و`size` و`sha256` فارغة). لا يصل إلا سؤالاً فيه `links=1`، ولا يُحسب إلزامُه لما سواه: النسخُ الأقدم كانت ستنزّل صفحةَ المتجر ملفّاً.
 - `GET /app-updates/{uuid}/download`: الإصدارُ المنشور وحده (المسودّة 404). يدعم `Range` فيُستأنف التنزيلُ المنقطع، ويُعدّ التنزيلُ مرّةً عند أول طلبٍ لا عند كل استئناف. والرابطُ الخارجي يُحوَّل إليه (302).
+
+## المرحلة 11: نزلاً SaaS ✅ م.11.5–11.8
+
+التفصيلُ والقرارات في [PHASE-11-STAGES.MD](phases/PHASE-11-STAGES.MD).
+
+### التسجيل الذاتي (11.6)
+
+| النقطة | الجواب |
+|---|---|
+| `POST /signup` بلا توكن (3 في الساعة لكل عنوان) | ينشئ المعهدَ ومديرَه ويعيد `{token, user}` (201)، و`device_name` مطلوب. الحقلُ المصيدة `website`، وتحقّقُ Turnstile (`captcha_token`) إن ضُبط. ومُطفأٌ بـ`TENANCY_SIGNUP_ENABLED=false`: عندها 403 `signup_closed` |
+
+### حسابُ المعهد في نزلاً — للفريق (`institutes.manage`، 11.5)
+
+| النقطة | الجواب |
+|---|---|
+| `GET /admin/institutes/{uuid}/plan` | `{status, status_label, suspended_reason, source, limits[{key, label, limit, usage}], features[{key, label, enabled}], events[{event, label, data, actor, created_at}]}` |
+| `PUT /admin/institutes/{uuid}/plan` | `{limits{key: int\|null}, features{key: bool}}` — `null` بلا حدّ |
+| `PUT /admin/institutes/{uuid}/status` | `{status: active\|suspended\|archived, reason}` — السببُ مطلوبٌ للإيقاف |
+
+### المديرُ ومعهدُه (11.8)
+
+| النقطة | الصلاحية | الجواب |
+|---|---|---|
+| `GET /admin/institute/onboarding` | `settings.manage` | `{steps[{key, title, hint, done}], complete}` — «ابدأ هنا» |
+| `GET /admin/institute/workbook/template` | `institute.import` | النموذجُ الفارغ (xlsx) |
+| `POST /admin/institute/workbook/import` (`file`، `dry_run`) | `institute.import` (ميزة `import`) | `{errors[], warnings[], counts[{label, count}], imported}` — **المصنّفُ المرفوض 200 بأخطائه**، و422 للرفع نفسه (ليس xlsx أو أكبر من 5 MB) |
+| `GET /admin/institute/workbook/export` | `institute.export` | مصنّفُ المعهد العامل كاملاً (xlsx) |
+| `POST /admin/institute/close` (`confirmation`، `reason`) | `institute.close` | `{status: "archived", purge_after}` — الاسمُ الخاطئ 422 على `confirmation` |
+
+### رموزُ الرفض الجديدة
+
+| الحالة | الجسم |
+|---|---|
+| `403` معهدٌ أوقفه الفريق أو أرشفه — كلُّ طلبٍ بعد الدخول | `{"message":…, "code":"institute_suspended"\|"institute_archived"}` — **لا يمسح الجهاز** |
+| `403` دخولٌ إلى معهدٍ لا يعمل | `{"message":…, "code":"institute_blocked", "errors":{"username":[…]}}` |
+| `403` حسابٌ مقفل | `{"message":"هذا الحساب مقفل.", "code":"account_locked"}` — وحده يمسح الجهاز |
+| `422` بلوغُ حدّ المعهد (طالب، أستاذ، حلقة، مشرف) | `{"message":…, "code":"institute_limit"}` — وفي `sync/push` رفضٌ دائم في `failed[]` لا يُعاد |
