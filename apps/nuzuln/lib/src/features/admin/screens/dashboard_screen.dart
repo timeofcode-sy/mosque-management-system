@@ -56,6 +56,8 @@ class DashboardScreen extends StatelessWidget {
               // الحديثُ الذي سُمّي منه النظامُ في رأس الرئيسيّة، بعرض الصفحة كبقيّة بطاقاتها.
               const HomeHadith(padding: EdgeInsets.zero),
               const SizedBox(height: 16),
+              // ✅ م.11.8a — «ابدأ هنا» للمدير حتى يكتمل معهدُه الجديد.
+              if (deps.session.can('settings.manage')) const OnboardingCard(),
               _Counters(counters: overview.counters),
               const SizedBox(height: 16),
               if (!overview.hasCurrentCourse)
@@ -101,6 +103,75 @@ class DashboardScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// ✅ م.11.8a — «ابدأ هنا»: خطواتُ المعهد الجديد حتى أوّل تفقّد، من الخادم (`/admin/institute/onboarding`).
+///
+/// تُقرأ مرّةً عند فتح الرئيسيّة؛ وبلا شبكةٍ أو بعد اكتمال الخطوات لا تُرسم شيئاً — الرئيسيّةُ تُفتح بلا شبكة كما كانت.
+class OnboardingCard extends StatefulWidget {
+  const OnboardingCard({super.key});
+
+  @override
+  State<OnboardingCard> createState() => _OnboardingCardState();
+}
+
+class _OnboardingCardState extends State<OnboardingCard> {
+  Future<List<OnboardingStep>>? _steps;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _steps ??= AppScope.of(context).admin.loadOnboarding().catchError((Object _) => <OnboardingStep>[]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<OnboardingStep>>(
+      future: _steps,
+      builder: (context, snapshot) {
+        final steps = snapshot.data ?? const <OnboardingStep>[];
+
+        if (steps.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        final done = steps.where((step) => step.done).length;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Card(
+            key: const ValueKey('onboarding'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('ابدأ هنا', style: Theme.of(context).textTheme.titleMedium)),
+                      Text('$done من ${steps.length}', style: NzType.caption.copyWith(color: context.nz.inkMuted)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final step in steps)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: NzIcon(step.done ? NzIcons.checkCircle : NzIcons.check, size: 20, color: step.done ? context.nz.success : context.nz.inkMuted),
+                      title: Text(
+                        step.title,
+                        style: step.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
+                      ),
+                      subtitle: step.done ? null : Text(step.hint),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -79,6 +79,9 @@ Route::prefix('v1')->group(function (): void {
                 Route::put('/institute', [InstituteAdminController::class, 'updateCurrent']);
                 Route::post('/institute/logo', [MediaController::class, 'storeLogo']);
                 Route::delete('/institute/logo', [MediaController::class, 'destroyLogo']);
+
+                // ✅ م.11.8a — «ابدأ هنا» للمدير في التطبيق كما في اللوحة.
+                Route::get('/institute/onboarding', [InstituteAdminController::class, 'onboarding']);
             });
 
             // الصور: multipart لا أنواعَ عملياتٍ في الطابور — الملفُّ لا يُحمل في دفعة JSON،

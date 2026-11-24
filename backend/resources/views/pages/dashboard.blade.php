@@ -2,6 +2,7 @@
 
 use App\Concerns\InteractsWithInstitute;
 use App\Queries\DashboardOverviewQuery;
+use App\Queries\OnboardingChecklist;
 use App\Queries\PersonalDashboardQuery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -107,6 +108,23 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
     {
         return $this->overview()->statusBreakdown($this->currentCourse);
     }
+
+    /**
+     * ✅ م.11.8a — «ابدأ هنا» لمن يدير إعدادات المعهد (المدير)، حتى تكتمل خطواتُه.
+     *
+     * @return list<array{key: string, title: string, hint: string, done: bool, route: string}>
+     */
+    #[Computed]
+    public function onboarding(): array
+    {
+        if ($this->institute === null || ! auth()->user()->can('settings.manage')) {
+            return [];
+        }
+
+        $steps = app(OnboardingChecklist::class)->steps($this->institute);
+
+        return collect($steps)->every(fn (array $step): bool => $step['done']) ? [] : $steps;
+    }
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
@@ -120,6 +138,39 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
 
     {{-- الحديثُ الذي سُمّي منه النظام، كما في الموقع وفي رئيسيّة كل تطبيق. --}}
     <x-hadith aria-label="حديث" data-test="home-hadith" />
+
+    {{-- ✅ م.11.8a — «ابدأ هنا»: ما بقي على المعهد الجديد حتى أوّل تفقّد، ويختفي حين يكتمل. --}}
+    @if ($this->onboarding !== [])
+        @php($done = collect($this->onboarding)->where('done', true)->count())
+        <section class="rounded-xl border border-line bg-raised p-6" data-test="onboarding" aria-labelledby="onboarding-title">
+            @if (session('signed_up'))
+                <flux:callout variant="success" icon="sparkles" heading="أهلاً بك في نزلاً، أُنشئ معهدُك." class="mb-4" />
+            @endif
+
+            <div class="mb-4 flex items-center justify-between gap-4">
+                <flux:heading size="lg" id="onboarding-title">ابدأ هنا</flux:heading>
+                <span class="latin-numerals text-sm text-ink-muted">{{ $done }} من {{ count($this->onboarding) }}</span>
+            </div>
+
+            <ol class="grid gap-2 sm:grid-cols-2">
+                @foreach ($this->onboarding as $step)
+                    <li>
+                        <a href="{{ route($step['route']) }}" wire:navigate @class([
+                            'flex items-start gap-3 rounded-lg border p-3 transition-colors',
+                            'border-line opacity-70' => $step['done'],
+                            'border-line hover:border-primary' => ! $step['done'],
+                        ]) data-test="onboarding-{{ $step['key'] }}">
+                            <flux:icon :icon="$step['done'] ? 'check-circle' : 'arrow-left-circle'" variant="mini" @class(['mt-0.5 size-5 shrink-0', 'text-primary' => ! $step['done'], 'text-lime-600' => $step['done']]) />
+                            <span>
+                                <span @class(['block font-medium', 'line-through' => $step['done']])>{{ $step['title'] }}</span>
+                                <span class="block text-sm text-ink-muted">{{ $step['hint'] }}</span>
+                            </span>
+                        </a>
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    @endif
 
     @if ($this->audience === 'teacher')
         {{-- رئيسيّةُ الأستاذ: حلقاتُه وحدها — طلابُها وجلسةُ اليوم ونسبةُ حضورها. --}}

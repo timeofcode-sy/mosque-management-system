@@ -2,6 +2,7 @@ import '../api/api_client.dart';
 import '../models/admin_user.dart';
 import '../models/institute_option.dart';
 import '../models/institute_plan.dart';
+import '../models/onboarding_step.dart';
 import '../models/mosque_registration.dart';
 
 /// صفحةٌ من قائمةٍ يقطّعها الخادم (`data` و`meta`) — 🔄 1.1.0: المستخدمون وبياناتُ الدخول كانا يُجلبان
@@ -254,6 +255,22 @@ class AdminRepository {
 
   Future<void> updateInstituteByUuid(String uuid, Map<String, dynamic> body) =>
       _api.updateInstituteByUuid(uuid, body);
+
+  /// ✅ م.11.8a — «ابدأ هنا»: الخطواتُ وما تمّ منها، أو قائمةٌ فارغة إن اكتملت كلُّها.
+  Future<List<OnboardingStep>> loadOnboarding() async {
+    final body = (await _api.instituteOnboarding()).data;
+    final data = Map<String, dynamic>.from((body is Map ? body['data'] : null) as Map? ?? const {});
+
+    if (data['complete'] == true) {
+      return const [];
+    }
+
+    final steps = data['steps'];
+
+    return steps is List
+        ? steps.map((step) => OnboardingStep.fromJson(Map<String, dynamic>.from(step as Map))).toList()
+        : const [];
+  }
 
   // ------------------------------------------------- حسابُ المعهد في نزلاً
 

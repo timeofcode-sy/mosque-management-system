@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:nuzuln/src/features/admin/di/app_scope.dart';
+import 'package:nuzuln/src/features/admin/screens/dashboard_screen.dart';
 import 'package:nuzuln/src/features/admin/screens/institute_plan_screen.dart';
 import 'package:nuzuln/src/features/admin/state/institute_switcher.dart';
 import 'package:retrofit/retrofit.dart';
@@ -95,7 +96,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, [Widget? screen]) async {
     tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -105,7 +106,7 @@ void main() {
         dependencies: dependencies,
         child: MousqeApp(
           theme: MousqeTheme.light(density: NzDensity.desktop),
-          home: const InstitutePlanScreen(uuid: 'ins-2', name: 'مسجد الرحمن'),
+          home: screen ?? const InstitutePlanScreen(uuid: 'ins-2', name: 'مسجد الرحمن'),
         ),
       ),
     );
@@ -163,5 +164,34 @@ void main() {
     expect(find.text('السبب: مراجعة'), findsOneWidget);
     expect(find.byKey(const ValueKey('activate')), findsOneWidget);
     expect(find.byKey(const ValueKey('suspend')), findsNothing);
+  });
+
+  // ✅ م.11.8a — «ابدأ هنا» في رئيسيّة المدير: الخطواتُ من الخادم، ولا شيءَ حين تكتمل أو تغيب الشبكة.
+  testWidgets('the onboarding card lists what is left and hides once complete or offline', (tester) async {
+    when(() => api.instituteOnboarding()).thenAnswer((_) async => _response({
+          'data': {
+            'complete': false,
+            'steps': [
+              {'key': 'course', 'title': 'فعّل دورتك الأولى', 'hint': '', 'done': true},
+              {'key': 'students', 'title': 'سجّل طلابك', 'hint': 'أو استوردهم من Excel.', 'done': false},
+            ],
+          },
+        }));
+
+    await pump(tester, const Scaffold(body: OnboardingCard()));
+
+    expect(find.text('ابدأ هنا'), findsOneWidget);
+    expect(find.text('1 من 2'), findsOneWidget);
+    expect(find.text('أو استوردهم من Excel.'), findsOneWidget);
+
+    when(() => api.instituteOnboarding()).thenAnswer((_) async => _response({'data': {'complete': true, 'steps': []}}));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(tester, const Scaffold(body: OnboardingCard()));
+    expect(find.text('ابدأ هنا'), findsNothing);
+
+    when(() => api.instituteOnboarding()).thenThrow(DioException.connectionError(requestOptions: RequestOptions(), reason: 'offline'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pump(tester, const Scaffold(body: OnboardingCard()));
+    expect(find.text('ابدأ هنا'), findsNothing);
   });
 }

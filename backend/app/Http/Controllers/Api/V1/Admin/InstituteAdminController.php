@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Actions\CreateInstitute;
 use App\Http\Controllers\Controller;
 use App\Models\Institute;
+use App\Queries\OnboardingChecklist;
 use App\Support\ApiScope;
 use App\Support\AttendanceSettings;
 use App\Support\InstituteForm;
@@ -52,6 +53,21 @@ class InstituteAdminController extends Controller
         $institute->fill($this->attributesFrom($request, $institute))->save();
 
         return response()->json(['data' => self::payload($institute->refresh())]);
+    }
+
+    /**
+     * ✅ م.11.8a — «ابدأ هنا»: ما بقي على المعهد العامل حتى أوّل تفقّد (OnboardingChecklist)، بلا أسماء طرق اللوحة.
+     */
+    public function onboarding(Request $request, OnboardingChecklist $checklist): JsonResponse
+    {
+        $steps = collect($checklist->steps(ApiScope::for($request->user())->institute()))
+            ->map(fn (array $step): array => collect($step)->except('route')->all())
+            ->values();
+
+        return response()->json(['data' => [
+            'steps' => $steps,
+            'complete' => $steps->every(fn (array $step): bool => $step['done']),
+        ]]);
     }
 
     /**

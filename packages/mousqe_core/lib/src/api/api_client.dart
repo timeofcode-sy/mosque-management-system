@@ -221,6 +221,10 @@ abstract class ApiClient {
     @Body() Map<String, dynamic> body,
   );
 
+  /// ✅ م.11.8a — «ابدأ هنا» للمدير.
+  @GET('/admin/institute/onboarding')
+  Future<HttpResponse<dynamic>> instituteOnboarding();
+
   /// ✅ م.11.7 — «حساب المعهد في نزلاً»: الحالةُ والحدودُ والميزات، للفريق وحده (`institutes.manage`).
   @GET('/admin/institutes/{uuid}/plan')
   Future<HttpResponse<dynamic>> institutePlan(@Path('uuid') String uuid);
