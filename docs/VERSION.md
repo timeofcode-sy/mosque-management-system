@@ -16,6 +16,30 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.4.0 - build 29 - 2026-11-25
+
+Commit `62787e3` - apps: mobile, windows, mobile_play
+
+- أنشئ معهدك مجاناً: مدير المعهد ينشئ معهده وحسابه بنفسه من nuzuln.com/start وزر في شاشة الدخول يفتح الصفحة
+- ابدأ هنا: قائمة في رئيسية المدير الجديد تدله على ما بقي حتى أول تفقد
+- الاستيراد والتصدير: المدير يصدّر معهده في Excel ويضيف إليه حلقات وطلاباً من مصنّف بعد تحقق لا يكتب شيئاً
+- إغلاق المعهد بكتابة اسمه، ويبقى 30 يوماً يمكن فيها استعادته قبل حذفه
+- لفريق نزلاً: حالة كل معهد وحدوده وميزاته في اللوحة والتطبيق، والإيقاف بسبب مكتوب، وسجل القرارات
+- إيقاف المعهد لا يمسح بيانات أجهزة أهله، وقفل الحساب وحده يمسحها
+- النسخ الاحتياطية مشفرة إلى قناة Telegram خاصة، واستعادة معهد واحد دون أن يرجع غيره
+- الخادم جاهز لقاعدة بيانات مستقلة لكل معهد، مع قياس السعة كل ليلة والتنبيه على المعاهد الخاملة
+
+English:
+
+- Create your institute for free: a director creates the institute and their account at nuzuln.com/start, and a button on the sign-in screen opens the page
+- Start here: a checklist on a new director's home shows what is left before the first attendance
+- Import and export: a director exports the institute to Excel and adds circles and students from a workbook after a check that writes nothing
+- Closing an institute by typing its name, with 30 days to bring it back before it is deleted
+- For the Nuzuln team: each institute's status, limits and features in the panel and the app, suspension with a written reason, and a decision log
+- Suspending an institute no longer wipes its members' devices, only a locked account does
+- Backups are encrypted to a private Telegram channel, and one institute can be restored without rolling back the others
+- The server is ready for a separate database per institute, with nightly capacity checks and alerts on idle institutes
+
 ### 1.3.1 - build 28 - 2026-11-11
 
 Commit `ea85360` - apps: mobile, windows, mobile_play
