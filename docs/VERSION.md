@@ -16,6 +16,16 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.4.1 - build 30 - 2026-11-25
+
+Commit `15e08fc` - apps: mobile, windows, mobile_play
+
+- أمان: تحديث مكتبة مفاتيح المرور على الخادم لسد ثغرات أُعلنت فيها
+
+English:
+
+- Security: the server's passkey library is updated to close advisories published against it
+
 ### 1.4.0 - build 29 - 2026-11-25
 
 Commit `62787e3` - apps: mobile, windows, mobile_play
