@@ -182,7 +182,7 @@ class InstituteSelfServiceDataTest extends TestCase
         $this->assertSame(InstituteStatus::Archived, $this->institute->refresh()->status);
 
         $closed = InstituteEvent::query()->where('event', InstituteEvent::CLOSE_REQUESTED)->sole();
-        $this->assertSame(['reason' => 'انتهى نشاطُ المسجد', 'purge_after' => '2026-12-24'], $closed->data);
+        $this->assertEquals(['reason' => 'انتهى نشاطُ المسجد', 'purge_after' => '2026-12-24'], $closed->data);
         $this->assertSame($this->admin->id, $closed->actor_user_id);
         $this->assertStringContainsString('أغلق المديرُ المعهد', $closed->label());
         $this->assertSame(1, InstituteEvent::query()->where('event', InstituteEvent::STATUS_CHANGED)->count());

@@ -175,7 +175,7 @@ class InstituteSuspensionTest extends TestCase
 
         $event = InstituteEvent::query()->sole();
         $this->assertSame($this->team->id, $event->actor_user_id);
-        $this->assertSame(['from' => 'active', 'to' => 'suspended', 'reason' => 'مخالفة'], $event->data);
+        $this->assertEquals(['from' => 'active', 'to' => 'suspended', 'reason' => 'مخالفة'], $event->data, 'MySQL يرتّب مفاتيح JSON بطولها، فالمقارنةُ بلا ترتيب');
 
         $payload = ChangeLog::query()->where('row_uuid', $this->institute->uuid)->latest('id')->value('payload');
         $this->assertArrayNotHasKey('status', (array) $payload);
