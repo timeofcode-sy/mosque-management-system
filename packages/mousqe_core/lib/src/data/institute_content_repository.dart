@@ -477,6 +477,7 @@ class TeacherForm {
     this.canConductExams = true,
     this.canReciteHadith = false,
     this.canReciteMutun = false,
+    this.canTakeLessonAttendance = false,
     this.customFields = const {},
   });
 
@@ -497,6 +498,7 @@ class TeacherForm {
       canConductExams: json['can_conduct_exams'] as bool? ?? true,
       canReciteHadith: json['can_recite_hadith'] as bool? ?? false,
       canReciteMutun: json['can_recite_mutun'] as bool? ?? false,
+      canTakeLessonAttendance: json['can_take_lesson_attendance'] as bool? ?? false,
       // القيمةُ مفكوكةٌ من JSON (نصّ أو رقم أو منطقيّ أو قائمة)، والحقلُ يعرضها نصّاً.
       customFields: {
         if (custom is Map)
@@ -525,6 +527,9 @@ class TeacherForm {
   final bool canReciteHadith;
   final bool canReciteMutun;
 
+  /// ✅ م.12.4 — تسجيلُ حضور الدروس الجماعية.
+  final bool canTakeLessonAttendance;
+
   /// مفتاحُها uuid الواصفة.
   final Map<String, String> customFields;
 
@@ -544,6 +549,7 @@ class TeacherForm {
     'can_conduct_exams': canConductExams,
     'can_recite_hadith': canReciteHadith,
     'can_recite_mutun': canReciteMutun,
+    'can_take_lesson_attendance': canTakeLessonAttendance,
     'custom_fields': {
       for (final uuid in clearedCustomFields) uuid: '',
       ...customFields,

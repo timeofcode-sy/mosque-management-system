@@ -169,12 +169,12 @@ class ReportDocuments {
             cellStyle: const pw.TextStyle(fontSize: 10),
             cellAlignment: pw.Alignment.center,
             // 🔄 1.1.0 — الأعمدةُ مقلوبة: «#» و«الطالب» من اليمين، والمجموعُ آخرُها من اليسار.
-            // م.10.5 — والمكتبةُ مصدرٌ سادس، فصارت الأعمدةُ تسعة.
-            cellAlignments: {7: pw.Alignment.centerRight},
+            // م.10.5 — والمكتبةُ مصدرٌ سادس، و✅ م.12.6 الدروسُ الجماعية سابع، فصارت الأعمدةُ عشرة.
+            cellAlignments: {8: pw.Alignment.centerRight},
             columnWidths: {
-              for (var column = 0; column < 9; column++) column: const pw.FlexColumnWidth(1),
-              7: const pw.FlexColumnWidth(2.6),
-              8: const pw.FixedColumnWidth(24),
+              for (var column = 0; column < 10; column++) column: const pw.FlexColumnWidth(1),
+              8: const pw.FlexColumnWidth(2.6),
+              9: const pw.FixedColumnWidth(24),
             },
             headers: const [
               '#',
@@ -185,6 +185,7 @@ class ReportDocuments {
               'الحضور',
               'يدوية',
               'المكتبة',
+              'الدروس',
               'المجموع',
             ].reversed.toList(),
             data: [
@@ -198,6 +199,7 @@ class ReportDocuments {
                   _number(row.attendance),
                   _number(row.manual),
                   _number(row.library),
+                  _number(row.lessons),
                   _number(row.total),
                 ].reversed.toList(),
             ],

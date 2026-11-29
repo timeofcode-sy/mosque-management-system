@@ -531,6 +531,44 @@ abstract class ApiClient {
   @PUT('/admin/library/settings')
   Future<HttpResponse<dynamic>> updateLibrarySettings(@Body() Map<String, dynamic> body);
 
+  // ── ✅ م.12.4 — الدروسُ الجماعية: إدارتُها عبر REST، وسجلُّ الطالب ووليّ أمره ───────────────
+
+  @GET('/admin/lessons')
+  Future<HttpResponse<dynamic>> lessonsOverview();
+
+  @PUT('/admin/lessons/settings')
+  Future<HttpResponse<dynamic>> updateLessonSettings(@Body() Map<String, dynamic> body);
+
+  @POST('/admin/lessons/categories')
+  Future<HttpResponse<dynamic>> storeLessonCategory(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/lessons/categories/{uuid}')
+  Future<HttpResponse<dynamic>> updateLessonCategory(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/lessons/categories/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLessonCategory(@Path('uuid') String uuid);
+
+  @POST('/admin/lessons')
+  Future<HttpResponse<dynamic>> storeLesson(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/lessons/{uuid}')
+  Future<HttpResponse<dynamic>> updateLesson(
+    @Path('uuid') String uuid,
+    @Body() Map<String, dynamic> body,
+  );
+
+  @DELETE('/admin/lessons/{uuid}')
+  Future<HttpResponse<dynamic>> deleteLesson(@Path('uuid') String uuid);
+
+  @GET('/student/me/lessons')
+  Future<HttpResponse<dynamic>> studentLessons();
+
+  @GET('/guardian/children/{uuid}/lessons')
+  Future<HttpResponse<dynamic>> guardianChildLessons(@Path('uuid') String uuid);
+
   @POST('/admin/library/shelves')
   Future<HttpResponse<dynamic>> storeLibraryShelf(@Body() Map<String, dynamic> body);
 

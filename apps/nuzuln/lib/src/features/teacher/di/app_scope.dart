@@ -33,6 +33,9 @@ class AppDependencies {
   final SessionController session;
   final SyncController sync;
 
+  /// ✅ م.12.4 — الدروسُ الجماعية للأستاذ المأذون له: قراءةٌ وتسجيلٌ أوف-لاين.
+  LessonRepository get lessons => LessonRepository(db: db, syncEngine: syncEngine);
+
   static Future<AppDependencies> create({
     AppDatabase? database,
     TokenStore? tokens,
@@ -85,7 +88,10 @@ class AppDependencies {
         engine: syncEngine,
         session: session,
         // مسودّةُ الأستاذ تُنظَّف بعد كل دورةٍ تستقرّ — خطافٌ لا يعرفه المحرّك.
-        onSettled: repository.clearSettledDrafts,
+        onSettled: () async {
+          await repository.clearSettledDrafts();
+          await LessonRepository(db: db, syncEngine: syncEngine).clearSettledDrafts();
+        },
       ),
     );
   }

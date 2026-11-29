@@ -48,6 +48,7 @@ export 'src/data/institute_content_repository.dart';
 export 'src/data/labels.dart';
 export 'src/data/lesson_repository.dart';
 export 'src/data/lesson_views.dart';
+export 'src/data/lessons_admin_repository.dart';
 export 'src/data/library_repository.dart';
 export 'src/data/media_repository.dart';
 export 'src/data/server_reports.dart';

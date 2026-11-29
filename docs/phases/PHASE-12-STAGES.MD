@@ -8,10 +8,10 @@
 | ↳ 12.0a | إصلاح: الطالبُ الباقي في كشف حلقته بعد حذفه أو نقله، واختلافُ أعداد الطلاب بين التطبيق واللوحة | ✅ `3dd3a61` · [CHECKPOINT-PHASE-12.0a.MD](../checkpoints/CHECKPOINT-PHASE-12.0a.MD) |
 | **12.1** | الخادم: الجداول، والعمليات، والمزامنة، وREST، والنقاط | ✅ `29b4d65` · [CHECKPOINT-PHASE-12.1.MD](../checkpoints/CHECKPOINT-PHASE-12.1.MD) |
 | **12.2** | اللوحة: إدارة الدروس، وصفحة التسجيل، وطباعة البطاقات، والتقارير | ✅ `7f1d1aa` · [CHECKPOINT-PHASE-12.2.MD](../checkpoints/CHECKPOINT-PHASE-12.2.MD) |
-| **12.3** | `mousqe_core`: drift v14، والمستودعات، والنقاط المحلية | ✅ [CHECKPOINT-PHASE-12.3.MD](../checkpoints/CHECKPOINT-PHASE-12.3.MD) |
-| **12.4** | التطبيق: شاشات الإدارة، وشاشة التسجيل، ومدخل الأستاذ | ⏳ |
-| **12.5** | مسح QR بالكاميرا، وقارئ USB على ويندوز | ⏳ |
-| **12.6** | PDF البطاقات وتقارير الدروس في التطبيق | ⏳ |
+| **12.3** | `mousqe_core`: drift v14، والمستودعات، والنقاط المحلية | ✅ `4e73098` · [CHECKPOINT-PHASE-12.3.MD](../checkpoints/CHECKPOINT-PHASE-12.3.MD) |
+| **12.4** | التطبيق: شاشات الإدارة، وشاشة التسجيل، ومدخل الأستاذ | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
+| **12.5** | مسح QR بالكاميرا، وقارئ USB على ويندوز | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
+| **12.6** | PDF البطاقات وتقارير الدروس في التطبيق | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
 | **12.7** | ولي الأمر والطالب، والوثائق، والإصدار والنشر | ⏳ |
 
 > نظائر هذا الملف: [PHASE-11-STAGES.MD](PHASE-11-STAGES.MD)، [PHASE-10-STAGES.MD](PHASE-10-STAGES.MD).

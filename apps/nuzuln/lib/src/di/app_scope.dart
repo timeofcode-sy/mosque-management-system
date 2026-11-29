@@ -146,7 +146,10 @@ class NuzulDependencies {
           engine: syncEngine,
           session: session,
           // مسودّةُ الأستاذ تُنظَّف بعد كل دورةٍ تستقرّ — خطافٌ لا يعرفه المحرّك.
-          onSettled: circles.clearSettledDrafts,
+          onSettled: () async {
+            await circles.clearSettledDrafts();
+            await LessonRepository(db: db, syncEngine: syncEngine).clearSettledDrafts();
+          },
         ),
       ),
       guardian: guardian_surface.AppDependencies(

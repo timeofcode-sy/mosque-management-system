@@ -30,6 +30,7 @@ class SeededRoles {
     'customfields.manage', 'tags.manage',
     'announcements.view', 'announcements.manage',
     'badges.manage', 'badges.award', 'library.manage',
+    'lessons.manage', 'lessons.attendance', 'student_cards.print',
     'settings.manage', 'users.view', 'users.manage', 'users.invite',
     'institute.import', 'institute.export', 'institute.close',
     'credentials.export', 'credentials.manage',
@@ -64,6 +65,7 @@ class SeededRoles {
     'credentials.export', 'credentials.manage',
     'sync.pull', 'sync.push', 'conflicts.review',
     'users.view', 'badges.award',
+    'lessons.attendance', 'student_cards.print',
   ];
 
   static const List<String> teacher = [

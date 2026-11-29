@@ -284,6 +284,12 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
                     _form.canReciteMutun,
                     (value) => _copy(canReciteMutun: value),
                   ),
+                  // ✅ م.12.4
+                  _permission(
+                    'تسجيل حضور الدروس الجماعية',
+                    _form.canTakeLessonAttendance,
+                    (value) => _copy(canTakeLessonAttendance: value),
+                  ),
                 ],
               ),
             ),
@@ -315,6 +321,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
     bool? canConductExams,
     bool? canReciteHadith,
     bool? canReciteMutun,
+    bool? canTakeLessonAttendance,
     Map<String, String>? customFields,
   }) {
     final f = _form;
@@ -335,6 +342,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
       canConductExams: canConductExams ?? f.canConductExams,
       canReciteHadith: canReciteHadith ?? f.canReciteHadith,
       canReciteMutun: canReciteMutun ?? f.canReciteMutun,
+      canTakeLessonAttendance: canTakeLessonAttendance ?? f.canTakeLessonAttendance,
       customFields: customFields ?? f.customFields,
     );
   }

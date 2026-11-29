@@ -211,3 +211,36 @@ class LessonRecordResult {
   final bool repeated;
   final bool guest;
 }
+
+/// ✅ م.12.6 — تقريرُ حضور الدروس في مدّة — نظيرُ `LessonReportQuery` في الخادم.
+class LessonReport {
+  const LessonReport({required this.sessions, required this.students});
+
+  final List<LessonReportSession> sessions;
+  final List<LessonReportStudent> students;
+
+  int total(AttendanceStatus status) => students.fold(0, (sum, row) => sum + row.count(status));
+}
+
+class LessonReportSession {
+  const LessonReportSession({required this.date, required this.lesson, required this.counts});
+
+  final DateTime date;
+  final String lesson;
+  final Map<AttendanceStatus, int> counts;
+}
+
+class LessonReportStudent {
+  const LessonReportStudent({required this.name, required this.circle, required this.counts});
+
+  final String name;
+  final String circle;
+  final Map<AttendanceStatus, int> counts;
+
+  int count(AttendanceStatus status) => counts[status] ?? 0;
+
+  int get total => counts.values.fold(0, (sum, value) => sum + value);
+
+  /// الحاضرُ والمتأخّرُ من المجموع، بالمئة.
+  int get rate => total == 0 ? 0 : ((count(AttendanceStatus.present) + count(AttendanceStatus.late)) * 100 / total).round();
+}

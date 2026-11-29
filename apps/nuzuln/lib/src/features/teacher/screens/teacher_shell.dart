@@ -7,6 +7,7 @@ import 'announcements_screen.dart';
 import 'circles_screen.dart';
 import 'exams_screen.dart';
 import 'sessions_log_screen.dart';
+import '../../../widgets/lessons/lessons_day_view.dart';
 import '../../../screens/accounts_sheet.dart';
 
 /// سطحُ الأستاذ على نمط الطالب ووليّ الأمر: الرئيسية · سجل الجلسات · الاختبارات · الإعلانات · المزيد.
@@ -89,6 +90,19 @@ class _More extends StatelessWidget {
       userName: snapshot?.userName ?? 'حسابي',
       subtitle: [?snapshot?.institute.name, 'أستاذ'].join(' · '),
       entries: [
+        // ✅ م.12.4 — الدروسُ الجماعية لمن أذن له المعهد بتسجيل حضورها.
+        if ((snapshot?.lessonsEnabled ?? false) && (snapshot?.can('lessons.attendance') ?? false))
+          MoreEntry(
+            icon: NzIcons.mosque,
+            label: 'الدروس الجماعية',
+            subtitle: 'سجّل حضور الطلاب بمسح بطاقاتهم أو بالبحث عن أسمائهم',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('الدروس الجماعية')),
+                body: LessonsDayView(repository: deps.lessons, graceMinutes: snapshot?.lateGraceMinutes ?? 0),
+              ),
+            )),
+          ),
         MoreEntry(
           icon: NzIcons.upload,
           label: 'زامِن الآن',

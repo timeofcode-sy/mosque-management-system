@@ -55,6 +55,17 @@ class LessonRepository {
     ];
   }
 
+  /// تصنيفاتُ الدروس كما سحبها الجهاز — لاستمارة الدرس ولسان التصنيفات.
+  Stream<List<LessonCategoryRow>> watchCategories() => _watch(
+        () => (_db.select(_db.lessonCategories)..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.name)])).get(),
+      );
+
+  /// حلقاتُ المعهد الفعّالة — لاختيار جمهور الدرس.
+  Future<List<CircleRow>> loadActiveCircles() => (_db.select(_db.circles)
+        ..where((t) => t.isActive.equals(true))
+        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.name)]))
+      .get();
+
   /// دروسُ يومٍ بعينه (الفعّالة التي لها فيه موعد) بأرقامها — مرتّبةً بوقت البداية.
   Stream<List<LessonDayView>> watchDay(DateTime date) =>
       _watch(() => loadDay(date));
@@ -405,6 +416,75 @@ class LessonRepository {
       await _db.delete(_db.localLessonAttendances).go();
       await _db.delete(_db.localLessonSessions).go();
     });
+  }
+
+  // ---------------------------------------------------------------- التقرير
+
+  /// ✅ م.12.6 — تقريرُ حضور الدروس في مدّة: لدرسٍ أو تصنيفٍ أو للكلّ — من المخزن، بلا شبكة. ما سُجّل على الخادم
+  /// وحده (المسودّاتُ لم تُحسم بعد).
+  Future<LessonReport> report({required DateTime from, required DateTime to, int? lessonId, int? categoryId}) async {
+    final lessons = {
+      for (final row in await _db.select(_db.lessons).get())
+        if ((lessonId == null || row.id == lessonId) && (categoryId == null || row.lessonCategoryId == categoryId)) row.id: row,
+    };
+
+    final sessions = (await (_db.select(_db.lessonSessions)
+              ..where((t) =>
+                  t.sessionDate.isBiggerOrEqualValue(_dayOf(from)) & t.sessionDate.isSmallerOrEqualValue(_dayOf(to)))
+              ..orderBy([(t) => OrderingTerm.asc(t.sessionDate)]))
+            .get())
+        .where((session) => lessons.containsKey(session.lessonId))
+        .toList();
+
+    if (sessions.isEmpty) {
+      return const LessonReport(sessions: [], students: []);
+    }
+
+    final rows = await (_db.select(_db.lessonAttendances)
+          ..where((t) => t.lessonSessionId.isIn([for (final session in sessions) session.id])))
+        .get();
+    final students = {
+      for (final row in await (_db.select(_db.students)..where((t) => t.id.isIn({for (final row in rows) row.studentId}))).get())
+        row.id: row,
+    };
+    final circles = await _currentCircleNames();
+
+    Map<AttendanceStatus, int> countsOf(Iterable<LessonAttendanceRow> rows) {
+      final counts = <AttendanceStatus, int>{};
+      for (final row in rows) {
+        final status = _status(row.status);
+        if (status != null) counts[status] = (counts[status] ?? 0) + 1;
+      }
+      return counts;
+    }
+
+    final byStudent = <int, List<LessonAttendanceRow>>{};
+    for (final row in rows) {
+      byStudent.putIfAbsent(row.studentId, () => []).add(row);
+    }
+
+    return LessonReport(
+      sessions: [
+        for (final session in sessions)
+          LessonReportSession(
+            date: session.sessionDate,
+            lesson: lessons[session.lessonId]!.title,
+            counts: countsOf(rows.where((row) => row.lessonSessionId == session.id)),
+          ),
+      ],
+      students: [
+        for (final entry in byStudent.entries)
+          if (students[entry.key] != null)
+            LessonReportStudent(
+              name: _fullName(students[entry.key]!),
+              circle: circles[entry.key] ?? 'بلا حلقة',
+              counts: countsOf(entry.value),
+            ),
+      ]..sort((a, b) {
+          final byCircle = a.circle.compareTo(b.circle);
+          return byCircle != 0 ? byCircle : a.name.compareTo(b.name);
+        }),
+    );
   }
 
   // ---------------------------------------------------------------- النقاط

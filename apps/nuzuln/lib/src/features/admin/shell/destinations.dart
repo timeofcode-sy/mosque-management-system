@@ -17,6 +17,7 @@ import '../screens/fields_traits_screen.dart';
 import '../screens/institute_data_screen.dart';
 import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
+import '../screens/lessons/lessons_screen.dart';
 import '../screens/library_screen.dart';
 import '../screens/registrations_screen.dart';
 import '../screens/reports_screen.dart';
@@ -120,6 +121,15 @@ const List<DesktopSection> desktopSections = [
     group: SectionGroup.circle,
     permissions: ['circles.view'],
     builder: _circles,
+  ),
+  // ✅ م.12.4 — الدروسُ الجماعية: لمن يديرها أو يسجّل حضورَها أو يطبع بطاقات الطلاب، وتُخفى إن أطفأها المعهد.
+  DesktopSection(
+    id: 'lessons',
+    label: 'الدروس الجماعية',
+    icon: NzIcons.mosque,
+    group: SectionGroup.circle,
+    permissions: ['lessons.manage', 'lessons.attendance', 'student_cards.print'],
+    builder: _lessons,
   ),
   DesktopSection(
     id: 'students',
@@ -282,7 +292,9 @@ List<DesktopSection> visibleSections(BootstrapSnapshot? snapshot) {
     for (final section in desktopSections)
       // م.10.5 — بابُ المكتبة لا يظهر لمعهدٍ لم يفعّلها، إلا لمديره: منه يفعّلها (1.2.3).
       if (section.isVisibleTo(snapshot) &&
-          (section.id != 'library' || (snapshot?.libraryEnabled ?? false) || (snapshot?.can('settings.manage') ?? false)))
+          (section.id != 'library' || (snapshot?.libraryEnabled ?? false) || (snapshot?.can('settings.manage') ?? false)) &&
+          // ✅ م.12.4 — البطاقاتُ وحدها تبقى إن أُطفئت الدروس: صلاحيتُها خارج مفتاح الميزة.
+          (section.id != 'lessons' || (snapshot?.lessonsEnabled ?? false) || (snapshot?.can('student_cards.print') ?? false)))
         section,
   ];
 }
@@ -297,6 +309,8 @@ Widget _stats(BuildContext context) => const StatsScreen();
 
 // ✅ م.6.4 — أوّلُ بابين تُملأ شاشاتُهما.
 Widget _attendance(BuildContext context) => const AttendanceHubScreen();
+
+Widget _lessons(BuildContext context) => const LessonsScreen();
 
 Widget _circles(BuildContext context) => const CirclesScreen();
 

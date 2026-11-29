@@ -82,6 +82,11 @@ class AppDependencies {
   /// م.10.5 — المكتبةُ والشارات من الإدارة: متّصلةٌ كالإعلانات، بلا حالة، فتُبنى من [apiClient].
   LibraryRepository get library => LibraryRepository(apiClient: apiClient);
 
+  /// ✅ م.12.4 — الدروسُ الجماعية: القراءةُ والتسجيلُ من المخزن والطابور، والإدارةُ عبر REST.
+  LessonRepository get lessons => LessonRepository(db: db, syncEngine: syncEngine);
+
+  LessonsAdminRepository get lessonsAdmin => LessonsAdminRepository(apiClient: apiClient);
+
   final ConflictRepository conflicts;
 
   /// صورُ الطلاب والأساتذة وشعارُ المعهد — تُكتب في الطابور كاستمارة الطالب، فتعمل أوف-لاين،
@@ -121,7 +126,10 @@ class AppDependencies {
       interval: const Duration(minutes: 1),
       // نظيرُ خطّاف الأستاذ: مسودّةٌ استقرّ طابورُها لم يعد لها معنى، وبقاؤها
       // يعني عرضَ قيمةٍ محلية فوق قيمةٍ حسمها الخادم بخلافها.
-      onSettled: circles.clearSettledDrafts,
+      onSettled: () async {
+        await circles.clearSettledDrafts();
+        await LessonRepository(db: db, syncEngine: syncEngine).clearSettledDrafts();
+      },
     );
 
     return AppDependencies(
