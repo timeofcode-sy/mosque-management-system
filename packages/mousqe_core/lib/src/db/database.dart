@@ -22,6 +22,7 @@ import 'tables/enrollments_table.dart';
 import 'tables/guardian_student_table.dart';
 import 'tables/guardians_table.dart';
 import 'tables/institutes_table.dart';
+import 'tables/lessons_table.dart';
 import 'tables/library_loans_table.dart';
 import 'tables/local_attendances_table.dart';
 import 'tables/local_points_table.dart';
@@ -84,6 +85,9 @@ const _readIndexes = <String, String>{
   'idx_guardian_student_student': 'guardian_student (student_id)',
   'idx_loans_student': 'library_loans (student_id)',
   'idx_custom_values_entity': 'custom_field_values (entity_id)',
+  'idx_lesson_sessions_lesson': 'lesson_sessions (lesson_id)',
+  'idx_lesson_attendances_session': 'lesson_attendances (lesson_session_id)',
+  'idx_lesson_attendances_student': 'lesson_attendances (student_id)',
 };
 
 @DriftDatabase(tables: [
@@ -115,6 +119,13 @@ const _readIndexes = <String, String>{
   Badges,
   StudentBadges,
   LibraryLoans,
+  LessonCategories,
+  Lessons,
+  LessonCircles,
+  LessonSessions,
+  LessonAttendances,
+  LocalLessonSessions,
+  LocalLessonAttendances,
   LocalSessions,
   LocalAttendances,
   LocalTeacherAttendances,
@@ -146,8 +157,11 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
+  /// 13 ⇒ 14 (1.5.0): الدروسُ الجماعية (م.12.3) — خمسةُ جداول من الخادم وطبقتان محليتان. ويُعاد السحبُ من
+  /// أوّله: صفوفُ الدروس وصلت قبل الترقية وأُسقطت لأن لا جدولَ لها، وعمودُ إذن الأستاذ الجديد كذلك.
+  ///
   /// 12 ⇒ 13 (1.2.4): يُعاد السحبُ من أوّله ليسقط الرقمُ الوطني من أجهزة الأساتذة، فالخادمُ صار لا يرسله
   /// إلا لمن يدير الطلاب، والصفُّ المخزَّن لا يتغيّر من تلقاء نفسه. والطابورُ لا يُمسّ.
   ///
@@ -325,6 +339,18 @@ class AppDatabase extends _$AppDatabase {
           if (from < 13) {
             await customStatement('DELETE FROM sync_state');
           }
+
+          if (from < 14) {
+            await m.createTable(lessonCategories);
+            await m.createTable(lessons);
+            await m.createTable(lessonCircles);
+            await m.createTable(lessonSessions);
+            await m.createTable(lessonAttendances);
+            await m.createTable(localLessonSessions);
+            await m.createTable(localLessonAttendances);
+            await m.addColumn(teachers, teachers.canTakeLessonAttendance);
+            await customStatement('DELETE FROM sync_state');
+          }
         },
       );
 
@@ -361,6 +387,8 @@ class AppDatabase extends _$AppDatabase {
       localTeacherAttendances.actualTableName,
       localRecitations.actualTableName,
       localPoints.actualTableName,
+      localLessonSessions.actualTableName,
+      localLessonAttendances.actualTableName,
     };
 
     await transaction(() async {

@@ -46,6 +46,8 @@ export 'src/data/conflict_repository.dart';
 export 'src/data/guardian_repository.dart';
 export 'src/data/institute_content_repository.dart';
 export 'src/data/labels.dart';
+export 'src/data/lesson_repository.dart';
+export 'src/data/lesson_views.dart';
 export 'src/data/library_repository.dart';
 export 'src/data/media_repository.dart';
 export 'src/data/server_reports.dart';
@@ -75,6 +77,7 @@ export 'src/media/media_operations.dart';
 export 'src/media/media_store.dart';
 
 export 'src/support/arabic_search.dart';
+export 'src/support/student_qr.dart';
 export 'src/support/curriculum_recitation.dart';
 export 'src/support/attendance_rate.dart';
 export 'src/support/hijri_date.dart';

@@ -16,4 +16,7 @@ class Teachers extends Table {
   BoolColumn get canConductExams => boolean().withDefault(const Constant(true))();
   BoolColumn get canReciteHadith => boolean().withDefault(const Constant(false))();
   BoolColumn get canReciteMutun => boolean().withDefault(const Constant(false))();
+
+  /// ✅ م.12.3 — تسجيلُ حضور الدروس الجماعية (`teachers.can_take_lesson_attendance`).
+  BoolColumn get canTakeLessonAttendance => boolean().withDefault(const Constant(false))();
 }

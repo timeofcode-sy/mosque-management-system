@@ -4,6 +4,7 @@ import '../db/database.dart';
 import '../models/enums.dart';
 import '../models/points_settings.dart';
 import '../support/attendance_rate.dart';
+import 'lesson_repository.dart';
 import 'stats_views.dart';
 
 /// أرقامُ الداشبورد والتقارير، **محسوبةً على الجهاز** من الصفوف المتزامنة — ✅ م.6.6.
@@ -212,6 +213,7 @@ class StatsRepository {
     required DateTime to,
     PointsSettings points = const PointsSettings(),
     bool countLibrary = true,
+    Map<String, double> lessonPoints = const {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
   }) async {
     final circle = await _circleOf(courseCircleId);
 
@@ -241,6 +243,8 @@ class StatsRepository {
     final manual = await _manualPoints(studentIds, start, end);
     // م.10.4 — المصدرُ السادس: نقاطُ الإرجاع المجمَّدة، ما لم يُخرجها المعهد من المجموع.
     final library = countLibrary ? await _libraryPoints(studentIds, start, end) : const <int, double>{};
+    // ✅ م.12.3 — المصدرُ السابع، بالحساب نفسه في LessonRepository.points (نظيرُ الخادم).
+    final lessons = await LessonRepository.pointsIn(_db, studentIds, start, end, lessonPoints);
 
     double sourceOf(Map<int, Map<String, double>> bag, int id, String type) =>
         bag[id]?[type] ?? 0;
@@ -257,6 +261,7 @@ class StatsRepository {
           attendance: attendance[id] ?? 0,
           manual: manual[id] ?? 0,
           library: library[id] ?? 0,
+          lessons: lessons[id] ?? 0,
           // تُملأ في [_rankPoints] بعد الفرز — لا معنى لرتبةٍ قبل أن يُعرف المجموع.
           rank: 0,
         ),

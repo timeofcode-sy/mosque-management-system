@@ -27,6 +27,8 @@ class BootstrapSnapshot {
     required this.circles,
     this.libraryEnabled = false,
     this.libraryCountsInTotal = true,
+    this.lessonsEnabled = false,
+    this.lessonPoints = const {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
   });
 
   /// مفتاحُه في `AppDatabase.readAppState`.
@@ -68,6 +70,12 @@ class BootstrapSnapshot {
   /// أتدخل نقاطُ المكتبة مجموعَ الطالب؟ — ليطابق تقريرُ النقاط المحليّ رقمَ الخادم.
   final bool libraryCountsInTotal;
 
+  /// ✅ م.12.3 — أمفعّلةٌ الدروسُ الجماعية في المعهد؟ عليها يظهر بابُها.
+  final bool lessonsEnabled;
+
+  /// نقاطُ حالات حضور الدروس في إعداد المعهد — ليحسب الجهازُ نقاطَ الطالب محلياً.
+  final Map<String, double> lessonPoints;
+
   bool get isTeacher => roles.contains('teacher');
 
   bool get hasCurrentCourse => courseUuid != null;
@@ -84,6 +92,8 @@ class BootstrapSnapshot {
     final user = (json['user'] as Map?)?.cast<String, dynamic>() ?? const {};
     final library = ((json['institute'] as Map?)?['library'] as Map?)?.cast<String, dynamic>() ?? const {};
     final course = (json['course'] as Map?)?.cast<String, dynamic>();
+    final lessons = ((json['institute'] as Map?)?['lessons'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final lessonPoints = (lessons['points'] as Map?)?.cast<String, dynamic>() ?? const {};
 
     return BootstrapSnapshot(
       userId: (user['id'] as num?)?.toInt(),
@@ -108,6 +118,12 @@ class BootstrapSnapshot {
       // خادمٌ أقدم من 1.2.0 لا يبعث المفتاح — مكتبةٌ موقوفة.
       libraryEnabled: library['enabled'] as bool? ?? false,
       libraryCountsInTotal: library['count_in_total'] as bool? ?? true,
+      // خادمٌ أقدم من 1.5.0 لا يبعث المفتاح — لا دروس.
+      lessonsEnabled: lessons['enabled'] as bool? ?? false,
+      lessonPoints: {
+        for (final status in const ['present', 'late', 'excused', 'absent'])
+          status: (lessonPoints[status] as num?)?.toDouble() ?? const {'present': 2.0, 'late': 1.0}[status] ?? 0,
+      },
     );
   }
 

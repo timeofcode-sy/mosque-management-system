@@ -135,6 +135,7 @@ class SyncPayloadApplier {
           canConductExams: Value(_bool(payload['can_conduct_exams'], orElse: true)),
           canReciteHadith: Value(_bool(payload['can_recite_hadith'], orElse: false)),
           canReciteMutun: Value(_bool(payload['can_recite_mutun'], orElse: false)),
+          canTakeLessonAttendance: Value(_bool(payload['can_take_lesson_attendance'], orElse: false)),
         ));
       case 'course_circle_teachers':
         await _put(_db.courseCircleTeachers, CourseCircleTeachersCompanion.insert(
@@ -300,6 +301,63 @@ class SyncPayloadApplier {
           status: Value(payload['status'] as String? ?? 'active'),
           enrolledOn: Value(_day(payload['enrolled_on'])),
           leftOn: Value(_day(payload['left_on'])),
+        ));
+      // ✅ م.12.3 — الدروسُ الجماعية.
+      case 'lesson_categories':
+        await _put(_db.lessonCategories, LessonCategoriesCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          instituteId: _int(payload['institute_id'])!,
+          name: payload['name'] as String,
+          color: Value(payload['color'] as String?),
+          sortOrder: Value(_int(payload['sort_order']) ?? 0),
+          isActive: Value(_bool(payload['is_active'], orElse: true)),
+        ));
+      case 'lessons':
+        await _put(_db.lessons, LessonsCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          instituteId: _int(payload['institute_id'])!,
+          lessonCategoryId: Value(_int(payload['lesson_category_id'])),
+          title: payload['title'] as String,
+          presenterName: Value(payload['presenter_name'] as String?),
+          presenterTeacherId: Value(_int(payload['presenter_teacher_id'])),
+          location: Value(payload['location'] as String?),
+          audience: Value(payload['audience'] as String? ?? 'institute'),
+          schedule: Value(payload['schedule'] as String? ?? 'once'),
+          startsOn: _day(payload['starts_on'])!,
+          endsOn: Value(_day(payload['ends_on'])),
+          weekdays: Value(_json(payload['weekdays'])),
+          startTime: Value(payload['start_time'] as String?),
+          endTime: Value(payload['end_time'] as String?),
+          points: Value(_json(payload['points'])),
+          isActive: Value(_bool(payload['is_active'], orElse: true)),
+        ));
+      case 'lesson_circles':
+        await _put(_db.lessonCircles, LessonCirclesCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          lessonId: _int(payload['lesson_id'])!,
+          circleId: _int(payload['circle_id'])!,
+        ));
+      case 'lesson_sessions':
+        await _put(_db.lessonSessions, LessonSessionsCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          lessonId: _int(payload['lesson_id'])!,
+          sessionDate: _day(payload['session_date'])!,
+          status: Value(payload['status'] as String? ?? 'draft'),
+        ));
+      case 'lesson_attendances':
+        await _put(_db.lessonAttendances, LessonAttendancesCompanion.insert(
+          id: _id(payload),
+          uuid: payload['uuid'] as String,
+          lessonSessionId: _int(payload['lesson_session_id'])!,
+          studentId: _int(payload['student_id'])!,
+          status: Value(payload['status'] as String? ?? 'present'),
+          lateMinutes: Value(_int(payload['late_minutes'])),
+          method: Value(payload['method'] as String?),
+          recordedAt: _date(payload['recorded_at']) ?? DateTime.now(),
         ));
       case 'attendance_sessions':
         await _put(_db.attendanceSessions, AttendanceSessionsCompanion.insert(
@@ -518,6 +576,11 @@ class SyncPayloadApplier {
       'custom_fields' => _db.customFields,
       'custom_field_values' => _db.customFieldValues,
       'enrollments' => _db.enrollments,
+      'lesson_categories' => _db.lessonCategories,
+      'lessons' => _db.lessons,
+      'lesson_circles' => _db.lessonCircles,
+      'lesson_sessions' => _db.lessonSessions,
+      'lesson_attendances' => _db.lessonAttendances,
       'attendance_sessions' => _db.attendanceSessions,
       'attendances' => _db.attendances,
       'teacher_attendances' => _db.teacherAttendances,
