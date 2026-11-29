@@ -53,6 +53,27 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.5.0 (build 31) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.5.0:
+• الدروس الجماعية: دروس ومحاضرات لعدة حلقات أو للمعهد كله، لمرة واحدة أو أسبوعية بتصنيفاتها
+• تسجيل الحضور بمسح بطاقة الطالب بالكاميرا أو بالبحث عن اسمه، حتى دون اتصال
+• بطاقات QR أنيقة للطلاب بشعار المسجد واسمه
+• نقاط لحضور الدروس، وسجلها للطالب وولي الأمر
+• إصلاح ظهور الطالب المنقول أو المحذوف في كشف حلقته القديمة واختلاف الأعداد
+</ar>
+<en-US>
+Update 1.5.0:
+• Group lessons: lessons and talks for several circles or the whole institute, once or weekly, in categories
+• Attendance by scanning the student's card with the camera or searching their name, even offline
+• Elegant QR cards for students with the mosque's logo and name
+• Points for lesson attendance, and the record for the student and guardian
+• Fixed a transferred or deleted student still showing in the old circle's roll, and mismatched counts
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.3.1 (build 28) (حدّها 500 محرف لكل لغة)
 
 ```text
