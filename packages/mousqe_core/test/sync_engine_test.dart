@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:mousqe_core/src/api/api_client.dart';
 import 'package:mousqe_core/src/db/database.dart';
 import 'package:mousqe_core/src/sync/sync_engine.dart';
+import 'package:mousqe_core/src/sync/sync_payload_applier.dart';
 import 'package:retrofit/retrofit.dart';
 
 class _MockApiClient extends Mock implements ApiClient {}
@@ -261,6 +262,83 @@ void main() {
       // لا صفَّ sync_state يُكتب حين لا تغييرات، فالختمُ تحديثاً وحده كان يترك
       // «آخر سحب ناجح» فارغاً إلى الأبد على معهدٍ لم يتغيّر فيه شيء.
       expect(await engine.watchLastPulledAt().first, isNotNull);
+    });
+  });
+
+  // ── مطابقةُ جداول الكشف 🔄 1.5.0 ───────────────────────────────────────────
+  group('reconcile', () {
+    Map<String, dynamic> student(int id, String uuid) => {
+          'id': id,
+          'uuid': uuid,
+          'institute_id': 1,
+          'registration_no': '$id',
+          'photo_path': null,
+          'first_name': 'طالب',
+          'father_name': 'ب',
+          'family_name': 'ج',
+          'status': 'active',
+        };
+
+    Map<String, dynamic> enrollment({String? leftOn, String status = 'active'}) => {
+          'id': 7,
+          'uuid': 'enr-1',
+          'course_circle_id': 3,
+          'student_id': 1,
+          'status': status,
+          'enrolled_on': '2026-09-01',
+          'left_on': leftOn,
+        };
+
+    setUp(() async {
+      final applier = SyncPayloadApplier(db);
+      await applier.apply(tableName: 'students', operation: 'create', rowUuid: 'stu-1', payload: student(1, 'stu-1'));
+      await applier.apply(tableName: 'students', operation: 'create', rowUuid: 'stu-gone', payload: student(2, 'stu-gone'));
+      await applier.apply(tableName: 'enrollments', operation: 'create', rowUuid: 'enr-1', payload: enrollment());
+    });
+
+    void serve(Map<String, List<Map<String, dynamic>>> tables) {
+      when(() => api.syncSnapshot(any())).thenAnswer((invocation) async {
+        final table = invocation.positionalArguments.first as String;
+        return _response({'table': table, 'server_seq': 40, 'rows': tables[table] ?? <Map<String, dynamic>>[]});
+      });
+    }
+
+    test('drops what the server no longer has and rewrites what it changed', () async {
+      serve({
+        'students': [student(1, 'stu-1')],
+        'enrollments': [enrollment(leftOn: '2026-11-28', status: 'transferred')],
+      });
+
+      await engine.reconcile();
+
+      final students = await db.select(db.students).get();
+      expect(students.map((row) => row.uuid), ['stu-1'], reason: 'الطالبُ الذي حُذف وفات الجهازَ حذفُه يخرج');
+
+      final row = await db.select(db.enrollments).getSingle();
+      expect(row.status, 'transferred');
+      expect(row.leftOn, DateTime(2026, 11, 28), reason: 'والنقلُ الذي فاته يُغلق تسجيلَه');
+    });
+
+    test('runs once per period unless forced', () async {
+      serve({'students': [student(1, 'stu-1')], 'enrollments': [enrollment()]});
+
+      await engine.reconcile();
+      await engine.reconcile();
+      verify(() => api.syncSnapshot('students')).called(1);
+
+      await engine.reconcile(force: true);
+      verify(() => api.syncSnapshot('students')).called(1);
+    });
+
+    test('a server without the snapshot leaves the store as it is', () async {
+      when(() => api.syncSnapshot(any())).thenThrow(
+        DioException(requestOptions: RequestOptions(), type: DioExceptionType.badResponse),
+      );
+
+      await engine.reconcile();
+
+      expect(await db.select(db.students).get(), hasLength(2));
+      expect(await db.select(db.enrollments).get(), hasLength(1));
     });
   });
 

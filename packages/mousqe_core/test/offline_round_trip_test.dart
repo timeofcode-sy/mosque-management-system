@@ -92,6 +92,15 @@ class _FakeServer implements ApiClient {
     return _ok({'applied': applied, 'skipped': skipped, 'failed': failed});
   }
 
+  /// خادمٌ أقدم من مطابقة الجداول: لا يعرف `sync/snapshot`، فيمضي السحبُ وحده.
+  @override
+  Future<HttpResponse<dynamic>> syncSnapshot(String table) async {
+    throw DioException(
+      requestOptions: RequestOptions(),
+      type: DioExceptionType.badResponse,
+    );
+  }
+
   @override
   Future<HttpResponse<dynamic>> syncPull(
     int since,

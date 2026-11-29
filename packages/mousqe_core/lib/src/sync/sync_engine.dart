@@ -45,6 +45,26 @@ class SyncEngine {
   /// آخرُ `sync_epoch` رآه الجهاز — يتغيّر بعد استعادة نسخةٍ قديمة على الخادم.
   static const _epochKey = 'sync_epoch';
 
+  /// زمنُ آخر مطابقةٍ لجداول الكشف ([reconcile]).
+  static const _reconciledKey = 'reconciled_at';
+
+  /// كم تمضي بين مطابقتين: مرّةٌ في اليوم تكفي لإصلاح ما فات، ولا تثقل الشبكة.
+  static const reconcileEvery = Duration(hours: 12);
+
+  /// جداولُ الكشف التي تُطابَق — بترتيب الأب قبل الابن، كما في `SyncSnapshot::TABLES` على الخادم.
+  static const reconciledTables = [
+    'courses',
+    'circles',
+    'shifts',
+    'shift_days',
+    'course_circles',
+    'teachers',
+    'course_circle_teachers',
+    'students',
+    'enrollments',
+    'guardian_student',
+  ];
+
   /// بند 1 — الطابور: يثبّت `op_uuid` **قبل** أي محاولة إرسال، بلا إرسال فوري.
   ///
   /// الإدراج ضمن معاملة لأن الرقم التسلسلي يُقرأ ثم يُكتب: بلا المعاملة تأخذ
@@ -461,6 +481,64 @@ class SyncEngine {
   Future<void> sync() async {
     await push();
     await pull();
+    await reconcile();
+  }
+
+  /// 🔄 1.5.0 — يطابق جداولَ الكشف بصورتها على الخادم (`sync/snapshot`): يكتب كلَّ صفٍّ فيها كما يكتبه
+  /// السحب، ويحذف ما عنده ممّا ليس فيها.
+  ///
+  /// السحبُ تيّارُ تغييرات، وما فات الجهازَ منه لا يعود. فبقي على أجهزةٍ طالبٌ حُذف، وتسجيلٌ أُغلق بنقلٍ
+  /// ما زال مفتوحاً: الطالبُ في كشف حلقته القديمة، والعدّادُ يقول غير ذلك. وهذه الجداول يكتبها الخادم
+  /// وحده، فلا يُحذف بها شيءٌ كتبه الجهاز ولم يصل بعد.
+  ///
+  /// تجري بعد السحب، مرّةً كلَّ [reconcileEvery] ما لم يُطلب [force]. وفشلُها لا يُسقط المزامنة: تُعاد في
+  /// الدورة التالية.
+  Future<void> reconcile({bool force = false}) async {
+    if (!force && !await _reconcileDue()) {
+      return;
+    }
+
+    final snapshots = <String, List<Map<String, dynamic>>>{};
+
+    try {
+      for (final table in reconciledTables) {
+        final response = await _apiClient.syncSnapshot(table);
+        final body = response.data as Map<String, dynamic>;
+        snapshots[table] = (body['rows'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+      }
+    } on DioException {
+      return;
+    } on ApiException {
+      return;
+    }
+
+    await _db.transaction(() async {
+      // الأبناءُ أوّلاً في الحذف، والآباءُ أوّلاً في الكتابة.
+      for (final table in reconciledTables.reversed) {
+        await _applier.retainOnly(table, {
+          for (final row in snapshots[table]!) row['uuid'] as String,
+        });
+      }
+
+      for (final table in reconciledTables) {
+        for (final row in snapshots[table]!) {
+          await _applier.apply(
+            tableName: table,
+            operation: 'update',
+            rowUuid: row['uuid'] as String,
+            payload: row,
+          );
+        }
+      }
+    });
+
+    await _db.writeAppState(_reconciledKey, DateTime.now().toUtc().toIso8601String());
+  }
+
+  Future<bool> _reconcileDue() async {
+    final last = DateTime.tryParse(await _db.readAppState(_reconciledKey) ?? '');
+
+    return last == null || DateTime.now().toUtc().difference(last) >= reconcileEvery;
   }
 
   /// عددُ العمليات المنتظرة الإرسال، متدفّقاً — يغذّي مؤشّر المزامنة في الشاشات.

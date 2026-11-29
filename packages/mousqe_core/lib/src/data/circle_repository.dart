@@ -237,14 +237,22 @@ class CircleRepository {
 
   Future<int> _activeEnrollmentCount(int courseCircleId) async {
     final total = _db.enrollments.id.count();
-    final row =
-        await (_db.selectOnly(_db.enrollments)
-              ..addColumns([total])
-              ..where(
-                _db.enrollments.courseCircleId.equals(courseCircleId) &
-                    _db.enrollments.status.equals('active'),
-              ))
-            .getSingle();
+
+    // 🔄 1.5.0 — بطالبه الموجود: تسجيلُ طالبٍ حُذف لا يُعدّ في الحلقة، كما لا يظهر في كشفها (`_rosterOn`).
+    final query = _db.selectOnly(_db.enrollments).join([
+      innerJoin(
+        _db.students,
+        _db.students.id.equalsExp(_db.enrollments.studentId),
+        useColumns: false,
+      ),
+    ])
+      ..addColumns([total])
+      ..where(
+        _db.enrollments.courseCircleId.equals(courseCircleId) &
+            _db.enrollments.status.equals('active'),
+      );
+
+    final row = await query.getSingle();
 
     return row.read(total) ?? 0;
   }
@@ -515,7 +523,10 @@ class CircleRepository {
               (_db.enrollments.enrolledOn.isNull() |
                   _db.enrollments.enrolledOn.isSmallerOrEqualValue(day)) &
               (_db.enrollments.leftOn.isNull() |
-                  _db.enrollments.leftOn.isBiggerOrEqualValue(day)),
+                  _db.enrollments.leftOn.isBiggerOrEqualValue(day)) &
+              // 🔄 1.5.0 — تسجيلٌ أُنهي بلا تاريخ لا يدخل الكشف، كما لا يُعدّ في الحلقة — نظيرُ `RosterQuery`.
+              (_db.enrollments.status.equals('active') |
+                  _db.enrollments.leftOn.isNotNull()),
         );
 
     return [

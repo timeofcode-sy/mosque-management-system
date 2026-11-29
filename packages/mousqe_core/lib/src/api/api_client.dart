@@ -141,6 +141,10 @@ abstract class ApiClient {
   @POST('/sync/push')
   Future<HttpResponse<dynamic>> syncPush(@Body() Map<String, dynamic> body);
 
+  /// 🔄 1.5.0 — صورةُ جدولٍ من جداول الكشف يطابق بها الجهازُ ما عنده ([SyncEngine.reconcile]).
+  @GET('/sync/snapshot')
+  Future<HttpResponse<dynamic>> syncSnapshot(@Query('table') String table);
+
   @GET('/institutes')
   Future<HttpResponse<dynamic>> institutes();
 

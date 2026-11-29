@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\SyncPull;
 use App\Actions\SyncPush;
+use App\Actions\SyncSnapshot;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\ChangeLogResource;
 use App\Models\SyncDevice;
@@ -34,6 +35,18 @@ class SyncController extends Controller
             'resync' => $result['resync'],
             'changes' => ChangeLogResource::collection($result['changes']),
         ]);
+    }
+
+    /**
+     * 🔄 1.5.0 — صورةُ جدولٍ يطابق بها الجهازُ ما عنده (SyncSnapshot).
+     */
+    public function snapshot(Request $request, SyncSnapshot $snapshot): JsonResponse
+    {
+        $validated = $request->validate([
+            'table' => ['required', 'string', Rule::in(array_keys(SyncSnapshot::TABLES))],
+        ]);
+
+        return response()->json($snapshot->handle($request->user(), $validated['table']));
     }
 
     public function push(Request $request, SyncPush $sync): JsonResponse

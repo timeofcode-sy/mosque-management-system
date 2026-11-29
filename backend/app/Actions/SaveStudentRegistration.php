@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\GuardianRelation;
 use App\Enums\ProgressStatus;
+use App\Enums\StudentStatus;
 use App\Models\CourseCircle;
 use App\Models\CustomField;
 use App\Models\CustomFieldValue;
@@ -23,7 +24,10 @@ use RuntimeException;
  */
 class SaveStudentRegistration
 {
-    public function __construct(private readonly RefreshJuzProgress $juzProgress) {}
+    public function __construct(
+        private readonly RefreshJuzProgress $juzProgress,
+        private readonly EndEnrollment $endEnrollment,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes  أعمدة جدول students
@@ -50,6 +54,11 @@ class SaveStudentRegistration
             $student ??= new Student;
             $student->fill([...$attributes, 'institute_id' => $institute->id]);
             $student->save();
+
+            // 🔄 1.5.0 — المنسحبُ والمفصول يخرجان من حلقتهما: كان تسجيلُهما يبقى جارياً فيبقيان في كشف التفقّد.
+            if ($student->status !== StudentStatus::Active) {
+                $this->endEnrollment->allOf($student->id);
+            }
 
             $this->syncGuardians($institute, $student, $guardians, $siblingGuardianIds);
             $this->syncTraits($student, $traitIds);

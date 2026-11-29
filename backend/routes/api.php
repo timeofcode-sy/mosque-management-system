@@ -55,6 +55,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/institutes', [InstituteController::class, 'index']);
 
         Route::middleware(['permission:sync.pull', CompressSyncResponse::class])->get('/sync/pull', [SyncController::class, 'pull']);
+        Route::middleware(['permission:sync.pull', CompressSyncResponse::class])->get('/sync/snapshot', [SyncController::class, 'snapshot']);
         Route::middleware('permission:sync.push')->post('/sync/push', [SyncController::class, 'push']);
 
         /** التعارضات: جدولٌ لا يُزامَن، فيُقرأ مباشرةً ويُحكَم فيه متّصلاً — م.6.1 */

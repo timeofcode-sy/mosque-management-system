@@ -23,6 +23,12 @@ Schedule::command('mousqe:backup')
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشلت النسخةُ الاحتياطية الليلية.'));
 
+/** 🔄 1.5.0 — تسجيلاتُ من خرج من حلقته (حُذف أو انسحب أو فُصل) لا تبقى جاريةً (RepairEnrollmentsCommand). */
+Schedule::command('enrollments:repair')
+    ->dailyAt('04:15')
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل إصلاحُ التسجيلات.'));
+
 /** سلامةُ تيّار المزامنة: عدّاداتُه وفجواتُه، ويُبلَّغ ما يخالفها (SyncAuditCommand). */
 Schedule::command('sync:audit')
     ->dailyAt('04:30')

@@ -1,11 +1,11 @@
 <?php
 
 use App\Actions\AssignCircleTeacher;
+use App\Actions\EndEnrollment;
 use App\Actions\EnrollStudent;
 use App\Actions\TransferStudent;
 use App\Actions\UpdateCourseCircle;
 use App\Concerns\InteractsWithInstitute;
-use App\Enums\EnrollmentStatus;
 use App\Enums\TeacherRole;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
@@ -18,7 +18,6 @@ use App\Queries\JuzProgressQuery;
 use App\Support\ArabicSearch;
 use App\Support\PanelScope;
 use Flux\Flux;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -228,14 +227,12 @@ new #[Title('الحلقة')] class extends Component {
         Flux::toast(variant: $notice === null ? 'success' : 'warning', text: $notice === null ? $success : "{$success} {$notice}");
     }
 
-    public function withdraw(Enrollment $enrollment): void
+    public function withdraw(Enrollment $enrollment, EndEnrollment $endEnrollment): void
     {
         PanelScope::ensureOwns($enrollment);
 
-        $enrollment->update([
-            'status' => EnrollmentStatus::Left,
-            'left_on' => Carbon::today()->toDateString(),
-        ]);
+        // 🔄 1.5.0 — يخرج من كشف اليوم نفسِه (left_on أمس)، كالنقل.
+        $endEnrollment->handle($enrollment);
 
         unset($this->enrollments, $this->enrollableStudents);
         Flux::toast(variant: 'success', text: 'سُجِّل انسحاب الطالب.');

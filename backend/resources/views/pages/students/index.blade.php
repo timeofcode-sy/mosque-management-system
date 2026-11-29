@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\EndEnrollment;
 use App\Concerns\InteractsWithInstitute;
 use App\Enums\Gender;
 use App\Enums\StudentStatus;
@@ -281,10 +282,12 @@ new #[Title('الطلاب')] class extends Component {
         $this->resetPage();
     }
 
-    public function delete(Student $student): void
+    public function delete(Student $student, EndEnrollment $endEnrollment): void
     {
         PanelScope::ensureOwns($student);
 
+        // 🔄 1.5.0 — المحذوفُ يخرج من حلقته أيضاً، فلا يبقى تسجيلُه جارياً يُعدّ في الحلقة ولا يظهر في كشفها.
+        $endEnrollment->allOf($student->id);
         $student->delete();
 
         unset($this->result);

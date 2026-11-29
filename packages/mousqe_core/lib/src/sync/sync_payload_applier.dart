@@ -463,6 +463,26 @@ class SyncPayloadApplier {
         );
   }
 
+  /// 🔄 1.5.0 — يحذف من [tableName] كلَّ صفٍّ ليس في [uuids] — مطابقةُ الجدول بصورته على الخادم
+  /// ([SyncEngine.reconcile]). وحذفُ الجلسة يجرّ حضورَها كما في الحذف من السحب.
+  Future<void> retainOnly(String tableName, Set<String> uuids) async {
+    final table = _tableFor(tableName);
+
+    if (table == null) {
+      return;
+    }
+
+    // الفرقُ في Dart لا في `NOT IN`: صورةُ معهدٍ كبير تتجاوز حدَّ متغيّرات SQLite في الاستعلام الواحد.
+    final column = table.columnsByName['uuid']! as GeneratedColumn<String>;
+    final local = await (_db.selectOnly(table)..addColumns([column]))
+        .map((row) => row.read(column)!)
+        .get();
+
+    for (final uuid in local.where((uuid) => !uuids.contains(uuid))) {
+      await apply(tableName: tableName, operation: 'delete', rowUuid: uuid);
+    }
+  }
+
   Future<void> _deleteByUuid(String tableName, String rowUuid) async {
     final table = _tableFor(tableName);
 

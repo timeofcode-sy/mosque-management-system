@@ -584,13 +584,21 @@ class StatsRepository {
   Future<int> _activeEnrollmentCount(int courseCircleId) async {
     final total = _db.enrollments.id.count();
 
-    final row = await (_db.selectOnly(_db.enrollments)
-          ..addColumns([total])
-          ..where(
-            _db.enrollments.courseCircleId.equals(courseCircleId) &
-                _db.enrollments.status.equals('active'),
-          ))
-        .getSingle();
+    // 🔄 1.5.0 — بطالبه الموجود: تسجيلُ طالبٍ حُذف لا يُعدّ في الحلقة، كما لا يظهر في كشفها (`_rosterOn`).
+    final query = _db.selectOnly(_db.enrollments).join([
+      innerJoin(
+        _db.students,
+        _db.students.id.equalsExp(_db.enrollments.studentId),
+        useColumns: false,
+      ),
+    ])
+      ..addColumns([total])
+      ..where(
+        _db.enrollments.courseCircleId.equals(courseCircleId) &
+            _db.enrollments.status.equals('active'),
+      );
+
+    final row = await query.getSingle();
 
     return row.read(total) ?? 0;
   }

@@ -81,6 +81,18 @@ class PerInstituteRequestPathsTest extends TestCase
         $this->assertNotContains($this->other->uuid, $rows);
     }
 
+    public function test_the_table_snapshot_reads_this_institutes_file(): void
+    {
+        $token = $this->tokenFor($this->teacherAccount($this->institute));
+        $mine = $this->instituteDatabases()->run($this->institute, fn (): Student => Student::factory()->create(['institute_id' => $this->institute->id]));
+        $theirs = $this->instituteDatabases()->run($this->other, fn (): Student => Student::factory()->create(['institute_id' => $this->other->id]));
+
+        $uuids = collect($this->withToken($token)->getJson('/api/v1/sync/snapshot?table=students')->assertOk()->json('rows'))->pluck('uuid');
+
+        $this->assertContains($mine->uuid, $uuids);
+        $this->assertNotContains($theirs->uuid, $uuids);
+    }
+
     public function test_a_supervisor_pushes_a_student_who_lands_in_the_file_with_a_central_account(): void
     {
         $token = $this->tokenFor($this->administrator($this->institute, PanelRole::Supervisor));

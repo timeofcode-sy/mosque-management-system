@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Enums\EnrollmentStatus;
 use App\Enums\SessionStatus;
-use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
@@ -28,7 +27,10 @@ use RuntimeException;
  */
 class TransferStudent
 {
-    public function __construct(private readonly OpenAttendanceSession $openSession) {}
+    public function __construct(
+        private readonly OpenAttendanceSession $openSession,
+        private readonly EndEnrollment $endEnrollment,
+    ) {}
 
     public function handle(
         Student $student,
@@ -46,10 +48,7 @@ class TransferStudent
         $date = Carbon::parse($transferredOn ?? Carbon::today()->toDateString())->toDateString();
 
         return DB::transaction(function () use ($student, $from, $to, $reason, $performedBy, $date): Enrollment {
-            $from->update([
-                'status' => EnrollmentStatus::Transferred,
-                'left_on' => Carbon::parse($date)->subDay()->toDateString(),
-            ]);
+            $this->endEnrollment->handle($from, EnrollmentStatus::Transferred, $date);
 
             $enrollment = Enrollment::create([
                 'course_circle_id' => $to->id,
@@ -68,26 +67,10 @@ class TransferStudent
                 'performed_by' => $performedBy?->id,
             ]);
 
-            $this->leaveOldSessions($student, $from->course_circle_id, $date);
             $this->joinOpenSessions($to, $date, $performedBy);
 
             return $enrollment;
         });
-    }
-
-    /**
-     * صفوفُ الطالب في جلسات الحلقة القديمة من يوم النقل فصاعداً — غير المقفلة.
-     */
-    private function leaveOldSessions(Student $student, int $courseCircleId, string $date): void
-    {
-        Attendance::query()
-            ->where('student_id', $student->id)
-            ->whereHas('attendanceSession', fn ($query) => $query
-                ->where('course_circle_id', $courseCircleId)
-                ->whereDate('session_date', '>=', $date)
-                ->where('status', '!=', SessionStatus::Locked))
-            ->get()
-            ->each(fn (Attendance $attendance) => $attendance->delete());
     }
 
     /**
