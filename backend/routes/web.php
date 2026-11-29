@@ -5,10 +5,12 @@ use App\Http\Controllers\ChangeLogArchiveController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CredentialExportController;
 use App\Http\Controllers\InstituteWorkbookController;
+use App\Http\Controllers\LessonPrintController;
 use App\Http\Controllers\MosqueRegistrationController;
 use App\Http\Controllers\ReportPrintController;
 use App\Http\Controllers\SignupPageController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\StudentCardsPrintController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -159,6 +161,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('teacher-attendance', 'pages::teacher-attendance.index')
         ->middleware('permission:attendance.amend')
         ->name('teacher-attendance.index');
+
+    /**
+     * ✅ م.12.2 — الدروسُ الجماعية: يفتحها من يديرها ومن يسجّل حضورها، وأفعالُ الإدارة داخلها تشترط lessons.manage.
+     */
+    Route::middleware('permission:lessons.manage|lessons.attendance')->group(function () {
+        Route::livewire('lessons', 'pages::lessons.index')->name('lessons.index');
+        Route::livewire('lessons/{lesson}/take', 'pages::lessons.take')->name('lessons.take');
+        Route::livewire('lessons-reports', 'pages::lessons.reports')->name('lessons.reports');
+        Route::get('lessons-reports/print', [LessonPrintController::class, 'summary'])->name('lessons.print');
+        Route::get('lesson-sessions/{session}/print', [LessonPrintController::class, 'session'])->name('lessons.session.print');
+    });
+
+    /** ✅ م.12.2 — بطاقاتُ الطلاب ذات رمز QR: للمدير والمشرف. */
+    Route::middleware('permission:student_cards.print')->group(function () {
+        Route::livewire('student-cards', 'pages::students.cards')->name('student-cards.index');
+        Route::get('student-cards/print', StudentCardsPrintController::class)->name('student-cards.print');
+    });
 
     /**
      * سجلُّ السبر في المعهد كلِّه — progress.manage لا progress.view: الأخيرة يملكها الطالب

@@ -49,6 +49,13 @@
                         </flux:sidebar.item>
                     @endcan
 
+                    {{-- ✅ م.12.2 --}}
+                    @canany(['lessons.manage', 'lessons.attendance'])
+                        <flux:sidebar.item icon="presentation-chart-bar" :href="route('lessons.index')" :current="request()->routeIs('lessons.*')" wire:navigate>
+                            الدروس الجماعية
+                        </flux:sidebar.item>
+                    @endcanany
+
                     @can('excuses.review')
                         <flux:sidebar.item icon="envelope-open" :href="route('excuses.index')" :current="request()->routeIs('excuses.*')" wire:navigate>
                             أعذار الغياب
@@ -90,7 +97,7 @@
                     </flux:sidebar.group>
                 @endcanany
 
-                @canany(['students.manage', 'teachers.manage', 'credentials.export'])
+                @canany(['students.manage', 'teachers.manage', 'credentials.export', 'student_cards.print'])
                     <flux:sidebar.group heading="الأشخاص" class="grid">
                         @can('students.manage')
                             <flux:sidebar.item icon="users" :href="route('students.index')" :current="request()->routeIs('students.*')" wire:navigate>
@@ -101,6 +108,13 @@
                         @can('teachers.manage')
                             <flux:sidebar.item icon="academic-cap" :href="route('teachers.index')" :current="request()->routeIs('teachers.*')" wire:navigate>
                                 الأساتذة
+                            </flux:sidebar.item>
+                        @endcan
+
+                        {{-- ✅ م.12.2 --}}
+                        @can('student_cards.print')
+                            <flux:sidebar.item icon="qr-code" :href="route('student-cards.index')" :current="request()->routeIs('student-cards.*')" wire:navigate>
+                                بطاقات الطلاب
                             </flux:sidebar.item>
                         @endcan
 
