@@ -36,6 +36,7 @@ class InstituteRows
         $courses = "SELECT id FROM courses WHERE {$own}";
         $courseCircles = "SELECT id FROM course_circles WHERE course_id IN ({$courses})";
         $sessions = "SELECT id FROM attendance_sessions WHERE course_circle_id IN ({$courseCircles})";
+        $lessons = "SELECT id FROM lessons WHERE {$own}";
 
         return [
             'absence_excuses' => $students,
@@ -59,6 +60,11 @@ class InstituteRows
             'guardian_student' => $students,
             'guardians' => $own,
             'juz_exams' => $students,
+            'lesson_attendances' => $students,
+            'lesson_categories' => $own,
+            'lesson_circles' => "lesson_id IN ({$lessons})",
+            'lesson_sessions' => "lesson_id IN ({$lessons})",
+            'lessons' => $own,
             'library_books' => $own,
             'library_challenge_completions' => $students,
             'library_challenges' => $own,

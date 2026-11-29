@@ -39,6 +39,9 @@ class RolesAndPermissionsSeeder extends Seeder
         'badges.manage', 'badges.award',
         // م.10.2: للمدير بالنجمة، ولمشرفٍ بعينه صلاحيةً مباشرة يمنحها المدير (GrantLibrarian).
         'library.manage',
+        // ✅ م.12.1 — الدروسُ الجماعية: يديرها المدير، ويسجّل حضورَها المشرفُ والأستاذُ المأذون له (Teacher::PERMISSIONS)،
+        // ويطبع بطاقاتِ الطلاب ذاتَ رمز QR المديرُ والمشرف.
+        'lessons.manage', 'lessons.attendance', 'student_cards.print',
         'settings.manage', 'users.view', 'users.manage', 'users.invite',
         // ✅ م.11.8 — مديرُ المعهد يدير بياناتِ معهده بنفسه: يضيف إليها من Excel، ويصدّرها، ويطلب إغلاقه.
         'institute.import', 'institute.export', 'institute.close',
@@ -70,6 +73,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'users.view',
             // م.10.1: يمنح الشارات اليدوية لأي طالب في معهده، ولا يحرّر الكتالوج.
             'badges.award',
+            // م.12.1: يسجّل حضورَ الدروس الجماعية ويطبع بطاقاتِ الطلاب، ولا يدير الدروس.
+            'lessons.attendance', 'student_cards.print',
         ],
         'teacher' => [
             'circles.view', 'students.view', 'attendance.view', 'attendance.take',

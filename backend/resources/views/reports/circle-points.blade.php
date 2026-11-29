@@ -26,6 +26,7 @@
                     <th class="border border-line p-2 text-start">الحضور</th>
                     <th class="border border-line p-2 text-start">تقديرية</th>
                     <th class="border border-line p-2 text-start">المكتبة</th>
+                    <th class="border border-line p-2 text-start">الدروس</th>
                     <th class="border border-line p-2 text-start">المجموع</th>
                 </tr>
             </thead>

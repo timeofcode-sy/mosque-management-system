@@ -24,6 +24,11 @@ use App\Models\Evaluation;
 use App\Models\Guardian;
 use App\Models\GuardianStudent;
 use App\Models\Institute;
+use App\Models\Lesson;
+use App\Models\LessonAttendance;
+use App\Models\LessonCategory;
+use App\Models\LessonCircle;
+use App\Models\LessonSession;
 use App\Models\LibraryLoan;
 use App\Models\MemorizationLog;
 use App\Models\PersonalTrait;
@@ -115,6 +120,11 @@ class BackfillChangeLog extends Command
         Badge::class,
         StudentBadge::class,
         LibraryLoan::class,
+        LessonCategory::class,
+        Lesson::class,
+        LessonCircle::class,
+        LessonSession::class,
+        LessonAttendance::class,
     ];
 
     public function handle(SyncRecorder $recorder, InstituteDatabase $databases): int

@@ -293,6 +293,7 @@ new #[Title('التقارير')] class extends Component {
                             <flux:table.column>الحضور</flux:table.column>
                             <flux:table.column>تقديرية</flux:table.column>
                             <flux:table.column>المكتبة</flux:table.column>
+                            <flux:table.column>الدروس</flux:table.column>
                             <flux:table.column>المجموع</flux:table.column>
                         </flux:table.columns>
 

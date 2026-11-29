@@ -111,6 +111,18 @@ class Institute extends Model implements Syncable
         return $this->hasMany(Teacher::class);
     }
 
+    /** ✅ م.12.1 */
+    public function lessonCategories(): HasMany
+    {
+        return $this->hasMany(LessonCategory::class);
+    }
+
+    /** ✅ م.12.1 */
+    public function lessons(): HasMany
+    {
+        return $this->hasMany(Lesson::class);
+    }
+
     public function guardians(): HasMany
     {
         return $this->hasMany(Guardian::class);

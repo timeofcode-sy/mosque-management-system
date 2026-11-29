@@ -92,6 +92,7 @@ return [
             'custom_fields' => ['label' => 'الحقول المخصّصة', 'permissions' => ['customfields.manage']],
             'reports_export' => ['label' => 'تصدير التقارير', 'permissions' => ['reports.export']],
             'import' => ['label' => 'الاستيراد من Excel', 'permissions' => ['institute.import']],
+            'lessons' => ['label' => 'الدروس الجماعية', 'permissions' => ['lessons.manage', 'lessons.attendance']],
         ],
     ],
 ];

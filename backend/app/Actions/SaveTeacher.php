@@ -39,6 +39,7 @@ class SaveTeacher
             'can_conduct_exams' => ['sometimes', 'boolean'],
             'can_recite_hadith' => ['sometimes', 'boolean'],
             'can_recite_mutun' => ['sometimes', 'boolean'],
+            'can_take_lesson_attendance' => ['sometimes', 'boolean'],
             // 🔄 1.1.0 — واصفاتُ الأستاذ المخصّصة، مفتاحُها معرّفُ الواصفة (uuid) كما في استمارة الطالب.
             'custom_fields' => ['sometimes', 'array'],
         ];

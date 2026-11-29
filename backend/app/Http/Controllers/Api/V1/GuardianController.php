@@ -21,7 +21,9 @@ use App\Queries\ReaderProfileQuery;
 use App\Queries\RecitationLogQuery;
 use App\Queries\StudentBadgesQuery;
 use App\Queries\StudentBehaviorQuery;
+use App\Queries\StudentLessonsQuery;
 use App\Queries\StudentProfileQuery;
+use App\Support\InstituteFeatures;
 use App\Support\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -173,6 +175,20 @@ class GuardianController extends Controller
     /**
      * م.10.2 — ملفُّ الابن القرائي: ما يقرؤه الآن بموعده، ورفُّه، ورتبتُه في لوحة مستواه.
      */
+    /**
+     * ✅ م.12.1 — سجلُّ الابن في الدروس الجماعية (404 إن كانت موقوفة في معهده).
+     */
+    public function childLessons(Request $request, string $student, GuardianChildrenQuery $children, StudentLessonsQuery $lessons): JsonResponse
+    {
+        $child = $children->child($this->guardian($request), $student);
+
+        if (! InstituteFeatures::enabled($child->institute, 'lessons')) {
+            throw new NotFoundHttpException('الدروس الجماعية غير مفعّلة في هذا المعهد.');
+        }
+
+        return response()->json(['data' => $lessons->for($child)]);
+    }
+
     public function childLibrary(
         Request $request,
         string $student,

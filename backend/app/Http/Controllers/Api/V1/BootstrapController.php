@@ -11,7 +11,9 @@ use App\Models\User;
 use App\Queries\TeacherCircleQuery;
 use App\Support\ApiScope;
 use App\Support\AttendanceSettings;
+use App\Support\InstituteFeatures;
 use App\Support\InstituteTheme;
+use App\Support\LessonSettings;
 use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use App\Support\PrayerTimes;
@@ -83,6 +85,12 @@ class BootstrapController extends Controller
                 'circle_levels' => Circle::LEVELS,
                 // م.10.2 — المكتبة: أمفعّلةٌ هي (فتظهر مداخلُها في التطبيقات)، وصيغتُها ولوحتُها.
                 'library' => LibrarySettings::for($institute)->toArray(),
+                // ✅ م.12.1 — الدروسُ الجماعية: أمفعّلةٌ في هذا المعهد (مفتاح `lessons` في ميزاته)، ونقاطُ حالاتها
+                // ليحسب الجهازُ نقاطَ الطالب محلياً كنقاط التفقّد.
+                'lessons' => [
+                    'enabled' => InstituteFeatures::enabled($institute, 'lessons'),
+                    ...LessonSettings::for($institute)->toArray(),
+                ],
             ],
             'course' => $course === null ? null : [
                 'uuid' => $course->uuid,

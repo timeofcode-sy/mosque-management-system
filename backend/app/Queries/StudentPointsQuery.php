@@ -7,10 +7,13 @@ use App\Enums\CurriculumType;
 use App\Models\Attendance;
 use App\Models\CourseCircle;
 use App\Models\Institute;
+use App\Models\Lesson;
+use App\Models\LessonAttendance;
 use App\Models\MemorizationLog;
 use App\Models\Student;
 use App\Models\StudentCurriculumProgress;
 use App\Models\StudentPoint;
+use App\Support\LessonSettings;
 use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use Illuminate\Support\Collection;
@@ -28,7 +31,7 @@ class StudentPointsQuery
      */
     public const EMPTY = [
         'quran' => 0.0, 'hadith' => 0.0, 'mutun' => 0.0,
-        'attendance' => 0.0, 'manual' => 0.0, 'library' => 0.0, 'total' => 0.0,
+        'attendance' => 0.0, 'manual' => 0.0, 'library' => 0.0, 'lessons' => 0.0, 'total' => 0.0,
     ];
 
     /**
@@ -45,7 +48,7 @@ class StudentPointsQuery
 
     /**
      * @param  array<int, int>  $studentIds
-     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}>
+     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, lessons: float, total: float}>
      */
     public function forStudents(array $studentIds, string $from, string $to, ?Institute $institute = null): Collection
     {
@@ -61,10 +64,12 @@ class StudentPointsQuery
         $manual = $this->manualPoints($studentIds, $from, $to);
         // م.10.2 — المصدرُ السادس، ويُخرجه المعهد من المجموع إن شاء (LibrarySettings::countInTotal).
         $library = LibrarySettings::for($institute)->countInTotal() ? $this->library->points($studentIds, $from, $to) : [];
+        // ✅ م.12.1 — المصدرُ السابع: حضورُ الدروس الجماعية بنقاط كلِّ درس (LessonSettings).
+        $lessons = $this->lessonPoints($studentIds, $from, $to, LessonSettings::for($institute));
 
         $sourceOf = fn (array $bag, int $studentId, CurriculumType $type): float => (float) ($bag[$studentId][$type->value] ?? 0.0);
 
-        return collect($studentIds)->mapWithKeys(function (int $studentId) use ($memorization, $progress, $attendance, $manual, $library, $sourceOf): array {
+        return collect($studentIds)->mapWithKeys(function (int $studentId) use ($memorization, $progress, $attendance, $manual, $library, $lessons, $sourceOf): array {
             $totals = [
                 'quran' => $sourceOf($memorization, $studentId, CurriculumType::Quran)
                     + $sourceOf($progress, $studentId, CurriculumType::Quran),
@@ -75,6 +80,7 @@ class StudentPointsQuery
                 'attendance' => (float) ($attendance[$studentId] ?? 0.0),
                 'manual' => (float) ($manual[$studentId] ?? 0.0),
                 'library' => (float) ($library[$studentId] ?? 0.0),
+                'lessons' => (float) ($lessons[$studentId] ?? 0.0),
             ];
 
             return [$studentId => [...$totals, 'total' => round(array_sum($totals), 2)]];
@@ -82,7 +88,7 @@ class StudentPointsQuery
     }
 
     /**
-     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}>
+     * @return Collection<int, array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, lessons: float, total: float}>
      */
     public function forCircle(CourseCircle $courseCircle, string $from, string $to): Collection
     {
@@ -93,7 +99,7 @@ class StudentPointsQuery
     }
 
     /**
-     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, total: float}
+     * @return array{quran: float, hadith: float, mutun: float, attendance: float, manual: float, library: float, lessons: float, total: float}
      */
     public function forStudent(Student $student, string $from, string $to): array
     {
@@ -194,6 +200,47 @@ class StudentPointsQuery
 
             $studentId = (int) $row->student_id;
             $points[$studentId] = ($points[$studentId] ?? 0.0) + $settings->attendance($status) * (int) $row->aggregate;
+        }
+
+        return $points;
+    }
+
+    /**
+     * نقاطُ حضور الدروس الجماعية: عددُ كلِّ حالةٍ في كلِّ درسٍ مضروباً بنقاطها في ذلك الدرس، أو في إعداد المعهد.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, float>
+     */
+    private function lessonPoints(array $studentIds, string $from, string $to, LessonSettings $settings): array
+    {
+        $rows = LessonAttendance::query()
+            ->join('lesson_sessions', 'lesson_sessions.id', '=', 'lesson_attendances.lesson_session_id')
+            ->whereNull('lesson_attendances.deleted_at')
+            ->whereNull('lesson_sessions.deleted_at')
+            ->whereIn('lesson_attendances.student_id', $studentIds)
+            ->whereBetween('lesson_sessions.session_date', [$from, $to])
+            ->groupBy('lesson_attendances.student_id', 'lesson_sessions.lesson_id', 'lesson_attendances.status')
+            ->selectRaw('lesson_attendances.student_id, lesson_sessions.lesson_id, lesson_attendances.status, count(*) as aggregate')
+            ->toBase()
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $lessons = Lesson::withTrashed()->whereIn('id', $rows->pluck('lesson_id')->unique())->get()->keyBy('id');
+        $points = [];
+
+        foreach ($rows as $row) {
+            $status = AttendanceStatus::tryFrom((string) $row->status);
+
+            if ($status === null) {
+                continue;
+            }
+
+            $studentId = (int) $row->student_id;
+            $points[$studentId] = ($points[$studentId] ?? 0.0)
+                + $settings->pointsFor($lessons->get((int) $row->lesson_id), $status) * (int) $row->aggregate;
         }
 
         return $points;

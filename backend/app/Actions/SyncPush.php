@@ -17,6 +17,8 @@ use App\Models\CustomField;
 use App\Models\Enrollment;
 use App\Models\Guardian;
 use App\Models\Institute;
+use App\Models\Lesson;
+use App\Models\LessonSession;
 use App\Models\MemorizationLog;
 use App\Models\PersonalTrait;
 use App\Models\Student;
@@ -99,6 +101,10 @@ class SyncPush
         private readonly SyncRecorder $recorder,
         private readonly AwardStudentBadge $awardBadge,
         private readonly RevokeStudentBadge $revokeBadge,
+        private readonly OpenLessonSession $openLessonSession,
+        private readonly TakeLessonAttendance $takeLessonAttendance,
+        private readonly CompleteLessonSession $completeLessonSession,
+        private readonly LockLessonSession $lockLessonSession,
     ) {}
 
     /**
@@ -317,6 +323,10 @@ class SyncPush
             'student.save' => $this->applySaveStudent($op, $instituteId, $deviceUuid),
             'enrollment.save' => $this->applyEnrollStudent($op, $instituteId),
             'student.transfer' => $this->applyTransferStudent($op, $user, $instituteId),
+            'lesson.session.open' => $this->applyOpenLessonSession($op, $user, $instituteId),
+            'lesson.attendance.take' => $this->applyTakeLessonAttendance($op, $user, $instituteId),
+            'lesson.session.complete' => $this->completeLessonSession->handle($this->lessonSession($op, $user, $instituteId), $user),
+            'lesson.session.lock' => $this->lockLessonSession->handle($this->lessonSession($op, $user, $instituteId)),
             default => throw new RuntimeException("نوع عملية غير معروف: {$op['type']}"),
         };
     }
@@ -360,6 +370,11 @@ class SyncPush
 
             // م.10.1: والتقييدُ بحلقات الأستاذ وبما أذن به المعهد في AwardStudentBadge نفسه.
             'badge.award', 'badge.revoke' => 'badges.award',
+
+            // ✅ م.12.1 — الدروسُ الجماعية لا تتقيّد بحلقات الأستاذ (assertWithinTeacherCircles يتركها): المأذونُ
+            // له يسجّل لأي طالبٍ في معهده. والقفلُ لمن يدير الدروس.
+            'lesson.session.open', 'lesson.attendance.take', 'lesson.session.complete' => 'lessons.attendance',
+            'lesson.session.lock' => 'lessons.manage',
             default => null,
         };
 
@@ -952,6 +967,90 @@ class SyncPush
             'pending_ops' => $queue['pending'] ?? null,
             'failed_ops' => $queue['failed'] ?? null,
         ], fn ($value) => $value !== null));
+    }
+
+    /**
+     * ✅ م.12.1
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function applyOpenLessonSession(array $op, User $user, int $instituteId): LessonSession
+    {
+        return $this->openLessonSession->handle(
+            $this->lesson($op['lesson_uuid'] ?? '', $instituteId),
+            $op['session_date'] ?? null,
+            $user,
+            $op['uuid'] ?? null,
+        );
+    }
+
+    /**
+     * ✅ م.12.1 — طالبٌ مجهولٌ يُرفض كما في `attendance.take`، والمحذوفُ يُتخطّى.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function applyTakeLessonAttendance(array $op, User $user, int $instituteId): LessonSession
+    {
+        $session = $this->lessonSession($op, $user, $instituteId);
+        $rows = [];
+
+        foreach ($op['attendances'] ?? [] as $row) {
+            $student = Student::withTrashed()->where('uuid', $row['student_uuid'] ?? '')->where('institute_id', $instituteId)->first();
+
+            if ($student === null) {
+                throw new RuntimeException('في هذا التسجيل طالبٌ غير موجود على الخادم، لعلّ تسجيله لم يُقبل بعد.');
+            }
+
+            if ($student->trashed()) {
+                continue;
+            }
+
+            $rows[$student->id] = [
+                'status' => $row['status'] ?? null,
+                'late_minutes' => $row['late_minutes'] ?? null,
+                'method' => $row['method'] ?? null,
+                'note' => $row['note'] ?? null,
+                'recorded_at' => $this->serverTime($row['recorded_at'] ?? null),
+            ];
+        }
+
+        return $this->takeLessonAttendance->handle($session, $rows, $user);
+    }
+
+    private function lesson(string $uuid, int $instituteId): Lesson
+    {
+        return Lesson::withTrashed()->where('uuid', $uuid)->where('institute_id', $instituteId)->firstOrFail();
+    }
+
+    /**
+     * موعدُ الدرس بمعرّفه، أو بمفتاحه الطبيعي (lesson_uuid, session_date) — وإن لم يوجد بعدُ فُتح: جهازٌ يسجّل
+     * أوف-لاين يصفّ الفتحَ قبل التسجيل، لكنّ جهازاً آخر سبقه يحمل معرّفاً آخر (نظيرُ attendanceSession).
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function lessonSession(array $op, User $user, int $instituteId): LessonSession
+    {
+        if (filled($op['session_uuid'] ?? null)) {
+            $session = LessonSession::query()
+                ->where('uuid', $op['session_uuid'])
+                ->whereHas('lesson', fn ($query) => $query->where('institute_id', $instituteId))
+                ->first();
+
+            if ($session !== null) {
+                return $session;
+            }
+        }
+
+        if (filled($op['lesson_uuid'] ?? null) && filled($op['session_date'] ?? null)) {
+            return $this->openLessonSession->handle(
+                $this->lesson($op['lesson_uuid'], $instituteId),
+                $op['session_date'],
+                $user,
+                $op['session_uuid'] ?? null,
+            );
+        }
+
+        throw (new ModelNotFoundException)->setModel(LessonSession::class, [$op['session_uuid'] ?? null]);
     }
 
     private function student(string $uuid, int $instituteId): Student

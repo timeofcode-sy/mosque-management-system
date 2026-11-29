@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
 use App\Http\Controllers\Api\V1\Admin\InstitutePlanController;
 use App\Http\Controllers\Api\V1\Admin\InstituteWorkbookController;
+use App\Http\Controllers\Api\V1\Admin\LessonsAdminController;
 use App\Http\Controllers\Api\V1\Admin\LibraryAdminController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
@@ -257,6 +258,18 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/readers/{uuid}', [LibraryAdminController::class, 'reader']);
             });
 
+            // ✅ م.12.1 — الدروسُ الجماعية: التصنيفاتُ والدروسُ وإعدادُ نقاطها. والتسجيلُ في sync/push (`lesson.*`).
+            Route::middleware('permission:lessons.manage')->prefix('/lessons')->group(function (): void {
+                Route::get('/', [LessonsAdminController::class, 'overview']);
+                Route::put('/settings', [LessonsAdminController::class, 'updateSettings']);
+                Route::post('/categories', [LessonsAdminController::class, 'storeCategory']);
+                Route::put('/categories/{uuid}', [LessonsAdminController::class, 'updateCategory']);
+                Route::delete('/categories/{uuid}', [LessonsAdminController::class, 'destroyCategory']);
+                Route::post('/', [LessonsAdminController::class, 'store']);
+                Route::put('/{uuid}', [LessonsAdminController::class, 'update']);
+                Route::delete('/{uuid}', [LessonsAdminController::class, 'destroy']);
+            });
+
             Route::middleware('permission:badges.manage')->group(function (): void {
                 Route::post('/badges', [BadgeAdminController::class, 'store']);
                 Route::put('/badges/{uuid}', [BadgeAdminController::class, 'update']);
@@ -306,6 +319,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/children/{student}/badges', [GuardianController::class, 'childBadges']);
             // م.10.2 — ملفُّ الابن القرائي (يعيد 404 إن كانت المكتبة موقوفة).
             Route::get('/children/{student}/library', [GuardianController::class, 'childLibrary']);
+            // ✅ م.12.1 — سجلُّ الابن في الدروس الجماعية.
+            Route::get('/children/{student}/lessons', [GuardianController::class, 'childLessons']);
             Route::get('/excuses', [GuardianController::class, 'excuses']);
             Route::get('/announcements', [GuardianController::class, 'announcements']);
             Route::post('/excuses', [GuardianController::class, 'submitExcuse']);
@@ -327,6 +342,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/me/badges', [StudentSelfController::class, 'badges']);
             // م.10.2 — «مكتبتي»: ملفّه القرائي، وتصفّحُ الفهرس، ولوحةُ مستواه.
             Route::get('/me/library', [StudentSelfController::class, 'library']);
+            // ✅ م.12.1 — سجلُّه في الدروس الجماعية.
+            Route::get('/me/lessons', [StudentSelfController::class, 'lessons']);
             Route::get('/me/library/catalog', [StudentSelfController::class, 'libraryCatalog']);
             Route::get('/me/library/leaderboard', [StudentSelfController::class, 'libraryLeaderboard']);
         });

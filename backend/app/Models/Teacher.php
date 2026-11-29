@@ -23,7 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'institute_id', 'user_id', 'display_name', 'phone', 'national_id', 'birth_date',
     'specialization', 'qualification', 'photo_path', 'address', 'hired_on', 'status', 'notes',
-    'can_conduct_exams', 'can_recite_hadith', 'can_recite_mutun',
+    'can_conduct_exams', 'can_recite_hadith', 'can_recite_mutun', 'can_take_lesson_attendance',
 ])]
 #[ObservedBy(TeacherObserver::class)]
 class Teacher extends Model implements Syncable
@@ -43,6 +43,7 @@ class Teacher extends Model implements Syncable
             'can_conduct_exams' => 'boolean',
             'can_recite_hadith' => 'boolean',
             'can_recite_mutun' => 'boolean',
+            'can_take_lesson_attendance' => 'boolean',
         ];
     }
 
@@ -57,6 +58,7 @@ class Teacher extends Model implements Syncable
         'exams.conduct' => 'can_conduct_exams',
         'recitations.hadith' => 'can_recite_hadith',
         'recitations.mutun' => 'can_recite_mutun',
+        'lessons.attendance' => 'can_take_lesson_attendance',
     ];
 
     /**
@@ -68,6 +70,7 @@ class Teacher extends Model implements Syncable
         'can_conduct_exams' => 'إجراء الاختبارات',
         'can_recite_hadith' => 'إضافة وتعديل تسميع الحديث',
         'can_recite_mutun' => 'إضافة وتعديل تسميع المتون',
+        'can_take_lesson_attendance' => 'تسجيل حضور الدروس الجماعية',
     ];
 
     /**

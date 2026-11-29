@@ -58,6 +58,8 @@ new #[Title('الأساتذة')] class extends Component {
 
     public bool $can_recite_mutun = false;
 
+    public bool $can_take_lesson_attendance = false;
+
     /** 🔄 1.1.0 — الصورةُ داخل الاستمارة لا إجراءً منفصلاً. */
     public $photo = null;
 
@@ -106,6 +108,7 @@ new #[Title('الأساتذة')] class extends Component {
         $this->can_conduct_exams = true;
         $this->can_recite_hadith = false;
         $this->can_recite_mutun = false;
+        $this->can_take_lesson_attendance = false;
         $this->resetValidation();
 
         Flux::modal('teacher-form')->show();
@@ -129,6 +132,7 @@ new #[Title('الأساتذة')] class extends Component {
         $this->can_conduct_exams = (bool) $teacher->can_conduct_exams;
         $this->can_recite_hadith = (bool) $teacher->can_recite_hadith;
         $this->can_recite_mutun = (bool) $teacher->can_recite_mutun;
+        $this->can_take_lesson_attendance = (bool) $teacher->can_take_lesson_attendance;
         $this->photo = null;
         $this->existingPhotoPath = $teacher->photo_path;
         $this->customFields = $teacher->customFieldValues()

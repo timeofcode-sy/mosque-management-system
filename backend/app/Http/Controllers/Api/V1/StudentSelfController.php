@@ -20,9 +20,11 @@ use App\Queries\ReaderProfileQuery;
 use App\Queries\RecitationLogQuery;
 use App\Queries\StudentBadgesQuery;
 use App\Queries\StudentBehaviorQuery;
+use App\Queries\StudentLessonsQuery;
 use App\Queries\StudentPointsQuery;
 use App\Queries\StudentProfileQuery;
 use App\Queries\StudentStandingQuery;
+use App\Support\InstituteFeatures;
 use App\Support\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -138,6 +140,20 @@ class StudentSelfController extends Controller
     /**
      * الطالبُ ومكتبةُ معهده مفعّلة — وإلا 404 كأن المكتبة لا وجود لها.
      */
+    /**
+     * ✅ م.12.1 — سجلُّه في الدروس الجماعية (404 إن كانت موقوفة في معهده).
+     */
+    public function lessons(Request $request, StudentLessonsQuery $lessons): JsonResponse
+    {
+        $student = $this->student($request);
+
+        if (! InstituteFeatures::enabled($student->institute, 'lessons')) {
+            throw new NotFoundHttpException('الدروس الجماعية غير مفعّلة في هذا المعهد.');
+        }
+
+        return response()->json(['data' => $lessons->for($student)]);
+    }
+
     private function libraryStudent(Request $request): Student
     {
         $student = $this->student($request);

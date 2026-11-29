@@ -413,6 +413,7 @@ class InstituteContentController extends Controller
             'can_conduct_exams' => (bool) $teacher->can_conduct_exams,
             'can_recite_hadith' => (bool) $teacher->can_recite_hadith,
             'can_recite_mutun' => (bool) $teacher->can_recite_mutun,
+            'can_take_lesson_attendance' => (bool) $teacher->can_take_lesson_attendance,
             // مفتاحُها uuid الواصفة — كما تُرسَل في الحفظ.
             'custom_fields' => $teacher->customFieldValues
                 ->filter(fn ($value) => $value->customField !== null)
