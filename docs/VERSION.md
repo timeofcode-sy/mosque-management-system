@@ -16,6 +16,26 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.5.0 - build 31 - 2026-11-30
+
+Commit `be83e1e` - apps: mobile, windows, mobile_play
+
+- الدروس الجماعية: دروس ومحاضرات لعدة حلقات أو للمعهد كله، لمرة واحدة أو أسبوعية، تجمعها تصنيفات
+- تسجيل حضور الدروس بمسح بطاقة الطالب بكاميرا الجوال، أو بالبحث عن اسمه أو رقمه، أو من القائمة، حتى دون اتصال
+- إداريون وأساتذة يأذن لهم المعهد من بطاقاتهم يسجلون الحضور، وإنهاء الدرس يسجل الغياب لمن لم يحضر
+- بطاقات QR للطلاب بشعار المسجد واسمه وألوانه، عشر في كل صفحة A4، من اللوحة والتطبيق
+- نقاط لحضور الدروس، وتقارير حضور تطبع، وسجل الدروس للطالب وولي الأمر
+- إصلاح: الطالب المنقول أو المحذوف أو المنسحب لم يعد يظهر في كشف حلقته القديمة، وتتطابق الأعداد بين التطبيق واللوحة
+
+English:
+
+- Group lessons: lessons and talks for several circles or the whole institute, once or weekly, grouped in categories
+- Lesson attendance by scanning the student card with the phone camera, searching a name or number, or from the list, even offline
+- Staff and the teachers an institute allows on their card record attendance, and ending a lesson marks the rest absent
+- QR cards for students with the mosque logo, name and colours, ten per A4 page, from the panel and the app
+- Points for lesson attendance, printable attendance reports, and the lesson record for students and guardians
+- Fix: a transferred, deleted or withdrawn student no longer shows in the old circle roll, and counts match between the app and the panel
+
 ### 1.4.1 - build 30 - 2026-11-25
 
 Commit `15e08fc` - apps: mobile, windows, mobile_play
