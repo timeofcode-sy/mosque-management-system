@@ -1,3 +1,4 @@
+import '../../../widgets/lessons/lessons_record_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
@@ -105,6 +106,16 @@ class _More extends StatelessWidget {
             label: 'مكتبتي',
             subtitle: 'ما أقرؤه ورفّي ولوحة تميّز مستواي',
             onTap: () => openLibrary(context),
+          ),
+        // ✅ م.12.7 — سجلُّه في الدروس الجماعية.
+        if (snapshot?.lessonsEnabled ?? false)
+          MoreEntry(
+            icon: NzIcons.mosque,
+            label: 'دروسي الجماعية',
+            subtitle: 'حضوري في الدروس والمحاضرات ونقاطها',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => LessonsRecordScreen(load: () async => (await AppScope.of(context).repository.lessons()).ui),
+            )),
           ),
       ],
       onSignOut: session.signOut,

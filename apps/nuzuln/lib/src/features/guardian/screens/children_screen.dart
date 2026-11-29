@@ -1,3 +1,4 @@
+import '../../../widgets/lessons/lessons_record_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
@@ -167,6 +168,19 @@ class _ChildCard extends StatelessWidget {
     );
   }
 
+  void _openLessons(BuildContext context) {
+    final repository = AppScope.of(context).repository;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LessonsRecordScreen(
+          ownerName: child.fullName.split(' ').first,
+          load: () async => (await repository.lessonsOf(child.uuid)).ui,
+        ),
+      ),
+    );
+  }
+
   void _openLibrary(BuildContext context) {
     final repository = AppScope.of(context).repository;
 
@@ -267,6 +281,16 @@ class _ChildCard extends StatelessWidget {
                       onPressed: () => _openLibrary(context),
                       icon: const NzIcon(NzIcons.book, size: 16),
                       label: const Text('القراءة', overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                // ✅ م.12.7 — حضورُ الابن في الدروس الجماعية.
+                if (AppScope.of(context).session.snapshot?.lessonsEnabled ?? false)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                      onPressed: () => _openLessons(context),
+                      icon: const NzIcon(NzIcons.mosque, size: 16),
+                      label: const Text('الدروس', overflow: TextOverflow.ellipsis),
                     ),
                   ),
               ],

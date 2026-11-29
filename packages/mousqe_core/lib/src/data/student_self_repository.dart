@@ -10,6 +10,7 @@ import '../models/recitation_log_entry.dart';
 import '../models/student_points_summary.dart';
 import '../models/student_behavior.dart';
 import '../models/student_standing.dart';
+import 'lessons_admin_repository.dart';
 import 'snapshot_store.dart';
 
 /// ما يقرؤه الطالبُ **عن نفسه** — ومصدرُه REST وحده ✅ م.8.1.
@@ -127,6 +128,15 @@ class StudentSelfRepository {
       key: 'student.me.badges',
       fetch: () async => (await _apiClient.studentBadges()).data,
       decode: (json) => BadgeCabinet.fromJson(_data(json)),
+    );
+  }
+
+  /// ✅ م.12.7 — سجلُّه في الدروس الجماعية: ملخّصُ حالاته ونقاطُها ومواعيدُه.
+  Future<Snapshot<StudentLessonsRecord>> lessons() {
+    return _snapshots.read(
+      key: 'student.me.lessons',
+      fetch: () async => (await _apiClient.studentLessons()).data,
+      decode: (json) => StudentLessonsRecord.fromJson(_data(json)),
     );
   }
 

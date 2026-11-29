@@ -96,6 +96,8 @@ mv -Tf "$APP_LINK.next" "$APP_LINK"
 
 # ما كتبته النسخةُ السابقة بين الترحيل والتبديل يُرقَّم الآن، وإلا لم يره جهاز (SyncAuditCommand).
 "$PHP" artisan sync:audit --no-interaction || echo "تنبيه: فحصُ المزامنة أبلغ عن خلل، راجع Sentry"
+# 🔄 1.5.0 — تسجيلاتُ من خرج من حلقته تُنهى فوراً، لا في أوّل ليلة (RepairEnrollmentsCommand). وتكرارُه لا يغيّر شيئاً.
+"$PHP" artisan enrollments:repair --no-interaction || echo "تنبيه: تعذّر إصلاحُ التسجيلات، ويُعاد ليلاً"
 [ -n "$CURRENT" ] && [ "$CURRENT" != "releases/$RELEASE_NAME" ] && echo "$CURRENT" > "$SHARED/previous-release"
 touch "$NEW"
 echo "الآن: $(readlink "$APP_LINK")"

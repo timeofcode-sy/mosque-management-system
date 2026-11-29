@@ -1,6 +1,6 @@
 # المرحلة 12: الدروس الجماعية وبطاقات QR للطلاب · مقسَّمة ثمانية
 
-الحالة: **2026-11-29**. وافق المالك على الخطة، والعمل على الفرع `feat/phase-12-lessons`.
+الحالة: **2026-11-30**. نُفّذت المراحل كلُّها على الفرع `feat/phase-12-lessons`، وتصدر في 1.5.0.
 
 | المرحلة | النطاق | الحالة |
 |---|---|---|
@@ -9,10 +9,10 @@
 | **12.1** | الخادم: الجداول، والعمليات، والمزامنة، وREST، والنقاط | ✅ `29b4d65` · [CHECKPOINT-PHASE-12.1.MD](../checkpoints/CHECKPOINT-PHASE-12.1.MD) |
 | **12.2** | اللوحة: إدارة الدروس، وصفحة التسجيل، وطباعة البطاقات، والتقارير | ✅ `7f1d1aa` · [CHECKPOINT-PHASE-12.2.MD](../checkpoints/CHECKPOINT-PHASE-12.2.MD) |
 | **12.3** | `mousqe_core`: drift v14، والمستودعات، والنقاط المحلية | ✅ `4e73098` · [CHECKPOINT-PHASE-12.3.MD](../checkpoints/CHECKPOINT-PHASE-12.3.MD) |
-| **12.4** | التطبيق: شاشات الإدارة، وشاشة التسجيل، ومدخل الأستاذ | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
+| **12.4** | التطبيق: شاشات الإدارة، وشاشة التسجيل، ومدخل الأستاذ | ✅ `fdeb667` · [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
 | **12.5** | مسح QR بالكاميرا، وقارئ USB على ويندوز | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
 | **12.6** | PDF البطاقات وتقارير الدروس في التطبيق | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
-| **12.7** | ولي الأمر والطالب، والوثائق، والإصدار والنشر | ⏳ |
+| **12.7** | ولي الأمر والطالب، والوثائق، والإصدار والنشر | ✅ [CHECKPOINT-PHASE-12.7.MD](../checkpoints/CHECKPOINT-PHASE-12.7.MD) |
 
 > نظائر هذا الملف: [PHASE-11-STAGES.MD](PHASE-11-STAGES.MD)، [PHASE-10-STAGES.MD](PHASE-10-STAGES.MD).
 > وكل مرحلة فرعية تُغلق بنقطة تفتيش `docs/checkpoints/CHECKPOINT-PHASE-12.N.MD`، ويُحدَّث هذا الجدول بحالتها ورقم الـcommit.

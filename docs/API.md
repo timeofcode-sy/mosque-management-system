@@ -958,6 +958,25 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 
 ---
 
+### 3.14 الدروسُ الجماعية ✅ م.12.1
+
+| النقطة | الصلاحية | ما تعيده |
+|---|---|---|
+| `GET /admin/lessons` | `lessons.manage` | `settings.points`، والتصنيفاتُ بعدد دروسها، والدروس |
+| `PUT /admin/lessons/settings` | `lessons.manage` | `{points: {present, late, excused, absent}}` |
+| `POST\|PUT\|DELETE /admin/lessons/categories[/{uuid}]` | `lessons.manage` | التصنيف. حذفُه يترك دروسَه بلا تصنيف |
+| `POST\|PUT\|DELETE /admin/lessons[/{uuid}]` | `lessons.manage` | الدرس: `title` · `category_uuid` · `presenter_name` · `presenter_teacher_uuid` · `location` · `description` · `audience` · `circle_uuids` · `schedule` · `starts_on` · `ends_on` · `weekdays` · `start_time` · `end_time` · `points` · `is_active` |
+| `GET /student/me/lessons` | دورُ الطالب | `{summary, points, records[]}`، و404 إن أطفأ المعهدُ الميزة |
+| `GET /guardian/children/{student}/lessons` | دورُ وليّ الأمر | كالسابق لابنه |
+| `GET /sync/snapshot?table=` 🆕 1.5.0 | `sync.pull` | صورةُ جدولٍ من جداول الكشف (`SyncSnapshot::TABLES`) — `{table, server_seq, rows[]}` |
+
+و`/bootstrap` يحمل `institute.lessons` = `{enabled, points}`.
+
+**عملياتُ الطابور** (§6): `lesson.session.open` (`uuid` · `lesson_uuid` · `session_date`)، و`lesson.attendance.take`
+(`session_uuid` · `lesson_uuid` · `session_date` · `attendances[]`: `student_uuid` · `status` · `late_minutes`؟ · `method` ·
+`recorded_at`)، و`lesson.session.complete` و`lesson.session.lock` (`session_uuid` · `lesson_uuid` · `session_date`). الموعدُ
+يُصل بمعرّفه أو بمفتاحه الطبيعي، ويُفتح إن لم يوجد.
+
 ## 6. أنواع عمليات `sync/push`
 
 الغلاف واحد لكل الأنواع (`op_uuid` + `type` مطلوبان، والباقي حسب النوع)، ودورة الدفع وقواعد
@@ -1016,6 +1035,8 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `student.save` · `enrollment.save` · `student.transfer` · `excuse.review` | `students.manage` · `enrollments.manage` · `transfers.manage` · `excuses.review` |
 | `recitation.save` · `recitation.delete` **لبند حديثٍ أو متن** 🔄 2026-10-23 | `recitations.hadith` أو `recitations.mutun` — يحرسها `SaveRecitation`/`DeleteRecitation` نفساهما فتسري على اللوحة أيضاً. يملكها المشرفُ فما فوق بدوره، والأستاذُ بإذنٍ من بطاقته (`Teacher::PERMISSIONS`) |
 | `badge.award` · `badge.revoke` ✅ م.10.4 | `badges.award` — وحدودُ الأستاذ (حلقاتُه، والشاراتُ المأذونة) في `AwardStudentBadge` نفسِه |
+| `lesson.session.open` · `lesson.attendance.take` · `lesson.session.complete` ✅ م.12.1 | `lessons.attendance` — **ولا تتقيّد بحلقات الأستاذ**: المأذونُ له يسجّل لأي طالبٍ في معهده |
+| `lesson.session.lock` ✅ م.12.1 | `lessons.manage` |
 | ما عداها | كما كان: `sync.push` على المسار وحدها |
 
 ### 🔄 1.3.0 — الأستاذُ يكتب في حلقاته وحدها
@@ -1043,6 +1064,7 @@ institute() = ترويسة X-Institute إن وصلت  ⇒ يُتحقَّق أن�
 | `exams.conduct` | `can_conduct_exams` (افتراضيّها `true`) | `POST /teacher/exams` — سجلُّ السبر يبقى مقروءاً بدونها |
 | `recitations.hadith` | `can_recite_hadith` (افتراضيّها `false`) | قسمُ «الحديث» في صفحة التسميع |
 | `recitations.mutun` | `can_recite_mutun` (افتراضيّها `false`) | قسمُ «المتون» في صفحة التسميع |
+| `lessons.attendance` ✅ م.12.1 | `can_take_lesson_attendance` (افتراضيّها `false`) | تسجيلُ حضور الدروس الجماعية (`lesson.*`) |
 
 يملكها المشرفُ فما فوق بأدوارهم. وللأستاذ تُقرأ من صفّه في `Gate::define` (`AppServiceProvider::configureTeacherPermissions`)
 بعد أن يعيد فحصُ spatie `null`، فتظهر في `permissions` من `/bootstrap` كأيّ صلاحية، وبها يبني التطبيقان الشاشة.

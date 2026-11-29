@@ -205,7 +205,7 @@ institutes (معهد)
 | `attendance_session_id` | مرتبطة بجلسة (فتخضع لقفلها) أو مستقلّة |
 | `awarded_by` · `awarded_on` | من منح ومتى |
 
-### مصادر النقاط — خمسةٌ، وسادسٌ للمكتبة 🔄 م.10.2
+### مصادر النقاط — خمسةٌ، وسادسٌ للمكتبة 🔄 م.10.2، وسابعٌ للدروس الجماعية 🔄 م.12.1
 
 | المصدر | من أين | مخزَّن؟ |
 |---|---|---|
@@ -339,6 +339,29 @@ institutes ─< library_challenges ─< library_challenge_completions >─ stude
 
 **ومفتاحان جديدان في `institutes.settings`**: `library` (`LibrarySettings`) و`badges` (`BadgeSettings`
 — `week_ends_on` و`notify`).
+
+---
+
+## 6.9 الدروسُ الجماعية 🆕 م.12
+
+التفصيلُ والقرارات في [PHASE-12-STAGES.MD](phases/PHASE-12-STAGES.MD). كلُّ الجداول الخمسة في ملف المعهد، بـ`uuid`،
+و🔄 **تُزامَن** كلُّها. وأعمدةُ المستخدم (`created_by` · `opened_by` · `recorded_by`) أرقامٌ مجرّدة: جدولُ الحسابات مركزيّ.
+
+```text
+institutes ─< lesson_categories ─< lessons ─< lesson_circles >─ circles
+                                   lessons ─< lesson_sessions ─< lesson_attendances >─ students
+```
+
+| الجدول | الأعمدة | ملاحظة |
+|---|---|---|
+| `lesson_categories` | `institute_id` · `name` · `color` · `sort_order` · `is_active` · `notes` | حذفُه يترك دروسَه بلا تصنيف |
+| `lessons` | `institute_id` · `lesson_category_id` · `title` · `presenter_name` · `presenter_teacher_id` · `location` · `description` · `audience` (`institute`\|`circles`) · `schedule` (`once`\|`weekly`) · `starts_on` · `ends_on` · `weekdays` (json، 0 = الأحد) · `start_time` · `end_time` · `points` (json) · `is_active` · `created_by` | `points` تتجاوز `institutes.settings['lessons']` |
+| `lesson_circles` | `lesson_id` · `circle_id` | فريدٌ على الاثنين، بلا حذفٍ ليّن |
+| `lesson_sessions` | `lesson_id` · `session_date` · `status` (`draft`\|`completed`\|`locked`) · `opened_by` · `completed_at` · `notes` | **فريدٌ على (`lesson_id`, `session_date`)** |
+| `lesson_attendances` | `lesson_session_id` · `student_id` · `status` · `late_minutes` · `method` (`scan`\|`search`\|`list`\|`completion`) · `note` · `recorded_by` · `recorded_at` | فريدٌ على (الموعد، الطالب) |
+
+**وعمودٌ في `teachers`:** `can_take_lesson_attendance` (افتراضيّه `false`) — إذنُ الأستاذ بتسجيل حضور الدروس.
+**ومفتاحٌ في `institutes.settings`:** `lessons` (`LessonSettings` — `points`).
 
 ---
 

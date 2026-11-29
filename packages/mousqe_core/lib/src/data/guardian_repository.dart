@@ -11,6 +11,7 @@ import '../models/guardian_excuse.dart';
 import '../models/juz_exam_entry.dart';
 import '../models/recitation_log_entry.dart';
 import '../models/student_behavior.dart';
+import 'lessons_admin_repository.dart';
 import 'snapshot_store.dart';
 
 /// ما يقرؤه وليُّ الأمر عن أبنائه — **ومصدرُه REST وحده**.
@@ -127,6 +128,15 @@ class GuardianRepository {
   }
 
   /// م.10.4 — ملفُّ الابن القرائي. والمكتبةُ الموقوفة تعيد 404 فيصل خطأً لا لقطةً قديمة.
+  /// ✅ م.12.7 — سجلُّ الابن في الدروس الجماعية.
+  Future<Snapshot<StudentLessonsRecord>> lessonsOf(String childUuid) {
+    return _snapshots.read(
+      key: 'guardian.child.$childUuid.lessons',
+      fetch: () async => (await _apiClient.guardianChildLessons(childUuid)).data,
+      decode: (json) => StudentLessonsRecord.fromJson(_data(json)),
+    );
+  }
+
   Future<Snapshot<ReaderProfile>> libraryOf(String childUuid) {
     return _snapshots.read(
       key: 'guardian.child.$childUuid.library',
