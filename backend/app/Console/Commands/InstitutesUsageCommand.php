@@ -215,6 +215,12 @@ class InstitutesUsageCommand extends Command
      */
     private function warning(array $report): ?string
     {
+        // ✅ 2026-11-30 — بلا حصّةٍ مضبوطة فالرقمُ قرصُ الخادم المشترك كلِّه لا حصّةُ الحساب: نبّه 74% وحصّتُنا 2%.
+        // فيُعرض ولا يُنبَّه به؛ التنبيهُ لما قيس مقابل الحصّة وحده.
+        if (blank(config('nuzuln.tenancy.usage.disk_quota_gb')) && blank(config('nuzuln.tenancy.usage.inode_quota'))) {
+            return null;
+        }
+
         $thresholds = collect((array) config('nuzuln.tenancy.usage.warn_at', [60, 80]))->map(fn ($value): float => (float) $value)->sortDesc();
         $lines = [];
 

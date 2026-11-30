@@ -18,6 +18,9 @@ use Throwable;
  */
 class FcmPushNotifier implements PushNotifier
 {
+    /** أقصى ما يقبله FCM في رسالةٍ متعدّدة الوجهات. */
+    public const int BATCH = 500;
+
     public function __construct(private Messaging $messaging) {}
 
     public function send(array $tokens, PushMessage $message): int
@@ -32,19 +35,25 @@ class FcmPushNotifier implements PushNotifier
             ->withNotification(Notification::create($message->title, $message->body))
             ->withData($message->data);
 
-        try {
-            $report = $this->messaging->sendMulticast($cloudMessage, $tokens);
-        } catch (Throwable $error) {
-            // لا يُرمى: الإشعارُ أثرٌ جانبيٌّ لفعلٍ نجح، وإسقاطُ تسجيلِ غيابٍ لأن
-            // FCM لم يستجب يقلب الأولوية.
-            Log::warning('تعذّر إرسال إشعار FCM.', ['error' => $error->getMessage()]);
+        $delivered = 0;
 
-            return 0;
+        // ✅ 2026-11-30 — FCM يقبل 500 توكنٍ في الدفعة: إعلانٌ للمعهد كلِّه يتجاوزها.
+        foreach (array_chunk($tokens, self::BATCH) as $batch) {
+            try {
+                $report = $this->messaging->sendMulticast($cloudMessage, $batch);
+            } catch (Throwable $error) {
+                // لا يُرمى: الإشعارُ أثرٌ جانبيٌّ لفعلٍ نجح، وإسقاطُ تسجيلِ غيابٍ لأن
+                // FCM لم يستجب يقلب الأولوية.
+                Log::warning('تعذّر إرسال إشعار FCM.', ['error' => $error->getMessage()]);
+
+                continue;
+            }
+
+            $this->forgetDeadTokens([...$report->invalidTokens(), ...$report->unknownTokens()]);
+            $delivered += $report->successes()->count();
         }
 
-        $this->forgetDeadTokens([...$report->invalidTokens(), ...$report->unknownTokens()]);
-
-        return $report->successes()->count();
+        return $delivered;
     }
 
     /**

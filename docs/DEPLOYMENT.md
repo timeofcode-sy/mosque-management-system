@@ -486,8 +486,9 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 | `TURNSTILE_SITE_KEY` و`TURNSTILE_SECRET_KEY` | فارغان | حماية Cloudflare Turnstile لصفحة التسجيل (يُنصح بها قبل فتح التسجيل) |
 | `TENANCY_MAX_STUDENTS` و`_TEACHERS` و`_CIRCLES` و`_ADMINS` | 1000 و100 و100 و10 | حدود المعهد الذي يسجّل نفسه، ويعدّلها الفريق لكل معهد |
 | `TENANCY_ARCHIVE_GRACE_DAYS` | 30 | مهلة المعهد الذي أغلقه مديره قبل حذفه |
-| `TENANCY_DISK_QUOTA_GB` و`TENANCY_INODE_QUOTA` | فارغان | **حصّة الاستضافة من hPanel.** PHP لا يراها، فبدونها يُقاس قرص الخادم كله ولا تُقاس الـinodes |
+| `TENANCY_DISK_QUOTA_GB` و`TENANCY_INODE_QUOTA` | فارغان | **حصّة الاستضافة من hPanel** (100 و2000000 في Startup). PHP لا يراها، فبدونها يُعرض قرصُ الخادم المشترك كلُّه **ولا يُنبَّه به** |
 | `TENANCY_USAGE_PATH` | `$HOME` | المجلّد الذي يُقاس مقابل الحصّة |
+| `FIREBASE_CREDENTIALS` | فارغ | **مسارُ مفتاح خدمة Firebase** (مشروع `mousqe`)، خارج مجلد الويب: `…/shared/firebase-credentials.json` بصلاحية 600. بدونه لا يُرسل إشعارٌ أبداً (`NullPushNotifier`) |
 | `TENANCY_INACTIVE_WARN_DAYS` و`_ARCHIVE_DAYS` و`_PURGE_DAYS` | 30 و60 و120 | الخمول: تنبيه، ثم أرشفة وحذف آليّان لمعهد سجّل نفسه ولم يبدأ قط |
 
 **الأوامر الليلية:**
@@ -496,6 +497,7 @@ bash ~/domains/nuzuln.com/nuzuln/deploy/hostinger/rollback.sh v1.0.0-beta.10-web
 |---|---|---|
 | 05:00 | `institutes:usage` | يحدّث آخر نشاط لكل معهد، ويقيس السعة، وينبّه في Telegram عند 60% و80%. التقرير في «لوحة المعاهد» |
 | 05:20 | `institutes:prune-inactive` | ينبّه على الخامل، ويؤرشف ما سجّل نفسه ولم يبدأ، ويحذف ما حانت مهلته بعد نسخة أخيرة إلى Telegram. تجربة بلا أثر: `--dry-run` |
+| كل 5 دقائق | `announcements:notify-due` | الإعلانُ المجدول يُشعَر جمهورُه (الطلاب، أولياء الأمور، الأساتذة) حين يحين. والمنشورُ فوراً يُرسل عند نشره، ومرّةً واحدة لكل إعلان |
 
 **الحذف النهائي في `per_institute` وحده.** على MySQL يرفض ويُبلّغ، فلا يُحذف شيء قبل النقل (CUTOVER.md).
 

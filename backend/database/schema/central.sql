@@ -146,6 +146,7 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (82, '2026_11_24_12
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (83, '2026_11_24_130000_add_institute_self_service_permissions', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (84, '2026_11_29_100000_create_lesson_tables', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (85, '2026_11_29_100100_add_lesson_permissions', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (86, '2026_11_30_100000_create_announcement_notifications_table', 1);
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (1, 'institutes.view', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (2, 'institutes.manage', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');
 INSERT INTO "permissions" ("id", "name", "guard_name", "created_at", "updated_at") VALUES (3, 'institutes.overview', 'web', '2026-11-23 00:00:00', '2026-11-23 00:00:00');

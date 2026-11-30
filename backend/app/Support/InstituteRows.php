@@ -40,6 +40,7 @@ class InstituteRows
 
         return [
             'absence_excuses' => $students,
+            'announcement_notifications' => "announcement_id IN (SELECT id FROM announcements WHERE {$own})",
             'announcements' => $own,
             'attendance_sessions' => "course_circle_id IN ({$courseCircles})",
             'attendances' => "attendance_session_id IN ({$sessions})",

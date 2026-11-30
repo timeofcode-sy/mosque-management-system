@@ -16,6 +16,8 @@ use App\Models\User;
  */
 class PublishAnnouncement
 {
+    public function __construct(private readonly NotifyAnnouncementAudience $notify) {}
+
     /**
      * @param  array{title: string, body: string, scope: string, scope_ids?: array<int|string>|null, audience?: array<int, string>|null, published_at?: string|null}  $attributes
      */
@@ -46,10 +48,14 @@ class PublishAnnouncement
 
         if ($existing !== null) {
             $existing->update($payload);
-
-            return $existing->refresh();
+            $announcement = $existing->refresh();
+        } else {
+            $announcement = Announcement::create([...$payload, 'created_by' => $author?->id]);
         }
 
-        return Announcement::create([...$payload, 'created_by' => $author?->id]);
+        // ✅ 2026-11-30 — منشورٌ الآن ⇒ يُشعَر جمهورُه فوراً؛ والمجدولُ حين يحين (announcements:notify-due). ومرّةً واحدة.
+        $this->notify->handle($announcement);
+
+        return $announcement;
     }
 }

@@ -76,3 +76,12 @@ Schedule::command('institutes:prune-inactive')
     ->skip(Demo::enabled(...))
     ->withoutOverlapping()
     ->onFailure(fn () => logger()->error('فشل فحصُ المعاهد الخاملة.'));
+
+/**
+ * ✅ 2026-11-30 — الإعلانُ المجدول يُشعَر جمهورُه حين يحين: كلَّ خمس دقائق، والمنشورُ فوراً أُرسل عند نشره.
+ */
+Schedule::command('announcements:notify-due')
+    ->everyFiveMinutes()
+    ->skip(Demo::enabled(...))
+    ->withoutOverlapping()
+    ->onFailure(fn () => logger()->error('فشل إشعارُ الإعلانات المجدولة.'));

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\NotifyGuardians;
+use App\Actions\PublishAnnouncement;
 use App\Contracts\PushNotifier;
 use App\Enums\GuardianRelation;
 use App\Models\Device;
@@ -68,6 +69,33 @@ class PerInstituteGuardianPushTest extends TestCase
         $this->assertSame(1, $sent);
         $this->assertSame(['tok-noor'], $this->tokens);
         $this->assertNull($this->instituteDatabases()->current(), 'يعود الاتصالُ إلى المركزية');
+    }
+
+    /**
+     * ✅ 2026-11-30 — إعلانُ معهدٍ في ملفّه يصل أجهزةَ طلابه في المركزية، والمجدولُ يصله حين يحين بأمر المواعيد.
+     */
+    public function test_an_announcement_in_the_institute_file_reaches_its_students_once(): void
+    {
+        $institute = $this->createInstituteWithFile('معهد النور');
+        $user = User::factory()->create();
+        $this->instituteDatabases()->run($institute, fn () => Student::factory()->create(['institute_id' => $institute->id, 'user_id' => $user->id]));
+        Device::create(['user_id' => $user->id, 'app' => 'student', 'fcm_token' => 'tok-student', 'platform' => 'android']);
+
+        $this->instituteDatabases()->run($institute, fn () => app(PublishAnnouncement::class)->handle($institute, [
+            'title' => 'عطلة الجمعة',
+            'body' => 'لا دوام يوم الجمعة.',
+            'scope' => 'all',
+            'audience' => ['students'],
+            'published_at' => now()->addMinutes(10)->toDateTimeString(),
+        ]));
+
+        $this->assertSame([], $this->tokens, 'مجدولٌ لم يحن');
+
+        $this->travel(11)->minutes();
+        $this->artisan('announcements:notify-due')->assertSuccessful();
+        $this->artisan('announcements:notify-due')->assertSuccessful();
+
+        $this->assertSame(['tok-student'], $this->tokens);
     }
 
     /**

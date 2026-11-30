@@ -2,6 +2,7 @@
 -- مولَّد: php artisan institutes:schema — لا يُحرَّر باليد (App\Support\InstituteSchema).
 
 CREATE TABLE "absence_excuses" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "student_id" integer not null, "from_date" date not null, "to_date" date not null, "reason" varchar not null, "attachment_path" varchar, "submitted_by" integer, "status" varchar not null default 'pending', "reviewed_by" integer, "reviewed_at" datetime, "review_note" text, "created_at" datetime, "updated_at" datetime, "deleted_at" datetime, foreign key("student_id") references "students"("id") on delete cascade);
+CREATE TABLE "announcement_notifications" ("id" integer primary key autoincrement not null, "announcement_id" integer not null, "devices" integer not null default '0', "delivered" integer not null default '0', "notified_at" datetime not null, foreign key("announcement_id") references "announcements"("id") on delete cascade);
 CREATE TABLE "announcements" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "institute_id" integer not null, "scope" varchar not null default 'all', "scope_ids" text, "title" varchar not null, "body" text not null, "created_by" integer, "published_at" datetime, "created_at" datetime, "updated_at" datetime, "deleted_at" datetime, "audience" text, "image_path" varchar);
 CREATE TABLE "attendance_sessions" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "course_circle_id" integer not null, "session_date" date not null, "status" varchar not null default 'draft', "opened_by" integer, "taken_by" integer, "completed_at" datetime, "notes" text, "created_at" datetime, "updated_at" datetime, "deleted_at" datetime, foreign key("course_circle_id") references "course_circles"("id") on delete cascade);
 CREATE TABLE "attendances" ("id" integer primary key autoincrement not null, "uuid" varchar not null, "attendance_session_id" integer not null, "student_id" integer not null, "enrollment_id" integer, "status" varchar not null default 'present', "late_minutes" integer, "note" text, "recorded_by" integer, "recorded_at" datetime not null, "created_at" datetime, "updated_at" datetime, "deleted_at" datetime, "note_polarity" varchar, foreign key("attendance_session_id") references "attendance_sessions"("id") on delete cascade, foreign key("student_id") references "students"("id") on delete cascade, foreign key("enrollment_id") references "enrollments"("id") on delete set null);
@@ -57,6 +58,7 @@ CREATE TABLE "traits" ("id" integer primary key autoincrement not null, "uuid" v
 CREATE INDEX "absence_excuses_status_index" on "absence_excuses" ("status");
 CREATE INDEX "absence_excuses_student_id_from_date_to_date_index" on "absence_excuses" ("student_id", "from_date", "to_date");
 CREATE UNIQUE INDEX "absence_excuses_uuid_unique" on "absence_excuses" ("uuid");
+CREATE UNIQUE INDEX "announcement_notifications_announcement_id_unique" on "announcement_notifications" ("announcement_id");
 CREATE INDEX "announcements_institute_id_published_at_index" on "announcements" ("institute_id", "published_at");
 CREATE UNIQUE INDEX "announcements_uuid_unique" on "announcements" ("uuid");
 CREATE UNIQUE INDEX "attendance_sessions_course_circle_id_session_date_unique" on "attendance_sessions" ("course_circle_id", "session_date");
@@ -263,3 +265,4 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (82, '2026_11_24_12
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (83, '2026_11_24_130000_add_institute_self_service_permissions', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (84, '2026_11_29_100000_create_lesson_tables', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (85, '2026_11_29_100100_add_lesson_permissions', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (86, '2026_11_30_100000_create_announcement_notifications_table', 1);

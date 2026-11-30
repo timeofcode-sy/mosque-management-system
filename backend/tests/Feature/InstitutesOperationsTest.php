@@ -68,6 +68,26 @@ class InstitutesOperationsTest extends TestCase
         @rmdir($directory);
     }
 
+    /**
+     * ✅ 2026-11-30 — بلا حصّةٍ مضبوطة يقيس قرصَ الخادم المشترك كلِّه: يُعرض الرقمُ ولا يُنبَّه به (نبّه 74% والحصّةُ 2%).
+     */
+    public function test_usage_does_not_warn_from_the_shared_server_disk_without_a_quota(): void
+    {
+        config([
+            'nuzuln.tenancy.usage.disk_quota_gb' => null,
+            'nuzuln.tenancy.usage.inode_quota' => null,
+            'nuzuln.tenancy.usage.warn_at' => [0],
+            'backup.telegram.token' => 'test-token',
+            'backup.telegram.chat_id' => '-100123',
+        ]);
+        Http::fake();
+
+        $this->artisan('institutes:usage')->assertSuccessful();
+
+        Http::assertNothingSent();
+        $this->assertNotNull(Cache::get(InstitutesUsageCommand::CACHE_KEY)['disk_percent'], 'الرقمُ يُعرض');
+    }
+
     public function test_a_self_signup_that_never_started_is_archived_after_sixty_days(): void
     {
         $this->idleFor(61, source: 'self_signup');
