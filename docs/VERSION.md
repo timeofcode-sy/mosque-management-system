@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.5.2 - build 33 - 2026-11-30
+
+Commit `f4c69be` - apps: mobile, windows, mobile_play
+
+- إصلاح: الدخول إلى التطبيق وتسجيل الجهاز يعملان من جديد ومعه رمز الإشعارات
+- إصلاح: صفحات الطالب والحلقة والدرس وتقارير الطباعة وحضور الابن لولي الأمر تعمل بعد نقل قاعدة البيانات
+
+English:
+
+- Fix: signing in to the app and registering the device work again, together with the notification token
+- Fix: the student, circle and lesson pages, print reports and a child's attendance for guardians work after the database move
+
 ### 1.5.1 - build 32 - 2026-11-30
 
 Commit `3cbaccf` - apps: mobile, windows, mobile_play
