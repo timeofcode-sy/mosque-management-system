@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.5.1 - build 32 - 2026-11-30
+
+Commit `3cbaccf` - apps: mobile, windows, mobile_play
+
+- إصلاح: الصفحة الرئيسية لموقع nuzuln.com تعمل من جديد بعد نقل قاعدة البيانات إلى ملف لكل معهد
+- الإشعارات الفورية لأولياء الأمور تعمل: الغياب وقرارات الأعذار والشارات
+
+English:
+
+- Fix: the nuzuln.com home page works again after the move to one database file per institute
+- Instant notifications for guardians are on: absences, excuse decisions and badges
+
 ### 1.5.0 - build 31 - 2026-11-30
 
 Commit `be83e1e` - apps: mobile, windows, mobile_play
