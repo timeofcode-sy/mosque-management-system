@@ -96,9 +96,13 @@ class ImportInstituteTest extends TestCase
 
     public function test_accounts_can_be_born_without_passwords_and_issued_later(): void
     {
+        // كلفةُ الإنتاج لا كلفةُ الاختبار (4): الحسابُ بلا كلمة يُجزَّأ رخيصاً، والكلمةُ المُصدَرة بالكلفة كاملة.
+        Hash::driver('bcrypt')->setRounds(10);
+
         app(ImportInstitute::class)->handle($this->workbook(), withoutPasswords: true);
 
         $user = Student::query()->where('first_name', 'جابر')->sole()->user;
+        $this->assertSame(4, password_get_info($user->password)['options']['cost']);
 
         $this->assertSame('student', preg_replace('/\d+$/', '', $user->username));
         $this->assertNull($user->generated_password);
@@ -108,6 +112,7 @@ class ImportInstituteTest extends TestCase
         $password = $user->fresh()->generated_password;
         $this->assertMatchesRegularExpression('/^\d{8}$/', $password);
         $this->assertTrue(Hash::check($password, $user->fresh()->password));
+        $this->assertSame(10, password_get_info($user->fresh()->password)['options']['cost']);
 
         // من صدرت له كلمةٌ لا يُمسّ في المرّة الثانية.
         $this->artisan('accounts:issue-passwords', ['institute' => 'معهد التجربة'])->assertSuccessful();

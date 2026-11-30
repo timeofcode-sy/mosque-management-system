@@ -3,6 +3,7 @@
 namespace Tests\Feature\Livewire;
 
 use App\Actions\GenerateAccount;
+use App\Actions\IssueMissingPasswords;
 use App\Models\Student;
 use App\Models\Teacher;
 use App\Models\User;
@@ -112,6 +113,21 @@ class CredentialsScreenTest extends TestCase
 
         $this->assertNotNull($born->fresh()->user->generated_password);
         $this->assertSame($existing, (string) $this->student->fresh()->user->generated_password);
+    }
+
+    /**
+     * ✅ 2026-11-30 — الإصدارُ دفعاتٌ لا تتجاوز IssueMissingPasswords::BATCH: معهدٌ بـ260 حساباً دفعةً واحدة تجاوز مهلةَ الطلب.
+     */
+    public function test_missing_passwords_are_issued_in_batches(): void
+    {
+        GenerateAccount::withoutPasswords(fn () => Student::factory()->count(3)->create(['institute_id' => $this->institute->id]));
+
+        $issue = app(IssueMissingPasswords::class);
+
+        $this->assertSame(2, $issue->handle($this->admin, $this->institute, limit: 2));
+        $this->assertSame(1, $issue->pending($this->admin, $this->institute));
+        $this->assertSame(1, $issue->handle($this->admin, $this->institute, limit: 2));
+        $this->assertSame(0, $issue->pending($this->admin, $this->institute));
     }
 
     public function test_a_long_list_is_paged_and_filters_return_to_the_first_page(): void

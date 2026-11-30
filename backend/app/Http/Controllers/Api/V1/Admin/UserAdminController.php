@@ -351,7 +351,11 @@ class UserAdminController extends Controller
 
         $issued = $this->attempt(fn (): int => $issue->handle($request->user(), $institute));
 
-        return $issued instanceof JsonResponse ? $issued : response()->json(['issued' => $issued]);
+        // دفعةٌ لا تتجاوز IssueMissingPasswords::BATCH، و`pending` من بقي لطلبٍ تالٍ.
+        return $issued instanceof JsonResponse ? $issued : response()->json([
+            'issued' => $issued,
+            'pending' => $issue->pending($request->user(), $institute),
+        ]);
     }
 
     /**

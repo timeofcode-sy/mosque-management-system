@@ -881,6 +881,8 @@ address · hired_on · notes · photo_path · status · can_* · custom_fields{u
 
 **بياناتُ الدخول** — `meta.pending` في `GET /admin/credentials` عددُ من لا كلمة له، و`POST /admin/credentials/issue-missing`
 (`IssueMissingPasswords`) يولّد لهم كلماتٍ ويعيد عددهم. والزرُّ لا يظهر في الطرفين إلا و`pending > 0`.
+🔄 2026-11-30 — الطلبُ يُصدر دفعةً لا تتجاوز 100 (`IssueMissingPasswords::BATCH`، فكلُّ كلمةٍ تجزئةُ bcrypt كاملة ومعهدٌ كبير
+كان يتجاوز مهلة الطلب)، ويعيد `{issued, pending}`: و`pending > 0` يعني ضغطةً أخرى.
 
 **الأرقامُ العامة** — `PublicStats` (رئيسيّةُ nuzuln.com) لا يعدّ المعهدَ التجريبي (`TrialInstituteSeeder`) بشيء.
 

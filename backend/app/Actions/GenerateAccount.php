@@ -14,6 +14,7 @@ use App\Support\Credentials;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
@@ -33,6 +34,16 @@ class GenerateAccount
     private static bool $withoutPasswords = false;
 
     public function __construct(private readonly AssignUserRole $assignRole) {}
+
+    /**
+     * كلمةُ الحساب الذي لم تُصدَر له كلمة: 64 حرفاً عشوائياً لا يعرفها أحد ولا تُخمَّن، فلا تحتاج كلفةَ bcrypt الكاملة
+     * التي تحمي كلمات الثمانية أرقام. بالكلفة الكاملة كان ضمُّ معهدٍ بـ260 حساباً يتجاوز مهلة الطلب (504) من التجزئة
+     * وحدها؛ والكلفةُ الأدنى مقبولةٌ في الـcast (Hash::verifyConfiguration لا يرفض إلا الأعلى).
+     */
+    private static function unusablePassword(): string
+    {
+        return Hash::make(Str::random(64), ['rounds' => 4]);
+    }
 
     /**
      * يولّد الحسابات داخل $callback بأسماء دخولها وبلا كلمات مرور: كلمةٌ عشوائية لا يعرفها
@@ -75,7 +86,7 @@ class GenerateAccount
                 ...$this->nameOf($record),
                 'username' => Credentials::username($role),
                 'phone' => $this->freePhone($record->phone),
-                'password' => $password ?? Str::random(64),
+                'password' => $password ?? self::unusablePassword(),
                 'is_active' => $this->isActive($record),
             ]);
 

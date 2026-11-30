@@ -32,7 +32,8 @@ class ImportIntoOwnInstitute
             return $this->result(['تعذّرت قراءة الملف — احفظه من Excel بصيغة xlsx ثم أعد.'], [], [], false);
         }
 
-        $result = $this->import->handle($sheets, $dryRun, into: $institute);
+        // بلا كلمات مرور: 260 كلمةً بكلفة bcrypt الكاملة كانت تتجاوز مهلة الطلب (504). تُصدَر من «بيانات الدخول» دفعاتٍ.
+        $result = $this->import->handle($sheets, $dryRun, withoutPasswords: true, into: $institute);
 
         $counts = collect($result['counts'])
             ->map(fn (int $count, string $label): array => ['label' => $label, 'count' => $count])

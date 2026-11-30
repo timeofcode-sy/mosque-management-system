@@ -178,7 +178,12 @@ new #[Title('بيانات الدخول')] class extends Component {
         }
 
         unset($this->rows, $this->pagedRows, $this->pendingCount);
-        Flux::toast(variant: 'success', text: $issued === 0 ? 'لا حسابات بلا كلمة مرور.' : "أُصدرت {$issued} كلمة مرور.");
+        $left = $this->pendingCount;
+        Flux::toast(variant: 'success', text: match (true) {
+            $issued === 0 => 'لا حسابات بلا كلمة مرور.',
+            $left > 0 => "أُصدرت {$issued} كلمة مرور، وبقي {$left} — اضغط مرّةً أخرى لإصدارها.",
+            default => "أُصدرت {$issued} كلمة مرور.",
+        });
     }
 
     public function openPasswordForm(int $userId, string $name): void

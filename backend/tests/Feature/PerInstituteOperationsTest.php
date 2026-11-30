@@ -120,4 +120,22 @@ class PerInstituteOperationsTest extends TestCase
         $this->assertSame(['معهد الفرقان' => 1, 'معهد النور' => 2], $teachers->sortKeys()->all());
         $this->assertSame(3, $overview['totals']['teachers']);
     }
+
+    /**
+     * ✅ 2026-11-30 — صفحةُ «المعاهد» كانت تعدّ من المركزية فتعرض أصفاراً لكل معهد، ولا دورةَ جارية.
+     */
+    public function test_the_institutes_list_counts_each_institute_in_its_own_file(): void
+    {
+        $second = $this->createInstituteWithFile('معهد الفرقان');
+
+        $this->instituteDatabases()->run($this->first, fn () => Teacher::factory()->count(2)->create(['institute_id' => $this->first->id]));
+        $this->instituteDatabases()->run($second, fn () => Teacher::factory()->create(['institute_id' => $second->id]));
+
+        $rows = collect($this->app->make(InstituteAdminQuery::class)->list()->items())->keyBy('name');
+
+        $this->assertSame(2, $rows['معهد النور']->teachers_count);
+        $this->assertSame(1, $rows['معهد الفرقان']->teachers_count);
+        $this->assertTrue($rows['معهد الفرقان']->relationLoaded('courses'));
+        $this->assertNull($this->instituteDatabases()->current(), 'يعود الاتصالُ إلى المركزية');
+    }
 }

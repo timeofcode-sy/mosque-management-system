@@ -5,6 +5,7 @@ namespace App\Queries;
 use App\Enums\AttendanceStatus;
 use App\Models\Attendance;
 use App\Models\CircleDailyStat;
+use App\Models\Course;
 use App\Models\Institute;
 use App\Models\LibraryChallengeCompletion;
 use App\Models\LibraryLoan;
@@ -16,7 +17,10 @@ use App\Support\DateRange;
 use App\Support\InstituteDatabase;
 use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,16 +41,57 @@ class InstituteAdminQuery
      */
     public function list(string $search = '', int $perPage = 20): LengthAwarePaginator
     {
-        return Institute::query()
-            ->withCount(['circles', 'students', 'teachers'])
-            ->with(['courses' => fn ($query) => $query->where('is_current', true)])
+        $query = Institute::query()
             ->when($search !== '', fn ($query) => $query->where(
                 fn ($inner) => $inner->where('name', 'like', "%{$search}%")
                     ->orWhere('short_name', 'like', "%{$search}%"),
             ))
             ->orderByDesc('is_active')
-            ->orderBy('name')
-            ->paginate($perPage);
+            ->orderBy('name');
+
+        if (! InstituteDatabase::isPerInstitute()) {
+            return $query->withCount(['circles', 'students', 'teachers'])->with(['courses' => $this->currentCourse(...)])->paginate($perPage);
+        }
+
+        // ✅ 2026-11-30 — في `per_institute` كانت الأعدادُ والدورةُ الجارية تُقرأ من المركزية فتظهر أصفاراً لكل معهد:
+        // يُعدّ كلُّ معهدٍ في ملفّه، والصفحةُ عشرون معهداً على الأكثر.
+        $page = $query->paginate($perPage);
+        $page->setCollection($page->getCollection()->map(fn (Institute $institute): Institute => $this->countedInItsFile(
+            $institute,
+            fn (Institute $counted): Institute => $counted->load(['courses' => $this->currentCourse(...)]),
+        )));
+
+        return $page;
+    }
+
+    /**
+     * @param  Builder<Course>|HasMany<Course, Institute>  $query
+     */
+    private function currentCourse($query): void
+    {
+        $query->where('is_current', true);
+    }
+
+    /**
+     * المعهدُ بأعداد حلقاته وطلابه وأساتذته من ملفّه — وبأصفارٍ إن لم يكن له ملفٌّ بعد، فلا تسقط الصفحة.
+     *
+     * @param  (Closure(Institute): Institute)|null  $then  ما يُقرأ معه من ملفّه نفسه
+     */
+    private function countedInItsFile(Institute $institute, ?Closure $then = null): Institute
+    {
+        $databases = app(InstituteDatabase::class);
+
+        if (! is_file($databases->path($institute))) {
+            return $institute
+                ->forceFill(['circles_count' => 0, 'students_count' => 0, 'teachers_count' => 0])
+                ->setRelation('courses', (new Course)->newCollection());
+        }
+
+        return $databases->run($institute, function () use ($institute, $then): Institute {
+            $counted = Institute::query()->whereKey($institute->id)->withCount(['circles', 'students', 'teachers'])->sole();
+
+            return $then === null ? $counted : $then($counted);
+        });
     }
 
     /**
@@ -115,7 +160,6 @@ class InstituteAdminQuery
      */
     private function acrossFiles(DateRange $range, ?array $instituteIds): array
     {
-        $databases = app(InstituteDatabase::class);
         $attendance = [];
         $points = [];
 
@@ -124,16 +168,12 @@ class InstituteAdminQuery
             ->orderByDesc('is_active')
             ->orderBy('name')
             ->get()
-            ->map(function (Institute $institute) use ($databases, $range, &$attendance, &$points): Institute {
-                if (! is_file($databases->path($institute))) {
-                    return $institute->forceFill(['circles_count' => 0, 'students_count' => 0, 'teachers_count' => 0]);
-                }
+            ->map(function (Institute $institute) use ($range, &$attendance, &$points): Institute {
+                return $this->countedInItsFile($institute, function (Institute $counted) use ($range, &$attendance, &$points): Institute {
+                    $attendance += array_intersect_key($this->attendanceByInstitute($range), [$counted->id => true]);
+                    $points += $this->pointsByInstitute($counted->newCollection([$counted]), $range);
 
-                return $databases->run($institute, function () use ($institute, $range, &$attendance, &$points): Institute {
-                    $attendance += array_intersect_key($this->attendanceByInstitute($range), [$institute->id => true]);
-                    $points += $this->pointsByInstitute($institute->newCollection([$institute]), $range);
-
-                    return Institute::query()->whereKey($institute->id)->withCount(['circles', 'students', 'teachers'])->sole();
+                    return $counted;
                 });
             });
 

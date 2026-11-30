@@ -28,13 +28,21 @@ class IssueMissingPasswords
     }
 
     /**
+     * الدفعةُ في الطلب الواحد: كلُّ كلمةٍ تجزئةُ bcrypt بكلفتها الكاملة (~0.3 ثانية على الخادم)، ومعهدٌ بـ260 حساباً
+     * دفعةً واحدة يتجاوز مهلةَ الطلب (504). ومن بقي تُصدره الضغطةُ التالية.
+     */
+    public const int BATCH = 100;
+
+    /**
      * @return int عددُ الكلمات المُصدَرة
      */
-    public function handle(User $actor, Institute $institute): int
+    public function handle(User $actor, Institute $institute, ?int $limit = self::BATCH): int
     {
         $issued = 0;
 
-        foreach ($this->credentials->rows($institute, $actor)->where('pending', true) as $row) {
+        $pending = $this->credentials->rows($institute, $actor)->where('pending', true);
+
+        foreach ($limit === null ? $pending : $pending->take($limit) as $row) {
             $this->changePassword->handle($actor, User::findOrFail($row['id']));
             $issued++;
         }

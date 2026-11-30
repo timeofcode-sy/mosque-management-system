@@ -63,6 +63,8 @@ class InstituteSelfServiceDataTest extends TestCase
 
         $this->assertSame(4, Student::query()->where('institute_id', $this->institute->id)->count());
         $this->assertSame(3, Circle::query()->where('institute_id', $this->institute->id)->count());
+        // ✅ 2026-11-30 — بلا كلمات مرور: تُصدَر من «بيانات الدخول» (260 كلمةً كاملة الكلفة تجاوزت مهلة الطلب).
+        $this->assertSame([null], Student::query()->with('user')->get()->map(fn (Student $student) => $student->user->generated_password)->unique()->values()->all());
 
         $event = InstituteEvent::query()->sole();
         $this->assertSame(InstituteEvent::WORKBOOK_IMPORTED, $event->event);
