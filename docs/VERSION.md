@@ -24,6 +24,7 @@ Commit `642e26d` - apps: mobile, windows, mobile_play
 - الطالب والأستاذ يُسألان إذن الإشعارات عند الدخول كما ولي الأمر
 - الإشعار الذي يصل والتطبيق مفتوح يظهر شريطاً بعنوانه ونصه بدل أن يضيع
 - تنبيه السعة لا يُرسل إلا مقابل حصة الاستضافة المضبوطة
+- لم تُنشر: أُوقف بناء أندرويد في GitHub لنفاد الذاكرة، وخرج ما فيها في 1.6.1
 
 English:
 
@@ -31,6 +32,7 @@ English:
 - Students and teachers are asked for notification permission at sign-in, like guardians
 - A notification that arrives while the app is open shows as a banner with its title and text instead of being lost
 - The capacity alert is sent only against the configured hosting quota
+- Not published: the Android build ran out of memory on GitHub; its changes shipped in 1.6.1
 
 ### 1.5.2 - build 33 - 2026-11-30
 
