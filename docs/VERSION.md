@@ -16,6 +16,22 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.1 - build 35 - 2026-11-30
+
+Commit `7d4ae94` - apps: mobile, windows, mobile_play
+
+- إشعارات الإعلانات للطلاب وأولياء الأمور والأساتذة: تصل كل من يرى الإعلان فور نشره أو حين يحين موعده
+- الطالب والأستاذ يُسألان إذن الإشعارات عند الدخول كما ولي الأمر
+- الإشعار الذي يصل والتطبيق مفتوح يظهر شريطاً بعنوانه ونصه بدل أن يضيع
+- تنبيه السعة لا يُرسل إلا مقابل حصة الاستضافة المضبوطة
+
+English:
+
+- Announcement notifications for students, guardians and teachers: everyone who sees an announcement is notified when it is published or when its time comes
+- Students and teachers are asked for notification permission at sign-in, like guardians
+- A notification that arrives while the app is open shows as a banner with its title and text instead of being lost
+- The capacity alert is sent only against the configured hosting quota
+
 ### 1.6.0 - build 34 - 2026-11-30
 
 Commit `642e26d` - apps: mobile, windows, mobile_play
