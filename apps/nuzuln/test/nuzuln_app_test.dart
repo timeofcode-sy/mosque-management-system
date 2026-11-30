@@ -160,9 +160,9 @@ void main() {
         verify(() => api.registerDevice(captureAny())).captured.single
             as Map<String, dynamic>;
     expect(registration['app'], 'student');
-    // الطالبُ لا يُسأل إذنَ الإشعارات — سُئله وليُّ الأمر وحده قبله.
-    expect(registration.containsKey('fcm_token'), isFalse);
-    expect(pushTokenReads, 1);
+    // ✅ 2026-11-30 — والطالبُ يُسأل إذنَ الإشعارات أيضاً: تصله الإعلانات (NotifyAnnouncementAudience).
+    expect(registration['fcm_token'], isNotNull);
+    expect(pushTokenReads, 2);
   });
 
   /// 🔄 1.3.0 — كان المشرفُ يُردّ إلى تطبيق الإدارة؛ والإدارةُ الآن صفةٌ في التطبيق الواحد.

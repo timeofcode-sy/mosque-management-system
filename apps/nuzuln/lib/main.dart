@@ -6,6 +6,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import 'firebase_options.dart';
+import 'src/push/foreground_push.dart';
 import 'src/app.dart';
 import 'src/config.dart';
 import 'src/di/accounts.dart';
@@ -22,6 +23,7 @@ Future<void> _start() async {
   // الإشعاراتُ (FCM) على أندرويد وحده — 🔄 1.3.0: والتطبيقُ نفسُه على ويندوز بلا إشعارات.
   if (!AppConfig.isDesktop) {
     await _initialiseFirebase();
+    listenForForegroundPush();
   }
 
   // 🔄 1.3.0 — حاسوبٌ كان عليه برنامجُ الإدارة: مخزنُه وجلستُه يصيران الحسابَ الأوّل في التطبيق الواحد.

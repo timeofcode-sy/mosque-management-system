@@ -19,12 +19,16 @@ class MousqeApp extends StatefulWidget {
     this.appearance,
     this.title = Brand.name,
     this.navigatorKey,
+    this.scaffoldMessengerKey,
   });
 
   final Widget home;
 
   /// ملّاحُ التطبيق الجذر — به يُغلق ما فُتح فوق الرئيسية حين تنتهي الجلسة (🔄 1.3.0).
   final GlobalKey<NavigatorState>? navigatorKey;
+
+  /// رسولُ الرسائل الجذر — به يُعرض إشعارٌ وصل والتطبيقُ مفتوح (2026-11-30)، من خارج أي شاشة.
+  final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
   final ThemeData theme;
 
   /// السمةُ الليلية.
@@ -62,6 +66,7 @@ class _MousqeAppState extends State<MousqeApp> {
         listenable: _appearance,
         builder: (context, _) => MaterialApp(
           navigatorKey: widget.navigatorKey,
+          scaffoldMessengerKey: widget.scaffoldMessengerKey,
           debugShowCheckedModeBanner: false,
           title: widget.title,
           theme: widget.theme,

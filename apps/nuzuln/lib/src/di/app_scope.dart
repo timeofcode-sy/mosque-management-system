@@ -7,6 +7,9 @@ import '../features/guardian/di/app_scope.dart' as guardian_surface;
 import '../features/student/di/app_scope.dart' as student_surface;
 import '../features/teacher/di/app_scope.dart' as teacher_surface;
 
+/// الصفاتُ التي يُطلب لها إذنُ الإشعارات ويُسجَّل توكنُها — من يصله إعلانٌ أو إشعارٌ من الخادم.
+const Set<String> _notifiedSurfaces = {Surface.guardian, Surface.student, Surface.teacher};
+
 /// اعتماديات التطبيق الموحَّد، مبنيّةً مرّةً عند الإقلاع.
 ///
 /// **مخزنٌ واحد وعميلٌ واحد وجلسةٌ واحدة** تتقاسمها الأسطحُ الثلاثة، ولكلّ سطحٍ
@@ -91,8 +94,8 @@ class NuzulDependencies {
           instituteUuid: () => activeInstitute.uuid,
         );
 
-    // الإشعاراتُ لولي الأمر وحده (`NotifyGuardians`)، فلا يُسأل غيرُه إذنَها: طالبٌ
-    // يُسأل عن إذنٍ لا يصله به شيءٌ أقربُ إلى «رفض» يوم يحتاجه.
+    // الإشعاراتُ لكل صفةٍ يصلها إعلانٌ: وليُّ الأمر (الغيابُ والأعذار والشارات والإعلانات)، والطالبُ والأستاذ
+    // (الإعلانات — `NotifyAnnouncementAudience`، 2026-11-30). والإدارةُ تكتب الإعلانَ فلا يُسأل إذنَها.
     late final SessionController session;
     final readPushToken = pushToken ?? guardian_surface.readPushToken;
     session = SessionController(
@@ -105,8 +108,7 @@ class NuzulDependencies {
       appIdOf: Surface.appId,
       appLabel: AppConfig.label,
       activeInstitute: activeInstitute,
-      pushToken: () async =>
-          session.app == Surface.guardian ? readPushToken() : null,
+      pushToken: () async => _notifiedSurfaces.contains(session.app) ? readPushToken() : null,
       deviceDetails: deviceDetails,
     );
 

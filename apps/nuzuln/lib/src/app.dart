@@ -1,3 +1,4 @@
+import 'push/foreground_push.dart';
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
@@ -135,6 +136,7 @@ class _NuzulAppState extends State<NuzulApp> {
 
     final app = MousqeApp(
       navigatorKey: _navigator,
+      scaffoldMessengerKey: appMessenger,
       title: AppConfig.launcherName,
       theme: themed(MousqeTheme.light()),
       darkTheme: themed(MousqeTheme.dark()),
