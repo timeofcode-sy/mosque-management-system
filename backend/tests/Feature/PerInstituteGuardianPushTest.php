@@ -8,6 +8,7 @@ use App\Enums\GuardianRelation;
 use App\Models\Device;
 use App\Models\Guardian;
 use App\Models\GuardianStudent;
+use App\Models\Institute;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\PushMessage;
@@ -77,7 +78,7 @@ class PerInstituteGuardianPushTest extends TestCase
         array_push($this->tokens, ...$tokens);
     }
 
-    private function studentWithGuardianDevice(\App\Models\Institute $institute, string $token): Student
+    private function studentWithGuardianDevice(Institute $institute, string $token): Student
     {
         $user = User::factory()->create();
 
