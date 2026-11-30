@@ -11,6 +11,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -52,6 +53,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
         /** ✅ م.11.5 — ولا جلسةٌ قائمة في معهدٍ أوقفه الفريق (والـ API في SetApiInstituteScope) */
         $middleware->appendToGroup('web', EnsureInstituteIsOperational::class);
+
+        /**
+         * ✅ 2026-11-30 — نطاقُ المعهد قبل ربط النماذج بالمسار (`students/{student}`، `lessons/{lesson}`،
+         * `children/{student}/attendance`…). في `per_institute` يفتح هذان الوسيطان ملفَّ المعهد، وكان SubstituteBindings
+         * يسبقهما فيبحث عن الطالب أو الدرس في المركزية ويسقط بـ500 («no such table»). وبعد التوثيق يبقيان: يقرآن صاحبَ الطلب.
+         */
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetPanelInstituteScope::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetApiInstituteScope::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);

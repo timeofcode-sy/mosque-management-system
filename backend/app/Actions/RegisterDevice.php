@@ -5,9 +5,12 @@ namespace App\Actions;
 use App\Models\Device;
 use App\Models\SyncDevice;
 use App\Models\User;
+use App\Support\ApiScope;
+use App\Support\InstituteDatabase;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 
 /**
  * تسجيل جهاز عند أول تشغيل للتطبيق أو أول دخول: يفتح له مؤشّر مزامنة (sync_devices)،
@@ -42,16 +45,10 @@ class RegisterDevice
      */
     public function handle(User $user, array $attributes): SyncDevice
     {
-        $syncDevice = SyncDevice::updateOrCreate(
-            ['device_uuid' => $attributes['device_uuid']],
-            [
-                'user_id' => $user->id,
-                'app' => $attributes['app'],
-                'platform' => $attributes['platform'] ?? null,
-                'app_version' => $attributes['app_version'] ?? null,
-                ...Arr::only($attributes, array_keys(self::detailRules())),
-            ],
-        );
+        $syncDevice = $this->inInstituteFile($user)
+            ? $this->recordSyncDevice($user, $attributes)
+            // حسابٌ بلا معهدٍ أصلاً: مؤشّرُ المزامنة إحصاءٌ يُبنى مع أوّل سحبٍ في معهد، والتوكنُ يُحفظ مع ذلك.
+            : new SyncDevice(['device_uuid' => $attributes['device_uuid'], 'last_pulled_seq' => 0]);
 
         if (! blank($attributes['fcm_token'] ?? null)) {
             $token = $user->currentAccessToken();
@@ -68,5 +65,42 @@ class RegisterDevice
         }
 
         return $syncDevice;
+    }
+
+    /**
+     * ✅ 2026-11-30 — `sync_devices` في ملف المعهد في `per_institute`، والمسارُ خارج `institute.scope` (يُسجَّل الجهازُ
+     * بعد الدخول مباشرةً): يُفتح هنا ملفُّ معهد صاحب الطلب كما يفتحه الوسيط. كان يُكتب في المركزية فيسقط لكل حساب،
+     * ومعه توكنُ الإشعارات الذي يليه.
+     */
+    private function inInstituteFile(User $user): bool
+    {
+        if (! InstituteDatabase::isPerInstitute() || app(InstituteDatabase::class)->current() !== null) {
+            return true;
+        }
+
+        try {
+            ApiScope::for($user)->institute();
+        } catch (RuntimeException) {
+            return false;
+        }
+
+        return app(InstituteDatabase::class)->current() !== null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function recordSyncDevice(User $user, array $attributes): SyncDevice
+    {
+        return SyncDevice::updateOrCreate(
+            ['device_uuid' => $attributes['device_uuid']],
+            [
+                'user_id' => $user->id,
+                'app' => $attributes['app'],
+                'platform' => $attributes['platform'] ?? null,
+                'app_version' => $attributes['app_version'] ?? null,
+                ...Arr::only($attributes, array_keys(self::detailRules())),
+            ],
+        );
     }
 }
