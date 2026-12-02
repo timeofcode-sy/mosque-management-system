@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
@@ -236,5 +237,8 @@ class _ImageDialogState extends State<_ImageDialog> {
 String imageErrorMessage(Object error) => switch (error) {
       FormatException(:final message) => message,
       UnsupportedError(:final message) => message ?? 'اختيارُ الصور غير متاح على هذا الجهاز.',
+      PlatformException(code: 'CAMERA_DENIED') =>
+        'لم يُسمح للتطبيق باستخدام الكاميرا — اسمح بها من إعدادات التطبيق، أو اختر الصورة من المعرض.',
+      PlatformException(code: 'NO_APP') => 'لا يوجد على الجهاز تطبيقٌ يفتح الكاميرا أو المعرض.',
       _ => 'تعذّر فتح الصورة — جرّب صورةً أخرى.',
     };
