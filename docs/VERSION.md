@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.4 - build 38 - 2026-12-02
+
+Commit `baf0270` - apps: mobile, windows, mobile_play
+
+- إصلاح: التقاط صورة الطالب بالكاميرا كان يُغلق التطبيق على الهواتف التي لم يُمنح فيها إذن الكاميرا
+- يطلب التطبيق إذن الكاميرا قبل فتحها وإن رُفض الإذن تظهر رسالة توضّح كيف يُسمح به أو اختيار الصورة من المعرض
+
+English:
+
+- Fix: taking a student photo with the camera closed the app on phones where the camera permission was not granted
+- The app asks for the camera permission before opening it and if refused a message explains how to allow it or pick the photo from the gallery
+
 ### 1.6.3 - build 37 - 2026-12-02
 
 Commit `2c6d1af` - apps: mobile, windows, mobile_play
