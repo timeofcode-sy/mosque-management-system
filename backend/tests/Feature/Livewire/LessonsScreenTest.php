@@ -148,7 +148,17 @@ class LessonsScreenTest extends TestCase
             ->assertSee($this->ali->full_name)
             ->assertDontSee($this->omar->full_name)
             ->assertSee('<svg', false)
-            ->assertSee((string) $this->ali->registration_no);
+            ->assertSee((string) $this->ali->registration_no)
+            ->assertSee('تعلَّمْ فليس المرءُ يُولَدُ عالِماً')
+            ->assertDontSee('data-test="card-photo"', false);
+
+        // الطالبُ ذو الصورة تُطبع صورتُه في إطارها، ومن لا صورةَ له ظِلٌّ مكانَها.
+        $this->ali->update(['photo_path' => 'students/ali.jpg']);
+
+        $this->get(route('student-cards.print', ['students' => (string) $this->ali->id]))
+            ->assertOk()
+            ->assertSee('data-test="card-photo"', false)
+            ->assertSee('students/ali.jpg', false);
     }
 
     public function test_a_teacher_with_the_switch_reaches_the_lessons_but_not_their_management(): void

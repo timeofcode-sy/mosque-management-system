@@ -17,13 +17,16 @@ import 'package:pdf/widgets.dart' as pw;
 /// **وتُقرأ مرّةً وتُحفظ:** ملفُّ الخط ≈150 كيلوبايت، وقراءتُه في كل طباعةٍ ثمنٌ
 /// بلا مقابل — والمشرفُ يطبع عشرين تقريراً في الجلسة الواحدة.
 class ReportFonts {
-  const ReportFonts._(this.regular, this.bold, this.display);
+  const ReportFonts._(this.regular, this.bold, this.quote);
 
   final pw.Font regular;
   final pw.Font bold;
 
-  /// Reem Kufi للعناوين من 26 فما فوق فقط (قاعدة الهوية).
-  final pw.Font display;
+  // 🔄 لا Reem Kufi في الورق: حزمةُ `pdf` تشكّل العربيةَ بأشكال العرض (Presentation Forms) من الخط نفسه،
+  // وReem Kufi بلا أكثرها، فخرج اسمُ المعهد على بطاقة الطالب حروفاً مقطّعة («ق و ر ھو»). فالعناوينُ بـ Plex العريض.
+
+  /// Amiri للبيت والآية — خطُّ الاقتباس في الهوية.
+  final pw.Font quote;
 
   static ReportFonts? _cached;
 
@@ -43,7 +46,7 @@ class ReportFonts {
     final fonts = ReportFonts._(
       await read('IBMPlexSansArabic-Regular.ttf'),
       await read('IBMPlexSansArabic-Bold.ttf'),
-      await read('ReemKufi-Bold.ttf'),
+      await read('Amiri-Regular.ttf'),
     );
 
     return _cached = fonts;

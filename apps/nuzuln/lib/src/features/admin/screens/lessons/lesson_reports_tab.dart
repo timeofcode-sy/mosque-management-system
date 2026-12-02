@@ -117,7 +117,7 @@ class _LessonReportsTabState extends State<LessonReportsTab> {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('تقرير حضور الدروس الجماعية', style: pw.TextStyle(font: fonts.display, fontSize: 18)),
+                pw.Text('تقرير حضور الدروس الجماعية', style: pw.TextStyle(font: fonts.bold, fontSize: 18)),
                 pw.Text('$scope · ${formatLongDate(_from, withWeekday: false)} — ${formatLongDate(_to, withWeekday: false)}',
                     style: const pw.TextStyle(fontSize: 10)),
               ],

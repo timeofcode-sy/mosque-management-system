@@ -49,3 +49,48 @@ PreparedImage _prepare(Uint8List raw, bool logo) {
 
   return PreparedImage(img.encodeJpg(image, quality: logo ? 90 : 85), 'jpg');
 }
+
+/// الشعارُ بلا هوامشه البيضاء أو الشفّافة — PNG، أو `null` إن لم يكن ما يُقصّ أو لم تُقرأ الصورة.
+///
+/// شعاراتٌ تُرفع بلوحةٍ واسعةٍ حول الرسم (شعارُ «معهد عمر الفاروق» 2250×1067 والرسمُ في شريطٍ ضيّقٍ وسطها)، فإذا
+/// وُضعت كلُّها في صندوق بطاقة الطالب صار الرسمُ ملّيمترين. ولونُ الهامش لونُ الزاوية، بتسامحٍ يبتلع ظلالَ الضغط
+/// حول الرسم — كـ TrimmedLogo في اللوحة.
+Future<Uint8List?> trimImageMargins(Uint8List raw) => Isolate.run(() => _trim(raw));
+
+Uint8List? _trim(Uint8List raw) {
+  final image = img.decodeImage(raw);
+
+  if (image == null) {
+    return null;
+  }
+
+  final corner = image.getPixel(0, 0);
+  final cornerClear = corner.a < 16;
+
+  bool margin(img.Pixel p) {
+    if (cornerClear) {
+      return p.a < 16 || (p.r > 240 && p.g > 240 && p.b > 240 && p.a < 64);
+    }
+
+    return (p.r - corner.r).abs() < 26 && (p.g - corner.g).abs() < 26 && (p.b - corner.b).abs() < 26;
+  }
+
+  var top = image.height, left = image.width, bottom = -1, right = -1;
+
+  for (final p in image) {
+    if (!margin(p)) {
+      if (p.y < top) top = p.y;
+      if (p.y > bottom) bottom = p.y;
+      if (p.x < left) left = p.x;
+      if (p.x > right) right = p.x;
+    }
+  }
+
+  if (right < 0 || (left == 0 && top == 0 && right == image.width - 1 && bottom == image.height - 1)) {
+    return null;
+  }
+
+  final cropped = img.copyCrop(image, x: left, y: top, width: right - left + 1, height: bottom - top + 1);
+
+  return img.encodePng(cropped, level: 6);
+}

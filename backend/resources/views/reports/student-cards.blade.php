@@ -1,6 +1,7 @@
 {{--
     ✅ م.12.2 — بطاقاتُ الطلاب ذات رمز QR: مقاسُ بطاقة الهوية (CR80: 85.6×54 ملم)، عشرٌ في كل صفحة A4 بخطوط قصٍّ
-    خفيفة. ألوانُها ألوانُ المعهد (InstituteTheme)، وعليها شعارُه واسمُه، واسمُ الطالب وحلقتُه ورقمُ معرّفه، ورمزُه.
+    خفيفة. ألوانُها ألوانُ المعهد (InstituteTheme)، وعليها شعارُه (بلا هوامشه: TrimmedLogo) واسمُه. وفي الجسم صورةُ الطالب
+    في إطارٍ كإطار رمزه، وبينهما حلقتُه ورقمُ معرّفه، واسمُه كاملاً تحتهما في سطرٍ واحد يصغر خطُّه للاسم الطويل.
     والمقاساتُ style لا أدواتُ Tailwind: الطباعةُ بالملّيمتر، وبناءُ CSS قديمٌ قد يُسقط الأداة. ونظيرُها في التطبيق
     `StudentCardsDocument` بالتصميم نفسه.
 --}}
@@ -8,7 +9,7 @@
     $primary = $theme['primary'] ?? '#0F5132';
     $secondary = $theme['secondary'] ?? '#C9A227';
     $surface = $theme['surface'] ?? '#F7F3EA';
-    $logo = $institute?->logo_path ? Storage::url($institute->logo_path) : null;
+    $logo = App\Support\TrimmedLogo::url($institute?->logo_path);
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -77,18 +78,21 @@
         .card-logo {
             position: relative;
             z-index: 1;
-            width: 10.5mm;
-            height: 10.5mm;
+            height: 11.5mm;
+            min-width: 11.5mm;
+            max-width: 20mm;
+            padding: 0.9mm;
             border-radius: 2mm;
             background: #fff;
+            box-shadow: 0 0 0 0.35mm {{ $secondary }};
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            overflow: hidden;
+            box-sizing: border-box;
         }
 
-        .card-logo img { max-width: 9mm; max-height: 9mm; object-fit: contain; }
+        .card-logo img { max-height: 9.7mm; max-width: 18.2mm; display: block; object-fit: contain; }
 
         .card-institute { position: relative; z-index: 1; min-width: 0; line-height: 1.25; }
         .card-institute strong { display: block; font-size: 9.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -98,9 +102,11 @@
             position: relative;
             flex: 1;
             display: flex;
-            align-items: center;
-            gap: 3mm;
-            padding: 2.5mm 3.5mm 2mm;
+            flex-direction: column;
+            justify-content: center;
+            gap: 1.4mm;
+            padding: 2.4mm 3.5mm 1.8mm;
+            min-height: 0;
         }
 
         .card-body::before {
@@ -112,47 +118,61 @@
             pointer-events: none;
         }
 
-        .card-student { position: relative; flex: 1; min-width: 0; }
-        .card-student .label { font-size: 6pt; color: #6b675e; }
-        .card-student .name {
-            font-size: 12.5pt;
-            font-weight: 700;
-            color: {{ $primary }};
-            line-height: 1.35;
-            margin-top: 0.5mm;
-        }
-        .card-student .meta { margin-top: 1.6mm; font-size: 7pt; color: #3f3c35; line-height: 1.6; }
-        .card-student .meta b { color: {{ $primary }}; font-weight: 600; }
+        .card-top { position: relative; display: flex; align-items: center; gap: 2.5mm; }
 
-        .card-qr {
-            position: relative;
+        .card-frame {
+            width: 21mm;
+            height: 21mm;
             flex-shrink: 0;
-            text-align: center;
-        }
-
-        .card-qr .frame {
-            width: 25mm;
-            height: 25mm;
-            padding: 1.4mm;
+            padding: 1.2mm;
             border-radius: 2mm;
             background: #fff;
             border: 0.5mm solid {{ $secondary }};
             box-sizing: border-box;
         }
 
-        .card-qr .frame svg { width: 100%; height: 100%; display: block; }
-        .card-qr small { display: block; margin-top: 0.6mm; font-size: 5.5pt; color: #6b675e; }
+        .card-frame svg { width: 100%; height: 100%; display: block; }
+        .card-frame img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 1.1mm; }
+        .card-frame .no-photo {
+            width: 100%;
+            height: 100%;
+            border-radius: 1.1mm;
+            overflow: hidden;
+            background: color-mix(in srgb, {{ $primary }} 9%, #fff);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .card-frame .no-photo svg { width: 78%; height: auto; fill: color-mix(in srgb, {{ $primary }} 38%, #fff); }
+
+        .card-facts { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; gap: 1.3mm; }
+        .card-facts span { display: block; font-size: 5.8pt; color: #6b675e; line-height: 1.3; }
+        .card-facts b { display: block; font-size: 8pt; font-weight: 600; color: {{ $primary }}; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-facts small { font-size: 5.5pt; color: #6b675e; }
+
+        .card-name {
+            position: relative;
+            font-size: 13pt;
+            font-weight: 700;
+            line-height: 1.3;
+            color: {{ $primary }};
+            white-space: nowrap;
+            overflow: hidden;
+        }
 
         .card-foot {
-            height: 4mm;
+            height: 4.8mm;
             background: {{ $secondary }};
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 3.5mm;
-            font-size: 5.5pt;
+            padding: 0 5mm;
+            font-family: var(--font-quote);
+            font-size: 7.5pt;
             color: {{ $primary }};
         }
+
+        .card-foot i { width: 1mm; height: 1mm; transform: rotate(45deg); background: {{ $primary }}; opacity: 0.55; }
 
         @media print {
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -198,32 +218,51 @@
                     </header>
 
                     <div class="card-body">
-                        <div class="card-student">
-                            <div class="label">اسم الطالب</div>
-                            <div class="name">{{ $student->full_name }}</div>
-                            <div class="meta">
-                                @if ($row['circle'])
-                                    <div>الحلقة: <b>{{ $row['circle'] }}</b></div>
-                                @endif
-                                @if ($student->registration_no)
-                                    <div>رقم المعرّف: <b class="latin-numerals" dir="ltr">{{ $student->registration_no }}</b></div>
+                        <div class="card-top">
+                            <div class="card-frame">
+                                @if ($student->photo_path)
+                                    <img src="{{ Storage::url($student->photo_path) }}" alt="" data-test="card-photo">
+                                @else
+                                    <div class="no-photo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="8"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z"/></svg></div>
                                 @endif
                             </div>
+
+                            <div class="card-facts">
+                                @if ($row['circle'])
+                                    <div><span>الحلقة</span><b>{{ $row['circle'] }}</b></div>
+                                @endif
+                                @if ($student->registration_no)
+                                    <div><span>رقم المعرّف</span><b class="latin-numerals" dir="ltr">{{ $student->registration_no }}</b></div>
+                                @endif
+                                <small>امسح الرمز للحضور ←</small>
+                            </div>
+
+                            <div class="card-frame">{!! App\Support\StudentQr::svg($student, 200, $primary) !!}</div>
                         </div>
 
-                        <div class="card-qr">
-                            <div class="frame">{!! App\Support\StudentQr::svg($student, 200, $primary) !!}</div>
-                            <small>امسح للحضور</small>
-                        </div>
+                        <div class="card-name" data-fit-name>{{ $student->full_name }}</div>
                     </div>
 
                     <footer class="card-foot">
-                        <span>﴿ وَقُل رَّبِّ زِدْنِي عِلْمًا ﴾</span>
-                        <span dir="ltr">{{ config('nuzuln.domain') }}</span>
+                        <span>تعلَّمْ فليس المرءُ يُولَدُ عالِماً</span>
+                        <i></i>
+                        <span>وما العلمُ إلا بالتعلُّمِ يُدرَكُ</span>
                     </footer>
                 </article>
             @endforeach
         </section>
     @endforeach
+    <script>
+        // الاسمُ كاملاً في سطرٍ واحد: يصغر خطُّه نصفَ نقطةٍ حتى يتّسع، ولا ينزل عن 8.
+        document.fonts.ready.then(() => {
+            for (const name of document.querySelectorAll('[data-fit-name]')) {
+                let size = 13;
+                while (name.scrollWidth > name.clientWidth && size > 8) {
+                    size -= 0.5;
+                    name.style.fontSize = size + 'pt';
+                }
+            }
+        });
+    </script>
 </body>
 </html>

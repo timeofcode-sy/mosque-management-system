@@ -6,20 +6,26 @@ import 'report_fonts.dart';
 
 /// بطاقةُ طالبٍ واحدة كما تُطبع.
 class StudentCardData {
-  const StudentCardData({required this.uuid, required this.name, this.circle, this.registrationNo});
+  const StudentCardData({required this.uuid, required this.name, this.circle, this.registrationNo, this.photo});
 
   final String uuid;
   final String name;
   final String? circle;
   final String? registrationNo;
+
+  /// صورةُ الطالب من مخزن الصور، و`null` لمن لا صورةَ له فيُرسم مكانَها ظِلٌّ بلون المعهد.
+  final pw.ImageProvider? photo;
 }
 
 /// ✅ م.12.6 — بطاقاتُ الطلاب ذاتُ رمز QR في PDF، بتصميم صفحة اللوحة نفسه (`reports/student-cards.blade.php`):
 ///
 /// - مقاسُ بطاقة الهوية CR80 (85.6×54 ملم)، عشرٌ في صفحة A4 بخطّ قصٍّ منقّط.
 /// - شريطٌ بلون المعهد الأساسي فيه شعارُه في مربّعٍ أبيض واسمُه، ونجمةٌ ثمانيةٌ خفيفة.
-/// - اسمُ الطالب بخطّ Plex العريض لا بخطّ العرض (Reem Kufi للعناوين من 26 فما فوق، وتتلاصق حروفُه في المقاس الصغير)، وحلقتُه، ورقمُ معرّفه، ورمزُ QR بلون المعهد في إطارٍ بلونه الثاني.
-/// - تذييلٌ بلون المعهد الثاني: ﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾.
+/// - شعارُ المعهد بلا هوامشه ([trimImageMargins]) في صندوقٍ يتّسع لعرضه.
+/// - صورةُ الطالب يميناً ورمزُ QR يساراً في إطارين متماثلين بلون المعهد الثاني، وبينهما حلقتُه ورقمُ معرّفه.
+/// - واسمُه كاملاً تحتهما في سطرٍ واحد يصغر للاسم الطويل، بخطّ Plex العريض لا بخطّ العرض (Reem Kufi للعناوين
+///   من 26 فما فوق، وتتلاصق حروفُه في المقاس الصغير).
+/// - تذييلٌ بلون المعهد الثاني فيه البيت: «تعلَّمْ فليس المرءُ يُولَدُ عالِماً · وما العلمُ إلا بالتعلُّمِ يُدرَكُ».
 ///
 /// يُبنى على الجهاز بلا شبكة: الأسماءُ من المخزن، والشعارُ من ذاكرة الصور.
 class StudentCardsDocument {
@@ -109,14 +115,22 @@ class StudentCardsDocument {
                   pw.Row(
                     children: [
                       pw.Container(
-                        width: 10.5 * mm,
-                        height: 10.5 * mm,
+                        height: 11.5 * mm,
+                        constraints: const pw.BoxConstraints(minWidth: 11.5 * mm),
+                        padding: const pw.EdgeInsets.all(0.9 * mm),
                         alignment: pw.Alignment.center,
-                        decoration: pw.BoxDecoration(color: PdfColors.white, borderRadius: pw.BorderRadius.circular(2 * mm)),
+                        decoration: pw.BoxDecoration(
+                          color: PdfColors.white,
+                          borderRadius: pw.BorderRadius.circular(2 * mm),
+                          border: pw.Border.all(color: secondary, width: 1),
+                        ),
                         child: logo == null
                             ? pw.Text(instituteName.isEmpty ? '' : instituteName.substring(0, 1),
-                                style: pw.TextStyle(font: fonts.display, color: primary, fontSize: 14))
-                            : pw.Image(logo, width: 9 * mm, height: 9 * mm, fit: pw.BoxFit.contain),
+                                style: pw.TextStyle(font: fonts.bold, color: primary, fontSize: 14))
+                            : pw.ConstrainedBox(
+                                constraints: const pw.BoxConstraints(maxWidth: 18.2 * mm, maxHeight: 9.7 * mm),
+                                child: pw.Image(logo, fit: pw.BoxFit.contain),
+                              ),
                       ),
                       pw.SizedBox(width: 2.5 * mm),
                       pw.Expanded(
@@ -124,7 +138,7 @@ class StudentCardsDocument {
                           mainAxisAlignment: pw.MainAxisAlignment.center,
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
                           children: [
-                            pw.Text(instituteName, maxLines: 1, style: pw.TextStyle(font: fonts.display, color: PdfColors.white, fontSize: 10)),
+                            pw.Text(instituteName, maxLines: 1, style: pw.TextStyle(font: fonts.bold, color: PdfColors.white, fontSize: 10)),
                             pw.Text('بطاقةُ طالب · حلقاتُ تحفيظ القرآن الكريم',
                                 style: const pw.TextStyle(color: PdfColor(1, 1, 1, 0.85), fontSize: 6.5)),
                           ],
@@ -135,59 +149,63 @@ class StudentCardsDocument {
                 ],
               ),
             ),
-            // الجسم.
+            // الجسم: الصورةُ والحلقةُ والرقمُ ورمزُ QR، ثم الاسمُ كاملاً.
             pw.Expanded(
               child: pw.Padding(
-                padding: const pw.EdgeInsets.fromLTRB(3.5 * mm, 2.5 * mm, 3.5 * mm, 2 * mm),
-                child: pw.Row(
+                padding: const pw.EdgeInsets.fromLTRB(3.5 * mm, 2.4 * mm, 3.5 * mm, 1.8 * mm),
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
-                    pw.Expanded(
-                      child: pw.Column(
-                        mainAxisAlignment: pw.MainAxisAlignment.center,
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text('اسم الطالب', style: const pw.TextStyle(color: muted, fontSize: 6)),
-                          pw.SizedBox(height: 0.5 * mm),
-                          pw.Text(card.name, maxLines: 2, style: pw.TextStyle(font: fonts.bold, color: primary, fontSize: 12.5)),
-                          pw.SizedBox(height: 1.6 * mm),
-                          if (card.circle != null) _meta('الحلقة', card.circle!, fonts, primary),
-                          if (card.registrationNo != null) _meta('رقم المعرّف', card.registrationNo!, fonts, primary),
-                        ],
-                      ),
-                    ),
-                    pw.SizedBox(width: 3 * mm),
-                    pw.Column(
-                      mainAxisAlignment: pw.MainAxisAlignment.center,
+                    pw.Row(
                       children: [
-                        pw.Container(
-                          width: 25 * mm,
-                          height: 25 * mm,
-                          padding: const pw.EdgeInsets.all(1.4 * mm),
-                          decoration: pw.BoxDecoration(
-                            color: PdfColors.white,
-                            borderRadius: pw.BorderRadius.circular(2 * mm),
-                            border: pw.Border.all(color: secondary, width: 1.4),
+                        _frame(secondary, card.photo == null ? _noPhoto(primary) : _photo(card.photo!)),
+                        pw.SizedBox(width: 2.5 * mm),
+                        pw.Expanded(
+                          child: pw.Column(
+                            mainAxisAlignment: pw.MainAxisAlignment.center,
+                            children: [
+                              if (card.circle != null) ..._fact('الحلقة', card.circle!, fonts, primary),
+                              if (card.registrationNo != null)
+                                ..._fact('رقم المعرّف', card.registrationNo!, fonts, primary, ltr: true),
+                              pw.Text('امسح الرمز للحضور ←', style: const pw.TextStyle(color: muted, fontSize: 5.5)),
+                            ],
                           ),
-                          child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: studentQrPayload(card.uuid), color: primary),
                         ),
-                        pw.SizedBox(height: 0.6 * mm),
-                        pw.Text('امسح للحضور', style: const pw.TextStyle(color: muted, fontSize: 5.5)),
+                        pw.SizedBox(width: 2.5 * mm),
+                        _frame(
+                          secondary,
+                          pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: studentQrPayload(card.uuid), color: primary),
+                        ),
                       ],
+                    ),
+                    pw.SizedBox(height: 1.4 * mm),
+                    pw.SizedBox(
+                      height: 6 * mm,
+                      child: pw.FittedBox(
+                        fit: pw.BoxFit.scaleDown,
+                        alignment: pw.Alignment.centerRight,
+                        child: pw.Text(card.name, maxLines: 1, style: pw.TextStyle(font: fonts.bold, color: primary, fontSize: 13)),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-            // التذييل.
+            // التذييل: البيت بشطريه بينهما معيّنٌ صغير.
             pw.Container(
-              height: 4 * mm,
+              height: 4.8 * mm,
               color: secondary,
-              padding: const pw.EdgeInsets.symmetric(horizontal: 3.5 * mm),
+              padding: const pw.EdgeInsets.symmetric(horizontal: 5 * mm),
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('﴿ وَقُل رَّبِّ زِدْنِي عِلْمًا ﴾', style: pw.TextStyle(color: primary, fontSize: 5.5)),
-                  pw.Text('nuzuln.com', textDirection: pw.TextDirection.ltr, style: pw.TextStyle(color: primary, fontSize: 5.5)),
+                  pw.Text('تعلَّمْ فليس المرءُ يُولَدُ عالِماً', style: pw.TextStyle(font: fonts.quote, color: primary, fontSize: 7.5)),
+                  pw.Transform.rotateBox(
+                    angle: 0.785398,
+                    child: pw.Container(width: 1 * mm, height: 1 * mm, color: PdfColor(primary.red, primary.green, primary.blue, 0.55)),
+                  ),
+                  pw.Text('وما العلمُ إلا بالتعلُّمِ يُدرَكُ', style: pw.TextStyle(font: fonts.quote, color: primary, fontSize: 7.5)),
                 ],
               ),
             ),
@@ -197,15 +215,63 @@ class StudentCardsDocument {
     );
   }
 
-  static pw.Widget _meta(String label, String value, ReportFonts fonts, PdfColor primary) => pw.RichText(
-        text: pw.TextSpan(
-          style: const pw.TextStyle(fontSize: 7, color: PdfColor.fromInt(0xFF3F3C35)),
-          children: [
-            pw.TextSpan(text: '$label: '),
-            pw.TextSpan(text: value, style: pw.TextStyle(font: fonts.bold, color: primary)),
-          ],
+  static const double _frameSide = 21 * PdfPageFormat.mm;
+  static const double _frameInner = _frameSide - 2 * (1.2 + 0.5) * PdfPageFormat.mm;
+
+  /// إطارُ الصورة ورمزِ QR: أبيضُ بحدٍّ بلون المعهد الثاني.
+  static pw.Widget _frame(PdfColor secondary, pw.Widget child) => pw.Container(
+        width: _frameSide,
+        height: _frameSide,
+        padding: const pw.EdgeInsets.all(1.2 * PdfPageFormat.mm),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.white,
+          borderRadius: pw.BorderRadius.circular(2 * PdfPageFormat.mm),
+          border: pw.Border.all(color: secondary, width: 1.4),
+        ),
+        child: child,
+      );
+
+  static pw.Widget _photo(pw.ImageProvider photo) => pw.ClipRRect(
+        horizontalRadius: 1.1 * PdfPageFormat.mm,
+        verticalRadius: 1.1 * PdfPageFormat.mm,
+        child: pw.Image(photo, width: _frameInner, height: _frameInner, fit: pw.BoxFit.cover),
+      );
+
+  /// طالبٌ بلا صورة: ظِلُّ شخصٍ بلون المعهد على أرضيةٍ منه خفيفة.
+  static pw.Widget _noPhoto(PdfColor primary) => pw.Container(
+        width: _frameInner,
+        height: _frameInner,
+        alignment: pw.Alignment.bottomCenter,
+        decoration: pw.BoxDecoration(
+          color: _mix(primary, 0.09),
+          borderRadius: pw.BorderRadius.circular(1.1 * PdfPageFormat.mm),
+        ),
+        child: pw.SvgImage(
+          width: _frameInner * 0.78,
+          svg: '<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" fill="${_hex(_mix(primary, 0.38))}">'
+              '<circle cx="20" cy="15" r="8"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z"/></svg>',
         ),
       );
+
+  static List<pw.Widget> _fact(String label, String value, ReportFonts fonts, PdfColor primary, {bool ltr = false}) => [
+        pw.Text(label, style: const pw.TextStyle(fontSize: 5.8, color: PdfColor.fromInt(0xFF6B675E))),
+        pw.Text(
+          value,
+          maxLines: 1,
+          textDirection: ltr ? pw.TextDirection.ltr : null,
+          style: pw.TextStyle(font: fonts.bold, fontSize: 8, color: primary),
+        ),
+        pw.SizedBox(height: 1.3 * PdfPageFormat.mm),
+      ];
+
+  /// [color] ممزوجاً بالأبيض بنسبة [amount] منه — كـ color-mix في صفحة اللوحة.
+  static PdfColor _mix(PdfColor color, double amount) => PdfColor(
+        1 - (1 - color.red) * amount,
+        1 - (1 - color.green) * amount,
+        1 - (1 - color.blue) * amount,
+      );
+
+  static String _hex(PdfColor color) => '#${(color.toInt() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
   /// نجمةٌ ثمانيةٌ خفيفة — مربّعان متراكبان أحدُهما مدارٌ بخمسٍ وأربعين درجة.
   static pw.Widget _star(double size, PdfColor color) {

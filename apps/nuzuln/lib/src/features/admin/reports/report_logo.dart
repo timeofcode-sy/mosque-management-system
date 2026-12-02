@@ -16,7 +16,9 @@ class ReportLogo {
   static const Duration _timeout = Duration(seconds: 8);
 
   /// شعارُ المعهد العامل كما يُعرض الآن — من صفّ drift، وإلا من لقطة `/bootstrap`.
-  static Future<pw.ImageProvider?> of(MediaRepository media, Institute? institute) async {
+  ///
+  /// و[trim] يقصّ هوامشَه البيضاء أو الشفّافة ([trimImageMargins]) — لبطاقة الطالب، وصندوقُ الشعار فيها ≈ 1 سم.
+  static Future<pw.ImageProvider?> of(MediaRepository media, Institute? institute, {bool trim = false}) async {
     if (institute == null) {
       return null;
     }
@@ -25,10 +27,17 @@ class ReportLogo {
         .watchImage(MediaTarget.institute, institute.uuid, fallback: institute.logoPath)
         .first;
 
+    return load(path == null ? null : media.store.read(path), trim: trim);
+  }
+
+  /// صورةُ [MediaTarget] من مخزن الصور — صورةُ طالبٍ لبطاقته، بالمهلة نفسها، و`null` لمن لا صورةَ له.
+  static Future<pw.ImageProvider?> image(MediaRepository media, MediaTarget target, String uuid, {String? fallback}) async {
+    final path = await media.watchImage(target, uuid, fallback: fallback).first;
+
     return load(path == null ? null : media.store.read(path));
   }
 
-  static Future<pw.ImageProvider?> load(Future<Uint8List?>? bytes) async {
+  static Future<pw.ImageProvider?> load(Future<Uint8List?>? bytes, {bool trim = false}) async {
     if (bytes == null) {
       return null;
     }
@@ -36,7 +45,11 @@ class ReportLogo {
     try {
       final data = await bytes.timeout(_timeout);
 
-      return data == null || !_isRaster(data) ? null : pw.MemoryImage(data);
+      if (data == null || !_isRaster(data)) {
+        return null;
+      }
+
+      return pw.MemoryImage(trim ? await trimImageMargins(data) ?? data : data);
     } on TimeoutException {
       return null;
     }

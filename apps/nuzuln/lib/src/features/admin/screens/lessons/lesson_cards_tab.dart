@@ -72,20 +72,26 @@ class _LessonCardsTabState extends State<LessonCardsTab> {
           ],
           build: (format) async {
             final snapshot = deps.session.snapshot;
+            // الصورُ معاً لا واحدةً بعد أخرى: صورةٌ لم تُحفظ على الجهاز تُجلب من الخادم بمهلةٍ، والغائبةُ ظِلٌّ.
+            final photos = await Future.wait([
+              for (final student in chosen)
+                ReportLogo.image(deps.media, MediaTarget.student, student.uuid, fallback: student.photoPath),
+            ]);
             final document = await StudentCardsDocument.build(
               cards: [
-                for (final student in chosen)
+                for (final (i, student) in chosen.indexed)
                   StudentCardData(
                     uuid: student.uuid,
                     name: student.fullName,
                     circle: student.circleName,
                     registrationNo: student.registrationNo,
+                    photo: photos[i],
                   ),
               ],
               fonts: await ReportFonts.load(),
               instituteName: snapshot?.institute.name ?? 'المعهد',
               theme: snapshot?.institute.theme,
-              logo: await ReportLogo.of(deps.media, snapshot?.institute),
+              logo: await ReportLogo.of(deps.media, snapshot?.institute, trim: true),
             );
 
             return document.save();
