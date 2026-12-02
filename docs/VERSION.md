@@ -16,6 +16,22 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.3 - build 37 - 2026-12-02
+
+Commit `2c6d1af` - apps: mobile, windows, mobile_play
+
+- بطاقات الطلاب: صورة الطالب في إطار مربع بجانب رمز QR والحلقة ورقم المعرّف بينهما والاسم كاملاً في سطر واحد تحتهما
+- شعار المعهد على البطاقة تُقصّ هوامشه البيضاء فيظهر أكبر وأوضح
+- اسم الطالب بخط أوضح وفي أسفل البطاقة البيت «تعلّم فليس المرء يولد عالماً · وما العلم إلا بالتعلم يدرك»
+- إصلاح: اسم المعهد على بطاقات PDF في التطبيق وعنوان تقرير الدروس يظهران بحروف متصلة صحيحة
+
+English:
+
+- Student cards: the student photo in a square frame beside the QR code with the circle and ID between them and the full name on one line below
+- The institute logo on the card is trimmed of its white margins so it shows larger and clearer
+- The student name in a clearer font and the verse "Learn for no one is born a scholar · knowledge is reached only by learning" at the bottom of the card
+- Fix: the institute name on the app PDF cards and the lessons report title print with properly joined letters
+
 ### 1.6.2 - build 36 - 2026-12-02
 
 Commit `b0b3965` - apps: mobile, windows, mobile_play
