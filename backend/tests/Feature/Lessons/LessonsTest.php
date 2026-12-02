@@ -11,6 +11,7 @@ use App\Enums\AttendanceStatus;
 use App\Enums\ExcuseStatus;
 use App\Enums\GuardianRelation;
 use App\Enums\SessionStatus;
+use App\Enums\StudentStatus;
 use App\Models\AbsenceExcuse;
 use App\Models\ChangeLog;
 use App\Models\CourseCircle;
@@ -102,6 +103,64 @@ class LessonsTest extends TestCase
             $audience->studentIds($forCircle, $today),
         );
         $this->assertCount(3, $audience->studentIds($forAll, $today));
+    }
+
+    public function test_a_whole_institute_lesson_includes_students_without_a_circle_unless_switched_off(): void
+    {
+        $date = '2026-12-01';
+        $lesson = Lesson::factory()->create(['institute_id' => $this->institute->id, 'start_time' => null]);
+
+        $unassigned = Student::factory()->create(['institute_id' => $this->institute->id, 'registration_date' => '2026-11-20']);
+        // لا يُعدّ: موقوفٌ، ومسجَّلٌ في المعهد بعد الموعد، وفي معهدٍ آخر.
+        Student::factory()->create(['institute_id' => $this->institute->id, 'status' => StudentStatus::Dismissed, 'registration_date' => '2026-11-20']);
+        Student::factory()->create(['institute_id' => $this->institute->id, 'registration_date' => '2026-12-05']);
+        Student::factory()->create(['registration_date' => '2026-11-20']);
+
+        $audience = app(LessonAudienceQuery::class);
+        $everyone = [...array_values(array_map(fn (Student $student) => $student->id, $this->students)), $unassigned->id];
+
+        $this->assertEqualsCanonicalizing($everyone, $audience->studentIds($lesson, $date));
+        $this->assertNull($audience->on($lesson, $date)[$unassigned->id]['circle']);
+
+        // «إنهاء الدرس» يكتب من لا حلقةَ له غائباً كغيره.
+        $session = app(OpenLessonSession::class)->handle($lesson, $date);
+        app(TakeLessonAttendance::class)->handle($session, [$this->students['ali']->id => ['status' => 'present']]);
+        app(CompleteLessonSession::class)->handle($session);
+        $this->assertSame(AttendanceStatus::Absent, $session->attendances()->where('student_id', $unassigned->id)->sole()->status);
+        $this->assertSame(count($everyone), $session->attendances()->count());
+
+        $lesson->update(['include_unassigned' => false]);
+        $this->assertEqualsCanonicalizing(
+            array_values(array_map(fn (Student $student) => $student->id, $this->students)),
+            $audience->studentIds($lesson->refresh(), $date),
+        );
+    }
+
+    public function test_a_lesson_for_chosen_circles_never_includes_students_without_a_circle(): void
+    {
+        $lesson = Lesson::factory()->forCircles()->create(['institute_id' => $this->institute->id, 'include_unassigned' => true]);
+        $lesson->lessonCircles()->create(['circle_id' => $this->first->circle_id]);
+        Student::factory()->create(['institute_id' => $this->institute->id, 'registration_date' => '2026-11-20']);
+
+        $this->assertEqualsCanonicalizing(
+            [$this->students['ali']->id, $this->students['omar']->id],
+            app(LessonAudienceQuery::class)->studentIds($lesson, '2026-12-01'),
+        );
+    }
+
+    public function test_the_switch_is_saved_and_defaults_to_on(): void
+    {
+        $attributes = ['title' => 'مجلس الفجر', 'audience' => 'institute', 'schedule' => 'once', 'starts_on' => '2026-12-01'];
+
+        $lesson = app(SaveLesson::class)->handle($this->institute, $attributes);
+        $this->assertTrue($lesson->include_unassigned);
+
+        $lesson = app(SaveLesson::class)->handle($this->institute, [...$attributes, 'include_unassigned' => false], $lesson);
+        $this->assertFalse($lesson->include_unassigned);
+
+        // حفظٌ لا يذكره (برنامجُ إدارةٍ أقدم) يُبقي ما اختير.
+        $lesson = app(SaveLesson::class)->handle($this->institute, $attributes, $lesson);
+        $this->assertFalse($lesson->include_unassigned);
     }
 
     public function test_a_permitted_teacher_records_any_student_offline_and_completion_marks_the_rest(): void

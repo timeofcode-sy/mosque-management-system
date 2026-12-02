@@ -24,6 +24,7 @@ class LessonFactory extends Factory
             'title' => fake()->randomElement(['درس في السيرة', 'مجلس تفسير', 'درس تجويد', 'محاضرة في الآداب']),
             'presenter_name' => 'الشيخ محمد',
             'audience' => LessonAudience::Institute,
+            'include_unassigned' => true,
             'schedule' => LessonSchedule::Once,
             'starts_on' => Carbon::today()->toDateString(),
             'start_time' => '17:00',

@@ -70,6 +70,15 @@ class LessonsScreenTest extends TestCase
         $lesson = Lesson::query()->sole();
         $this->assertSame([5], $lesson->weekdays);
         $this->assertSame($category->id, $lesson->lesson_category_id);
+        $this->assertTrue($lesson->include_unassigned, 'الطلابُ بلا حلقةٍ في جمهور درس المعهد ما لم يُطفأ الخيار');
+
+        Livewire::test('pages::lessons.index')
+            ->call('edit', $lesson->id)
+            ->assertSet('form.include_unassigned', true)
+            ->set('form.include_unassigned', false)
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertFalse($lesson->refresh()->include_unassigned);
 
         Livewire::test('pages::lessons.index')
             ->call('create')

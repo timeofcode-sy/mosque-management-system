@@ -9,6 +9,7 @@ class LessonView {
     required this.uuid,
     required this.title,
     required this.forWholeInstitute,
+    this.includeUnassigned = true,
     required this.weekly,
     required this.startsOn,
     required this.isActive,
@@ -34,6 +35,9 @@ class LessonView {
 
   /// `audience = institute` — وإلا فالحلقاتُ في [circleIds].
   final bool forWholeInstitute;
+
+  /// درسُ المعهد كلِّه يضمّ الطلابَ بلا حلقةٍ أيضاً.
+  final bool includeUnassigned;
 
   /// `schedule = weekly` — وإلا فهو لمرة واحدة في [startsOn].
   final bool weekly;

@@ -22,12 +22,14 @@ use Illuminate\Support\Carbon;
 /**
  * ✅ م.12.1 — درسٌ جماعي: لمرة واحدة أو أسبوعيّ، لحلقاتٍ بعينها أو للمعهد كلّه.
  *
+ * 🔄 1.5.1 — `include_unassigned`: درسُ المعهد كلِّه يضمّ الطلابَ بلا حلقةٍ أيضاً (LessonAudienceQuery).
+ *
  * `weekdays` أيامُ الأسبوع بترقيم Carbon::dayOfWeek (0 = الأحد)، كأيام الدوام. و`points` نقاطُ حالات الحضور
  * إن خالف الدرسُ إعدادَ المعهد (LessonSettings).
  */
 #[Fillable([
     'institute_id', 'lesson_category_id', 'title', 'presenter_name', 'presenter_teacher_id', 'location',
-    'description', 'audience', 'schedule', 'starts_on', 'ends_on', 'weekdays', 'start_time', 'end_time',
+    'description', 'audience', 'include_unassigned', 'schedule', 'starts_on', 'ends_on', 'weekdays', 'start_time', 'end_time',
     'points', 'is_active', 'created_by',
 ])]
 class Lesson extends Model implements Syncable
@@ -42,6 +44,7 @@ class Lesson extends Model implements Syncable
     {
         return [
             'audience' => LessonAudience::class,
+            'include_unassigned' => 'boolean',
             'schedule' => LessonSchedule::class,
             'starts_on' => DateOnly::class,
             'ends_on' => DateOnly::class,

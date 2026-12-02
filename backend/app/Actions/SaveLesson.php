@@ -37,6 +37,7 @@ class SaveLesson
                 'location' => self::blankToNull($attributes['location'] ?? null),
                 'description' => self::blankToNull($attributes['description'] ?? null),
                 'audience' => $audience,
+                'include_unassigned' => (bool) ($attributes['include_unassigned'] ?? $lesson->include_unassigned ?? true),
                 'schedule' => $schedule,
                 'starts_on' => $attributes['starts_on'],
                 'ends_on' => $schedule === LessonSchedule::Weekly ? ($attributes['ends_on'] ?? null) : null,

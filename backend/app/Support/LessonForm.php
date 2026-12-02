@@ -41,6 +41,7 @@ class LessonForm
             'location' => ['nullable', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:4000'],
             'audience' => ['required', Rule::enum(LessonAudience::class)],
+            'include_unassigned' => ['sometimes', 'boolean'],
             'circle_ids' => ['exclude_unless:audience,circles', 'required', 'array', 'min:1'],
             'circle_ids.*' => ['integer'],
             'schedule' => ['required', Rule::enum(LessonSchedule::class)],

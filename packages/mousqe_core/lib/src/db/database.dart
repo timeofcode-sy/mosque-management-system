@@ -157,8 +157,11 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
+  /// 14 ⇒ 15 (1.5.1): `include_unassigned` على `lessons` — درسُ المعهد كلِّه يضمّ من لا حلقةَ له. ويُعاد السحب
+  /// من أوّله ليملأه ما اختاره المعهدُ قبل الترقية.
+  ///
   /// 13 ⇒ 14 (1.5.0): الدروسُ الجماعية (م.12.3) — خمسةُ جداول من الخادم وطبقتان محليتان. ويُعاد السحبُ من
   /// أوّله: صفوفُ الدروس وصلت قبل الترقية وأُسقطت لأن لا جدولَ لها، وعمودُ إذن الأستاذ الجديد كذلك.
   ///
@@ -349,6 +352,11 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(localLessonSessions);
             await m.createTable(localLessonAttendances);
             await m.addColumn(teachers, teachers.canTakeLessonAttendance);
+            await customStatement('DELETE FROM sync_state');
+          }
+
+          if (from >= 14 && from < 15) {
+            await m.addColumn(lessons, lessons.includeUnassigned);
             await customStatement('DELETE FROM sync_state');
           }
         },

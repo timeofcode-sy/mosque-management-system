@@ -37,6 +37,7 @@ class _LessonFormDialogState extends State<_LessonFormDialog> {
 
   late String? _categoryUuid = widget.lesson?.categoryUuid;
   late bool _wholeInstitute = widget.lesson?.forWholeInstitute ?? true;
+  late bool _includeUnassigned = widget.lesson?.includeUnassigned ?? true;
   late final Set<String> _circles = {...?widget.lesson?.circleUuids};
   late bool _weekly = widget.lesson?.weekly ?? false;
   late final Set<int> _weekdays = {...?widget.lesson?.weekdays};
@@ -134,6 +135,7 @@ class _LessonFormDialogState extends State<_LessonFormDialog> {
         'presenter_name': _presenter.text.trim(),
         'location': _location.text.trim(),
         'audience': _wholeInstitute ? 'institute' : 'circles',
+        'include_unassigned': _includeUnassigned,
         'circle_uuids': _wholeInstitute ? <String>[] : _circles.toList(),
         'schedule': _weekly ? 'weekly' : 'once',
         'starts_on': _iso(_startsOn),
@@ -247,6 +249,15 @@ class _LessonFormDialogState extends State<_LessonFormDialog> {
                 selected: {_wholeInstitute},
                 onSelectionChanged: (value) => setState(() => _wholeInstitute = value.single),
               ),
+              if (_wholeInstitute)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _includeUnassigned,
+                  onChanged: (on) => setState(() => _includeUnassigned = on ?? true),
+                  title: const Text('تضمين الطلاب بلا حلقات'),
+                  subtitle: const Text('يُعدّون في جمهور الدرس ويُكتبون غائبين عند «إنهاء الدرس» إن لم يحضروا.'),
+                ),
               if (!_wholeInstitute) ...[
                 const SizedBox(height: 8),
                 Wrap(

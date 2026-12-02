@@ -167,6 +167,7 @@ class LessonsAdminController extends Controller
             'location' => $lesson->location,
             'description' => $lesson->description,
             'audience' => $lesson->audience->value,
+            'include_unassigned' => $lesson->include_unassigned,
             'circle_uuids' => $lesson->circles->map(fn (Circle $circle) => $circle->uuid)->values(),
             'schedule' => $lesson->schedule->value,
             'starts_on' => $lesson->starts_on?->toDateString(),

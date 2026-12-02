@@ -89,13 +89,15 @@ new #[Title('الدروس الجماعية')] class extends Component {
             ->filter(fn (Lesson $lesson) => $lesson->is_active && $lesson->occursOn($date))
             ->sortBy('start_time')
             ->map(function (Lesson $lesson) use ($date, $audience): array {
-                $session = $lesson->sessions()->whereDate('session_date', $date)->withCount('attendances')->first();
+                $session = $lesson->sessions()->whereDate('session_date', $date)->first();
+                $recorded = $session?->attendances()->pluck('student_id')->all() ?? [];
 
+                // من حضر ضيفاً يُعدّ في الجمهور كما في صفحة الموعد، فلا يزيد «سُجّل» على العدد.
                 return [
                     'lesson' => $lesson,
                     'session' => $session,
-                    'audience' => count($audience->studentIds($lesson, $date)),
-                    'recorded' => (int) ($session?->attendances_count ?? 0),
+                    'audience' => count(array_unique([...$audience->studentIds($lesson, $date), ...$recorded])),
+                    'recorded' => count($recorded),
                 ];
             })
             ->values();
@@ -134,7 +136,7 @@ new #[Title('الدروس الجماعية')] class extends Component {
         $this->editingId = null;
         $this->form = [
             'title' => '', 'lesson_category_id' => '', 'presenter_name' => '', 'presenter_teacher_id' => '',
-            'location' => '', 'description' => '', 'audience' => LessonAudience::Institute->value, 'circle_ids' => [],
+            'location' => '', 'description' => '', 'audience' => LessonAudience::Institute->value, 'include_unassigned' => true, 'circle_ids' => [],
             'schedule' => LessonSchedule::Once->value, 'starts_on' => $this->safeDate(), 'ends_on' => '', 'weekdays' => [],
             'start_time' => '', 'end_time' => '', 'points' => ['present' => '', 'late' => '', 'excused' => '', 'absent' => ''],
             'is_active' => true,
@@ -158,6 +160,7 @@ new #[Title('الدروس الجماعية')] class extends Component {
             'location' => $lesson->location ?? '',
             'description' => $lesson->description ?? '',
             'audience' => $lesson->audience->value,
+            'include_unassigned' => $lesson->include_unassigned,
             'circle_ids' => $lesson->lessonCircles()->pluck('circle_id')->map(fn ($id) => (string) $id)->all(),
             'schedule' => $lesson->schedule->value,
             'starts_on' => $lesson->starts_on->toDateString(),
@@ -458,6 +461,12 @@ new #[Title('الدروس الجماعية')] class extends Component {
                         <flux:radio value="{{ $audience->value }}" label="{{ $audience->label() }}" />
                     @endforeach
                 </flux:radio.group>
+
+                @if (($form['audience'] ?? '') === LessonAudience::Institute->value)
+                    <flux:checkbox wire:model="form.include_unassigned" label="تضمين الطلاب بلا حلقات"
+                        description="يُعدّون في جمهور الدرس ويُكتبون غائبين عند «إنهاء الدرس» إن لم يحضروا. وبدونه يُسجَّلون إن حضروا ضيوفاً."
+                        data-test="lesson-include-unassigned" />
+                @endif
 
                 @if (($form['audience'] ?? '') === LessonAudience::Circles->value)
                     <flux:checkbox.group wire:model="form.circle_ids" label="الحلقات" data-test="lesson-circles">

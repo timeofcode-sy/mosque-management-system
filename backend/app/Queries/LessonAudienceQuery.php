@@ -4,8 +4,10 @@ namespace App\Queries;
 
 use App\Enums\EnrollmentStatus;
 use App\Enums\LessonAudience;
+use App\Enums\StudentStatus;
 use App\Models\Enrollment;
 use App\Models\Lesson;
+use App\Models\Student;
 use Illuminate\Support\Collection;
 
 /**
@@ -13,7 +15,10 @@ use Illuminate\Support\Collection;
  * من حلقات المعهد إن كان الدرسُ للمعهد كلّه.
  *
  * بشروط كشف الحلقة نفسها (RosterQuery): التسجيلُ من `enrolled_on` إلى `left_on` شاملاً، ولا تسجيلَ أُنهي بلا تاريخ،
- * ولا طالبَ محذوف. فالطالبُ بلا حلقةٍ ليس في جمهور درسٍ للمعهد كلّه، ويُسجَّل إن حضر «ضيفاً».
+ * ولا طالبَ محذوف.
+ *
+ * 🔄 1.5.1 — ودرسُ المعهد كلِّه بـ`include_unassigned` يضمّ معهم كلَّ طالبٍ نشطٍ في المعهد لا حلقةَ له يومَها، ممن سُجّل
+ * في المعهد قبله أو فيه — فيُعدّ في «لم يُسجَّل» ويُكتب غائباً عند «إنهاء الدرس». وبدونه يُسجَّل إن حضر «ضيفاً».
  *
  * ونظيرُه في التطبيقات `LessonRepository._audienceOn` في mousqe_core.
  */
@@ -38,15 +43,42 @@ class LessonAudienceQuery
             $query->whereHas('courseCircle', fn ($courseCircle) => $courseCircle->whereIn('circle_id', $circleIds));
         }
 
-        return $query->get()
+        $audience = $query->get()
             ->unique('student_id')
             ->mapWithKeys(fn (Enrollment $enrollment): array => [$enrollment->student_id => [
                 'student_id' => $enrollment->student_id,
                 'name' => $enrollment->student->full_name,
                 'circle' => $enrollment->courseCircle?->circle?->name,
                 'circle_id' => $enrollment->courseCircle?->circle_id,
-            ]])
-            ->sortBy('name');
+            ]]);
+
+        if ($lesson->audience === LessonAudience::Institute && $lesson->include_unassigned) {
+            $audience = $audience->union($this->unassigned($lesson, $date, $audience->keys()->all()));
+        }
+
+        return $audience->sortBy('name');
+    }
+
+    /**
+     * طلابُ المعهد النشطون بلا حلقةٍ يومَ الموعد: لا تسجيلَ لهم يومَها، وسُجّلوا في المعهد قبله أو فيه.
+     *
+     * @param  list<int>  $assigned
+     * @return Collection<int, array{student_id: int, name: string, circle: null, circle_id: null}>
+     */
+    private function unassigned(Lesson $lesson, string $date, array $assigned): Collection
+    {
+        return Student::query()
+            ->where('institute_id', $lesson->institute_id)
+            ->where('status', StudentStatus::Active)
+            ->whereKeyNot($assigned)
+            ->where(fn ($query) => $query->whereNull('registration_date')->orWhereDate('registration_date', '<=', $date))
+            ->get()
+            ->mapWithKeys(fn (Student $student): array => [$student->id => [
+                'student_id' => $student->id,
+                'name' => $student->full_name,
+                'circle' => null,
+                'circle_id' => null,
+            ]]);
     }
 
     /**

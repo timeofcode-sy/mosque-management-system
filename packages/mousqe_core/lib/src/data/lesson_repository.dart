@@ -673,6 +673,23 @@ class LessonRepository {
       );
     }
 
+    // 1.5.1 — ومن لا حلقةَ له يومَها من طلاب المعهد النشطين، إن ضمّهم الدرس: نظيرُ `LessonAudienceQuery::unassigned`.
+    if (lesson.forWholeInstitute && lesson.includeUnassigned) {
+      final unassigned =
+          await (_db.select(_db.students)..where(
+                (t) =>
+                    t.status.equals('active') &
+                    t.id.isNotIn(audience.keys) &
+                    (t.registrationDate.isNull() |
+                        t.registrationDate.isSmallerOrEqualValue(day)),
+              ))
+              .get();
+
+      for (final student in unassigned) {
+        audience[student.id] = (student, null);
+      }
+    }
+
     return audience;
   }
 
@@ -726,6 +743,7 @@ class LessonRepository {
       uuid: lesson.uuid,
       title: lesson.title,
       forWholeInstitute: lesson.audience != 'circles',
+      includeUnassigned: lesson.includeUnassigned,
       weekly: lesson.schedule == 'weekly',
       startsOn: lesson.startsOn,
       endsOn: lesson.endsOn,

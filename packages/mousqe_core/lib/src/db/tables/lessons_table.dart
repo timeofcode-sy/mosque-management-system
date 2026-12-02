@@ -29,6 +29,10 @@ class Lessons extends Table {
   /// `institute` | `circles`
   TextColumn get audience => text().withDefault(const Constant('institute'))();
 
+  /// 1.5.1: درسُ المعهد كلِّه يضمّ الطلابَ بلا حلقةٍ أيضاً — نظيرُ `lessons.include_unassigned`.
+  BoolColumn get includeUnassigned =>
+      boolean().withDefault(const Constant(true))();
+
   /// `once` | `weekly`
   TextColumn get schedule => text().withDefault(const Constant('once'))();
   DateTimeColumn get startsOn => dateTime()();

@@ -324,6 +324,9 @@ class SyncPayloadApplier {
           presenterTeacherId: Value(_int(payload['presenter_teacher_id'])),
           location: Value(payload['location'] as String?),
           audience: Value(payload['audience'] as String? ?? 'institute'),
+          includeUnassigned: Value(
+            _bool(payload['include_unassigned'], orElse: true),
+          ),
           schedule: Value(payload['schedule'] as String? ?? 'once'),
           startsOn: _day(payload['starts_on'])!,
           endsOn: Value(_day(payload['ends_on'])),

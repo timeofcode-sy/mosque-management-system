@@ -113,6 +113,62 @@ void main() {
     },
   );
 
+  test('a whole-institute lesson counts students without a circle unless switched off', () async {
+    // طالبٌ نشطٌ بلا حلقة، وآخرُ موقوف، وثالثٌ سُجّل في المعهد بعد الموعد.
+    for (final (id, status, registered) in [
+      (20, 'active', DateTime(2026, 9, 1)),
+      (21, 'dismissed', DateTime(2026, 9, 1)),
+      (22, 'active', DateTime(2026, 9, 30)),
+    ]) {
+      await db.into(db.students).insert(
+            StudentsCompanion.insert(
+              id: Value(id),
+              uuid: 'stu-$id',
+              instituteId: 1,
+              firstName: 'ضيف',
+              fatherName: 'بلا',
+              familyName: 'حلقة',
+              status: Value(status),
+              registrationDate: Value(registered),
+            ),
+          );
+    }
+
+    Future<void> wholeInstitute({required bool includeUnassigned}) => SyncPayloadApplier(db).apply(
+          tableName: 'lessons',
+          operation: 'update',
+          rowUuid: 'les-1',
+          payload: {
+            'id': 1,
+            'uuid': 'les-1',
+            'institute_id': 1,
+            'title': 'مجلس الفجر',
+            'audience': 'institute',
+            'include_unassigned': includeUnassigned,
+            'schedule': 'weekly',
+            'starts_on': '2026-09-01',
+            'weekdays': [5],
+            'is_active': true,
+          },
+        );
+
+    await wholeInstitute(includeUnassigned: true);
+    final withThem = await repository.loadSession(await lesson(), day);
+    final unassigned = withThem.entryFor(20)!;
+    expect(unassigned.guest, isFalse);
+    expect(unassigned.circleName, isNull);
+    expect(withThem.entryFor(21), isNull, reason: 'الموقوفُ لا يُعدّ');
+    expect(withThem.entryFor(22), isNull, reason: 'سُجّل في المعهد بعد الموعد');
+
+    await repository.complete(withThem);
+    final completed = await repository.loadSession(await lesson(), day);
+    expect(completed.entryFor(20)!.status, AttendanceStatus.absent);
+
+    await wholeInstitute(includeUnassigned: false);
+    final withoutThem = await repository.loadSession(await lesson(), day);
+    expect(withoutThem.entryFor(20)?.guest ?? true, isTrue, reason: 'بلا الخيار لا يُعدّ إلا ضيفاً سُجّل');
+  });
+
   test('a scan records present offline, a repeat changes nothing, and a guest is recorded', () async {
     var session = await repository.loadSession(await lesson(), day);
 
