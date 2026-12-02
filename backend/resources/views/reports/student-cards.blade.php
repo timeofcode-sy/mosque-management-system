@@ -200,7 +200,7 @@
                     <div class="card-body">
                         <div class="card-student">
                             <div class="label">اسم الطالب</div>
-                            <div class="name font-display">{{ $student->full_name }}</div>
+                            <div class="name">{{ $student->full_name }}</div>
                             <div class="meta">
                                 @if ($row['circle'])
                                     <div>الحلقة: <b>{{ $row['circle'] }}</b></div>

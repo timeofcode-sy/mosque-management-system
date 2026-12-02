@@ -18,7 +18,7 @@ class StudentCardData {
 ///
 /// - مقاسُ بطاقة الهوية CR80 (85.6×54 ملم)، عشرٌ في صفحة A4 بخطّ قصٍّ منقّط.
 /// - شريطٌ بلون المعهد الأساسي فيه شعارُه في مربّعٍ أبيض واسمُه، ونجمةٌ ثمانيةٌ خفيفة.
-/// - اسمُ الطالب بخطّ العرض، وحلقتُه، ورقمُ معرّفه، ورمزُ QR بلون المعهد في إطارٍ بلونه الثاني.
+/// - اسمُ الطالب بخطّ Plex العريض لا بخطّ العرض (Reem Kufi للعناوين من 26 فما فوق، وتتلاصق حروفُه في المقاس الصغير)، وحلقتُه، ورقمُ معرّفه، ورمزُ QR بلون المعهد في إطارٍ بلونه الثاني.
 /// - تذييلٌ بلون المعهد الثاني: ﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾.
 ///
 /// يُبنى على الجهاز بلا شبكة: الأسماءُ من المخزن، والشعارُ من ذاكرة الصور.
@@ -148,7 +148,7 @@ class StudentCardsDocument {
                         children: [
                           pw.Text('اسم الطالب', style: const pw.TextStyle(color: muted, fontSize: 6)),
                           pw.SizedBox(height: 0.5 * mm),
-                          pw.Text(card.name, maxLines: 2, style: pw.TextStyle(font: fonts.display, color: primary, fontSize: 12.5)),
+                          pw.Text(card.name, maxLines: 2, style: pw.TextStyle(font: fonts.bold, color: primary, fontSize: 12.5)),
                           pw.SizedBox(height: 1.6 * mm),
                           if (card.circle != null) _meta('الحلقة', card.circle!, fonts, primary),
                           if (card.registrationNo != null) _meta('رقم المعرّف', card.registrationNo!, fonts, primary),
