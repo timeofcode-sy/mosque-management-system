@@ -16,6 +16,22 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.2 - build 36 - 2026-12-02
+
+Commit `b0b3965` - apps: mobile, windows, mobile_play
+
+- الدروس الجماعية: درس المعهد كله يضم الطلاب بلا حلقات فيُعدّون في «لم يُسجَّل» ويُكتبون غائبين عند «إنهاء الدرس»
+- خيار «تضمين الطلاب بلا حلقات» في استمارة الدرس، مفعّل افتراضياً
+- إصلاح: «سُجّل X من Y» في دروس اليوم لا يزيد على العدد حين يحضر ضيوف
+- إصلاح: استيراد مصنّف كبير من Excel يكتمل دون انتهاء المهلة، وقائمة المعاهد تعدّ حلقات كل معهد وطلابه
+
+English:
+
+- Group lessons: a whole-institute lesson includes students without a circle, so they count as not recorded and are marked absent when the lesson is finished
+- An "Include students without a circle" option in the lesson form, on by default
+- Fix: "recorded X of Y" in today's lessons no longer exceeds the total when guests attend
+- Fix: importing a big Excel workbook completes within the time limit, and the institutes list counts each institute's circles and students
+
 ### 1.6.1 - build 35 - 2026-11-30
 
 Commit `7d4ae94` - apps: mobile, windows, mobile_play

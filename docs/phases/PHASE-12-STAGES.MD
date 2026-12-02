@@ -13,7 +13,7 @@
 | **12.5** | مسح QR بالكاميرا، وقارئ USB على ويندوز | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
 | **12.6** | PDF البطاقات وتقارير الدروس في التطبيق | ✅ [CHECKPOINT-PHASE-12.4.MD](../checkpoints/CHECKPOINT-PHASE-12.4.MD) |
 | **12.7** | ولي الأمر والطالب، والوثائق، والإصدار والنشر | ✅ [CHECKPOINT-PHASE-12.7.MD](../checkpoints/CHECKPOINT-PHASE-12.7.MD) |
-| ↳ 12.7a | إصلاح: الطلاب بلا حلقات في جمهور درس المعهد كله، وخيار «تضمين الطلاب بلا حلقات» | ✅ `a312b4d` · [CHECKPOINT-PHASE-12.7a.MD](../checkpoints/CHECKPOINT-PHASE-12.7a.MD) |
+| ↳ 12.7a | إصلاح: الطلاب بلا حلقات في جمهور درس المعهد كله، وخيار «تضمين الطلاب بلا حلقات» | ✅ `a312b4d` · 1.6.2 · [CHECKPOINT-PHASE-12.7a.MD](../checkpoints/CHECKPOINT-PHASE-12.7a.MD) |
 
 > نظائر هذا الملف: [PHASE-11-STAGES.MD](PHASE-11-STAGES.MD)، [PHASE-10-STAGES.MD](PHASE-10-STAGES.MD).
 > وكل مرحلة فرعية تُغلق بنقطة تفتيش `docs/checkpoints/CHECKPOINT-PHASE-12.N.MD`، ويُحدَّث هذا الجدول بحالتها ورقم الـcommit.
