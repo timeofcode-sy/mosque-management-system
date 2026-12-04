@@ -6,7 +6,6 @@ use App\Enums\EnrollmentStatus;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
 use App\Models\Student;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
