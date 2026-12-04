@@ -7,6 +7,7 @@ use App\Actions\TakeAttendance;
 use App\Actions\TransferStudent;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
+use App\Enums\StudentStatus;
 use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\Course;
@@ -201,20 +202,38 @@ class StudentTransferTest extends TestCase
         $this->assertSame(0, $session->attendances()->where('student_id', $this->student->id)->count());
     }
 
-    public function test_transferring_into_the_same_circle_is_rejected(): void
+    /**
+     * 🔄 1.6.5 — نقلٌ إلى حلقته نفسها لا عمل له (نُقل إليها من جهازٍ آخر أو من اللوحة). كان رفضاً يبقى في طابور الجهاز.
+     */
+    public function test_transferring_into_the_same_circle_changes_nothing(): void
     {
-        Enrollment::factory()->create([
+        $current = Enrollment::factory()->create([
             'course_circle_id' => $this->from->id,
             'student_id' => $this->student->id,
         ]);
 
-        $this->expectException(RuntimeException::class);
+        $result = app(TransferStudent::class)->handle($this->student, $this->from);
 
-        app(TransferStudent::class)->handle($this->student, $this->from);
+        $this->assertTrue($result->is($current));
+        $this->assertSame(1, Enrollment::query()->where('student_id', $this->student->id)->count());
+        $this->assertSame(0, StudentTransfer::query()->count());
     }
 
-    public function test_transferring_a_student_with_no_enrollment_in_the_course_is_rejected(): void
+    /**
+     * 🔄 1.6.5 — بلا تسجيلٍ جارٍ في الدورة: يُسجَّل في الحلقة الجديدة، فهي ما قصده الجهاز.
+     */
+    public function test_transferring_a_student_with_no_enrollment_in_the_course_enrolls_him(): void
     {
+        $enrollment = app(TransferStudent::class)->handle($this->student, $this->to);
+
+        $this->assertSame($this->to->id, $enrollment->course_circle_id);
+        $this->assertSame(EnrollmentStatus::Active, $enrollment->status);
+    }
+
+    public function test_a_dismissed_student_is_not_transferred(): void
+    {
+        $this->student->update(['status' => StudentStatus::Dismissed]);
+
         $this->expectException(RuntimeException::class);
 
         app(TransferStudent::class)->handle($this->student, $this->to);

@@ -81,6 +81,33 @@ class SyncConflictPanelTest extends TestCase
     }
 
     /**
+     * 🔄 1.6.5 — عمليةٌ رفضها الخادم تُعرض بسببها، واعتمادُها يعيد تطبيقَها.
+     */
+    public function test_a_rejected_operation_shows_its_reason_and_can_be_applied_again(): void
+    {
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        $circle = $this->makeCourseCircle('حلقة النور');
+
+        $rejected = SyncConflict::create([
+            'institute_id' => $this->institute->id,
+            'table_name' => 'enrollments',
+            'row_uuid' => $student->uuid,
+            'server_payload' => ['reason' => 'لا يوجد تسجيل جارٍ للطالب في هذه الدورة.', 'operation' => 'student.transfer'],
+            'client_payload' => ['op_uuid' => (string) Str::uuid7(), 'type' => 'student.transfer', 'student_uuid' => $student->uuid, 'to_course_circle_uuid' => $circle->uuid],
+            'resolution' => 'rejected',
+        ]);
+
+        Livewire::test('pages::system.sync-conflicts')
+            ->assertSee('رُفضت: لا يوجد تسجيل جارٍ')
+            ->call('overturn', $rejected->uuid)
+            ->assertHasNoErrors();
+
+        $this->assertSame('client_wins', $rejected->refresh()->resolution);
+        $this->assertNotNull($rejected->resolved_at);
+        $this->assertDatabaseHas('enrollments', ['student_id' => $student->id, 'course_circle_id' => $circle->id, 'status' => 'active']);
+    }
+
+    /**
      * الحالة التي يمنعها الحصر: معهدٌ آخر، ومعرّفٌ صالح — الحارس صلاحيةٌ لا نطاق،
      * فلولا الحصر في الاستعلام لَرآه ولقلَبه.
      */

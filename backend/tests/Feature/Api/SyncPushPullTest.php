@@ -244,7 +244,7 @@ class SyncPushPullTest extends TestCase
         // بلا إذنٍ من بطاقته تُعزل العمليةُ في failed[] ولا يُسجَّل شيء.
         $this->postJson('/api/v1/sync/push', ['operations' => [$save()]])
             ->assertOk()
-            ->assertJsonPath('failed.0.message', 'لا تملك صلاحية تسميع الحديث.');
+            ->assertJsonPath('conflicts.0.message', 'لا تملك صلاحية تسميع الحديث.');
 
         $this->assertSame(0, MemorizationLog::query()->count());
 

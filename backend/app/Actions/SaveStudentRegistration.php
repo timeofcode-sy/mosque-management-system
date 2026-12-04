@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\Gender;
 use App\Enums\GuardianRelation;
 use App\Enums\ProgressStatus;
 use App\Enums\StudentStatus;
@@ -14,6 +15,7 @@ use App\Models\Institute;
 use App\Models\Student;
 use App\Models\StudentCurriculumProgress;
 use App\Models\StudentTrait;
+use App\Support\StudentSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -54,6 +56,14 @@ class SaveStudentRegistration
         ): Student {
             $student ??= new Student;
             $wasDismissed = $student->exists && $student->getOriginal('status') === StudentStatus::Dismissed;
+
+            // 🔄 1.6.5 — الجنسُ خياران لا ثالثَ لهما: فارغُه أو المجهولُ منه (من تطبيقٍ أقدم كان يقبل «بلا تحديد»)
+            // جنسُ المعهد الافتراضي. كان العمودُ يرفضه (NOT NULL) فيبقى الطالبُ معزولاً في طابور الجهاز.
+            if (array_key_exists('gender', $attributes) || ! $student->exists) {
+                $gender = $attributes['gender'] ?? null;
+                $attributes['gender'] = ($gender instanceof Gender ? $gender : Gender::tryFrom((string) $gender))?->value
+                    ?? StudentSettings::for($institute)->defaultGender()->value;
+            }
             $student->fill([...$attributes, 'institute_id' => $institute->id]);
             $student->save();
 

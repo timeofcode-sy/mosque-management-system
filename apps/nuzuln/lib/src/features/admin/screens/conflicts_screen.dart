@@ -170,6 +170,19 @@ class _ConflictCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final keys = conflict.differingKeys;
+    // 🔄 1.6.5 — عمليةٌ رفضها الخادم: سببُها لا حمولتان، وحكمُها إعادةُ تطبيقها أو التخلّي عنها.
+    final rejected = conflict.isRejectedOperation;
+    final applyLabel = rejected
+        ? 'أعِد تطبيقها'
+        : ConflictDecision.clientWins.label;
+    final dropLabel = rejected
+        ? 'تخلَّ عنها'
+        : ConflictDecision.serverWins.label;
+    final hint = rejected
+        ? 'رفضها الخادم فخرجت من طابور الجهاز. أصلِح سببَها ثم أعِد تطبيقَها، '
+              'أو تخلَّ عنها فيبقى ما في الخادم.'
+        : 'اعتمادُ قيمة الجهاز يكتبها فعلاً فتصل الأجهزةَ في سحبها '
+              'التالي؛ وإبقاءُ قيمة الخادم ختمٌ بلا كتابة.';
 
     return Card(
       child: Padding(
@@ -181,7 +194,12 @@ class _ConflictCard extends StatelessWidget {
             Row(
               spacing: 8,
               children: [
-                Text(conflict.tableName, style: theme.textTheme.titleMedium),
+                Text(
+                  rejected
+                      ? 'عمليةٌ مرفوضة · ${conflict.operationType ?? conflict.tableName}'
+                      : conflict.tableName,
+                  style: theme.textTheme.titleMedium,
+                ),
                 Expanded(
                   child: Text(
                     conflict.rowUuid,
@@ -211,7 +229,14 @@ class _ConflictCard extends StatelessWidget {
             // 🔑 المفاتيحُ المختلفةُ وحدها. حمولةُ صفِّ تفقّدٍ عشرون مفتاحاً
             // يتطابق تسعةَ عشرَ منها، وعرضُها كلَّها يدفن الخلافَ الذي وقع
             // الحكمُ عليه — ومن يقرّر على نصف الصورة يقرّر خطأً.
-            if (keys.isEmpty)
+            if (rejected)
+              Text(
+                conflict.rejectionReason ?? 'رفضها الخادم.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              )
+            else if (keys.isEmpty)
               Text(
                 'لا فرقَ بين الحمولتين في هذا الصفّ.',
                 style: theme.textTheme.bodySmall,
@@ -224,22 +249,18 @@ class _ConflictCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 8,
                 children: [
-                  Text(
-                    'اعتمادُ قيمة الجهاز يكتبها فعلاً فتصل الأجهزةَ في سحبها '
-                    'التالي؛ وإبقاءُ قيمة الخادم ختمٌ بلا كتابة.',
-                    style: theme.textTheme.bodySmall,
-                  ),
+                  Text(hint, style: theme.textTheme.bodySmall),
                   FilledButton.icon(
                     onPressed: () =>
                         _resolve(context, ConflictDecision.clientWins),
                     icon: const NzIcon(NzIcons.phone, size: 18),
-                    label: Text(ConflictDecision.clientWins.label),
+                    label: Text(applyLabel),
                   ),
                   OutlinedButton.icon(
                     onPressed: () =>
                         _resolve(context, ConflictDecision.serverWins),
                     icon: const NzIcon(NzIcons.server, size: 18),
-                    label: Text(ConflictDecision.serverWins.label),
+                    label: Text(dropLabel),
                   ),
                 ],
               )
@@ -251,21 +272,15 @@ class _ConflictCard extends StatelessWidget {
                     onPressed: () =>
                         _resolve(context, ConflictDecision.clientWins),
                     icon: const NzIcon(NzIcons.phone, size: 18),
-                    label: Text(ConflictDecision.clientWins.label),
+                    label: Text(applyLabel),
                   ),
                   OutlinedButton.icon(
                     onPressed: () =>
                         _resolve(context, ConflictDecision.serverWins),
                     icon: const NzIcon(NzIcons.server, size: 18),
-                    label: Text(ConflictDecision.serverWins.label),
+                    label: Text(dropLabel),
                   ),
-                  Expanded(
-                    child: Text(
-                      'اعتمادُ قيمة الجهاز يكتبها فعلاً فتصل الأجهزةَ في سحبها '
-                      'التالي؛ وإبقاءُ قيمة الخادم ختمٌ بلا كتابة.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
+                  Expanded(child: Text(hint, style: theme.textTheme.bodySmall)),
                 ],
               ),
           ],

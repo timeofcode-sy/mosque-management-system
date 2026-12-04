@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\AttendanceStatus;
+use App\Enums\StudentStatus;
 use App\Enums\TeacherRole;
 use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
@@ -91,6 +92,39 @@ class SyncConflictApiTest extends TestCase
 
         $this->assertSame(AttendanceStatus::Absent, $attendance->status);
         $this->assertNotNull($conflict->refresh()->resolved_at);
+    }
+
+    /**
+     * 🔄 1.6.5 — عمليةٌ رفضها الخادم فصارت تعارضاً: اعتمادُها بعد إصلاح سببها يعيد تطبيقَها، وإن بقي السببُ قيل.
+     */
+    public function test_approving_a_rejected_operation_applies_it_once_its_cause_is_fixed(): void
+    {
+        $other = $this->makeCourseCircle('حلقة النور');
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'status' => StudentStatus::Dismissed]);
+
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+
+        $this->postJson('/api/v1/sync/push', ['operations' => [[
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'student.transfer',
+            'student_uuid' => $student->uuid,
+            'to_course_circle_uuid' => $other->uuid,
+        ]]])->assertOk()->assertJsonCount(1, 'conflicts');
+
+        $conflict = SyncConflict::query()->where('resolution', 'rejected')->sole();
+
+        // السببُ باقٍ: يُقال للمشرف، ويبقى التعارضُ بانتظاره.
+        $this->postJson('/api/v1/sync/conflicts/'.$conflict->uuid.'/resolve', ['decision' => 'client_wins'])
+            ->assertUnprocessable();
+        $this->assertNull($conflict->refresh()->resolved_at);
+
+        $student->update(['status' => StudentStatus::Active]);
+
+        $this->postJson('/api/v1/sync/conflicts/'.$conflict->uuid.'/resolve', ['decision' => 'client_wins'])
+            ->assertOk()
+            ->assertJsonPath('data.resolution', 'client_wins');
+
+        $this->assertDatabaseHas('enrollments', ['student_id' => $student->id, 'course_circle_id' => $other->id, 'status' => 'active']);
     }
 
     public function test_keeping_the_server_value_stamps_the_conflict_without_writing(): void

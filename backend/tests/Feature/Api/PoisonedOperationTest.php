@@ -8,6 +8,7 @@ use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
 use App\Models\Enrollment;
 use App\Models\Student;
+use App\Models\SyncConflict;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -64,13 +65,46 @@ class PoisonedOperationTest extends TestCase
         ])->assertOk();
 
         $this->assertSame([$open, $take], $response->json('applied'));
-        $this->assertSame($poison, $response->json('failed.0.op_uuid'));
-        $this->assertNotEmpty($response->json('failed.0.message'));
+        $this->assertSame($poison, $response->json('conflicts.0.op_uuid'));
+        $this->assertNotEmpty($response->json('conflicts.0.message'));
 
         $this->assertDatabaseHas('attendances', [
             'student_id' => $this->student->id,
             'status' => AttendanceStatus::Present->value,
         ]);
+    }
+
+    /**
+     * 🔄 1.6.5 — الرفضُ لا يبقى معزولاً في طابور الجهاز: يُكتب تعارضاً يحسمه المشرف، ويخرج من الطابور.
+     */
+    public function test_a_rejected_operation_becomes_a_conflict_and_leaves_the_device_queue(): void
+    {
+        $poison = (string) Str::uuid7();
+        $op = ['op_uuid' => $poison, 'type' => 'attendance.session.complete', 'session_uuid' => (string) Str::uuid7()];
+
+        $response = $this->postJson('/api/v1/sync/push', ['operations' => [$op]])->assertOk();
+
+        // التطبيقُ الأقدم لا يعرف `conflicts`: يكفيه أن يجدها في `skipped` فيحذفها من طابوره.
+        $this->assertSame([$poison], $response->json('skipped'));
+        $this->assertSame([], $response->json('failed'));
+        $this->assertSame([], $response->json('applied'));
+
+        $conflict = SyncConflict::query()->sole();
+        $this->assertSame('rejected', $conflict->resolution);
+        $this->assertSame('attendances', $conflict->table_name);
+        $this->assertSame($this->institute->id, $conflict->institute_id);
+        $this->assertSame($poison, $conflict->client_payload['op_uuid']);
+        $this->assertNotEmpty($conflict->server_payload['reason']);
+        $this->assertNull($conflict->resolved_at);
+
+        // وإعادةُ إرسالها تُتخطّى بلا تعارضٍ ثانٍ، وسببُها باقٍ في sync_failures للمبرمج.
+        $this->postJson('/api/v1/sync/push', ['operations' => [$op]])
+            ->assertOk()
+            ->assertJsonPath('skipped', [$poison])
+            ->assertJsonPath('conflicts', []);
+
+        $this->assertSame(1, SyncConflict::query()->count());
+        $this->assertDatabaseHas('sync_failures', ['op_uuid' => $poison]);
     }
 
     public function test_an_unknown_operation_type_is_reported_not_thrown(): void
@@ -81,7 +115,7 @@ class PoisonedOperationTest extends TestCase
             'operations' => [['op_uuid' => $unknown, 'type' => 'attendance.teleport']],
         ])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $unknown);
+            ->assertJsonPath('conflicts.0.op_uuid', $unknown);
     }
 
     public function test_a_rejected_operation_leaves_no_half_written_row(): void
@@ -96,7 +130,7 @@ class PoisonedOperationTest extends TestCase
         ])
             ->assertOk()
             ->assertJsonCount(1, 'applied')
-            ->assertJsonCount(1, 'failed');
+            ->assertJsonCount(1, 'conflicts');
 
         $this->assertDatabaseHas('attendance_sessions', ['course_circle_id' => $this->courseCircle->id]);
         $this->assertDatabaseCount('memorization_logs', 0);

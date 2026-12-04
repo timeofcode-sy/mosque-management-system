@@ -81,7 +81,7 @@ class TeacherCircleScopeTest extends TestCase
 
         $result = $this->push(['type' => 'attendance.session.open', 'course_circle_uuid' => $this->mine->uuid, 'session_date' => '2026-11-09']);
 
-        $this->assertSame([], $result['failed']);
+        $this->assertSame([], $result['conflicts']);
         $this->assertCount(1, $result['applied']);
     }
 
@@ -98,7 +98,7 @@ class TeacherCircleScopeTest extends TestCase
 
         foreach ([$open, $take, $complete] as $result) {
             $this->assertSame([], $result['applied']);
-            $this->assertCount(1, $result['failed']);
+            $this->assertCount(1, $result['conflicts']);
         }
 
         $this->assertSame(1, AttendanceSession::query()->where('course_circle_id', $this->theirs->id)->count());
@@ -114,8 +114,8 @@ class TeacherCircleScopeTest extends TestCase
         ]]);
         $award = $this->push(['type' => 'points.award', 'student_uuid' => $this->theirStudent->uuid, 'points' => 5, 'reason' => 'behavior']);
 
-        $this->assertCount(1, $recite['failed']);
-        $this->assertCount(1, $award['failed']);
+        $this->assertCount(1, $recite['conflicts']);
+        $this->assertCount(1, $award['conflicts']);
         $this->assertSame(0, StudentPoint::query()->count());
     }
 
@@ -125,7 +125,7 @@ class TeacherCircleScopeTest extends TestCase
 
         $result = $this->push(['type' => 'points.award', 'student_uuid' => $this->myStudent->uuid, 'points' => 5, 'reason' => 'behavior']);
 
-        $this->assertSame([], $result['failed']);
+        $this->assertSame([], $result['conflicts']);
         $this->assertSame(1, StudentPoint::query()->count());
     }
 
@@ -138,8 +138,8 @@ class TeacherCircleScopeTest extends TestCase
         $refused = $this->push(['type' => 'points.delete', 'point_uuid' => $someoneElse->uuid]);
         $allowed = $this->push(['type' => 'points.delete', 'point_uuid' => $his->uuid]);
 
-        $this->assertCount(1, $refused['failed']);
-        $this->assertSame([], $allowed['failed']);
+        $this->assertCount(1, $refused['conflicts']);
+        $this->assertSame([], $allowed['conflicts']);
         $this->assertNotSoftDeleted($someoneElse);
     }
 
@@ -150,7 +150,7 @@ class TeacherCircleScopeTest extends TestCase
         $result = $this->push(['type' => 'attendance.session.open', 'course_circle_uuid' => $this->theirs->uuid, 'session_date' => '2026-11-10']);
         $award = $this->push(['type' => 'points.award', 'student_uuid' => $this->theirStudent->uuid, 'points' => 1, 'reason' => 'behavior']);
 
-        $this->assertSame([], $result['failed']);
-        $this->assertSame([], $award['failed']);
+        $this->assertSame([], $result['conflicts']);
+        $this->assertSame([], $award['conflicts']);
     }
 }

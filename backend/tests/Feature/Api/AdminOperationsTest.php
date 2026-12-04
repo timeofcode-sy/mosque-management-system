@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
+use App\Enums\Gender;
 use App\Enums\StudentStatus;
 use App\Enums\TeacherRole;
 use App\Models\AbsenceExcuse;
@@ -85,7 +86,7 @@ class AdminOperationsTest extends TestCase
         ])->assertOk();
 
         $this->assertCount(2, $response->json('applied'));
-        $this->assertSame([], $response->json('failed'));
+        $this->assertSame([], $response->json('conflicts'));
 
         $student = Student::query()->where('uuid', $studentUuid)->firstOrFail();
 
@@ -139,7 +140,7 @@ class AdminOperationsTest extends TestCase
                 // وليٌّ من معهدٍ آخر لا يُربط، فتُنشأ للطالب أمٌّ جديدة.
                 'mother' => $outsider->uuid,
             ],
-        ])]])->assertOk()->assertJsonPath('failed', []);
+        ])]])->assertOk()->assertJsonPath('conflicts', []);
 
         $ibrahim = Student::query()->where('first_name', 'إبراهيم')->sole();
 
@@ -193,7 +194,7 @@ class AdminOperationsTest extends TestCase
         ];
 
         $statusAfter = function (string $sent) use ($save, $studentUuid): StudentStatus {
-            $this->postJson('/api/v1/sync/push', ['operations' => [$save($sent)]])->assertOk()->assertJsonPath('failed', []);
+            $this->postJson('/api/v1/sync/push', ['operations' => [$save($sent)]])->assertOk()->assertJsonPath('conflicts', []);
 
             return Student::query()->where('uuid', $studentUuid)->sole()->status;
         };
@@ -224,7 +225,7 @@ class AdminOperationsTest extends TestCase
                 'student' => ['first_name' => 'أنس', 'father_name' => 'سعيد', 'family_name' => 'الدمشقي', 'gender' => 'male', 'status' => 'active'],
                 'trait_uuids' => [$trait->uuid],
             ]],
-        ])->assertOk()->assertJsonPath('failed', []);
+        ])->assertOk()->assertJsonPath('conflicts', []);
 
         $student = Student::query()->where('uuid', $studentUuid)->firstOrFail();
 
@@ -248,7 +249,7 @@ class AdminOperationsTest extends TestCase
                 'to_course_circle_uuid' => $destination->uuid,
                 'reason' => 'مستواه تقدّم',
             ]],
-        ])->assertOk()->assertJsonPath('failed', []);
+        ])->assertOk()->assertJsonPath('conflicts', []);
 
         $this->assertDatabaseHas('enrollments', [
             'student_id' => $student->id,
@@ -261,6 +262,72 @@ class AdminOperationsTest extends TestCase
             'status' => EnrollmentStatus::Active->value,
         ]);
         $this->assertDatabaseHas('student_transfers', ['student_id' => $student->id, 'reason' => 'مستواه تقدّم']);
+    }
+
+    /**
+     * 🔄 1.6.5 — نقلٌ وصل بعد أن خرج الطالبُ من الدورة، أو بعد أن نُقل من غير هذا الجهاز: ما قصده الجهازُ أن
+     * يكون في الحلقة الجديدة. كانا رفضاً يبقى معزولاً في طابوره («لا يوجد تسجيل جارٍ للطالب في هذه الدورة»).
+     */
+    public function test_a_transfer_without_a_running_enrollment_enrolls_and_a_repeated_one_does_nothing(): void
+    {
+        $student = Student::factory()->create(['institute_id' => $this->institute->id]);
+        $destination = $this->makeCourseCircle('حلقة النور');
+        $transfer = fn () => [
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'student.transfer',
+            'student_uuid' => $student->uuid,
+            'to_course_circle_uuid' => $destination->uuid,
+        ];
+
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+
+        $this->postJson('/api/v1/sync/push', ['operations' => [$transfer(), $transfer()]])
+            ->assertOk()
+            ->assertJsonCount(2, 'applied')
+            ->assertJsonPath('conflicts', []);
+
+        $this->assertSame(1, Enrollment::query()->where('student_id', $student->id)->count());
+        $this->assertDatabaseHas('enrollments', [
+            'student_id' => $student->id,
+            'course_circle_id' => $destination->id,
+            'status' => EnrollmentStatus::Active->value,
+        ]);
+    }
+
+    public function test_a_dismissed_student_is_not_transferred_and_the_refusal_waits_as_a_conflict(): void
+    {
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'status' => StudentStatus::Dismissed]);
+
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+
+        $this->postJson('/api/v1/sync/push', ['operations' => [[
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'student.transfer',
+            'student_uuid' => $student->uuid,
+            'to_course_circle_uuid' => $this->courseCircle->uuid,
+        ]]])->assertOk()->assertJsonCount(1, 'conflicts')->assertJsonCount(1, 'skipped');
+
+        $this->assertDatabaseMissing('enrollments', ['student_id' => $student->id]);
+        $this->assertDatabaseHas('sync_conflicts', ['table_name' => 'enrollments', 'row_uuid' => $student->uuid, 'resolution' => 'rejected']);
+    }
+
+    /**
+     * 🔄 1.6.5 — تطبيقٌ أقدم كان يقبل «بلا تحديد» في الجنس، والعمودُ يرفضه (NOT NULL): يأخذ جنسَ المعهد الافتراضي.
+     */
+    public function test_a_student_saved_without_a_gender_takes_the_institute_default(): void
+    {
+        $this->institute->update(['settings' => [...(array) $this->institute->settings, 'students' => ['default_gender' => 'female']]]);
+        $this->actingAsAdministrator($this->institute, 'supervisor');
+        $uuid = (string) Str::uuid7();
+
+        $this->postJson('/api/v1/sync/push', ['operations' => [[
+            'op_uuid' => (string) Str::uuid7(),
+            'type' => 'student.save',
+            'uuid' => $uuid,
+            'student' => ['first_name' => 'محمد', 'father_name' => 'بلال', 'family_name' => 'عطايا', 'gender' => null],
+        ]]])->assertOk()->assertJsonPath('conflicts', [])->assertJsonCount(1, 'applied');
+
+        $this->assertSame(Gender::Female, Student::query()->where('uuid', $uuid)->sole()->gender);
     }
 
     public function test_approving_an_excuse_offline_turns_open_absences_into_excused(): void
@@ -295,7 +362,7 @@ class AdminOperationsTest extends TestCase
                 'decision' => 'approved',
                 'note' => 'سفرٌ موثَّق',
             ]],
-        ])->assertOk()->assertJsonPath('failed', []);
+        ])->assertOk()->assertJsonPath('conflicts', []);
 
         $this->assertSame(ExcuseStatus::Approved, $excuse->refresh()->status);
         $this->assertSame(AttendanceStatus::Excused, Attendance::query()
@@ -320,7 +387,7 @@ class AdminOperationsTest extends TestCase
             ]],
         ])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $opUuid);
+            ->assertJsonPath('conflicts.0.op_uuid', $opUuid);
 
         $this->assertDatabaseCount('students', 0);
     }
@@ -352,13 +419,13 @@ class AdminOperationsTest extends TestCase
             $take(),
         ]])
             ->assertOk()
-            ->assertJsonCount(1, 'failed');
+            ->assertJsonCount(1, 'conflicts');
 
         $this->actingAsAdministrator($this->institute, 'supervisor');
 
         $this->postJson('/api/v1/sync/push', ['operations' => [$take()]])
             ->assertOk()
-            ->assertJsonPath('failed', []);
+            ->assertJsonPath('conflicts', []);
     }
 
     public function test_an_administrative_operation_never_crosses_the_institute_boundary(): void
@@ -379,7 +446,7 @@ class AdminOperationsTest extends TestCase
             ]],
         ])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $opUuid);
+            ->assertJsonPath('conflicts.0.op_uuid', $opUuid);
 
         $this->assertNotSame('اختطاف', $foreign->refresh()->first_name);
     }

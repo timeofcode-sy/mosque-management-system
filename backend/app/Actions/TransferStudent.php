@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\EnrollmentStatus;
 use App\Enums\SessionStatus;
+use App\Enums\StudentStatus;
 use App\Models\AttendanceSession;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
@@ -30,6 +31,7 @@ class TransferStudent
     public function __construct(
         private readonly OpenAttendanceSession $openSession,
         private readonly EndEnrollment $endEnrollment,
+        private readonly EnrollStudent $enrollStudent,
     ) {}
 
     public function handle(
@@ -40,12 +42,27 @@ class TransferStudent
         ?string $transferredOn = null,
     ): Enrollment {
         $from = $this->activeEnrollmentInCourse($student, $to);
+        $date = Carbon::parse($transferredOn ?? Carbon::today()->toDateString())->toDateString();
 
-        if ($from->course_circle_id === $to->id) {
-            throw new RuntimeException('الطالب مسجَّل في هذه الحلقة أصلاً.');
+        // 🔄 1.6.5 — ما يقصده الجهازُ أن يكون الطالبُ في الحلقة الجديدة. فإن كان فيها أصلاً (نُقل من جهازٍ آخر أو
+        // من اللوحة) فلا عمل، وإن لم يكن له تسجيلٌ جارٍ في الدورة (أُخرج منها قبل وصول النقل) سُجِّل فيها. كانت
+        // الحالتان رفضاً يبقى معزولاً في طابور الجهاز. والمنسحبُ والمفصول لا يُعادان إلى حلقة.
+        if ($from?->course_circle_id === $to->id) {
+            return $from;
         }
 
-        $date = Carbon::parse($transferredOn ?? Carbon::today()->toDateString())->toDateString();
+        if ($from === null) {
+            if ($student->status !== StudentStatus::Active) {
+                throw new RuntimeException('الطالب '.$student->status->label().'، فلا يُنقل إلى حلقة.');
+            }
+
+            return DB::transaction(function () use ($student, $to, $date, $performedBy): Enrollment {
+                $enrollment = $this->enrollStudent->handle($student, $to, $date);
+                $this->joinOpenSessions($to, $date, $performedBy);
+
+                return $enrollment;
+            });
+        }
 
         return DB::transaction(function () use ($student, $from, $to, $reason, $performedBy, $date): Enrollment {
             $this->endEnrollment->handle($from, EnrollmentStatus::Transferred, $date);
@@ -90,18 +107,12 @@ class TransferStudent
             ));
     }
 
-    private function activeEnrollmentInCourse(Student $student, CourseCircle $to): Enrollment
+    private function activeEnrollmentInCourse(Student $student, CourseCircle $to): ?Enrollment
     {
-        $enrollment = Enrollment::query()
+        return Enrollment::query()
             ->where('student_id', $student->id)
             ->where('status', EnrollmentStatus::Active)
             ->whereHas('courseCircle', fn ($query) => $query->where('course_id', $to->course_id))
             ->first();
-
-        if ($enrollment === null) {
-            throw new RuntimeException('لا يوجد تسجيل جارٍ للطالب في هذه الدورة.');
-        }
-
-        return $enrollment;
     }
 }

@@ -126,7 +126,7 @@ class SyncPush
     /**
      * @param  array<int, array{op_uuid: string, type: string, course_circle_uuid?: string, session_date?: string, attendances?: array<int, array{student_uuid: string, status: string, late_minutes?: int|null, note?: string|null}>, student_uuid?: string, from_date?: string, to_date?: string, reason?: string}>  $operations
      * @param  array{pending?: int|null, failed?: int|null}|null  $queue
-     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>}
+     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>, conflicts: array<int, array{op_uuid: string, message: string}>}
      */
     public function handle(User $user, array $operations, ?string $deviceUuid = null, ?string $sentAt = null, ?array $queue = null): array
     {
@@ -147,7 +147,7 @@ class SyncPush
 
     /**
      * @param  array<int, array<string, mixed>>  $operations
-     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>}
+     * @return array{applied: array<int, string>, skipped: array<int, string>, deferred: array<int, string>, failed: array<int, array{op_uuid: string, message: string}>, conflicts: array<int, array{op_uuid: string, message: string}>}
      */
     private function applyAll(array $operations, User $user, Institute $institute, string $scopeKey, ?string $deviceUuid): array
     {
@@ -155,6 +155,7 @@ class SyncPush
         $skipped = [];
         $deferred = [];
         $failed = [];
+        $conflicts = [];
 
         $operations = array_values($operations);
 
@@ -170,19 +171,7 @@ class SyncPush
             }
 
             try {
-                DB::transaction(function () use ($op, $user, $institute, $scopeKey, $deviceUuid, $opUuid): void {
-                    $target = null;
-
-                    $recorded = $this->recorder->during($user, $deviceUuid, $opUuid, function () use (&$target, $op, $user, $institute, $deviceUuid): void {
-                        $target = $this->apply($op, $user, $institute->id, $deviceUuid);
-                    });
-
-                    // صفٌّ دالّ لعمليةٍ لم تغيّر شيئاً — إلا حين لا يوجد صفّ أصلاً (حذفُ
-                    // ما سبق حذفُه): تلك تُعدّ مطبَّقة فيُنظَّف الطابور، بلا صفٍّ تسجّله.
-                    if (! $recorded && $target !== null) {
-                        $this->recordChange->handle($target, SyncOperation::Update, $scopeKey, $user, $deviceUuid, $opUuid);
-                    }
-                }, self::TRANSACTION_ATTEMPTS);
+                $this->applyOne($op, $user, $institute, $scopeKey, $deviceUuid, $opUuid);
             } catch (Throwable $exception) {
                 // طلبان متزامنان بالعملية نفسها: سبق أحدُهما، فهي مطبَّقة لا مرفوضة.
                 if ($exception instanceof UniqueConstraintViolationException
@@ -201,6 +190,16 @@ class SyncPush
                     break;
                 }
 
+                // 🔄 1.6.5 — الرفضُ لا يُعاد إلى الجهاز: يُكتب تعارضاً يحسمه المشرف (يعيد تطبيقَه أو يُبقي ما في
+                // الخادم)، ويُعدّ للجهاز متخطّىً فيخرج من طابوره. كان يبقى معزولاً هناك بسببٍ لا يملك صاحبُه إصلاحَه،
+                // ولا تصل الإدارةَ عنه كلمة. والتطبيقُ الأقدم لا يعرف `conflicts`، فيكفيه أن يجدها في `skipped`.
+                if ($this->recordRejection($institute->id, $deviceUuid, $op, $exception)) {
+                    $conflicts[] = ['op_uuid' => $opUuid, 'message' => self::reason($exception)];
+                    $skipped[] = $opUuid;
+
+                    continue;
+                }
+
                 $failed[] = ['op_uuid' => $opUuid, 'message' => self::reason($exception)];
 
                 continue;
@@ -209,7 +208,120 @@ class SyncPush
             $applied[] = $opUuid;
         }
 
-        return ['applied' => $applied, 'skipped' => $skipped, 'deferred' => $deferred, 'failed' => $failed];
+        return ['applied' => $applied, 'skipped' => $skipped, 'deferred' => $deferred, 'failed' => $failed, 'conflicts' => $conflicts];
+    }
+
+    /**
+     * عمليةٌ واحدة في جدولتها: تُطبَّق ويُسجَّل أثرُها للأجهزة، أو يُرمى سببُ رفضها.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function applyOne(array $op, User $user, Institute $institute, string $scopeKey, ?string $deviceUuid, string $opUuid): void
+    {
+        DB::transaction(function () use ($op, $user, $institute, $scopeKey, $deviceUuid, $opUuid): void {
+            $target = null;
+
+            $recorded = $this->recorder->during($user, $deviceUuid, $opUuid, function () use (&$target, $op, $user, $institute, $deviceUuid): void {
+                $target = $this->apply($op, $user, $institute->id, $deviceUuid);
+            });
+
+            // صفٌّ دالّ لعمليةٍ لم تغيّر شيئاً — إلا حين لا يوجد صفّ أصلاً (حذفُ
+            // ما سبق حذفُه): تلك تُعدّ مطبَّقة فيُنظَّف الطابور، بلا صفٍّ تسجّله.
+            if (! $recorded && $target !== null) {
+                $this->recordChange->handle($target, SyncOperation::Update, $scopeKey, $user, $deviceUuid, $opUuid);
+            }
+        }, self::TRANSACTION_ATTEMPTS);
+    }
+
+    /**
+     * 🔄 1.6.5 — إعادةُ تطبيق عمليةٍ رُفضت فصارت تعارضاً، بقرار المشرف بعد أن أصلح سببَها (OverturnSyncConflict).
+     * بمعرّفٍ جديد: الأصليُّ عُدّ مطبَّقاً. وتُرمى علّتُها إن بقيت، فيراها المشرفُ ولا يُكتب تعارضٌ ثانٍ.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public function replay(array $op, User $user, Institute $institute): void
+    {
+        $op = [...$op, 'op_uuid' => (string) Str::uuid7()];
+
+        try {
+            InstituteGuard::within(
+                $institute->id,
+                fn () => $this->applyOne($op, $user, $institute, 'institute:'.$institute->uuid, null, $op['op_uuid']),
+            );
+        } catch (Throwable $exception) {
+            // سببٌ مقروءٌ لمن ينتظر نتيجة قراره — نصُّ SQL لا يصله، كما لا يصل الجهاز.
+            throw new RuntimeException(self::reason($exception), previous: $exception);
+        }
+    }
+
+    /**
+     * يكتب العمليةَ المرفوضة تعارضاً للمراجعة، ومعرّفَها مطبَّقاً: إعادةُ إرسالها من الجهاز تُتخطّى.
+     * وإن تعذّرت الكتابةُ (القاعدةُ قد تكون علّتَها) بقيت مرفوضةً كما كانت.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private function recordRejection(int $instituteId, ?string $deviceUuid, array $op, Throwable $exception): bool
+    {
+        try {
+            DB::transaction(function () use ($instituteId, $deviceUuid, $op, $exception): void {
+                SyncConflict::create([
+                    'institute_id' => $instituteId,
+                    'table_name' => self::tableOf((string) ($op['type'] ?? '')),
+                    'row_uuid' => self::rowUuidOf($op),
+                    'server_payload' => ['reason' => self::reason($exception), 'operation' => (string) ($op['type'] ?? '')],
+                    'client_payload' => $op,
+                    'resolution' => self::REJECTED,
+                    'device_uuid' => Str::isUuid((string) $deviceUuid) ? $deviceUuid : null,
+                ]);
+
+                DB::table('sync_applied_operations')->insertOrIgnore([
+                    'op_uuid' => $op['op_uuid'],
+                    'applied_at' => now(),
+                ]);
+            });
+        } catch (Throwable $failure) {
+            report($failure);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** حكمُ التعارض الذي كتبه رفضُ عملية — يقرؤه OverturnSyncConflict ليعيد تطبيقَها. */
+    public const string REJECTED = 'rejected';
+
+    /** الجدولُ الذي تقصده العملية — به يُعرض التعارضُ ويُصفّى. */
+    private static function tableOf(string $type): string
+    {
+        return match (true) {
+            str_starts_with($type, 'attendance.teacher') => 'teacher_attendances',
+            str_starts_with($type, 'attendance.') => 'attendances',
+            $type === 'student.save' => 'students',
+            $type === 'student.transfer', $type === 'enrollment.save' => 'enrollments',
+            str_starts_with($type, 'excuse.') => 'absence_excuses',
+            str_starts_with($type, 'recitation.') => 'memorization_logs',
+            str_starts_with($type, 'points.') => 'student_points',
+            str_starts_with($type, 'badge.') => 'student_badges',
+            str_starts_with($type, 'lesson.') => 'lesson_attendances',
+            default => 'operations',
+        };
+    }
+
+    /**
+     * الصفُّ الذي تقصده: الطالبُ أو الصفُّ نفسُه إن عُرف، وإلا معرّفُ العملية.
+     *
+     * @param  array<string, mixed>  $op
+     */
+    private static function rowUuidOf(array $op): string
+    {
+        foreach (['student_uuid', 'uuid', 'excuse_uuid', 'course_circle_uuid', 'to_course_circle_uuid'] as $key) {
+            if (is_string($op[$key] ?? null) && Str::isUuid($op[$key])) {
+                return $op[$key];
+            }
+        }
+
+        return (string) $op['op_uuid'];
     }
 
     /**

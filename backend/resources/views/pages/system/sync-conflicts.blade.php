@@ -158,7 +158,13 @@ new #[Title('تعارضات المزامنة')] class extends Component {
                         <flux:table.row :key="$conflict->id">
                             <flux:table.cell class="latin-numerals">{{ $conflict->table_name }}</flux:table.cell>
                             <flux:table.cell class="latin-numerals text-xs">{{ Str::limit($conflict->row_uuid, 13) }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals">{{ $conflict->resolution }}</flux:table.cell>
+                            <flux:table.cell>
+                                @if ($conflict->resolution === 'rejected')
+                                    <flux:badge size="sm" color="red" title="{{ $conflict->server_payload['reason'] ?? '' }}">رُفضت: {{ Str::limit($conflict->server_payload['reason'] ?? '', 40) }}</flux:badge>
+                                @else
+                                    <span class="latin-numerals">{{ $conflict->resolution }}</span>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell class="latin-numerals text-xs">{{ Str::limit((string) $conflict->device_uuid, 13) ?: '—' }}</flux:table.cell>
                             <flux:table.cell class="latin-numerals">{{ $conflict->created_at?->format('Y-m-d H:i') }}</flux:table.cell>
                             <flux:table.cell>
@@ -189,14 +195,18 @@ new #[Title('تعارضات المزامنة')] class extends Component {
         <div class="space-y-4">
             <flux:heading size="lg">حمولتا التعارض</flux:heading>
 
+            @if ($this->inspected?->resolution === 'rejected')
+                <flux:text>عمليةٌ من جهازٍ رفضها الخادم فخرجت من طابوره. «اعتمِد قيمة الجهاز» يعيد تطبيقَها بعد أن تصلح سببَها، و«أبقِ قيمة الخادم» يتخلّى عنها.</flux:text>
+            @endif
+
             @if ($this->inspected)
                 <div class="grid gap-4 lg:grid-cols-2">
                     <div>
-                        <flux:heading size="sm">قيمة الخادم (الفائزة)</flux:heading>
+                        <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'سبب الرفض' : 'قيمة الخادم (الفائزة)' }}</flux:heading>
                         <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->server_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                     </div>
                     <div>
-                        <flux:heading size="sm">قيمة الجهاز (المرفوضة)</flux:heading>
+                        <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'العملية كما أرسلها الجهاز' : 'قيمة الجهاز (المرفوضة)' }}</flux:heading>
                         <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->client_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                     </div>
                 </div>

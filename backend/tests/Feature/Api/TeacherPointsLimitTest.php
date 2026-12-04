@@ -74,13 +74,13 @@ class TeacherPointsLimitTest extends TestCase
     {
         $this->teacher(30);
 
-        $this->award(25)->assertJsonCount(0, 'failed');
-        $this->award(5)->assertJsonCount(0, 'failed');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
+        $this->award(5)->assertJsonCount(0, 'conflicts');
 
         $refused = $this->award(1);
 
-        $refused->assertJsonCount(1, 'failed');
-        $this->assertStringContainsString('حدَّك اليومي', $refused->json('failed.0.message'));
+        $refused->assertJsonCount(1, 'conflicts');
+        $this->assertStringContainsString('حدَّك اليومي', $refused->json('conflicts.0.message'));
         $this->assertSame(2, StudentPoint::query()->count());
     }
 
@@ -88,18 +88,18 @@ class TeacherPointsLimitTest extends TestCase
     {
         $this->teacher(25);
 
-        $this->award(25)->assertJsonCount(0, 'failed');
-        $this->award(25, ['awarded_on' => '2026-09-02'])->assertJsonCount(0, 'failed');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
+        $this->award(25, ['awarded_on' => '2026-09-02'])->assertJsonCount(0, 'conflicts');
     }
 
     public function test_a_deduction_neither_counts_nor_refills_the_limit(): void
     {
         $this->teacher(25);
 
-        $this->award(25)->assertJsonCount(0, 'failed');
-        $this->award(-10)->assertJsonCount(0, 'failed');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
+        $this->award(-10)->assertJsonCount(0, 'conflicts');
 
-        $this->award(1)->assertJsonCount(1, 'failed');
+        $this->award(1)->assertJsonCount(1, 'conflicts');
     }
 
     public function test_a_resent_award_is_not_counted_twice(): void
@@ -107,8 +107,8 @@ class TeacherPointsLimitTest extends TestCase
         $this->teacher(25);
         $uuid = (string) Str::uuid7();
 
-        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'failed');
-        $this->award(25, ['uuid' => $uuid, 'note' => 'تصحيح'])->assertJsonCount(0, 'failed');
+        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'conflicts');
+        $this->award(25, ['uuid' => $uuid, 'note' => 'تصحيح'])->assertJsonCount(0, 'conflicts');
 
         $this->assertSame('تصحيح', StudentPoint::query()->sole()->note);
     }
@@ -118,8 +118,8 @@ class TeacherPointsLimitTest extends TestCase
         $this->teacher(25);
         $uuid = (string) Str::uuid7();
 
-        $this->award(15, ['uuid' => $uuid])->assertJsonCount(0, 'failed');
-        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'failed');
+        $this->award(15, ['uuid' => $uuid])->assertJsonCount(0, 'conflicts');
+        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'conflicts');
 
         $this->assertEqualsWithDelta(25.0, (float) StudentPoint::query()->sole()->points, 0.01);
     }
@@ -129,14 +129,14 @@ class TeacherPointsLimitTest extends TestCase
         $this->teacher(25);
         $uuid = (string) Str::uuid7();
 
-        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'failed');
+        $this->award(25, ['uuid' => $uuid])->assertJsonCount(0, 'conflicts');
 
         $this->postJson('/api/v1/sync/push', [
             'device_uuid' => (string) Str::uuid7(),
             'operations' => [['op_uuid' => (string) Str::uuid7(), 'type' => 'points.delete', 'point_uuid' => $uuid]],
         ])->assertOk();
 
-        $this->award(25)->assertJsonCount(0, 'failed');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
     }
 
     public function test_zero_lifts_the_limit(): void
@@ -144,7 +144,7 @@ class TeacherPointsLimitTest extends TestCase
         $this->teacher(0);
 
         foreach (range(1, 5) as $ignored) {
-            $this->award(25)->assertJsonCount(0, 'failed');
+            $this->award(25)->assertJsonCount(0, 'conflicts');
         }
     }
 
@@ -154,9 +154,9 @@ class TeacherPointsLimitTest extends TestCase
 
         $refused = $this->award(3);
 
-        $refused->assertJsonCount(1, 'failed');
-        $this->assertStringContainsString('1 · 2 · 5 · 10 · 15 · 25', $refused->json('failed.0.message'));
-        $this->award(-3)->assertJsonCount(1, 'failed');
+        $refused->assertJsonCount(1, 'conflicts');
+        $this->assertStringContainsString('1 · 2 · 5 · 10 · 15 · 25', $refused->json('conflicts.0.message'));
+        $this->award(-3)->assertJsonCount(1, 'conflicts');
     }
 
     public function test_an_old_award_outside_the_list_keeps_its_value_when_its_note_is_corrected(): void
@@ -165,7 +165,7 @@ class TeacherPointsLimitTest extends TestCase
 
         $old = StudentPoint::factory()->create(['student_id' => $this->student->id, 'points' => 3]);
 
-        $this->award(3, ['uuid' => $old->uuid, 'note' => 'تصحيح الملاحظة'])->assertJsonCount(0, 'failed');
+        $this->award(3, ['uuid' => $old->uuid, 'note' => 'تصحيح الملاحظة'])->assertJsonCount(0, 'conflicts');
         $this->assertSame('تصحيح الملاحظة', $old->refresh()->note);
     }
 
@@ -173,7 +173,7 @@ class TeacherPointsLimitTest extends TestCase
     {
         $this->teacher();
 
-        $this->award(5, ['award_circle_uuid' => $this->courseCircle->uuid])->assertJsonCount(0, 'failed');
+        $this->award(5, ['award_circle_uuid' => $this->courseCircle->uuid])->assertJsonCount(0, 'conflicts');
 
         $this->assertSame($this->courseCircle->id, StudentPoint::query()->sole()->course_circle_id);
     }
@@ -186,7 +186,7 @@ class TeacherPointsLimitTest extends TestCase
 
         $refused = $this->award(5, ['uuid' => $other->uuid]);
 
-        $refused->assertJsonCount(1, 'failed');
+        $refused->assertJsonCount(1, 'conflicts');
         $this->assertNotSame($this->student->id, $other->refresh()->student_id);
     }
 
@@ -196,7 +196,7 @@ class TeacherPointsLimitTest extends TestCase
 
         $award = StudentPoint::factory()->create(['student_id' => $this->student->id, 'points' => 1, 'awarded_by' => null]);
 
-        $this->award(25, ['uuid' => $award->uuid])->assertJsonCount(1, 'failed');
+        $this->award(25, ['uuid' => $award->uuid])->assertJsonCount(1, 'conflicts');
         $this->assertEqualsWithDelta(1.0, (float) $award->refresh()->points, 0.01);
     }
 
@@ -211,8 +211,8 @@ class TeacherPointsLimitTest extends TestCase
         $supervisor->user->assignRole(PanelRole::Supervisor->value);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $this->award(25)->assertJsonCount(0, 'failed');
-        $this->award(25)->assertJsonCount(0, 'failed');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
+        $this->award(25)->assertJsonCount(0, 'conflicts');
     }
 
     public function test_bootstrap_tells_the_device_who_it_is_and_what_its_limit_is(): void

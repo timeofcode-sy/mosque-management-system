@@ -45,6 +45,17 @@ class SyncConflict {
   final DateTime? resolvedAt;
   final DateTime? createdAt;
 
+  /// 🔄 1.6.5 — عمليةٌ من جهازٍ رفضها الخادم فصارت تعارضاً (`SyncPush::REJECTED`): لا قيمتان تتنازعان،
+  /// بل سببُ رفضٍ وعمليةٌ يعيد المشرفُ تطبيقَها بعد إصلاحه، أو يتخلّى عنها.
+  bool get isRejectedOperation => resolution == 'rejected';
+
+  /// سببُ الرفض بالعربية، و`null` لغير المرفوضة.
+  String? get rejectionReason =>
+      isRejectedOperation ? serverPayload['reason']?.toString() : null;
+
+  /// نوعُ العملية المرفوضة (`student.transfer` …).
+  String? get operationType => clientPayload['type']?.toString();
+
   /// المعلَّقُ ما لم يُختَم بعد — وهو الافتراضيُّ في شاشة الحكم: شاشةُ عملٍ لا سجلّ.
   bool get isPending => resolvedAt == null;
 

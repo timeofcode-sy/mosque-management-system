@@ -397,7 +397,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     title: const Text('الأب متوفى'),
                     value: !_form.father.isAlive,
                     onChanged: (value) => setState(
-                      () => _form = _form.copyWith(father: _form.father.copyWith(isAlive: !value)),
+                      () => _form = _form.copyWith(
+                        father: _form.father.copyWith(isAlive: !value),
+                      ),
                     ),
                   ),
                 ),
@@ -408,7 +410,9 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                     title: const Text('الأم متوفاة'),
                     value: !_form.mother.isAlive,
                     onChanged: (value) => setState(
-                      () => _form = _form.copyWith(mother: _form.mother.copyWith(isAlive: !value)),
+                      () => _form = _form.copyWith(
+                        mother: _form.mother.copyWith(isAlive: !value),
+                      ),
                     ),
                   ),
                 ),

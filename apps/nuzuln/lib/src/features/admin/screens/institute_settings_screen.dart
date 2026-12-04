@@ -192,10 +192,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
                 _text('address', 'العنوان', width: 640),
               ],
             ),
-            FormSection(
-              title: 'شعار المعهد',
-              child: _logo(context),
-            ),
+            FormSection(title: 'شعار المعهد', child: _logo(context)),
             FormSection(
               title: 'التفقّد',
               children: [
@@ -417,7 +414,11 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
     }
 
     return StreamBuilder<String?>(
-      stream: deps.media.watchImage(MediaTarget.institute, institute.uuid, fallback: institute.logoPath),
+      stream: deps.media.watchImage(
+        MediaTarget.institute,
+        institute.uuid,
+        fallback: institute.logoPath,
+      ),
       builder: (context, logo) => StreamBuilder<bool>(
         stream: deps.media.watchPending(MediaTarget.institute, institute.uuid),
         builder: (context, pending) => Column(
@@ -453,7 +454,9 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
 
       if (image != null) {
         await deps.media.setImage(MediaTarget.institute, instituteUuid, image);
-        messenger.showSnackBar(const SnackBar(content: Text('حُفظ الشعار وصُفَّ للمزامنة.')));
+        messenger.showSnackBar(
+          const SnackBar(content: Text('حُفظ الشعار وصُفَّ للمزامنة.')),
+        );
         unawaited(deps.sync.syncNow());
       }
     } on Object catch (error) {

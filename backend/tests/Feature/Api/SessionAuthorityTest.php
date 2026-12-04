@@ -64,7 +64,7 @@ class SessionAuthorityTest extends TestCase
             $this->op('attendance.session.lock'),
         ]])
             ->assertOk()
-            ->assertJsonPath('failed', []);
+            ->assertJsonPath('conflicts', []);
 
         $this->assertSame(
             SessionStatus::Locked,
@@ -79,14 +79,14 @@ class SessionAuthorityTest extends TestCase
         $this->postJson('/api/v1/sync/push', ['operations' => [
             $this->op('attendance.session.open'),
             $this->op('attendance.session.complete'),
-        ]])->assertOk()->assertJsonPath('failed', []);
+        ]])->assertOk()->assertJsonPath('conflicts', []);
 
         // الإكمالُ مرّ — وهو ما يفعله الأستاذُ كلَّ يوم — والقفلُ وحده رُدّ.
         $lock = $this->op('attendance.session.lock');
 
         $this->postJson('/api/v1/sync/push', ['operations' => [$lock]])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $lock['op_uuid']);
+            ->assertJsonPath('conflicts.0.op_uuid', $lock['op_uuid']);
 
         $this->assertSame(
             SessionStatus::Completed,
@@ -107,8 +107,8 @@ class SessionAuthorityTest extends TestCase
             $lock,
         ]])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $lock['op_uuid'])
-            ->assertJsonPath('failed.0.message', 'لا تُقفل إلا الجلسة المكتملة.');
+            ->assertJsonPath('conflicts.0.op_uuid', $lock['op_uuid'])
+            ->assertJsonPath('conflicts.0.message', 'لا تُقفل إلا الجلسة المكتملة.');
 
         $this->assertSame(
             SessionStatus::Draft,
@@ -133,7 +133,7 @@ class SessionAuthorityTest extends TestCase
             $rejected,
         ]])
             ->assertOk()
-            ->assertJsonPath('failed.0.op_uuid', $rejected['op_uuid']);
+            ->assertJsonPath('conflicts.0.op_uuid', $rejected['op_uuid']);
 
         $this->assertDatabaseCount('teacher_attendances', 0);
 
@@ -142,7 +142,7 @@ class SessionAuthorityTest extends TestCase
 
         $this->postJson('/api/v1/sync/push', ['operations' => [$take()]])
             ->assertOk()
-            ->assertJsonPath('failed', []);
+            ->assertJsonPath('conflicts', []);
 
         $this->assertSame(
             $teacher->id,
@@ -168,7 +168,7 @@ class SessionAuthorityTest extends TestCase
         ]])->assertOk();
 
         // يُرفض ظاهراً لا يُتخطّى بصمت: مثلُه في `attendance.take`، ولا يُكتب منه شيء.
-        $this->assertSame($take['op_uuid'], $response->json('failed.0.op_uuid'));
+        $this->assertSame($take['op_uuid'], $response->json('conflicts.0.op_uuid'));
         $this->assertDatabaseCount('teacher_attendances', 0);
     }
 

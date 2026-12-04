@@ -21,10 +21,29 @@ use RuntimeException;
  */
 class OverturnSyncConflict
 {
-    public function __construct(private TakeAttendance $takeAttendance) {}
+    public function __construct(
+        private TakeAttendance $takeAttendance,
+        private SyncPush $syncPush,
+    ) {}
 
     public function handle(SyncConflict $conflict, User $reviewedBy): void
     {
+        // 🔄 1.6.5 — عمليةٌ رفضها الخادم فصارت تعارضاً: اعتمادُها إعادةُ تطبيقها بعد أن أُصلح سببُها. وإن بقي السببُ
+        // رُميت علّتُه فيراها المشرفُ، ويبقى التعارضُ بانتظار المراجعة.
+        if ($conflict->resolution === SyncPush::REJECTED) {
+            DB::transaction(function () use ($conflict, $reviewedBy): void {
+                $this->syncPush->replay((array) $conflict->client_payload, $reviewedBy, $conflict->institute);
+
+                $conflict->update([
+                    'resolution' => 'client_wins',
+                    'reviewed_by' => $reviewedBy->id,
+                    'resolved_at' => now(),
+                ]);
+            });
+
+            return;
+        }
+
         if ($conflict->table_name !== 'attendances') {
             throw new RuntimeException('لا يُقلب إلا تعارضُ صفوف الحضور.');
         }

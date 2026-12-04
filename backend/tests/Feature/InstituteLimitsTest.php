@@ -88,7 +88,7 @@ class InstituteLimitsTest extends TestCase
 
         $response->assertOk();
         $this->assertSame([], $response->json('deferred'), 'رفضٌ دائم لا عابر: لا يعيده الجهازُ عبثاً');
-        $this->assertStringContainsString('بلغ المعهدُ حدَّ الطلاب', $response->json('failed.0.message'));
+        $this->assertStringContainsString('بلغ المعهدُ حدَّ الطلاب', $response->json('conflicts.0.message'));
     }
 
     public function test_the_panel_says_so_before_saving_a_new_teacher(): void

@@ -126,7 +126,7 @@ class Phase5ContractTest extends TestCase
             // تعد تُسقط الدفعة كلَّها معها، والحصرُ بالمعهد باقٍ كما هو.
             ->assertOk()
             ->assertJsonPath('applied', [])
-            ->assertJsonCount(1, 'failed');
+            ->assertJsonCount(1, 'conflicts');
 
         $this->assertNotSoftDeleted($log);
     }
@@ -157,7 +157,7 @@ class Phase5ContractTest extends TestCase
             // تعد تُسقط الدفعة كلَّها معها، والحصرُ بالمعهد باقٍ كما هو.
             ->assertOk()
             ->assertJsonPath('applied', [])
-            ->assertJsonCount(1, 'failed');
+            ->assertJsonCount(1, 'conflicts');
     }
 
     public function test_pushing_stamps_the_devices_last_push(): void

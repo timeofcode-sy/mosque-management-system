@@ -188,7 +188,7 @@ class LessonsTest extends TestCase
             ['op_uuid' => (string) Str::uuid7(), 'type' => 'lesson.session.complete', 'session_uuid' => $sessionUuid, 'lesson_uuid' => $lesson->uuid, 'session_date' => $today],
         ]]);
 
-        $response->assertOk()->assertJsonCount(3, 'applied')->assertJsonCount(0, 'failed');
+        $response->assertOk()->assertJsonCount(3, 'applied')->assertJsonCount(0, 'conflicts');
 
         $session = LessonSession::query()->where('uuid', $sessionUuid)->sole();
         $this->assertSame(SessionStatus::Completed, $session->status);
@@ -207,7 +207,7 @@ class LessonsTest extends TestCase
 
         $this->postJson('/api/v1/sync/push', ['operations' => [
             ['op_uuid' => (string) Str::uuid7(), 'type' => 'lesson.session.open', 'lesson_uuid' => $lesson->uuid, 'session_date' => Carbon::today()->toDateString()],
-        ]])->assertOk()->assertJsonCount(1, 'failed');
+        ]])->assertOk()->assertJsonCount(1, 'conflicts');
 
         $this->assertSame(0, LessonSession::query()->count());
     }
@@ -220,7 +220,7 @@ class LessonsTest extends TestCase
 
         $this->postJson('/api/v1/sync/push', ['operations' => [
             ['op_uuid' => (string) Str::uuid7(), 'type' => 'lesson.session.open', 'lesson_uuid' => $lesson->uuid, 'session_date' => Carbon::today()->toDateString()],
-        ]])->assertOk()->assertJsonCount(1, 'failed');
+        ]])->assertOk()->assertJsonCount(1, 'conflicts');
 
         $this->getJson('/api/v1/bootstrap')->assertOk()->assertJsonPath('institute.lessons.enabled', false);
     }

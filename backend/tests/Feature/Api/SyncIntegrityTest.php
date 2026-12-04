@@ -144,7 +144,7 @@ class SyncIntegrityTest extends TestCase
 
         $this->assertSame([$open['op_uuid']], $response->json('applied'));
         $this->assertSame([$take['op_uuid'], $after['op_uuid']], $response->json('deferred'));
-        $this->assertSame([], $response->json('failed'));
+        $this->assertSame([], $response->json('conflicts'));
         $this->assertDatabaseHas('sync_failures', ['op_uuid' => $take['op_uuid'], 'transient' => true]);
     }
 
@@ -157,9 +157,9 @@ class SyncIntegrityTest extends TestCase
 
         $response = $this->postJson('/api/v1/sync/push', ['operations' => [$open, $take]])->assertOk();
 
-        $this->assertSame($take['op_uuid'], $response->json('failed.0.op_uuid'));
-        $this->assertStringNotContainsString('update attendances', $response->json('failed.0.message'));
-        $this->assertStringNotContainsString('no such column', $response->json('failed.0.message'));
+        $this->assertSame($take['op_uuid'], $response->json('conflicts.0.op_uuid'));
+        $this->assertStringNotContainsString('update attendances', $response->json('conflicts.0.message'));
+        $this->assertStringNotContainsString('no such column', $response->json('conflicts.0.message'));
         $this->assertDatabaseHas('sync_failures', ['op_uuid' => $take['op_uuid'], 'transient' => false]);
     }
 
@@ -174,7 +174,7 @@ class SyncIntegrityTest extends TestCase
         $response = $this->postJson('/api/v1/sync/push', ['operations' => [$open, $take]])->assertOk();
 
         $this->assertSame([$open['op_uuid']], $response->json('applied'));
-        $this->assertSame($take['op_uuid'], $response->json('failed.0.op_uuid'));
+        $this->assertSame($take['op_uuid'], $response->json('conflicts.0.op_uuid'));
     }
 
     public function test_a_deleted_student_does_not_hold_back_the_attendance_of_the_circle(): void

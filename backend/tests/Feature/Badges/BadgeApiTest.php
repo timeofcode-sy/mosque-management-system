@@ -68,10 +68,10 @@ class BadgeApiTest extends TestCase
             'note' => 'نظّف المصلّى',
         ];
 
-        $this->postJson('/api/v1/sync/push', ['operations' => [$operation]])->assertOk()->assertJsonPath('failed', []);
+        $this->postJson('/api/v1/sync/push', ['operations' => [$operation]])->assertOk()->assertJsonPath('conflicts', []);
         $this->postJson('/api/v1/sync/push', ['operations' => [[...$operation, 'op_uuid' => (string) Str::uuid7(), 'note' => 'نظّف المصلّى والمكتبة']]])
             ->assertOk()
-            ->assertJsonPath('failed', []);
+            ->assertJsonPath('conflicts', []);
 
         $award = StudentBadge::query()->sole();
         $this->assertSame('نظّف المصلّى والمكتبة', $award->note);
@@ -89,7 +89,7 @@ class BadgeApiTest extends TestCase
             $this->awardOp($own, $this->competition),
         ]])->assertOk();
 
-        $this->assertCount(2, $response->json('failed'));
+        $this->assertCount(2, $response->json('conflicts'));
         $this->assertSame(0, StudentBadge::query()->count());
     }
 
@@ -126,7 +126,7 @@ class BadgeApiTest extends TestCase
             ['op_uuid' => (string) Str::uuid7(), 'type' => 'badge.revoke', 'award_uuid' => $theirs->uuid],
         ]])->assertOk();
 
-        $this->assertCount(1, $response->json('failed'));
+        $this->assertCount(1, $response->json('conflicts'));
         $this->assertSoftDeleted($mine);
         $this->assertNotSoftDeleted($theirs);
     }
