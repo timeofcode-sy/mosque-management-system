@@ -16,6 +16,20 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.6 - build 40 - 2026-12-04
+
+Commit `c9bba24` - apps: mobile, windows, mobile_play
+
+- أمان: مدير المعهد لا يستطيع إنشاء معهد جديد من صفحة بيانات المعهد إذا لم يبقَ له معهد عامل والإنشاء للفريق وحده وللبقية التسجيل الذاتي
+- أمان: تحديث إطار Laravel إلى 13.45.0 لسدّ ثغرة استنزاف الموارد في التحقق من الأرقام (CVE-2026-142610)
+- الإضافة من Excel تذهب دائماً إلى معهد المدير نفسه ولا يُغيَّر اسم معهده ولا إعداداته من المصنّف وصار ذلك مُختبَراً
+
+English:
+
+- Security: an institute admin left without a working institute can no longer create a new one from the institute data page and creating one there is for the team only while everyone else signs up
+- Security: Laravel framework raised to 13.45.0 to close a resource exhaustion flaw in numeric validation (CVE-2026-142610)
+- Adding from Excel always goes into the director's own institute and never changes its name or settings from the workbook and this is now covered by tests
+
 ### 1.6.5 - build 39 - 2026-12-04
 
 Commit `c6926f2` - apps: mobile, windows, mobile_play
