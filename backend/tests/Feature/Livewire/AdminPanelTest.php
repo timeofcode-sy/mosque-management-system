@@ -77,7 +77,9 @@ class AdminPanelTest extends TestCase
     public function test_the_institute_form_creates_the_first_institute_when_none_exists(): void
     {
         Institute::query()->forceDelete();
-        $this->withSession(['institute_id' => null]);
+        $developer = User::factory()->create();
+        $developer->assignGlobalRole('developer');
+        $this->actingAs($developer)->withSession(['institute_id' => null]);
 
         Livewire::test('pages::institute.edit')
             ->set('name', 'معهد الفرقان')
@@ -87,6 +89,38 @@ class AdminPanelTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('institutes', ['name' => 'معهد الفرقان', 'short_name' => 'الفرقان']);
+    }
+
+    /**
+     * 🔒 1.6.6 — مديرُ معهدٍ لم يبقَ له معهد (أُغلق أو حُذف) لا يُنشئ من «بيانات المعهد» معهداً لنفسه:
+     * كان الحفظُ بلا معهدٍ عامل ينشئ واحداً لأيّ مستخدم. الإنشاءُ للفريق وحده، ولغيره التسجيلُ الذاتي.
+     */
+    public function test_an_institute_admin_without_an_institute_cannot_create_one_from_the_institute_page(): void
+    {
+        $this->institute->forceDelete();
+        $this->withSession(['institute_id' => null]);
+
+        // الحارسُ في الحفظ نفسِه لا في الطريق وحده: طلبُ Livewire لا يمرّ بوسيط الطريق.
+        Livewire::test('pages::institute.edit')
+            ->set('name', 'معهدٌ من خارج التسجيل')
+            ->call('save')
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('institutes', ['name' => 'معهدٌ من خارج التسجيل']);
+    }
+
+    /**
+     * ومديرُ معهدٍ قائم يحفظ في معهده هو، أيّاً كان الاسمُ الذي يكتبه — لا معهدَ ثانياً.
+     */
+    public function test_renaming_from_the_institute_page_edits_the_admins_own_institute(): void
+    {
+        Livewire::test('pages::institute.edit')
+            ->set('name', 'معهد باسمٍ آخر')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, Institute::query()->count());
+        $this->assertSame('معهد باسمٍ آخر', $this->institute->refresh()->name);
     }
 
     public function test_a_course_can_be_created_and_made_current(): void

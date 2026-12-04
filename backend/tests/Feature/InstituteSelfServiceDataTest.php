@@ -6,6 +6,7 @@ use App\Actions\CloseOwnInstitute;
 use App\Actions\SetInstituteStatus;
 use App\Enums\InstituteStatus;
 use App\Models\Circle;
+use App\Models\Institute;
 use App\Models\InstituteEvent;
 use App\Models\Student;
 use App\Models\User;
@@ -70,6 +71,37 @@ class InstituteSelfServiceDataTest extends TestCase
         $this->assertSame(InstituteEvent::WORKBOOK_IMPORTED, $event->event);
         $this->assertSame($this->admin->id, $event->actor_user_id);
         $this->assertStringContainsString('استورد المديرُ من Excel', $event->label());
+    }
+
+    /**
+     * 🔒 المديرُ لا يُنشئ معهداً من الإضافة: مصنّفٌ تسمّي ورقةُ «المعهد» فيه معهداً آخر (ومعه إعداداتٌ وألوان)
+     * يُضاف إلى معهد المدير نفسِه، فلا معهدَ جديد، ولا يتغيّر اسمُ معهده ولا إعداداتُه — من اللوحة ولا من التطبيق.
+     */
+    public function test_a_workbook_naming_another_institute_still_adds_to_the_directors_own(): void
+    {
+        $this->buildInstitute();
+        $name = $this->institute->name;
+        $settings = $this->institute->settings;
+
+        Livewire::test('pages::institute.data')
+            ->set('workbook', $this->upload(withInstituteSheet: true))
+            ->call('importWorkbook')
+            ->assertSet('report.imported', true);
+
+        $this->assertSame(1, Institute::query()->count());
+        $this->assertDatabaseMissing('institutes', ['name' => 'معهد التجربة']);
+        $this->assertSame($name, $this->institute->refresh()->name);
+        $this->assertSame($settings, $this->institute->settings);
+        $this->assertSame(4, Student::query()->where('institute_id', $this->institute->id)->count());
+
+        // والتطبيقُ كذلك: مصنّفٌ ثانٍ بحلقاتٍ أخرى، واسمِ معهدٍ آخر، يذهب إلى معهد صاحب الحساب.
+        Sanctum::actingAs($this->admin, ['*']);
+        $this->post('/api/v1/admin/institute/workbook/import', ['file' => $this->upload(withInstituteSheet: true, circlePrefix: 'ب ')], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.imported', true);
+
+        $this->assertSame(1, Institute::query()->count());
+        $this->assertSame(8, Student::query()->where('institute_id', $this->institute->id)->count());
     }
 
     public function test_a_circle_that_already_exists_is_listed_and_nothing_is_added(): void
@@ -236,10 +268,33 @@ class InstituteSelfServiceDataTest extends TestCase
         $this->assertSame(InstituteStatus::Active, $this->institute->refresh()->status);
     }
 
-    private function upload(): UploadedFile
+    /**
+     * @param  bool  $withInstituteSheet  يُبقي ورقة «المعهد» باسم معهدٍ آخر وإعداداتِه — بلا بند «الدورة» فتُختار الجارية
+     * @param  string  $circlePrefix  يسبق أسماءَ الحلقات، لمصنّفٍ ثانٍ لا تتكرّر حلقاتُه
+     */
+    private function upload(bool $withInstituteSheet = false, string $circlePrefix = ''): UploadedFile
     {
         $sheets = $this->workbook();
-        unset($sheets['المعهد']);
+
+        if ($withInstituteSheet) {
+            $sheets['المعهد'] = array_values(array_filter($sheets['المعهد'], fn (array $row) => ! str_contains((string) $row[0], 'الدورة')));
+        } else {
+            unset($sheets['المعهد']);
+        }
+
+        if ($circlePrefix !== '') {
+            foreach ($sheets['الحلقات'] as $index => $row) {
+                if ($index > 0) {
+                    $sheets['الحلقات'][$index][0] = $circlePrefix.$row[0];
+                }
+            }
+
+            foreach ($sheets['الطلاب'] as $index => $row) {
+                if ($index > 0 && filled($row[9] ?? null)) {
+                    $sheets['الطلاب'][$index][9] = $circlePrefix.$row[9];
+                }
+            }
+        }
 
         $path = tempnam(sys_get_temp_dir(), 'own').'.xlsx';
         InstituteWorkbookLayout::write($path, $sheets);

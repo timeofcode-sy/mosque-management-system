@@ -10,6 +10,7 @@ use App\Support\PointsSettings;
 use App\Support\SabrSettings;
 use App\Support\StudentSettings;
 use Flux\Flux;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -84,6 +85,11 @@ new #[Title('بيانات المعهد')] class extends Component {
 
     public function save(): void
     {
+        // 🔒 1.6.6 — بلا معهدٍ عامل كان الحفظُ ينشئ معهداً جديداً لأيّ مستخدم: مديرُ معهدٍ أُغلق أو حُذف
+        // (أو طلبُ Livewire من لقطةٍ قديمة) يُنشئ معهداً لنفسه بلا تسجيلٍ ذاتيّ ولا حدود. الإنشاءُ للفريق وحده
+        // (الدورُ العابر)، ولمن سواه طريقُ التسجيل الذاتي في /start.
+        abort_if($this->institute === null && ! Auth::user()?->hasGlobalRole(), 403);
+
         $validated = $this->validate(InstituteForm::rules(), attributes: InstituteForm::attributes());
 
         $institute = $this->institute ?? new Institute;
