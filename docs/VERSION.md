@@ -16,6 +16,24 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.5 - build 39 - 2026-12-04
+
+Commit `c6926f2` - apps: mobile, windows, mobile_play
+
+- إصلاح: نقل طالب إلى حلقة كان فيها من قبل كان يفشل بخطأ في قاعدة البيانات
+- الطالب المفصول لا يُحسب في حضور الحلقة ولا في إحصاءاتها ونسبها حتى في أيامه الماضية
+- الجنس في استمارة الطالب خياران فقط (ذكر أو أنثى) والافتراضي يختاره مدير المعهد في بيانات المعهد
+- العملية التي يرفضها الخادم لا تبقى عالقة في الجهاز: تُقبل وتظهر في شاشة التعارضات بسببها فيعيد المدير تطبيقها أو يتخلى عنها
+- نقل طالب لا تسجيل جارٍ له في الدورة يسجّله في الحلقة الجديدة ونقله إلى حلقته نفسها لا يُعدّ خطأ
+
+English:
+
+- Fix: transferring a student back to a circle he had been in failed with a database error
+- A dismissed student is no longer counted in the circle attendance or its stats and rates even for his past days
+- Gender on the student form has two options only (male or female) and the default is chosen by the institute director in the institute data
+- An operation the server refuses no longer stays stuck on the device: it is accepted and shown with its reason on the conflicts screen where the admin applies it again or drops it
+- Transferring a student with no running enrollment in the course enrolls him in the new circle and transferring him to his own circle is no longer an error
+
 ### 1.6.4 - build 38 - 2026-12-02
 
 Commit `baf0270` - apps: mobile, windows, mobile_play
