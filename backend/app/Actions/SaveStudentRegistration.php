@@ -257,7 +257,7 @@ class SaveStudentRegistration
     {
         // 🔄 1.6.5 — المنسحبُ والمفصول لا يُعادان إلى حلقة: الاستمارةُ ترسل حلقتَه الحالية مع كل حفظ، فكان القيدُ
         // الفريد وحده يمنع إعادتَه إليها بعد أن أنهى allOf تسجيلَه. وقد رُفع القيدُ ليعود الطالبُ إلى حلقةٍ مرّ بها.
-        if ($courseCircleId === null || $student->status !== StudentStatus::Active) {
+        if ($courseCircleId === null || in_array($student->status, [StudentStatus::Dismissed, StudentStatus::Withdrawn], true)) {
             return;
         }
 

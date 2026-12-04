@@ -14,16 +14,20 @@ class EnrollmentTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_student_is_enrolled_once_per_course_circle(): void
+    /**
+     * 🔄 1.6.5 — كان القيدُ الفريد يمنع تسجيلاً ثانياً في الحلقة نفسها، فيُسقط نقلَ الطالب إلى حلقةٍ مرّ بها.
+     * لكلّ مرورٍ تسجيلُه بتاريخيه، والجاري منها واحدٌ في الدورة (EnrollStudent · TransferStudent).
+     */
+    public function test_a_student_can_return_to_a_course_circle_he_left(): void
     {
-        $enrollment = Enrollment::factory()->create();
-
-        $this->expectException(UniqueConstraintViolationException::class);
+        $enrollment = Enrollment::factory()->create(['status' => EnrollmentStatus::Transferred, 'left_on' => '2026-11-10']);
 
         Enrollment::factory()->create([
             'course_circle_id' => $enrollment->course_circle_id,
             'student_id' => $enrollment->student_id,
         ]);
+
+        $this->assertSame(2, Enrollment::query()->where('student_id', $enrollment->student_id)->count());
     }
 
     public function test_the_active_scope_hides_students_who_left_or_moved(): void
