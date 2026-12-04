@@ -526,7 +526,9 @@ class CircleRepository {
                   _db.enrollments.leftOn.isBiggerOrEqualValue(day)) &
               // 🔄 1.5.0 — تسجيلٌ أُنهي بلا تاريخ لا يدخل الكشف، كما لا يُعدّ في الحلقة — نظيرُ `RosterQuery`.
               (_db.enrollments.status.equals('active') |
-                  _db.enrollments.leftOn.isNotNull()),
+                  _db.enrollments.leftOn.isNotNull()) &
+              // 🔄 1.6.5 — والمفصولُ لا كشفَ له، ولا في أيامه الماضية — نظيرُ `RosterQuery`.
+              _db.students.status.equals('dismissed').not(),
         );
 
     return [

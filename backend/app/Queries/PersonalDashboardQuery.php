@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Enums\EnrollmentStatus;
+use App\Models\Attendance;
 use App\Models\AttendanceSession;
 use App\Models\Course;
 use App\Models\CourseCircle;
@@ -69,6 +70,8 @@ class PersonalDashboardQuery
                 $sessions = AttendanceSession::query()->where('course_circle_id', $courseCircle->id);
                 $counts = $courseCircle->attendanceSessions()
                     ->join('attendances', 'attendances.attendance_session_id', '=', 'attendance_sessions.id')
+                    // 🔄 1.6.5 — المفصولُ لا يُعدّ في حضور الحلقة.
+                    ->whereNotIn('attendances.student_id', Attendance::dismissedStudentIds())
                     ->selectRaw('attendances.status, count(*) as aggregate')
                     ->groupBy('attendances.status')
                     ->pluck('aggregate', 'status');

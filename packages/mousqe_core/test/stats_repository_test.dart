@@ -103,6 +103,31 @@ void main() {
       expect(overview.breakdown.total, 3);
     });
 
+    test('a dismissed student is not counted, even for his past days (1.6.5)',
+        () async {
+      await fixture.syncSession(id: 1, uuid: 'ses-1', day: today);
+      await fixture.syncAttendance(
+        uuid: 'att-1',
+        sessionId: 1,
+        studentId: TestInstitute.ali,
+        status: 'present',
+      );
+      await fixture.syncAttendance(
+        uuid: 'att-2',
+        sessionId: 1,
+        studentId: TestInstitute.badr,
+        status: 'absent',
+      );
+      await (db.update(db.students)
+            ..where((t) => t.id.equals(TestInstitute.badr)))
+          .write(const StudentsCompanion(status: Value('dismissed')));
+
+      final overview = await stats.loadOverview(today: today);
+
+      expect(overview.todayRate, 100.0);
+      expect(overview.breakdown.total, 1);
+    });
+
     test('this device\'s draft counts, and overrides the synced row under it',
         () async {
       await fixture.syncSession(id: 1, uuid: 'ses-1', day: today);

@@ -33,7 +33,9 @@ class AttendanceSessionQuery
             return new Collection;
         }
 
+        // 🔄 1.6.5 — المفصولُ لا يظهر في كشف حلقته ولا يُعدّ فيه.
         return $session->attendances()
+            ->countedInCircle()
             ->with('student')
             ->get()
             ->sortBy(fn (Attendance $attendance) => $attendance->student->full_name)

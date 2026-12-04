@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -121,6 +121,25 @@ void main() {
         isNot(contains(TestInstitute.jamil)),
       );
       expect(session.roster, hasLength(2));
+    });
+
+    test('a dismissed student is off the roster, even for a past day (1.6.5)',
+        () async {
+      await (db.update(db.students)
+            ..where((t) => t.id.equals(TestInstitute.badr)))
+          .write(const StudentsCompanion(status: Value('dismissed')));
+
+      final session = await repository.loadSession(
+        circle: await myCircle(),
+        date: DateTime(2026, 9, 5),
+        graceMinutes: 0,
+      );
+
+      expect(
+        session.roster.map((entry) => entry.studentId),
+        isNot(contains(TestInstitute.badr)),
+      );
+      expect(session.roster, hasLength(1));
     });
 
     test('a completed session is not editable', () async {

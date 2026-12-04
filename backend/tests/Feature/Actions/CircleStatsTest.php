@@ -6,15 +6,19 @@ use App\Actions\CompleteAttendanceSession;
 use App\Actions\OpenAttendanceSession;
 use App\Actions\RecalculateCircleStats;
 use App\Actions\ReviewAbsenceExcuse;
+use App\Actions\SaveStudentRegistration;
 use App\Actions\TakeAttendance;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\ExcuseStatus;
+use App\Enums\StudentStatus;
 use App\Models\AbsenceExcuse;
 use App\Models\CircleDailyStat;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
 use App\Models\Student;
+use App\Queries\AttendanceSessionQuery;
+use App\Queries\RosterQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Tests\Concerns\BuildsInstitute;
@@ -75,6 +79,37 @@ class CircleStatsTest extends TestCase
         $this->assertSame(1, $this->dailyRank($a));
         $this->assertSame(1, $this->dailyRank($b));
         $this->assertSame(3, $this->dailyRank($c));
+    }
+
+    public function test_a_dismissed_student_leaves_the_circle_attendance_even_for_past_days(): void
+    {
+        $circle = $this->makeCourseCircle();
+        $students = $this->enroll($circle, 2);
+        $this->takeAndComplete($circle, $students, ['present', 'absent'], '2026-09-01');
+
+        $this->assertSame(50.0, (float) $this->dailyStat($circle)->attendance_rate);
+
+        // الاستمارةُ ترسل حلقتَه الحالية مع الحفظ — فلا يُعاد تسجيلُه فيها بعد أن أنهى الفصلُ تسجيلَه.
+        $absent = $students->last();
+        $save = fn (StudentStatus $status) => app(SaveStudentRegistration::class)->handle(
+            $this->institute,
+            ['status' => $status->value],
+            $absent->refresh(),
+            courseCircleId: $circle->id,
+        );
+
+        $save(StudentStatus::Dismissed);
+
+        $this->assertSame(100.0, (float) $this->dailyStat($circle)->attendance_rate);
+        $this->assertSame(1, $this->dailyStat($circle)->total);
+        $this->assertFalse(Enrollment::query()->where('student_id', $absent->id)->where('status', EnrollmentStatus::Active)->exists());
+        $this->assertCount(1, app(RosterQuery::class)->enrollmentsOn($circle, '2026-09-01'));
+        $this->assertCount(1, app(AttendanceSessionQuery::class)->attendances($circle->attendanceSessions()->first()));
+
+        // وعودتُه نشطاً تعيد صفوفَه إلى الإحصاء.
+        $save(StudentStatus::Active);
+
+        $this->assertSame(50.0, (float) $this->dailyStat($circle)->attendance_rate);
     }
 
     public function test_excused_absences_do_not_lower_the_circle_rate(): void

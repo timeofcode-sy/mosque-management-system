@@ -67,6 +67,29 @@ class StudentTransferTest extends TestCase
         $this->assertSame($this->to->id, $new->course_circle_id);
     }
 
+    public function test_a_student_can_be_transferred_back_to_a_circle_he_left(): void
+    {
+        Enrollment::factory()->create([
+            'course_circle_id' => $this->from->id,
+            'student_id' => $this->student->id,
+            'enrolled_on' => '2026-11-01',
+        ]);
+
+        app(TransferStudent::class)->handle($this->student, $this->to, transferredOn: '2026-11-10');
+        $back = app(TransferStudent::class)->handle($this->student, $this->from, transferredOn: '2026-12-04');
+
+        $this->assertSame(EnrollmentStatus::Active, $back->status);
+        $this->assertSame($this->from->id, $back->course_circle_id);
+        $this->assertSame(2, Enrollment::query()->where('course_circle_id', $this->from->id)->where('student_id', $this->student->id)->count());
+        $this->assertSame(1, Enrollment::query()->where('student_id', $this->student->id)->where('status', EnrollmentStatus::Active)->count());
+
+        // كشفُ الأيام الماضية يرى مرورَه الأول، وكشفُ اليوم مرورَه الثاني — لا يتكرّر في أيٍّ منهما.
+        $roster = app(RosterQuery::class);
+        $this->assertCount(1, $roster->enrollmentsOn($this->from, '2026-11-05'));
+        $this->assertCount(0, $roster->enrollmentsOn($this->from, '2026-11-20'));
+        $this->assertCount(1, $roster->enrollmentsOn($this->from, '2026-12-04'));
+    }
+
     public function test_transfer_is_recorded_in_the_transfers_log(): void
     {
         Enrollment::factory()->create([

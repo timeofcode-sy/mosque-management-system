@@ -3,6 +3,7 @@
 namespace App\Queries;
 
 use App\Enums\EnrollmentStatus;
+use App\Enums\StudentStatus;
 use App\Models\CourseCircle;
 use App\Models\Enrollment;
 use Illuminate\Support\Collection;
@@ -31,7 +32,8 @@ class RosterQuery
             // 🔄 1.5.0 — تسجيلٌ أُنهي بلا تاريخ (بياناتٌ أقدم من EndEnrollment) لا يدخل كشفاً: العدّادُ لا يحسبه أصلاً.
             ->where(fn ($query) => $query->where('status', EnrollmentStatus::Active)->orWhereNotNull('left_on'))
             // والطالبُ المحذوف لا كشفَ له، وكان صفُّه بلا طالبٍ يُسقط الترتيبَ بالاسم.
-            ->whereHas('student')
+            // 🔄 1.6.5 — ولا المفصولُ، ولا في أيامه الماضية: لا يُعدّ في حضور الحلقة (Attendance::countedInCircle).
+            ->whereHas('student', fn ($query) => $query->where('status', '!=', StudentStatus::Dismissed))
             ->get()
             ->sortBy(fn (Enrollment $enrollment) => $enrollment->student->full_name)
             ->values();

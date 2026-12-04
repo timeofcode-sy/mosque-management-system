@@ -51,7 +51,8 @@ class BuildCircleDailyReport
 
         $session = $courseCircle->attendanceSessions()
             ->whereDate('session_date', $date)
-            ->with('attendances.student')
+            // 🔄 1.6.5 — المفصولُ لا يُعدّ في حضور الحلقة.
+            ->with(['attendances' => fn ($query) => $query->countedInCircle()->with('student')])
             ->first();
 
         $daily = CircleDailyStat::query()

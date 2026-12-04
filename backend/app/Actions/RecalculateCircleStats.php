@@ -50,13 +50,14 @@ class RecalculateCircleStats
     /**
      * إعادة حساب دورة كاملة — يستدعيها الأمر mousqe:recalculate-stats والبذور.
      */
-    public function forCourse(int $courseId): void
+    public function forCourse(int $courseId, ?string $from = null): void
     {
         $dates = DB::table('attendance_sessions')
             ->join('course_circles', 'course_circles.id', '=', 'attendance_sessions.course_circle_id')
             ->whereNull('attendance_sessions.deleted_at')
             ->where('course_circles.course_id', $courseId)
             ->whereIn('attendance_sessions.status', [SessionStatus::Completed->value, SessionStatus::Locked->value])
+            ->when($from !== null, fn ($query) => $query->whereDate('attendance_sessions.session_date', '>=', $from))
             ->distinct()
             ->orderBy('attendance_sessions.session_date')
             ->pluck('attendance_sessions.session_date');
@@ -68,6 +69,23 @@ class RecalculateCircleStats
                 $this->handle((int) $shiftId, substr((string) $date, 0, 10));
             }
         }
+    }
+
+    /**
+     * 🔄 1.6.5 — فُصل الطالبُ أو عاد من الفصل: صفوفُه تخرج من حضور حلقاته أو تعود إليه (Attendance::countedInCircle).
+     * يُعاد حسابُ كل دورةٍ له فيها حضور، من أول يومٍ له فيها — فالتراكميُّ بعده يتغيّر كلُّه.
+     */
+    public function forStudent(int $studentId): void
+    {
+        DB::table('attendances')
+            ->join('attendance_sessions', 'attendance_sessions.id', '=', 'attendances.attendance_session_id')
+            ->join('course_circles', 'course_circles.id', '=', 'attendance_sessions.course_circle_id')
+            ->whereNull('attendances.deleted_at')
+            ->where('attendances.student_id', $studentId)
+            ->groupBy('course_circles.course_id')
+            ->selectRaw('course_circles.course_id, min(attendance_sessions.session_date) as first_date')
+            ->get()
+            ->each(fn (object $row) => $this->forCourse((int) $row->course_id, substr((string) $row->first_date, 0, 10)));
     }
 
     private function writeDaily(CourseCircle $courseCircle, string $date): void
@@ -86,7 +104,7 @@ class RecalculateCircleStats
             return;
         }
 
-        $counts = $this->countByStatus(Attendance::query()->where('attendance_session_id', $session->id));
+        $counts = $this->countByStatus(Attendance::query()->countedInCircle()->where('attendance_session_id', $session->id));
 
         CircleDailyStat::updateOrCreate(
             ['course_circle_id' => $courseCircle->id, 'date' => $date],

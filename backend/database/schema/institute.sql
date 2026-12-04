@@ -98,7 +98,7 @@ CREATE UNIQUE INDEX "custom_field_values_unique" on "custom_field_values" ("cust
 CREATE UNIQUE INDEX "custom_field_values_uuid_unique" on "custom_field_values" ("uuid");
 CREATE UNIQUE INDEX "custom_fields_institute_id_entity_key_unique" on "custom_fields" ("institute_id", "entity", "key");
 CREATE UNIQUE INDEX "custom_fields_uuid_unique" on "custom_fields" ("uuid");
-CREATE UNIQUE INDEX "enrollments_course_circle_id_student_id_unique" on "enrollments" ("course_circle_id", "student_id");
+CREATE INDEX "enrollments_course_circle_id_student_id_index" on "enrollments" ("course_circle_id", "student_id");
 CREATE INDEX "enrollments_student_id_status_index" on "enrollments" ("student_id", "status");
 CREATE UNIQUE INDEX "enrollments_uuid_unique" on "enrollments" ("uuid");
 CREATE INDEX "evaluations_student_id_period_start_index" on "evaluations" ("student_id", "period_start");
@@ -267,3 +267,4 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (84, '2026_11_29_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (85, '2026_11_29_100100_add_lesson_permissions', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (86, '2026_11_30_100000_create_announcement_notifications_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (87, '2026_12_02_100000_add_include_unassigned_to_lessons_table', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (88, '2026_12_04_100000_allow_repeat_enrollments_in_a_circle', 1);

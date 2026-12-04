@@ -7,9 +7,11 @@ use App\Concerns\RecordsSyncChanges;
 use App\Contracts\Syncable;
 use App\Enums\AttendanceStatus;
 use App\Enums\NotePolarity;
+use App\Enums\StudentStatus;
 use App\Support\SyncScope;
 use Database\Factories\AttendanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,6 +57,27 @@ class Attendance extends Model implements Syncable
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    /**
+     * 🔄 1.6.5 — صفوفٌ تُحسب في حضور الحلقة: المفصولُ لا يُعدّ فيها، ولا في أيامه الماضية. صفوفُه باقيةٌ
+     * في ملفّه (StudentProfileQuery)، وتعود إلى الإحصاء إن رجع نشطاً (RecalculateCircleStats::forStudent).
+     *
+     * @param  Builder<Attendance>  $query
+     */
+    public function scopeCountedInCircle(Builder $query): void
+    {
+        $query->whereNotIn($query->qualifyColumn('student_id'), self::dismissedStudentIds());
+    }
+
+    /**
+     * معرّفاتُ الطلاب المفصولين — استعلامٌ فرعيّ يُركَّب في غيره.
+     *
+     * @return Builder<Student>
+     */
+    public static function dismissedStudentIds(): Builder
+    {
+        return Student::withTrashed()->where('status', StudentStatus::Dismissed)->select('id');
     }
 
     /**

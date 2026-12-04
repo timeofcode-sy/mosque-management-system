@@ -27,6 +27,7 @@ class SaveStudentRegistration
     public function __construct(
         private readonly RefreshJuzProgress $juzProgress,
         private readonly EndEnrollment $endEnrollment,
+        private readonly RecalculateCircleStats $recalculateStats,
     ) {}
 
     /**
@@ -52,6 +53,7 @@ class SaveStudentRegistration
             $institute, $attributes, $student, $guardians, $traitIds, $memorizedItemIds, $customFieldValues, $courseCircleId, $siblingGuardianIds
         ): Student {
             $student ??= new Student;
+            $wasDismissed = $student->exists && $student->getOriginal('status') === StudentStatus::Dismissed;
             $student->fill([...$attributes, 'institute_id' => $institute->id]);
             $student->save();
 
@@ -65,6 +67,12 @@ class SaveStudentRegistration
             $this->syncMemorizedItems($student, $memorizedItemIds);
             $this->syncCustomFieldValues($student, $customFieldValues);
             $this->enrollIfRequested($student, $courseCircleId);
+
+            // 🔄 1.6.5 — المفصولُ لا يُعدّ في حضور حلقاته ولا في أيامه الماضية (Attendance::countedInCircle):
+            // فصلُه أو عودتُه منه يعيد حسابَ إحصاء الحلقات من أول يومٍ له فيها.
+            if ($student->wasChanged('status') && ($wasDismissed || $student->status === StudentStatus::Dismissed)) {
+                $this->recalculateStats->forStudent($student->id);
+            }
 
             // الجزء المُزال من المحفوظات يعود إلى ما تقوله تسميعاته، لا إلى الصفر.
             $this->juzProgress->handle($student);
@@ -247,7 +255,9 @@ class SaveStudentRegistration
 
     private function enrollIfRequested(Student $student, ?int $courseCircleId): void
     {
-        if ($courseCircleId === null) {
+        // 🔄 1.6.5 — المنسحبُ والمفصول لا يُعادان إلى حلقة: الاستمارةُ ترسل حلقتَه الحالية مع كل حفظ، فكان القيدُ
+        // الفريد وحده يمنع إعادتَه إليها بعد أن أنهى allOf تسجيلَه. وقد رُفع القيدُ ليعود الطالبُ إلى حلقةٍ مرّ بها.
+        if ($courseCircleId === null || $student->status !== StudentStatus::Active) {
             return;
         }
 

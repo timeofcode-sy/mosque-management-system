@@ -291,7 +291,7 @@ class StatsRepository {
 
   /// صفوفُ الحضور **المسجَّلة** في المدّة: المتزامنُ تعلوه مسودّةُ هذا الجهاز.
   ///
-  /// استعلاماتٌ أربعة مهما بلغ عددُ الحلقات والأيام — لا استعلامٌ لكل حلقة ولا
+  /// استعلاماتٌ خمسة مهما بلغ عددُ الحلقات والأيام — لا استعلامٌ لكل حلقة ولا
   /// لكل يوم. وحدُّ المدّة مفتوحُ الطرفين: [from] فارغةً تعني «من أوّل الدورة»
   /// وهو ما يحتاجه التراكميّ.
   Future<List<_Record>> _records({
@@ -370,7 +370,18 @@ class StatsRepository {
       );
     }
 
-    return records.values.toList();
+    // 🔄 1.6.5 — المفصولُ لا يُعدّ في حضور الحلقة، ولا في أيامه الماضية — نظيرُ `Attendance::countedInCircle`.
+    final dismissed = {
+      for (final row in await (_db.select(
+        _db.students,
+      )..where((t) => t.status.equals('dismissed'))).get())
+        row.id,
+    };
+
+    return [
+      for (final record in records.values)
+        if (!dismissed.contains(record.studentId)) record,
+    ];
   }
 
   static StatusBreakdown _breakdownOf(Iterable<_Record> records) =>
