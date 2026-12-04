@@ -81,13 +81,19 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   Future<void> _load() async {
     final deps = AppScope.of(context);
 
-    // تاريخُ التسجيل اليومُ افتراضاً للطالب الجديد.
+    // تاريخُ التسجيل اليومُ افتراضاً للطالب الجديد، وجنسُه جنسُ المعهد الافتراضي (🔄 1.6.5).
     final today = DateTime.now();
-    final form = widget.uuid == null
+    final defaultGender =
+        deps.session.snapshot?.institute.defaultGender ?? 'male';
+    final loaded = widget.uuid == null
         ? StudentForm(
             registrationDate: DateTime(today.year, today.month, today.day),
           )
         : await deps.students.loadStudentForm(widget.uuid!);
+    // الجنسُ خياران لا ثالثَ لهما: طالبٌ قديمٌ بلا جنس يأخذ الافتراضيَّ كالجديد.
+    final form = loaded == null || genderLabels.containsKey(loaded.gender)
+        ? loaded
+        : loaded.copyWith(gender: defaultGender);
 
     final traits = await deps.students.loadTraits();
     final fields = await deps.students.loadStudentCustomFields();
@@ -264,8 +270,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
                 _dropdown(
                   label: 'الجنس',
                   value: _form.gender,
-                  options: const {'male': 'ذكر', 'female': 'أنثى'},
-                  allowEmpty: true,
+                  options: genderLabels,
                   onChanged: (value) =>
                       setState(() => _form = _form.copyWith(gender: value)),
                 ),

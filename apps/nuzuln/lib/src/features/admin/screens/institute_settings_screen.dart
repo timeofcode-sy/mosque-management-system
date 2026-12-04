@@ -57,6 +57,9 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
   bool _saving = false;
   bool _pickingLogo = false;
 
+  /// 🔄 1.6.5 — جنسُ استمارة الطالب الجديد: `null` من خادمٍ أقدم، فلا يُرسل ويبقى ما فيه.
+  String? _defaultGender;
+
   @override
   void initState() {
     super.initState();
@@ -97,6 +100,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
         (data['attendance'] as Map?)?['late_grace_minutes'],
       );
       _c('sabr.pass_mark').text = _number((data['sabr'] as Map?)?['pass_mark']);
+      _defaultGender = (data['students'] as Map?)?['default_gender'] as String?;
 
       for (final key in [
         'teacher_daily_limit',
@@ -205,6 +209,35 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
                 ),
               ],
             ),
+            if (_defaultGender != null)
+              FormSection(
+                title: 'الطلاب',
+                children: [
+                  SizedBox(
+                    width: 300,
+                    child: DropdownButtonFormField<String>(
+                      key: const ValueKey('default_gender'),
+                      initialValue: _defaultGender,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'الجنس الافتراضي',
+                        helperText: 'تأتي به كلُّ استمارة طالبٍ جديد.',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final entry in genderLabels.entries)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => _defaultGender = value),
+                    ),
+                  ),
+                ],
+              ),
             FormSection(
               title: 'سبر الأجزاء',
               children: [
@@ -472,6 +505,8 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
           'late_grace_minutes': _value('attendance.late_grace_minutes'),
         },
         'sabr': {'pass_mark': _value('sabr.pass_mark')},
+        if (_defaultGender != null)
+          'students': {'default_gender': _defaultGender},
         'points': {
           for (final key in [
             'teacher_daily_limit',

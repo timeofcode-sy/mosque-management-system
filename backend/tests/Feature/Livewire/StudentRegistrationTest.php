@@ -31,6 +31,25 @@ class StudentRegistrationTest extends TestCase
         $this->buildInstitute();
     }
 
+    public function test_a_new_student_takes_the_institutes_default_gender(): void
+    {
+        Livewire::test('pages::students.form')->assertSet('gender', 'male');
+
+        Livewire::test('pages::institute.edit')
+            ->assertSet('students.default_gender', 'male')
+            ->set('students.default_gender', 'female')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('female', $this->institute->refresh()->settings['students']['default_gender']);
+
+        Livewire::test('pages::students.form')->assertSet('gender', 'female');
+
+        // الطالبُ القائم يبقى على جنسه.
+        $student = Student::factory()->create(['institute_id' => $this->institute->id, 'gender' => 'male']);
+        Livewire::test('pages::students.form', ['student' => $student])->assertSet('gender', 'male');
+    }
+
     public function test_the_registration_form_stores_every_section_of_the_paper_form(): void
     {
         $courseCircle = $this->makeCourseCircle('حلقة زيد بن ثابت');

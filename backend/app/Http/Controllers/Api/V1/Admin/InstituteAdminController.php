@@ -13,6 +13,7 @@ use App\Support\InstituteForm;
 use App\Support\InstituteTheme;
 use App\Support\PointsSettings;
 use App\Support\SabrSettings;
+use App\Support\StudentSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -150,6 +151,10 @@ class InstituteAdminController extends Controller
             'sabr' => [
                 'pass_mark' => $request->input('sabr.pass_mark', SabrSettings::for($institute)->passMark()),
             ],
+            // 🔄 1.6.5 — لا يصل من عميلٍ أقدم، فيبقى المخزَّن (InstituteForm::attributesFor).
+            'students' => [
+                'default_gender' => $request->input('students.default_gender'),
+            ],
         ];
 
         $validated = Validator::make($payload, $rules, attributes: InstituteForm::attributes())->validate();
@@ -178,6 +183,7 @@ class InstituteAdminController extends Controller
             'attendance' => AttendanceSettings::for($institute)->toArray(),
             'points' => PointsSettings::for($institute)->toArray(),
             'sabr' => SabrSettings::for($institute)->toArray(),
+            'students' => StudentSettings::for($institute)->toArray(),
         ];
     }
 }

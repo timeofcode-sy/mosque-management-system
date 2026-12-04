@@ -6,7 +6,7 @@
     ويحرّر أيّها شاء. النموذج واحد، فلا يصحّ أن يتفرّع الحقلُ في إحداهما دون الأخرى.
 
     تعتمد على خصائص المكوّن المستدعي بأسمائها: name · short_name · phone · email ·
-    address · is_active · logo · points · theme · attendance · sabr.
+    address · is_active · logo · points · theme · attendance · sabr · students.
 --}}
 <div class="space-y-6">
     <flux:input wire:model="name" label="اسم المعهد" required autofocus />
@@ -40,6 +40,20 @@
         class="latin-numerals max-w-56"
         data-test="late-grace"
     />
+
+    <flux:separator text="الطلاب" />
+
+    <flux:select
+        wire:model="students.default_gender"
+        label="الجنس الافتراضي"
+        description="تأتي به كلُّ استمارة طالبٍ جديد في اللوحة والتطبيق، ويبقى تغييرُه ممكناً فيها."
+        class="max-w-56"
+        data-test="default-gender"
+    >
+        @foreach (\App\Enums\Gender::options() as $value => $label)
+            <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
+        @endforeach
+    </flux:select>
 
     <flux:separator text="سبر الأجزاء" />
 

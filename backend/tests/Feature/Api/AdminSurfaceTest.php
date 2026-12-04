@@ -142,7 +142,9 @@ class AdminSurfaceTest extends TestCase
                 'quran_hifz_per_page' => 12,
                 'grade_multiplier' => ['excellent' => 100, 'very_good' => 75, 'good' => 50],
             ],
+            'students' => ['default_gender' => 'female'],
         ])->assertOk()
+            ->assertJsonPath('data.students.default_gender', 'female')
             ->assertJsonPath('data.sabr.pass_mark', 70)
             ->assertJsonPath('data.points.quran_hifz_per_page', 12)
             ->assertJsonPath('data.points.grade_multiplier.very_good', 75);

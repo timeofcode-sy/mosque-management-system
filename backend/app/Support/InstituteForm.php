@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Enums\Gender;
 use App\Models\Institute;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
@@ -33,6 +35,8 @@ class InstituteForm
             'theme.surface' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'attendance.late_grace_minutes' => ['required', 'integer', 'min:0', 'max:240'],
             'sabr.pass_mark' => ['required', 'integer', 'min:0', 'max:100'],
+            // nullable: عميلٌ أقدم لا يبعثه، فيبقى على ما كان.
+            'students.default_gender' => ['nullable', Rule::enum(Gender::class)],
             // nullable: عميلٌ أقدم لا يبعثها، فتبقى على ما كانت.
             'points.teacher_daily_limit' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'points.quran_hifz_per_page' => ['required', 'numeric', 'min:0', 'max:1000'],
@@ -63,6 +67,7 @@ class InstituteForm
             'theme.surface' => 'لون الأرضية',
             'attendance.late_grace_minutes' => 'فترة السماح',
             'sabr.pass_mark' => 'علامة النجاح في السبر',
+            'students.default_gender' => 'الجنس الافتراضي للطلاب',
         ];
     }
 
@@ -70,7 +75,7 @@ class InstituteForm
      * الحقول جاهزةً للإسناد على النموذج، والشعارُ مخزَّناً إن رُفع.
      *
      * الإعدادات الأخرى في العمود تبقى كما هي — تُستبدل المفاتيح المعروضة في النموذج
-     * وحدها (points · theme · attendance · sabr)، فإضافةُ مفتاحٍ لاحقاً لا تمسح ما قبله.
+     * وحدها (points · theme · attendance · sabr · students)، فإضافةُ مفتاحٍ لاحقاً لا تمسح ما قبله.
      *
      * @param  array<string, mixed>  $validated
      * @param  array<string, mixed>  $points
@@ -84,7 +89,12 @@ class InstituteForm
         $sabr = SabrSettings::for(null)->toArray();
         $sabr['pass_mark'] = (int) data_get($validated, 'sabr.pass_mark', $sabr['pass_mark']);
 
-        unset($validated['logo'], $validated['points'], $validated['theme'], $validated['attendance'], $validated['sabr']);
+        $students = StudentSettings::fromArray([
+            ...StudentSettings::for($institute)->toArray(),
+            ...array_filter((array) ($validated['students'] ?? []), fn ($value) => $value !== null),
+        ])->toArray();
+
+        unset($validated['logo'], $validated['points'], $validated['theme'], $validated['attendance'], $validated['sabr'], $validated['students']);
 
         $attributes = [
             ...$validated,
@@ -94,6 +104,7 @@ class InstituteForm
                 'theme' => $theme,
                 'attendance' => $attendance,
                 'sabr' => $sabr,
+                'students' => $students,
             ],
         ];
 

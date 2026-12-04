@@ -18,6 +18,7 @@ use App\Support\LibrarySettings;
 use App\Support\PointsSettings;
 use App\Support\PrayerTimes;
 use App\Support\SabrSettings;
+use App\Support\StudentSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -78,6 +79,8 @@ class BootstrapController extends Controller
                 'points' => PointsSettings::for($institute)->toArray(),
                 // علامة النجاح في سبر الأجزاء — ليحكم العميل على درجة السبر المزامَنة.
                 'sabr' => SabrSettings::for($institute)->toArray(),
+                // 🔄 1.6.5 — الجنسُ الافتراضي لاستمارة الطالب الجديد، كما في اللوحة.
+                'students' => StudentSettings::for($institute)->toArray(),
                 // منطقةُ المواقيت: الدوامُ المربوط بالصلاة يتبدّل كل يوم، والجهازُ بلا شبكة يحسب بدايتَه
                 // (ومنها دقائقُ التأخير) بمعادلة PrayerTimes نفسِها — فتصله قيمُها لا جدولُ مواقيت.
                 'prayer_zone' => PrayerTimes::zone($institute),

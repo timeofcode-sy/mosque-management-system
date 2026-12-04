@@ -13,6 +13,7 @@ use App\Support\InstituteLimits;
 use App\Support\InstituteTheme;
 use App\Support\PointsSettings;
 use App\Support\SabrSettings;
+use App\Support\StudentSettings;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -68,6 +69,11 @@ new #[Title('معهد')] class extends Component {
     public array $sabr = [];
 
     /**
+     * @var array<string, mixed>
+     */
+    public array $students = [];
+
+    /**
      * ✅ م.11.5d — «حساب المعهد في نزلاً»: الحدود (فارغٌ بلا حد) والميزات، وسببُ الإيقاف.
      *
      * @var array<string, mixed>
@@ -87,6 +93,7 @@ new #[Title('معهد')] class extends Component {
         $this->theme = InstituteTheme::for($institute)->toArray();
         $this->attendance = AttendanceSettings::for($institute)->toArray();
         $this->sabr = SabrSettings::for($institute)->toArray();
+        $this->students = StudentSettings::for($institute)->toArray();
 
         if ($institute?->exists !== true) {
             return;

@@ -11,6 +11,16 @@ part 'institute.g.dart';
 /// نظيرُ `Circle::LEVELS` على الخادم — لخادمٍ أقدم لا يبعث `circle_levels`.
 const defaultCircleLevels = ['تمهيدي', 'ابتدائي', 'إعدادي', 'ثانوي', 'جامعي', 'كبار'];
 
+/// خيارا الجنس في استمارة الطالب — لا ثالثَ لهما، نظيرُ `Gender` على الخادم.
+const genderLabels = {'male': 'ذكر', 'female': 'أنثى'};
+
+/// من `students.default_gender` في `/bootstrap`، أو من المفتاح المسطَّح في لقطةٍ حُفظت على الجهاز.
+Object? _readDefaultGender(Map<dynamic, dynamic> json, String key) {
+  final value = (json['students'] as Map?)?['default_gender'] ?? json[key];
+
+  return genderLabels.containsKey(value) ? value : null;
+}
+
 /// `institute` في `GET /bootstrap` — [API.md §3.4](../../../../docs/API.md).
 @freezed
 abstract class Institute with _$Institute {
@@ -37,6 +47,10 @@ abstract class Institute with _$Institute {
     /// 🔄 1.1.0 — مستوياتُ الحلقة كما في اللوحة (`Circle::LEVELS`)، قائمةً منسدلة لا نصّاً حرّاً. وخادمٌ أقدم لا
     /// يبعثها فتبقى القائمةُ نفسُها.
     @Default(defaultCircleLevels) List<String> circleLevels,
+
+    /// 🔄 1.6.5 — جنسُ استمارة الطالب الجديد كما اختاره المعهد (`institute.students.default_gender`).
+    /// وخادمٌ أقدم لا يبعثه فيبقى «ذكر»، كما في اللوحة.
+    @JsonKey(readValue: _readDefaultGender) @Default('male') String defaultGender,
   }) = _Institute;
 
   factory Institute.fromJson(Map<String, dynamic> json) =>

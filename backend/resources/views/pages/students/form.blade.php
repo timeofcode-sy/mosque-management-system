@@ -18,6 +18,7 @@ use App\Queries\StudentFormQuery;
 use App\Support\HijriDate;
 use App\Support\InstituteLimits;
 use App\Support\PanelScope;
+use App\Support\StudentSettings;
 use Flux\Flux;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -132,6 +133,9 @@ new #[Title('استمارة تسجيل طالب')] class extends Component {
         $this->registration_date = now()->toDateString();
 
         if ($student?->exists !== true) {
+            // 🔄 1.6.5 — الطالبُ الجديد بجنس المعهد الافتراضي (بيانات المعهد).
+            $this->gender = StudentSettings::for($this->institute)->defaultGender()->value;
+
             return;
         }
 

@@ -8,6 +8,7 @@ use App\Support\InstituteTheme;
 use App\Support\PanelScope;
 use App\Support\PointsSettings;
 use App\Support\SabrSettings;
+use App\Support\StudentSettings;
 use Flux\Flux;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -54,6 +55,11 @@ new #[Title('بيانات المعهد')] class extends Component {
      */
     public array $sabr = [];
 
+    /**
+     * @var array<string, mixed>
+     */
+    public array $students = [];
+
     public function mount(): void
     {
         $institute = $this->institute;
@@ -62,6 +68,7 @@ new #[Title('بيانات المعهد')] class extends Component {
         $this->theme = InstituteTheme::for($institute)->toArray();
         $this->attendance = AttendanceSettings::for($institute)->toArray();
         $this->sabr = SabrSettings::for($institute)->toArray();
+        $this->students = StudentSettings::for($institute)->toArray();
 
         if ($institute === null) {
             return;
