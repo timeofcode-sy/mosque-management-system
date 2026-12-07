@@ -31,6 +31,8 @@ new #[Title('بيانات المعهد')] class extends Component {
     public bool $is_active = true;
 
     public $logo = null;
+    public $card_logo_png = null;
+    public $card_logo_jpg = null;
 
     /**
      * إعدادات النقاط كما تُعرض في النموذج — تُقرأ وتُكتب في institutes.settings['points'].
@@ -94,12 +96,14 @@ new #[Title('بيانات المعهد')] class extends Component {
 
         $institute = $this->institute ?? new Institute;
 
-        $institute->fill(InstituteForm::attributesFor($this->institute, $validated, $this->points, $this->logo));
+        $institute->fill(InstituteForm::attributesFor($this->institute, $validated, $this->points, $this->logo, $this->card_logo_png, $this->card_logo_jpg));
         $institute->save();
 
         PanelScope::activate($institute);
         unset($this->institute, $this->currentCourse);
         $this->logo = null;
+        $this->card_logo_png = null;
+        $this->card_logo_jpg = null;
 
         Flux::toast(variant: 'success', text: 'حُفظت بيانات المعهد.');
     }
@@ -111,6 +115,8 @@ new #[Title('بيانات المعهد')] class extends Component {
     <form wire:submit="save" class="max-w-2xl space-y-6 rounded-xl border border-line bg-raised p-6">
         <x-institute-form-fields
             :logo-url="$this->institute?->logo_path ? Storage::url($this->institute->logo_path) : null"
+            :card-logo-png-url="$this->institute?->card_logo_png_path ? Storage::url($this->institute->card_logo_png_path) : null"
+            :card-logo-jpg-url="$this->institute?->card_logo_jpg_path ? Storage::url($this->institute->card_logo_jpg_path) : null"
         />
 
         <flux:button type="submit" variant="primary" data-test="save-institute">حفظ</flux:button>

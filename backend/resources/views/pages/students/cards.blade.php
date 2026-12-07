@@ -73,7 +73,7 @@ new #[Title('بطاقات الطلاب')] class extends Component {
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <x-page-header heading="بطاقات الطلاب" subheading="بطاقةٌ لكل طالب بشعار المعهد واسمه ورمز QR، يُمسح لتسجيل الحضور في الدروس الجماعية">
+    <x-page-header heading="بطاقات الطلاب" subheading="وجهٌ ببيانات الطالب وظهرٌ برمز QR. اطبع على الوجهين بقلب الورقة على الحافة الطويلة">
         <x-slot name="actions">
             <flux:button :href="$this->printUrl" target="_blank" variant="primary" icon="printer" :disabled="$selected === []" data-test="print-student-cards">
                 طباعة {{ count($selected) }} بطاقة
@@ -90,7 +90,7 @@ new #[Title('بطاقات الطلاب')] class extends Component {
         </flux:select>
         <flux:button wire:click="selectAll" variant="ghost" size="sm">تحديد الكل</flux:button>
         <flux:button wire:click="selectNone" variant="ghost" size="sm">إلغاء التحديد</flux:button>
-        <flux:text class="ms-auto">عشرُ بطاقاتٍ بمقاس بطاقة الهوية في كل صفحة A4.</flux:text>
+        <flux:text class="ms-auto">عشرُ بطاقاتٍ في كل ورقة، وجهٌ وظهر، بقلب الورقة على الحافة الطويلة.</flux:text>
     </div>
 
     @if ($this->rows->isEmpty())

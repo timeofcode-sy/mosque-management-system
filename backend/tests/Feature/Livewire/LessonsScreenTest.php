@@ -149,7 +149,12 @@ class LessonsScreenTest extends TestCase
             ->assertDontSee($this->omar->full_name)
             ->assertSee('<svg', false)
             ->assertSee((string) $this->ali->registration_no)
-            ->assertSee('تعلَّمْ فليس المرءُ يُولَدُ عالِماً')
+            ->assertSee((string) $this->ali->birth_date->year)
+            ->assertSee('data-test="card-birth-year"', false)
+            ->assertSee('مَنْ غَدَا إِلَى الْمَسْجِدِ أَوْ رَاحَ أَعَدَّ اللَّهُ لَهُ نُزُلًا مِنَ الْجَنَّةِ كُلَّمَا غَدَا أَوْ رَاحَ')
+            ->assertSee('data-test="card-back"', false)
+            ->assertSee('cards-page--back', false)
+            ->assertSee('قِيمَةُ الإِنْسَانِ مَا يُحْسِنُهُ ... أَكْثَرَ الإِنْسَانُ مِنْهُ أَوْ أَقَلّ')
             ->assertDontSee('data-test="card-photo"', false);
 
         // الطالبُ ذو الصورة تُطبع صورتُه في إطارها، ومن لا صورةَ له ظِلٌّ مكانَها.

@@ -30,6 +30,8 @@ class InstituteForm
             'address' => ['nullable', 'string', 'max:255'],
             'is_active' => ['boolean'],
             'logo' => ['nullable', 'image', 'max:2048'],
+            'card_logo_png' => ['nullable', 'mimes:png', 'max:2048'],
+            'card_logo_jpg' => ['nullable', 'mimes:jpg,jpeg', 'max:2048'],
             'theme.primary' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'theme.secondary' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'theme.surface' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -81,7 +83,7 @@ class InstituteForm
      * @param  array<string, mixed>  $points
      * @return array<string, mixed>
      */
-    public static function attributesFor(?Institute $institute, array $validated, array $points, UploadedFile|TemporaryUploadedFile|null $logo = null): array
+    public static function attributesFor(?Institute $institute, array $validated, array $points, UploadedFile|TemporaryUploadedFile|null $logo = null, UploadedFile|TemporaryUploadedFile|null $cardLogoPng = null, UploadedFile|TemporaryUploadedFile|null $cardLogoJpg = null): array
     {
         $theme = InstituteTheme::fromArray((array) ($validated['theme'] ?? []))->toArray();
         $attendance = AttendanceSettings::for(null)->toArray();
@@ -94,7 +96,7 @@ class InstituteForm
             ...array_filter((array) ($validated['students'] ?? []), fn ($value) => $value !== null),
         ])->toArray();
 
-        unset($validated['logo'], $validated['points'], $validated['theme'], $validated['attendance'], $validated['sabr'], $validated['students']);
+        unset($validated['logo'], $validated['card_logo_png'], $validated['card_logo_jpg'], $validated['points'], $validated['theme'], $validated['attendance'], $validated['sabr'], $validated['students']);
 
         $attributes = [
             ...$validated,
@@ -110,6 +112,12 @@ class InstituteForm
 
         if ($logo !== null) {
             $attributes['logo_path'] = $logo->store('institutes', 'public');
+        }
+        if ($cardLogoPng !== null) {
+            $attributes['card_logo_png_path'] = $cardLogoPng->store('institutes/card-logos', 'public');
+        }
+        if ($cardLogoJpg !== null) {
+            $attributes['card_logo_jpg_path'] = $cardLogoJpg->store('institutes/card-logos', 'public');
         }
 
         return $attributes;

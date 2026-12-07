@@ -85,6 +85,7 @@ class _LessonCardsTabState extends State<LessonCardsTab> {
                     name: student.fullName,
                     circle: student.circleName,
                     registrationNo: student.registrationNo,
+                    birthYear: student.birthDate?.year,
                     photo: photos[i],
                   ),
               ],
@@ -119,7 +120,7 @@ class _LessonCardsTabState extends State<LessonCardsTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
-            'بطاقةٌ لكل طالب بشعار المعهد واسمه ورمز QR يُمسح لتسجيل الحضور — عشرٌ في كل صفحة A4.',
+            'بطاقةٌ على وجهين: بياناتُ الطالب في الوجه، ورمزُ QR في الظهر. اطبع بقلب الورقة على الحافة الطويلة.',
             style: TextStyle(color: context.nz.inkMuted),
           ),
         ),

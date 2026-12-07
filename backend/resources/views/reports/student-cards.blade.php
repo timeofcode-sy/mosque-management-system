@@ -1,15 +1,20 @@
 {{--
-    ✅ م.12.2 — بطاقاتُ الطلاب ذات رمز QR: مقاسُ بطاقة الهوية (CR80: 85.6×54 ملم)، عشرٌ في كل صفحة A4 بخطوط قصٍّ
-    خفيفة. ألوانُها ألوانُ المعهد (InstituteTheme)، وعليها شعارُه (بلا هوامشه: TrimmedLogo) واسمُه. وفي الجسم صورةُ الطالب
-    في إطارٍ كإطار رمزه، وبينهما حلقتُه ورقمُ معرّفه، واسمُه كاملاً تحتهما في سطرٍ واحد يصغر خطُّه للاسم الطويل.
-    والمقاساتُ style لا أدواتُ Tailwind: الطباعةُ بالملّيمتر، وبناءُ CSS قديمٌ قد يُسقط الأداة. ونظيرُها في التطبيق
-    `StudentCardsDocument` بالتصميم نفسه.
+    ✅ م.12.2 — بطاقاتُ الطلاب على وجهين: مقاسُ بطاقة الهوية (CR80: 85.6×54 ملم)، عشرٌ في كل صفحة A4 بخطوط قصٍّ
+    خفيفة. الوجهُ: شعارُ المعهد واسمُه، وصورةُ الطالب واسمُه وحلقتُه ورقمه وسنةُ تولّده، وشريطٌ سفليّ أطول قليلاً
+    نحو الجسم. الظهرُ: شعارُ نزلاً ورمزُ QR والحديث. صفحةُ الظهر باتجاه LTR فينعكس العمودان: الطباعةُ على الوجهين
+    بقلب الورقة على الحافة الطويلة تُطابق ظهرَ كل بطاقةٍ وجهَها. والمقاساتُ style لا أدواتُ Tailwind. ونظيرُها في
+    التطبيق `StudentCardsDocument` بالتصميم نفسه.
 --}}
 @php
     $primary = $theme['primary'] ?? '#0F5132';
     $secondary = $theme['secondary'] ?? '#C9A227';
     $surface = $theme['surface'] ?? '#F7F3EA';
-    $logo = App\Support\TrimmedLogo::url($institute?->logo_path);
+    $cardLogoPng = filled($institute?->card_logo_png_path)
+        ? Illuminate\Support\Facades\Storage::url($institute->card_logo_png_path)
+        : (filled($institute?->name) && trim($institute->name) === 'معهد عمر الفاروق'
+            ? '/brand/logos/umar-farouq-square.png'
+            : null);
+    $logo = $cardLogoPng ?: App\Support\TrimmedLogo::url($institute?->logo_path);
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -78,13 +83,8 @@
         .card-logo {
             position: relative;
             z-index: 1;
+            width: 11.5mm;
             height: 11.5mm;
-            min-width: 11.5mm;
-            max-width: 20mm;
-            padding: 0.9mm;
-            border-radius: 2mm;
-            background: #fff;
-            box-shadow: 0 0 0 0.35mm {{ $secondary }};
             display: flex;
             align-items: center;
             justify-content: center;
@@ -92,7 +92,7 @@
             box-sizing: border-box;
         }
 
-        .card-logo img { max-height: 9.7mm; max-width: 18.2mm; display: block; object-fit: contain; }
+        .card-logo img { width: 11.5mm; height: 11.5mm; display: block; object-fit: contain; }
 
         .card-institute { position: relative; z-index: 1; min-width: 0; line-height: 1.25; }
         .card-institute strong { display: block; font-size: 9.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -101,11 +101,12 @@
         .card-body {
             position: relative;
             flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 1.4mm;
-            padding: 2.4mm 3.5mm 1.8mm;
+            display: grid;
+            grid-template-columns: 21mm minmax(0, 1fr);
+            align-items: center;
+            gap: 3mm;
+            direction: rtl;
+            padding: 2.2mm 3.5mm 2mm;
             min-height: 0;
         }
 
@@ -118,7 +119,7 @@
             pointer-events: none;
         }
 
-        .card-top { position: relative; display: flex; align-items: center; gap: 2.5mm; }
+        .card-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1.2mm; }
 
         .card-frame {
             width: 21mm;
@@ -145,9 +146,16 @@
         }
         .card-frame .no-photo svg { width: 78%; height: auto; fill: color-mix(in srgb, {{ $primary }} 38%, #fff); }
 
-        .card-facts { flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; gap: 1.3mm; }
+        .card-facts {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.1mm 2mm;
+            direction: rtl;
+            text-align: right;
+        }
+        .card-facts > div { min-width: 0; }
         .card-facts span { display: block; font-size: 5.8pt; color: #6b675e; line-height: 1.3; }
-        .card-facts b { display: block; font-size: 8pt; font-weight: 600; color: {{ $primary }}; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .card-facts b { display: block; font-size: 7.2pt; font-weight: 600; color: {{ $primary }}; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .card-facts small { font-size: 5.5pt; color: #6b675e; }
 
         .card-name {
@@ -161,18 +169,64 @@
         }
 
         .card-foot {
-            height: 4.8mm;
+            height: 6.6mm;
             background: {{ $secondary }};
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 5mm;
+            padding: 0 4mm;
             font-family: var(--font-quote);
             font-size: 7.5pt;
             color: {{ $primary }};
         }
 
-        .card-foot i { width: 1mm; height: 1mm; transform: rotate(45deg); background: {{ $primary }}; opacity: 0.55; }
+        .card-foot i { width: 1mm; height: 1mm; transform: rotate(45deg); background: {{ $primary }}; opacity: 0.55; flex-shrink: 0; }
+
+        .cards-page--back { direction: ltr; }
+
+        .card--back {
+            align-items: stretch;
+            justify-content: flex-start;
+            gap: 0;
+            padding: 0;
+            text-align: center;
+        }
+
+        .card--back .card-body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2mm;
+            direction: rtl;
+        }
+
+        .back-qr {
+            position: relative;
+            width: 26mm;
+            height: 26mm;
+            padding: 1.1mm;
+            border-radius: 2.5mm;
+            background: #fff;
+            border: 0.5mm solid {{ $secondary }};
+            box-sizing: border-box;
+        }
+
+        .back-qr svg { width: 100%; height: 100%; display: block; }
+        .back-qr-logo {
+            position: absolute;
+            inset: 50% auto auto 50%;
+            width: 6.5mm;
+            height: 6.5mm;
+            transform: translate(-50%, -50%);
+            padding: 0.7mm;
+            border-radius: 1.2mm;
+            background: #fff;
+            box-sizing: border-box;
+            box-shadow: 0 0 0 0.25mm {{ $secondary }};
+        }
+        .back-qr-logo img { width: 100%; height: 100%; object-fit: contain; }
+
+        .back-hadith { display: none; }
 
         @media print {
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -186,7 +240,7 @@
 <body class="bg-sunken font-sans text-ink">
     <div class="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
         <span class="text-sm text-muted">
-            {{ $rows->count() }} بطاقة · اطبع على ورق مقوّى بلا هوامش إضافية (المقاس 100%)، ثم قُصّ على الخطوط المنقّطة.
+            {{ $rows->count() }} بطاقة على وجهين · اطبع بقلب الورقة على الحافة الطويلة، بلا هوامش إضافية (المقاس 100%)، ثم قُصّ على الخطوط المنقّطة.
         </span>
         <div class="flex flex-wrap gap-2">
             <button type="button" data-report-image="بطاقات الطلاب" class="nz-btn nz-btn--secondary nz-btn--sm">حفظ صورة</button>
@@ -218,35 +272,56 @@
                     </header>
 
                     <div class="card-body">
-                        <div class="card-top">
-                            <div class="card-frame">
-                                @if ($student->photo_path)
-                                    <img src="{{ Storage::url($student->photo_path) }}" alt="" data-test="card-photo">
-                                @else
-                                    <div class="no-photo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="8"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z"/></svg></div>
-                                @endif
-                            </div>
-
-                            <div class="card-facts">
-                                @if ($row['circle'])
-                                    <div><span>الحلقة</span><b>{{ $row['circle'] }}</b></div>
-                                @endif
-                                @if ($student->registration_no)
-                                    <div><span>رقم المعرّف</span><b class="latin-numerals" dir="ltr">{{ $student->registration_no }}</b></div>
-                                @endif
-                                <small>امسح الرمز للحضور ←</small>
-                            </div>
-
-                            <div class="card-frame">{!! App\Support\StudentQr::svg($student, 200, $primary) !!}</div>
+                        <div class="card-frame">
+                            @if ($student->photo_path)
+                                <img src="{{ Storage::url($student->photo_path) }}" alt="" data-test="card-photo">
+                            @else
+                                <div class="no-photo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="8"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z"/></svg></div>
+                            @endif
                         </div>
 
-                        <div class="card-name" data-fit-name>{{ $student->full_name }}</div>
+                        <div class="card-main">
+                            <div class="card-name" data-fit-name>{{ filled(trim((string) $student->full_name)) ? trim((string) $student->full_name) : '—' }}</div>
+                            <div class="card-facts">
+                                <div><span>الحلقة</span><b>{{ $row['circle'] ?: '—' }}</b></div>
+                                <div><span>رقم الطالب</span><b class="latin-numerals" dir="ltr" data-test="card-registration-no">{{ filled($student->registration_no) ? $student->registration_no : '—' }}</b></div>
+                                <div><span>{{ $row['phone_label'] }}</span><b class="latin-numerals" dir="ltr">{{ $row['phone'] ?: '—' }}</b></div>
+                                <div><span>التولد</span><b class="latin-numerals" dir="ltr" data-test="card-birth-year">{{ $row['birth_year'] ?: '—' }}</b></div>
+                            </div>
+                        </div>
                     </div>
 
                     <footer class="card-foot">
-                        <span>تعلَّمْ فليس المرءُ يُولَدُ عالِماً</span>
-                        <i></i>
-                        <span>وما العلمُ إلا بالتعلُّمِ يُدرَكُ</span>
+                        <span>قِيمَةُ الإِنْسَانِ مَا يُحْسِنُهُ ... أَكْثَرَ الإِنْسَانُ مِنْهُ أَوْ أَقَلّ</span>
+                    </footer>
+                </article>
+            @endforeach
+        </section>
+        <section class="cards-page cards-page--back" dir="ltr">
+            @foreach ($page as $row)
+                @php($student = $row['student'])
+                <article class="card card--back" dir="rtl" data-test="card-back">
+                    <header class="card-band">
+                        <div class="card-logo">
+                            @if ($logo)
+                                <img src="{{ $logo }}" alt="">
+                            @else
+                                <img src="/brand/logos/nuzuln-mark-small-night.svg" alt="">
+                            @endif
+                        </div>
+                        <div class="card-institute">
+                            <strong class="font-display">{{ $institute?->name }}</strong>
+                            <span>بطاقةُ طالب · حلقاتُ تحفيظ القرآن الكريم</span>
+                        </div>
+                    </header>
+                    <div class="card-body">
+                        <div class="back-qr">
+                            {!! App\Support\StudentQr::svg($student, 220, $primary) !!}
+                            <div class="back-qr-logo"><img src="/brand/logos/nuzuln-mark-small-night.svg" alt=""></div>
+                        </div>
+                    </div>
+                    <footer class="card-foot">
+                        <span class="font-quote" data-test="card-hadith">مَنْ غَدَا إِلَى الْمَسْجِدِ أَوْ رَاحَ أَعَدَّ اللَّهُ لَهُ نُزُلًا مِنَ الْجَنَّةِ كُلَّمَا غَدَا أَوْ رَاحَ</span>
                     </footer>
                 </article>
             @endforeach

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'short_name', 'logo_path', 'phone', 'email', 'address', 'settings', 'is_active'])]
+#[Fillable(['name', 'short_name', 'logo_path', 'card_logo_png_path', 'card_logo_jpg_path', 'phone', 'email', 'address', 'settings', 'is_active'])]
 class Institute extends Model implements Syncable
 {
     /** @use HasFactory<InstituteFactory> */

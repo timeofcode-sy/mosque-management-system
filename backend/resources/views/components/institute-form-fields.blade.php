@@ -1,4 +1,4 @@
-@props(['logoUrl' => null])
+@props(['logoUrl' => null, 'cardLogoPngUrl' => null, 'cardLogoJpgUrl' => null])
 
 {{--
     حقول نموذج المعهد — تشترك فيها شاشتان بنطاقين مختلفين: «بيانات المعهد» التي
@@ -19,14 +19,32 @@
 
     <flux:input wire:model="address" label="العنوان" />
 
-    <x-image-upload
-        model="logo"
-        label="الشعار"
-        :existing-url="$logoUrl"
-        size="h-24 w-48"
-        fit="contain"
-        hint="PNG أو JPG، حتى 2 ميغابايت"
-    />
+    <div class="grid gap-6 sm:grid-cols-3">
+        <x-image-upload
+            model="logo"
+            label="الشعار العام"
+            :existing-url="$logoUrl"
+            size="h-24 w-48"
+            fit="contain"
+            hint="PNG أو JPG، حتى 2 ميغابايت"
+        />
+        <x-image-upload
+            model="card_logo_png"
+            label="شعار البطاقة PNG"
+            :existing-url="$cardLogoPngUrl"
+            size="h-24 w-24"
+            fit="contain"
+            hint="مربع وشفاف، 1:1، حتى 2 ميغابايت"
+        />
+        <x-image-upload
+            model="card_logo_jpg"
+            label="شعار البطاقة JPG"
+            :existing-url="$cardLogoJpgUrl"
+            size="h-24 w-24"
+            fit="contain"
+            hint="صورة مربعة، 1:1، حتى 2 ميغابايت"
+        />
+    </div>
 
     <flux:switch wire:model="is_active" label="المعهد فعّال" />
 
