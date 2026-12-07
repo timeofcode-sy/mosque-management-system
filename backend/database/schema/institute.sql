@@ -268,3 +268,4 @@ INSERT INTO "migrations" ("id", "migration", "batch") VALUES (85, '2026_11_29_10
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (86, '2026_11_30_100000_create_announcement_notifications_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (87, '2026_12_02_100000_add_include_unassigned_to_lessons_table', 1);
 INSERT INTO "migrations" ("id", "migration", "batch") VALUES (88, '2026_12_04_100000_allow_repeat_enrollments_in_a_circle', 1);
+INSERT INTO "migrations" ("id", "migration", "batch") VALUES (89, '2026_12_08_000000_add_card_logos_to_institutes_table', 1);
