@@ -16,6 +16,18 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.7 - build 41 - 2026-12-08
+
+Commit `7fd387f` - apps: mobile, windows, mobile_play
+
+- تحديث بطاقات الطلاب
+- شعارات البطاقات للمعاهد
+
+English:
+
+- Student cards updated
+- Card logos for institutes
+
 ### 1.6.6 - build 40 - 2026-12-04
 
 Commit `c9bba24` - apps: mobile, windows, mobile_play
