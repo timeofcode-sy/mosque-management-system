@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>بطاقات الطلاب — {{ $institute?->name }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    @vite(['resources/css/app.css', 'resources/js/report-image.js'])
+    @vite(['resources/css/app.css'])
 
     <style>
         @page { size: A4 portrait; margin: 7mm 0; }
@@ -122,6 +122,9 @@
         .card-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1.2mm; }
 
         .card-frame {
+            /* فوق طبقة النقش `.card-body::before` (وهي معتمةٌ بنصف شفافية): بلا هذا تُرسم عليها فتبهت الصورة. */
+            position: relative;
+            z-index: 1;
             width: 21mm;
             height: 21mm;
             flex-shrink: 0;
@@ -173,11 +176,19 @@
             background: {{ $secondary }};
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             padding: 0 4mm;
             font-family: var(--font-quote);
             font-size: 7.5pt;
             color: {{ $primary }};
+        }
+
+        .card-foot span {
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+            text-align: center;
         }
 
         .card-foot i { width: 1mm; height: 1mm; transform: rotate(45deg); background: {{ $primary }}; opacity: 0.55; flex-shrink: 0; }
@@ -240,10 +251,21 @@
 <body class="bg-sunken font-sans text-ink">
     <div class="no-print sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-4 py-3">
         <span class="text-sm text-muted">
-            {{ $rows->count() }} بطاقة على وجهين · اطبع بقلب الورقة على الحافة الطويلة، بلا هوامش إضافية (المقاس 100%)، ثم قُصّ على الخطوط المنقّطة.
+            @if ($batches > 1)
+                الدفعة {{ $batch }} من {{ $batches }} · {{ $rows->count() }} من {{ $total }} طالباً ·
+            @else
+                {{ $rows->count() }} بطاقة ·
+            @endif
+            على وجهين: اطبع بقلب الورقة على الحافة الطويلة، بلا هوامش إضافية (المقاس 100%)، ثم قُصّ على الخطوط المنقّطة.
         </span>
-        <div class="flex flex-wrap gap-2">
-            <button type="button" data-report-image="بطاقات الطلاب" class="nz-btn nz-btn--secondary nz-btn--sm">حفظ صورة</button>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-muted" data-images-status></span>
+            @if ($prevUrl)
+                <a href="{{ $prevUrl }}" class="nz-btn nz-btn--secondary nz-btn--sm" data-test="cards-prev-batch">الدفعة السابقة</a>
+            @endif
+            @if ($nextUrl)
+                <a href="{{ $nextUrl }}" class="nz-btn nz-btn--secondary nz-btn--sm" data-test="cards-next-batch">الدفعة التالية</a>
+            @endif
             <button type="button" onclick="window.print()" class="nz-btn nz-btn--primary nz-btn--sm" data-test="print-cards">طباعة / حفظ PDF</button>
         </div>
     </div>
@@ -274,7 +296,7 @@
                     <div class="card-body">
                         <div class="card-frame">
                             @if ($student->photo_path)
-                                <img src="{{ Storage::url($student->photo_path) }}" alt="" data-test="card-photo">
+                                <img src="{{ App\Support\CardPhoto::url($student->photo_path) }}" alt="" decoding="async" data-test="card-photo">
                             @else
                                 <div class="no-photo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="8"/><path d="M4 40c0-9 7-15 16-15s16 6 16 15z"/></svg></div>
                             @endif
@@ -292,7 +314,7 @@
                     </div>
 
                     <footer class="card-foot">
-                        <span>قِيمَةُ الإِنْسَانِ مَا يُحْسِنُهُ ... أَكْثَرَ الإِنْسَانُ مِنْهُ أَوْ أَقَلّ</span>
+                        <span data-fit-foot>قِيمَةُ الإِنْسَانِ مَا يُحْسِنُهُ ... أَكْثَرَ الإِنْسَانُ مِنْهُ أَوْ أَقَلّ</span>
                     </footer>
                 </article>
             @endforeach
@@ -321,23 +343,70 @@
                         </div>
                     </div>
                     <footer class="card-foot">
-                        <span class="font-quote" data-test="card-hadith">مَنْ غَدَا إِلَى الْمَسْجِدِ أَوْ رَاحَ أَعَدَّ اللَّهُ لَهُ نُزُلًا مِنَ الْجَنَّةِ كُلَّمَا غَدَا أَوْ رَاحَ</span>
+                        <span class="font-quote" data-fit-foot data-test="card-hadith">مَنْ غَدَا إِلَى الْمَسْجِدِ أَوْ رَاحَ أَعَدَّ اللَّهُ لَهُ نُزُلًا مِنَ الْجَنَّةِ كُلَّمَا غَدَا أَوْ رَاحَ</span>
                     </footer>
                 </article>
             @endforeach
         </section>
     @endforeach
     <script>
-        // الاسمُ كاملاً في سطرٍ واحد: يصغر خطُّه نصفَ نقطةٍ حتى يتّسع، ولا ينزل عن 8.
-        document.fonts.ready.then(() => {
-            for (const name of document.querySelectorAll('[data-fit-name]')) {
-                let size = 13;
-                while (name.scrollWidth > name.clientWidth && size > 8) {
+        // الاسمُ والبيتُ كاملَين في سطرٍ واحد: يصغر الخطُّ نصفَ نقطةٍ حتى يتّسع، ولا ينزل الاسمُ عن 8 ولا البيتُ عن 5.5.
+        function fitText(selector, start, min) {
+            for (const element of document.querySelectorAll(selector)) {
+                let size = start;
+                while (element.scrollWidth > element.clientWidth && size > min) {
                     size -= 0.5;
-                    name.style.fontSize = size + 'pt';
+                    element.style.fontSize = size + 'pt';
                 }
             }
+        }
+
+        document.fonts.ready.then(() => {
+            fitText('[data-fit-name]', 13, 8);
+            fitText('[data-fit-foot]', 7.5, 5.5);
         });
+
+        // لا طباعةَ قبل أن تُحمَّل الصورُ وتُفكّ: الطباعةُ المبكرة تُخرج إطاراتٍ فارغةً أو تنهار على الدفعات الكبيرة.
+        (() => {
+            const button = document.querySelector('[data-test="print-cards"]');
+            const status = document.querySelector('[data-images-status]');
+            const images = [...document.images];
+            let ready = 0;
+
+            if (!button || images.length === 0) {
+                return;
+            }
+
+            button.disabled = true;
+
+            const finish = () => {
+                button.disabled = false;
+                status.textContent = '';
+            };
+
+            const timeout = setTimeout(finish, 30000);
+
+            for (const image of images) {
+                const loaded = image.complete
+                    ? Promise.resolve()
+                    : new Promise((resolve) => {
+                        image.addEventListener('load', resolve, { once: true });
+                        image.addEventListener('error', resolve, { once: true });
+                    });
+
+                loaded
+                    .then(() => (image.decode ? image.decode().catch(() => {}) : null))
+                    .then(() => {
+                        ready++;
+                        status.textContent = 'جارٍ تجهيز الصور… ' + ready + '/' + images.length;
+
+                        if (ready === images.length) {
+                            clearTimeout(timeout);
+                            finish();
+                        }
+                    });
+            }
+        })();
     </script>
 </body>
 </html>

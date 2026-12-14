@@ -90,7 +90,7 @@ new #[Title('بطاقات الطلاب')] class extends Component {
         </flux:select>
         <flux:button wire:click="selectAll" variant="ghost" size="sm">تحديد الكل</flux:button>
         <flux:button wire:click="selectNone" variant="ghost" size="sm">إلغاء التحديد</flux:button>
-        <flux:text class="ms-auto">عشرُ بطاقاتٍ في كل ورقة، وجهٌ وظهر، بقلب الورقة على الحافة الطويلة.</flux:text>
+        <flux:text class="ms-auto">عشرُ بطاقاتٍ في كل ورقة، وجهٌ وظهر، بقلب الورقة على الحافة الطويلة. وتُفتح الطباعةُ على دفعاتٍ من 50 طالباً.</flux:text>
     </div>
 
     @if ($this->rows->isEmpty())

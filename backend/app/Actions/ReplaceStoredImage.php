@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Support\CardPhoto;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -86,5 +87,6 @@ class ReplaceStoredImage
         }
 
         Storage::disk('public')->delete($path);
+        CardPhoto::forget($path);
     }
 }
