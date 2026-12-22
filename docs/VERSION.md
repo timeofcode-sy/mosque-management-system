@@ -16,6 +16,24 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.6.8 - build 42 - 2026-12-14
+
+Commit `eba8b22` - apps: mobile, windows, mobile_play
+
+- بطاقات الطلاب تُطبع على دفعات من 50 طالباً بدل طباعة الجميع دفعة واحدة فلا تفشل الطباعة مع الأعداد الكبيرة
+- صور الطلاب على البطاقات صارت نسخاً مصغّرة خفيفة بدل الصور الأصلية الكبيرة
+- إصلاح: صورة الطالب على البطاقة كانت تظهر باهتة
+- إصلاح: البيت في الشريط السفلي للبطاقة صار في الوسط
+- أمان: تحديث إطار Laravel إلى 13.46.x وعدد من الحزم لسدّ ثغرات معلنة
+
+English:
+
+- Student cards print in batches of 50 students instead of all at once so printing no longer fails with large numbers
+- Student photos on the cards are now light thumbnails instead of the large original photos
+- Fix: the student photo on the card appeared faded
+- Fix: the verse in the card footer is now centered
+- Security: Laravel framework raised to 13.46.x along with several packages to close published vulnerabilities
+
 ### 1.6.7 - build 41 - 2026-12-08
 
 Commit `7fd387f` - apps: mobile, windows, mobile_play

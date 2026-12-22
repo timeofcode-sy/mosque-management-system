@@ -19,7 +19,6 @@ backend/FullProject.php
 backend/.idea/
 backend/.junie/
 backend/.cursor/
-apps/admin_desktop
 
 # Flutter / Dart
 .dart_tool/
