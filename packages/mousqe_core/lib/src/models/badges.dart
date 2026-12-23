@@ -19,7 +19,7 @@ abstract class BadgeInfo with _$BadgeInfo {
     /// 1.2.1 — كيف تُنال، جملةٌ يكتبها الخادم من قواعدها.
     String? how,
 
-    /// 1.2.1 — كم طالباً في المعهد نالها؛ `null` حين لا يُحسب (الكتالوج).
+    /// 1.2.1 — كم طالباً في المعهد نالها؛ `null` حين لا يُحسب.
     int? holders,
     @Default('medal') String icon,
     @Default('bronze') String tier,
@@ -35,8 +35,11 @@ abstract class BadgeInfo with _$BadgeInfo {
     String? periodLabel,
     String? scope,
     @Default(1) int topN,
+    num? minValue,
+    int? minSessions,
     @Default(false) bool teacherCanAward,
     @Default(true) bool isActive,
+    @Default(0) int sortOrder,
   }) = _BadgeInfo;
 
   factory BadgeInfo.fromJson(Map<String, dynamic> json) => _$BadgeInfoFromJson(json);

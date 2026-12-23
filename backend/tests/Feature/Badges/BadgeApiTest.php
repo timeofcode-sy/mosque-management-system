@@ -161,6 +161,33 @@ class BadgeApiTest extends TestCase
         $this->assertSoftDeleted('badges', ['uuid' => $created['uuid']]);
     }
 
+    public function test_the_catalog_counts_students_not_awards_and_an_edit_without_an_order_keeps_it(): void
+    {
+        $this->volunteer->update(['sort_order' => 7]);
+        $student = $this->studentIn($this->ownCircle);
+
+        foreach (['2026-10-01', '2026-11-01'] as $day) {
+            StudentBadge::factory()->create([
+                'badge_id' => $this->volunteer->id,
+                'student_id' => $student->id,
+                'awarded_on' => $day,
+                'period_start' => $day,
+            ]);
+        }
+
+        $this->actingAsAdministrator($this->institute, 'admin');
+
+        $row = collect($this->getJson('/api/v1/admin/badges')->assertOk()->json('data'))->firstWhere('uuid', $this->volunteer->uuid);
+        $this->assertSame(1, $row['holders']);
+        $this->assertSame(7, $row['sort_order']);
+
+        $this->putJson("/api/v1/admin/badges/{$this->volunteer->uuid}", [
+            'name' => 'نجم الخدمة', 'icon' => 'hand', 'tier' => 'gold', 'category' => 'service', 'kind' => 'manual',
+        ])->assertOk();
+
+        $this->assertSame(7, $this->volunteer->fresh()->sort_order);
+    }
+
     public function test_another_institute_is_out_of_reach(): void
     {
         $foreign = Student::factory()->create(['institute_id' => Institute::factory()->create()->id]);

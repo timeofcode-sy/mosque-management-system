@@ -21,6 +21,7 @@ use App\Support\BadgeForm;
 use App\Support\SyncScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\UnauthorizedException;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -38,6 +39,8 @@ class BadgeAdminController extends Controller
 
         $badges = Badge::query()
             ->where('institute_id', $institute->id)
+            // كم طالباً نال كلَّ شارة — لا كم مرّةً مُنحت.
+            ->withCount(['awards as holders_count' => fn ($query) => $query->select(DB::raw('count(distinct student_id)'))])
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get();

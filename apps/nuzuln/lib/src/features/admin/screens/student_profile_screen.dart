@@ -7,6 +7,7 @@ import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/custom_field_input.dart';
 import '../widgets/sync_bar.dart';
+import 'badge_form.dart';
 import 'exam_dialog.dart';
 import 'exams_screen.dart';
 
@@ -76,6 +77,13 @@ class _Body extends StatelessWidget {
         // ستٌّ في صفٍّ على الشاشة العريضة، واثنتان في صفٍّ على الهاتف.
         StatGrid(
           spacing: 8,
+          featured: StatCard(
+            featured: true,
+            value: '${profile.details.memorizedJuz.length}',
+            label: 'الأجزاء المحفوظة',
+            icon: NzIcons.mushaf,
+            hint: profile.details.currentJuz == null ? 'من 30 جزءاً' : 'يحفظ الآن الجزء ${profile.details.currentJuz}',
+          ),
           children: [
             StatCard(
               value: rate == null ? '—' : '${rate.toStringAsFixed(1)}%',
@@ -390,6 +398,7 @@ class _BadgesCardState extends State<_BadgesCard> {
     }
 
     BadgeInfo? chosen = manual.firstOrNull;
+    final canManage = deps.session.can('badges.manage');
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -413,6 +422,23 @@ class _BadgesCardState extends State<_BadgesCard> {
                         label: Text(badge.name),
                         selected: chosen?.uuid == badge.uuid,
                         onSelected: (_) => setDialog(() => chosen = badge),
+                      ),
+                    // وسامٌ ليس في القائمة: يضيفه المديرُ من هنا ويمنحه في الحال.
+                    if (canManage)
+                      ActionChip(
+                        key: const ValueKey('award-new-badge'),
+                        avatar: const NzIcon(NzIcons.plus, size: 16),
+                        label: const Text('وسام جديد'),
+                        onPressed: () async {
+                          final created = await showBadgeForm(context);
+
+                          if (created != null && created.isManual && created.isActive && context.mounted) {
+                            setDialog(() {
+                              manual.add(created);
+                              chosen = created;
+                            });
+                          }
+                        },
                       ),
                   ],
                 ),

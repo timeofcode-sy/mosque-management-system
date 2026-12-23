@@ -500,6 +500,19 @@ abstract class ApiClient {
   @GET('/admin/badges')
   Future<HttpResponse<dynamic>> adminBadges();
 
+  @POST('/admin/badges')
+  Future<HttpResponse<dynamic>> createBadge(@Body() Map<String, dynamic> body);
+
+  @PUT('/admin/badges/{uuid}')
+  Future<HttpResponse<dynamic>> updateBadge(@Path('uuid') String uuid, @Body() Map<String, dynamic> body);
+
+  @DELETE('/admin/badges/{uuid}')
+  Future<HttpResponse<dynamic>> deleteBadge(@Path('uuid') String uuid);
+
+  /// سجلُّ منح شارةٍ واحدة، الأحدثُ أوّلاً.
+  @GET('/admin/badges/awards')
+  Future<HttpResponse<dynamic>> badgeAwards(@Query('badge') String badgeUuid, @Query('per_page') int perPage);
+
   @GET('/admin/badges/honour-wall')
   Future<HttpResponse<dynamic>> adminHonourWall();
 

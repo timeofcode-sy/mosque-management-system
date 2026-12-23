@@ -21,6 +21,9 @@ class SaveBadge
     {
         $badge ??= new Badge(['institute_id' => $institute->id]);
 
+        // استمارةٌ لا ترسل الترتيب لا تنقل الشارةَ إلى رأس مجالها.
+        $validated['sort_order'] ??= $badge->sort_order;
+
         $badge->fill(BadgeForm::attributes($validated))->save();
 
         return $badge;

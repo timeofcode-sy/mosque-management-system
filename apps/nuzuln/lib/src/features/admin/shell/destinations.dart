@@ -4,6 +4,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 
 import '../screens/announcements_screen.dart';
 import '../screens/attendance_hub_screen.dart';
+import '../screens/badges_screen.dart';
 import '../screens/catalog_screen.dart';
 import '../screens/conflicts_screen.dart';
 import '../screens/circles_screen.dart';
@@ -180,6 +181,15 @@ const List<DesktopSection> desktopSections = [
     permissions: ['announcements.manage'],
     builder: _announcements,
   ),
+  // كتالوجُ الأوسمة: يراه من يمنحها، ويضيف إليه ويعدّله حاملُ badges.manage.
+  DesktopSection(
+    id: 'badges',
+    label: 'الأوسمة',
+    icon: NzIcons.medal,
+    group: SectionGroup.daily,
+    permissions: ['badges.manage', 'badges.award'],
+    builder: _badges,
+  ),
   // م.10.5 — المكتبة: لمدير المعهد ولمن منحه أمانتَها، وتُخفى إن لم يفعّلها المعهد.
   DesktopSection(
     id: 'library',
@@ -328,6 +338,8 @@ Widget _exams(BuildContext context) => const ExamsScreen();
 Widget _teachers(BuildContext context) => const TeachersScreen();
 
 Widget _announcements(BuildContext context) => const AnnouncementsScreen();
+
+Widget _badges(BuildContext context) => const BadgesScreen();
 
 Widget _library(BuildContext context) => const LibraryScreen();
 

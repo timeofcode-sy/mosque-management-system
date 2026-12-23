@@ -214,6 +214,18 @@ class LibraryRepository {
   Future<List<BadgeInfo>> badges() async =>
       [for (final row in _list((await _api.adminBadges()).data)) BadgeInfo.fromJson(row)];
 
+  /// يحفظ شارةً بحقول `BadgeForm` في الخادم: جديدةً، أو تعديلاً لصاحبة [uuid].
+  Future<BadgeInfo> saveBadge(Map<String, dynamic> fields, {String? uuid}) async => BadgeInfo.fromJson(
+        _data(await (uuid == null ? _api.createBadge(fields) : _api.updateBadge(uuid, fields))),
+      );
+
+  /// تُحذف من الكتالوج وتبقى أوسمتُها عند أصحابها.
+  Future<void> deleteBadge(String uuid) => _api.deleteBadge(uuid);
+
+  /// آخرُ مئةٍ نالوا هذه الشارة.
+  Future<List<BadgeAward>> awardsOf(String badgeUuid) async =>
+      [for (final row in _list((await _api.badgeAwards(badgeUuid, 100)).data)) BadgeAward.fromJson(row)];
+
   Future<BadgeCabinet> cabinetOf(String studentUuid) async =>
       BadgeCabinet.fromJson(_data(await _api.adminStudentBadges(studentUuid)));
 

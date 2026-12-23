@@ -159,14 +159,38 @@ class _MedalGrid extends StatelessWidget {
   }
 }
 
+/// «ناله 12 طالباً» — بتمييز العدد.
+String badgeHolders(int holders) => switch (holders) {
+      0 => 'لم ينله أحدٌ بعد',
+      1 => 'ناله طالبٌ واحد',
+      2 => 'ناله طالبان',
+      final n when n <= 10 => 'ناله $n طلاب',
+      final n => 'ناله $n طالباً',
+    };
+
 /// صفحةُ الوسام — 1.2.1: ما هو، وكيف يُنال، ومتى نلتَه (كلَّ مرّة)، وأين أنت منه إن لم تنله،
 /// وكم طالباً في المعهد ناله.
 class BadgeDetailScreen extends StatelessWidget {
-  const BadgeDetailScreen({super.key, required this.badge, this.awards = const [], this.progress});
+  const BadgeDetailScreen({
+    super.key,
+    required this.badge,
+    this.awards = const [],
+    this.progress,
+    this.staff = false,
+    this.recipients,
+    this.actions = const [],
+  });
 
   final BadgeInfo badge;
   final List<BadgeAward> awards;
   final BadgeProgress? progress;
+
+  /// يقرؤها طاقمُ المعهد لا صاحبُ الوسام: لا «نلتَه» ولا «لم تنله»، ويُرسم الوسامُ بلونه.
+  final bool staff;
+
+  /// من ناله — للطاقم وحده.
+  final Widget? recipients;
+  final List<Widget> actions;
 
   static const _tiers = {'gold': 'ذهبي', 'silver': 'فضي', 'bronze': 'برونزي'};
 
@@ -199,7 +223,7 @@ class BadgeDetailScreen extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: Text(badge.name)),
+      appBar: AppBar(title: Text(badge.name), actions: actions),
       body: ListView(
         padding: const EdgeInsets.only(bottom: NzSpace.s6),
         children: [
@@ -215,7 +239,7 @@ class BadgeDetailScreen extends StatelessWidget {
                   child: Column(
                     spacing: NzSpace.s2,
                     children: [
-                      BadgeMedal(icon: badge.icon, tier: badge.tier, size: 104, locked: !earned, count: awards.length),
+                      BadgeMedal(icon: badge.icon, tier: badge.tier, size: 104, locked: staff ? !badge.isActive : !earned, count: awards.length),
                       const SizedBox(height: NzSpace.s1),
                       Text(badge.name, textAlign: TextAlign.center, style: NzType.display3.copyWith(color: NzBrand.bronze)),
                       Wrap(
@@ -229,7 +253,11 @@ class BadgeDetailScreen extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        earned ? (awards.length > 1 ? 'نلتَه ${awards.length} مرّات' : 'نلتَه') : 'لم تنله بعد',
+                        staff
+                            ? (badge.isActive ? 'فعّال' : 'موقوف — لا يُمنح الآن')
+                            : earned
+                                ? (awards.length > 1 ? 'نلتَه ${awards.length} مرّات' : 'نلتَه')
+                                : 'لم تنله بعد',
                         style: NzType.label.copyWith(color: NzBrand.mist),
                       ),
                     ],
@@ -285,15 +313,14 @@ class BadgeDetailScreen extends StatelessWidget {
               NzIcons.students,
               Text(
                 switch (holders) {
-                  0 => 'لم ينله أحدٌ بعد — كن الأول.',
-                  1 => earned ? 'أنت وحدك من ناله في المعهد.' : 'ناله طالبٌ واحد في المعهد.',
-                  2 => 'ناله طالبان في المعهد.',
-                  final n when n <= 10 => 'ناله $n طلاب في المعهد.',
-                  final n => 'ناله $n طالباً في المعهد.',
+                  0 when !staff => 'لم ينله أحدٌ بعد — كن الأول.',
+                  1 when earned => 'أنت وحدك من ناله في المعهد.',
+                  _ => '${badgeHolders(holders)} في المعهد.',
                 },
                 style: NzType.body.copyWith(color: c.ink),
               ),
             ),
+          if (recipients != null) section('من ناله', NzIcons.trophy, SizedBox(width: double.infinity, child: recipients)),
         ],
       ),
     );
