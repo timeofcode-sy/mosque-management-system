@@ -241,4 +241,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(height(), greaterThanOrEqualTo(before + 80));
   });
+
+  testWidgets('a one-page report folds its options to a strip, and a pull or a tap brings them back', (tester) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MousqeApp(
+        theme: MousqeTheme.light(),
+        home: Scaffold(
+          body: CollapsingHeader(
+            header: const SizedBox(height: 200, child: Text('خيارات')),
+            collapsed: (context, expand) => InkWell(
+              onTap: expand,
+              child: const SizedBox(height: 40, child: Text('ملخّص')),
+            ),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: const [SizedBox(height: 480, child: Text('صفحة'))],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    double height() => tester.getSize(find.byType(ListView)).height;
+    final before = height();
+
+    Future<void> swipe(double dy) async {
+      final finger = await tester.startGesture(tester.getCenter(find.byType(ListView)));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(Offset(0, dy / 10));
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await finger.moveBy(Offset(0, dy > 0 ? -3 : 3));
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
+
+    await swipe(-150);
+    expect(height(), before + 160);
+    await swipe(150);
+    expect(height(), before);
+    await swipe(-150);
+    await tester.tap(find.text('ملخّص'));
+    await tester.pumpAndSettle();
+    expect(height(), before);
+  });
 }

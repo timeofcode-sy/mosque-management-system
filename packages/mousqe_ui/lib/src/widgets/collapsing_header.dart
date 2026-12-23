@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 /// لما يُقرأ لا لما يُضبط.
 ///
 /// و[collapsed] شريطٌ نحيل يحلّ محلَّها وهي مطويّة (ما اختير في التقرير مثلاً) ولمستُه تعيدها؛ وبدونه تختفي كلُّها.
-/// ولا تنطوي فوق قائمةٍ قصيرة: لو انطوت لاتّسعت الشاشةُ لها كلِّها فلا يبقى ما يُمرَّر ليعيد الأدوات.
+/// وبلا شريطٍ لا تنطوي فوق قائمةٍ قصيرة: لو انطوت لاتّسعت الشاشةُ لها كلِّها فلا يبقى ما يُمرَّر ليعيد الأدوات.
 class CollapsingHeader extends StatefulWidget {
   const CollapsingHeader({
     super.key,
@@ -40,6 +40,11 @@ class _CollapsingHeaderState extends State<CollapsingHeader> {
     }
   }
 
+  /// الشريطُ النحيل يعيد الأدوات بلمسة، فلا يُخشى أن تقصر القائمةُ عن التمرير بعد الطيّ (تقريرٌ من صفحةٍ واحدة).
+  bool _canHide(ScrollMetrics metrics) =>
+      widget.collapsed != null ||
+      metrics.maxScrollExtent > (_headerKey.currentContext?.size?.height ?? 0) + _slack;
+
   bool _onScroll(ScrollNotification notification) {
     final metrics = notification.metrics;
 
@@ -50,14 +55,21 @@ class _CollapsingHeaderState extends State<CollapsingHeader> {
     if (notification is UserScrollNotification) {
       _byUser = notification.direction != ScrollDirection.idle;
       _travel = 0;
-    } else if (notification is ScrollUpdateNotification && _byUser && !metrics.outOfRange) {
-      final delta = notification.scrollDelta ?? 0;
+    } else if (_byUser) {
+      // والشدُّ فوق رأس قائمةٍ لا تُمرَّر (صفحةٌ وسعتها الشاشةُ بعد الطيّ) قصدٌ كالتمرير.
+      final delta = switch (notification) {
+        ScrollUpdateNotification(:final scrollDelta?) when !metrics.outOfRange => scrollDelta,
+        OverscrollNotification(:final overscroll) => overscroll,
+        _ => 0.0,
+      };
 
-      _travel = delta.sign == _travel.sign ? _travel + delta : delta;
+      if (delta != 0) {
+        _travel = delta.sign == _travel.sign ? _travel + delta : delta;
+      }
 
-      if (_travel <= -_intent || (delta < 0 && metrics.pixels <= metrics.minScrollExtent)) {
+      if (_travel <= -_intent) {
         _set(false);
-      } else if (_travel >= _intent && metrics.maxScrollExtent > (_headerKey.currentContext?.size?.height ?? 0) + _slack) {
+      } else if (_travel >= _intent && _canHide(metrics)) {
         _set(true);
       }
     }
@@ -67,7 +79,7 @@ class _CollapsingHeaderState extends State<CollapsingHeader> {
 
   /// قصُرت القائمةُ وهي مطويّة (مرشّحٌ أو مزامنة) فلم يبقَ ما يُمرَّر: تعود الأدوات.
   bool _onMetrics(ScrollMetricsNotification notification) {
-    if (_hidden && notification.metrics.axis == Axis.vertical && notification.metrics.maxScrollExtent <= 0) {
+    if (_hidden && widget.collapsed == null && notification.metrics.axis == Axis.vertical && notification.metrics.maxScrollExtent <= 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _set(false));
     }
 
