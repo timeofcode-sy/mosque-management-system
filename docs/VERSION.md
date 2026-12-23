@@ -16,6 +16,32 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.7.0 - build 43 - 2026-12-23
+
+Commit `8c3a1dc` - apps: mobile, windows, mobile_play
+
+- قسم جديد للأوسمة في التطبيق: كل أوسمة المعهد بتفاصيلها وكيفية نيلها ومن نالها، وإضافة وسام جديد وتعديله وحذفه لمدير المعهد
+- إضافة وسام جديد مباشرة من نافذة منح الوسام في ملف الطالب
+- خطوات إعداد المعهد الست في الصفحة الرئيسية صارت تُضغط وتفتح كل منها شاشتها
+- إبراز الرقم الأهم تربوياً في كل لوحة: نسبة الحضور للإدارة والأستاذ والأجزاء المحفوظة للطالب وولي الأمر
+- واجهة أوضح لتصدير التقارير مع تكبير الصفحة بلمسة واحدة
+- صور التقارير بدقة 300 نقطة في البوصة بدل 150 وكل صفحة في صورة، ومن الموقع بأربعة أضعاف الدقة بدل ضعفين
+- خيارات التقارير وأشرطة البحث والتصفية تختفي عند التمرير للأسفل وتعود عند التمرير للأعلى
+- إصلاح: تعديل وسام من الموقع كان يعيد ترتيبه إلى أول القائمة
+- أمان: تحديث حزم الخادم لسدّ ثغرات معلنة
+
+English:
+
+- New badges section in the app: every institute badge with its details, how it is earned and who holds it, and institute admins can add, edit and delete badges
+- Add a new badge straight from the award dialog in the student profile
+- The six institute setup steps on the home page can now be tapped and each opens its own screen
+- The most important educational number stands out on every dashboard: attendance rate for staff and teachers, memorized juz for students and guardians
+- Clearer report export screen with one-tap page zoom
+- Report images at 300 dpi instead of 150 with one image per page, and from the website at four times the resolution instead of two
+- Report options and search and filter bars hide on scrolling down and return on scrolling up
+- Fix: editing a badge on the website moved it to the top of the list
+- Security: server packages updated to close published vulnerabilities
+
 ### 1.6.8 - build 42 - 2026-12-14
 
 Commit `eba8b22` - apps: mobile, windows, mobile_play
