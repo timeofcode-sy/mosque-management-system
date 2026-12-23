@@ -6,9 +6,12 @@ import { domToPng } from 'modern-screenshot';
  */
 const SCALE = 4;
 
-/** حدودُ لوحة الرسم في المتصفّحات (الأضيقُ منها): تقريرٌ طويل تُخفَّض دقّتُه بقدر ما تسعه، ولا يخرج فارغاً. */
+/** حدودُ لوحة الرسم في المتصفّح: تقريرٌ طويل تُخفَّض دقّتُه بقدر ما تسعه، ولا يخرج فارغاً. */
 const MAX_SIDE = 16000;
-const MAX_AREA = 120_000_000;
+
+/** Safari على الآيفون والآيباد لا يرسم فوق 16.7 مليون نقطة. */
+const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+const MAX_AREA = isIos ? 16_700_000 : 120_000_000;
 
 const scaleFor = ({ offsetWidth: width, offsetHeight: height }) =>
     Math.max(1, Math.min(SCALE, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_AREA / (width * height))));

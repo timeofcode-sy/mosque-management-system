@@ -229,7 +229,7 @@ class _OnboardingCardState extends State<OnboardingCard> {
                 ],
               ),
               const SizedBox(height: 8),
-              for (final step in steps)
+              for (final (index, step) in steps.indexed)
                 ListTile(
                   key: ValueKey('onboarding-${step.key}'),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -247,10 +247,23 @@ class _OnboardingCardState extends State<OnboardingCard> {
                           color: context.nz.inkMuted,
                         )
                       : null,
-                  leading: NzIcon(
-                    step.done ? NzIcons.checkCircle : NzIcons.check,
-                    size: 20,
-                    color: step.done ? context.nz.success : context.nz.inkMuted,
+                  // رقمُ الخطوة قبل إنجازها: علامةُ صحٍّ باهتة كانت تُقرأ «تمّت».
+                  leading: SizedBox.square(
+                    dimension: 24,
+                    child: Center(
+                      child: step.done
+                          ? NzIcon(
+                              NzIcons.checkCircle,
+                              size: 20,
+                              color: context.nz.success,
+                            )
+                          : Text(
+                              '${index + 1}',
+                              style: NzType.title.copyWith(
+                                color: context.nz.bronzeInk,
+                              ),
+                            ),
+                    ),
                   ),
                   title: Text(
                     step.title,

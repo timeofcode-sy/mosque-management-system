@@ -251,7 +251,7 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
                     {{-- ما حفظه أهمُّ أرقام الطالب تربوياً. --}}
                     <x-stat-card featured icon="book-open" label="الأجزاء المحفوظة" :value="count($card['memorized'])" :hint="$card['current'] === null ? 'من 30 جزءاً' : 'يحفظ الآن الجزء '.$card['current']" />
 
-                    <div class="grid grid-cols-3 gap-3">
+                    <div class="grid grid-cols-3 gap-3 *:p-3 [&_.font-display]:text-xl 2xl:[&_.font-display]:text-3xl">
                         <x-stat-card label="نسبة الحضور" :value="$card['rate'] === null ? '—' : $card['rate'].'%'" />
                         <x-stat-card label="الترتيب في الحلقة" :value="$card['rank'] === null ? '—' : $card['rank'].' من '.$card['peers']" tone="gold" />
                         <x-stat-card label="النقاط" :value="rtrim(rtrim(number_format((float) $card['points'], 2, '.', ''), '0'), '.')" tone="ink" />

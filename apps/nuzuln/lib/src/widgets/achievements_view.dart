@@ -234,7 +234,9 @@ class BadgeDetailScreen extends StatelessWidget {
             child: Stack(
               children: [
                 const Positioned.fill(child: NzPattern(scale: 0.8)),
-                Padding(
+                // بعرض البطاقة كلِّه، وإلا انحاز الوسامُ إلى طرفها حين يقصر النص.
+                Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(NzSpace.s5),
                   child: Column(
                     spacing: NzSpace.s2,
