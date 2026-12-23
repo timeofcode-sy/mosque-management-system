@@ -56,23 +56,13 @@ class _SummaryGrid extends StatelessWidget {
       child: Column(
         spacing: 8,
         children: [
-          StatRow(
-            children: [
-              // 🔑 نسبةٌ `null` تُكتب «لا قياس» لا «٠%»: طالبٌ كلُّ سجلّاته
-              // أعذارٌ لا مقامَ له، وصفرٌ ههنا يقول إنه لم يحضر يوماً.
-              StatCard(
-                value: summary.rate == null
-                    ? '—'
-                    : '${summary.rate!.toStringAsFixed(1)}%',
-                label: 'نسبة الحضور',
-                icon: NzIcons.percent,
-              ),
-              StatCard(
-                value: '${summary.total}',
-                label: 'الجلسات',
-                icon: NzIcons.calendar,
-              ),
-            ],
+          // نسبةُ الحضور أهمُّ ما في هذه اللوحة. و`null` تُكتب «—» لا «0%»: من كلُّ سجلّاته أعذارٌ لا مقامَ له.
+          StatCard(
+            featured: true,
+            value: summary.rate == null ? '—' : '${summary.rate!.toStringAsFixed(1)}%',
+            label: 'نسبة الحضور',
+            icon: NzIcons.percent,
+            hint: 'من ${summary.total} جلسة',
           ),
           StatRow(
             children: [

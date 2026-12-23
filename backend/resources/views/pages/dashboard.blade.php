@@ -85,6 +85,19 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
     }
 
     /**
+     * نسبةُ حضور طلاب الأستاذ: نسبُ حلقاته موزونةً بعدد طلابها، و`null` إن لم تُقَس حلقةٌ منها.
+     */
+    #[Computed]
+    public function myRate(): ?float
+    {
+        $measured = $this->myCircles->filter(fn (array $row): bool => $row['rate'] !== null && $row['students'] > 0);
+
+        return $measured->isEmpty()
+            ? null
+            : round($measured->sum(fn (array $row): float => $row['rate'] * $row['students']) / $measured->sum('students'), 1);
+    }
+
+    /**
      * بطاقةٌ لكل طالب: الطالبُ نفسُه، أو أبناءُ وليّ الأمر.
      *
      * @return Collection<int, array<string, mixed>>
@@ -175,6 +188,8 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
     @if ($this->audience === 'teacher')
         {{-- رئيسيّةُ الأستاذ: حلقاتُه وحدها — طلابُها وجلسةُ اليوم ونسبةُ حضورها. --}}
         <div class="grid gap-4 sm:grid-cols-3" data-test="teacher-dashboard">
+            {{-- حضورُ طلابه أهمُّ أرقامه تربوياً: متوسّطُ حلقاته بعدد طلاب كلٍّ منها. --}}
+            <x-stat-card featured icon="clipboard-document-check" class="sm:col-span-3" label="نسبة حضور طلابي" :value="$this->myRate === null ? '—' : $this->myRate.'%'" :hint="$this->myRate === null ? 'لم يُسجَّل تفقّدٌ في حلقاتك بعد' : 'في الدورة الجارية'" />
             <x-stat-card label="حلقاتي" :value="$this->myCircles->count()" />
             <x-stat-card label="طلابي" :value="$this->myCircles->sum('students')" tone="gold" />
             <x-stat-card label="جلسات اليوم المفتوحة" :value="$this->myCircles->whereNotNull('today')->count().' من '.$this->myCircles->count()" tone="ink" />
@@ -233,6 +248,9 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
                         </div>
                     </div>
 
+                    {{-- ما حفظه أهمُّ أرقام الطالب تربوياً. --}}
+                    <x-stat-card featured icon="book-open" label="الأجزاء المحفوظة" :value="count($card['memorized'])" :hint="$card['current'] === null ? 'من 30 جزءاً' : 'يحفظ الآن الجزء '.$card['current']" />
+
                     <div class="grid grid-cols-3 gap-3">
                         <x-stat-card label="نسبة الحضور" :value="$card['rate'] === null ? '—' : $card['rate'].'%'" />
                         <x-stat-card label="الترتيب في الحلقة" :value="$card['rank'] === null ? '—' : $card['rank'].' من '.$card['peers']" tone="gold" />
@@ -266,17 +284,21 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
             </flux:callout>
         @endif
 
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+            {{-- حضورُ اليوم أهمُّ أرقام الإدارة تربوياً، وما عداه أعدادٌ لا تتبدّل كلَّ يوم. --}}
+            <x-stat-card
+                featured
+                icon="clipboard-document-check"
+                class="sm:col-span-3 xl:col-span-2"
+                label="نسبة حضور اليوم"
+                :value="$this->todayRate !== null ? $this->todayRate.'%' : '—'"
+                :hint="$this->todayRate === null ? 'لم تُغلق جلسات اليوم بعد' : null"
+                :href="auth()->user()->can('attendance.view') ? route('attendance.index') : null"
+            />
             <x-stat-card label="الطلاب في المعهد" :value="$this->counters['students']" :href="auth()->user()->can('students.manage') ? route('students.index') : null" />
             {{-- يفتح الطلابَ الذين لم يُسجَّلوا في حلقةٍ بعد: هم ما ينتظر المشرفَ من هذا الرقم. --}}
             <x-stat-card label="المسجَّلون في الدورة الجارية" :value="$this->counters['enrolled']" tone="gold" :href="auth()->user()->can('students.manage') ? route('students.index', ['circle' => 'none']) : null" />
             <x-stat-card label="الحلقات المفعلة" :value="$this->counters['circles']" :href="auth()->user()->can('circles.manage') ? route('circles.index') : null" />
-            <x-stat-card
-                label="نسبة حضور اليوم"
-                :value="$this->todayRate !== null ? $this->todayRate.'%' : '—'"
-                :hint="$this->todayRate === null ? 'لم تُغلق جلسات اليوم بعد' : null"
-                tone="ink"
-            />
         </div>
 
         <div class="grid gap-4 lg:grid-cols-3">

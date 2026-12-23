@@ -8,6 +8,7 @@ import '../widgets/adaptive.dart';
 import '../shell/destinations.dart';
 import '../shell/shell_controller.dart';
 import '../widgets/sync_bar.dart';
+import 'catalog_screen.dart';
 import 'students_screen.dart';
 
 /// داشبورد المعهد — ✅ م.6.6، **محسوبٌ على الجهاز** من الصفوف المتزامنة.
@@ -57,8 +58,14 @@ class DashboardScreen extends StatelessWidget {
               const HomeHadith(padding: EdgeInsets.zero),
               const SizedBox(height: 16),
               // ✅ م.11.8a — «ابدأ هنا» للمدير حتى يكتمل معهدُه الجديد.
-              if (deps.session.can('settings.manage')) const OnboardingCard(),
-              _Counters(counters: overview.counters),
+              if (deps.session.can('settings.manage'))
+                OnboardingCard(
+                  // ما سُجّل بعد فتح الرئيسية (دورةٌ فُعّلت، طالبٌ أُضيف) يعيد قراءةَ الخطوات.
+                  revision:
+                      '${overview.counters.students}|${overview.counters.circles}|${overview.counters.teachers}'
+                      '|${overview.hasCurrentCourse}|${overview.todayRate == null}',
+                ),
+              _Counters(overview: overview),
               const SizedBox(height: 16),
               if (!overview.hasCurrentCourse)
                 // معهدٌ بلا دورةٍ جارية لا كشفَ له — ولا معنى لرسم صفرٍ عنه.
@@ -98,7 +105,9 @@ class DashboardScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _StandingsCard(standings: overview.standings),
               ],
-              if (deps.session.can('badges.award') || deps.session.can('badges.manage')) const _HonourWallCard(),
+              if (deps.session.can('badges.award') ||
+                  deps.session.can('badges.manage'))
+                const _HonourWallCard(),
             ],
           );
         },
@@ -111,85 +120,174 @@ class DashboardScreen extends StatelessWidget {
 ///
 /// تُقرأ مرّةً عند فتح الرئيسيّة؛ وبلا شبكةٍ أو بعد اكتمال الخطوات لا تُرسم شيئاً — الرئيسيّةُ تُفتح بلا شبكة كما كانت.
 class OnboardingCard extends StatefulWidget {
-  const OnboardingCard({super.key});
+  const OnboardingCard({super.key, this.revision});
+
+  /// تتغيّر فتُقرأ الخطواتُ من جديد.
+  final Object? revision;
+
+  /// بابُ كلِّ خطوة في القائمة — وخطوةٌ لا يعرفها هذا الإصدار تُعرض بلا ضغط.
+  static const Map<String, String> doors = {
+    'course': 'catalog',
+    'shifts': 'catalog',
+    'circles': 'circles',
+    'teachers': 'teachers',
+    'students': 'students',
+    'attendance': 'attendance',
+  };
 
   @override
   State<OnboardingCard> createState() => _OnboardingCardState();
 }
 
 class _OnboardingCardState extends State<OnboardingCard> {
-  Future<List<OnboardingStep>>? _steps;
+  List<OnboardingStep> _steps = const [];
+  bool _asked = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _steps ??= AppScope.of(context).admin.loadOnboarding().catchError((Object _) => <OnboardingStep>[]);
+
+    if (!_asked) {
+      _asked = true;
+      _load();
+    }
+  }
+
+  @override
+  void didUpdateWidget(OnboardingCard old) {
+    super.didUpdateWidget(old);
+
+    if (old.revision != widget.revision) {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final steps = await AppScope.of(context).admin.loadOnboarding();
+
+      if (mounted) {
+        setState(() => _steps = steps);
+      }
+    } on Object {
+      // بلا شبكةٍ يبقى ما قُرئ آخرَ مرّة، ولا شيءَ إن لم يُقرأ بعد.
+    }
+  }
+
+  /// يفتح شاشةَ الخطوة فوق الرئيسية: الرجوعُ منها يعيد المديرَ إلى قائمته وقد عُلّم ما أنجزه.
+  Future<void> _open(OnboardingStep step, DesktopSection section) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: step.key == 'shifts'
+            ? (_) => const CatalogScreen(showShifts: true)
+            : section.builder,
+      ),
+    );
+
+    if (mounted) {
+      await _load();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<OnboardingStep>>(
-      future: _steps,
-      builder: (context, snapshot) {
-        final steps = snapshot.data ?? const <OnboardingStep>[];
+    final steps = _steps;
 
-        if (steps.isEmpty) {
-          return const SizedBox.shrink();
-        }
+    if (steps.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
-        final done = steps.where((step) => step.done).length;
+    final done = steps.where((step) => step.done).length;
+    final doors = {
+      for (final section in visibleSections(
+        AppScope.of(context).session.snapshot,
+      ))
+        section.id: section,
+    };
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Card(
-            key: const ValueKey('onboarding'),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        key: const ValueKey('onboarding'),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text('ابدأ هنا', style: Theme.of(context).textTheme.titleMedium)),
-                      Text('$done من ${steps.length}', style: NzType.caption.copyWith(color: context.nz.inkMuted)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  for (final step in steps)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      leading: NzIcon(step.done ? NzIcons.checkCircle : NzIcons.check, size: 20, color: step.done ? context.nz.success : context.nz.inkMuted),
-                      title: Text(
-                        step.title,
-                        style: step.done ? const TextStyle(decoration: TextDecoration.lineThrough) : null,
-                      ),
-                      subtitle: step.done ? null : Text(step.hint),
+                  Expanded(
+                    child: Text(
+                      'ابدأ هنا',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
+                  ),
+                  Text(
+                    '$done من ${steps.length}',
+                    style: NzType.caption.copyWith(color: context.nz.inkMuted),
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: 8),
+              for (final step in steps)
+                ListTile(
+                  key: ValueKey('onboarding-${step.key}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(NzRadius.sm),
+                  ),
+                  onTap: switch (doors[OnboardingCard.doors[step.key]]) {
+                    final section? => () => _open(step, section),
+                    null => null,
+                  },
+                  trailing: doors.containsKey(OnboardingCard.doors[step.key])
+                      ? NzIcon(
+                          NzIcons.chevronLeft,
+                          size: 18,
+                          color: context.nz.inkMuted,
+                        )
+                      : null,
+                  leading: NzIcon(
+                    step.done ? NzIcons.checkCircle : NzIcons.check,
+                    size: 20,
+                    color: step.done ? context.nz.success : context.nz.inkMuted,
+                  ),
+                  title: Text(
+                    step.title,
+                    style: step.done
+                        ? const TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                          )
+                        : null,
+                  ),
+                  subtitle: step.done ? null : Text(step.hint),
+                ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
 class _Counters extends StatelessWidget {
-  const _Counters({required this.counters});
+  const _Counters({required this.overview});
 
-  final InstituteCounters counters;
+  final InstituteOverview overview;
 
   @override
   Widget build(BuildContext context) {
     final shell = ShellController.maybeOf(context);
     final deps = AppScope.of(context);
+    final counters = overview.counters;
+    final today = overview.todayRate;
+    final last = overview.trend.where((point) => point.rate != null).lastOrNull;
 
     /// 🔄 1.1.0 — البطاقةُ تفتح بابَها إن كان صاحبُ الحساب يراه، وإلا بقيت رقماً.
     VoidCallback? door(String id) {
       final visible = desktopSections.any(
-        (section) => section.id == id && section.isVisibleTo(deps.session.snapshot),
+        (section) =>
+            section.id == id && section.isVisibleTo(deps.session.snapshot),
       );
 
       return shell == null || !visible ? null : () => shell.open(id);
@@ -197,6 +295,22 @@ class _Counters extends StatelessWidget {
 
     // أربعٌ في صفٍّ على الشاشة العريضة، واثنتان في صفٍّ على الهاتف.
     return StatGrid(
+      // حضورُ اليوم أهمُّ أرقام الإدارة تربوياً: به يُعرف أن الطلاب في حلقاتهم، وما عداه أعدادٌ لا تتبدّل كلَّ يوم.
+      featured: overview.hasCurrentCourse
+          ? StatCard(
+              key: const ValueKey('featured-attendance'),
+              featured: true,
+              value: today == null ? '—' : _percent(today),
+              label: 'نسبة حضور اليوم',
+              icon: NzIcons.attendance,
+              hint: today != null
+                  ? null
+                  : last == null
+                  ? 'لم يُسجَّل تفقّدٌ بعد'
+                  : 'لم يُسجَّل تفقّدُ اليوم بعد · آخرُ يوم ${last.date.day}/${last.date.month}: ${_percent(last.rate)}',
+              onTap: door('attendance'),
+            )
+          : null,
       children: [
         StatCard(
           value: '${counters.students}',
@@ -211,12 +325,14 @@ class _Counters extends StatelessWidget {
           // يفتح الطلابَ الذين لم يُسجَّلوا في حلقةٍ بعد: هم ما ينتظر المشرفَ من هذا الرقم.
           onTap: door('students') != null
               ? () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const StudentsScreen(
-                        initialFilters: StudentFilters(circle: StudentFilters.noCircle),
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StudentsScreen(
+                      initialFilters: StudentFilters(
+                        circle: StudentFilters.noCircle,
                       ),
                     ),
-                  )
+                  ),
+                )
               : null,
         ),
         StatCard(
@@ -367,9 +483,13 @@ class _BreakdownCard extends StatelessWidget {
             Text('توزيعُ الحالات', style: theme.textTheme.titleMedium),
             AttendanceDonut(
               counts: {
-                NzAttendance.present: breakdown.countOf(AttendanceStatus.present),
+                NzAttendance.present: breakdown.countOf(
+                  AttendanceStatus.present,
+                ),
                 NzAttendance.late: breakdown.countOf(AttendanceStatus.late),
-                NzAttendance.excused: breakdown.countOf(AttendanceStatus.excused),
+                NzAttendance.excused: breakdown.countOf(
+                  AttendanceStatus.excused,
+                ),
                 NzAttendance.absent: breakdown.countOf(AttendanceStatus.absent),
               },
             ),
@@ -420,7 +540,9 @@ class _StandingsCard extends StatelessWidget {
                   NzTag(entry.key, bronze: true),
                   Text(
                     '${entry.value.length} حلقة',
-                    style: theme.textTheme.bodySmall?.copyWith(color: context.nz.inkMuted),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: context.nz.inkMuted,
+                    ),
                   ),
                 ],
               ),
@@ -446,44 +568,44 @@ class _StandingsCard extends StatelessWidget {
   Widget _shiftTable(BuildContext context, List<CircleStanding> rows) {
     if (context.isCompact) {
       // سبعةُ أعمدةٍ لا يسعها الهاتف: صفٌّ لكل حلقة، رتبتُها ونسبتُها على طرفيه.
-      return Column(children: [for (final row in rows) _StandingTile(row: row)]);
+      return Column(
+        children: [for (final row in rows) _StandingTile(row: row)],
+      );
     }
 
     return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  columnSpacing: 28,
-                  columns: const [
-                    DataColumn(label: Text('#')),
-                    DataColumn(label: Text('الحلقة')),
-                    DataColumn(label: Text('الأساتذة')),
-                    DataColumn(label: Text('الطلاب')),
-                    DataColumn(label: Text('الجلسات')),
-                    DataColumn(label: Text('النسبة')),
-                  ],
-                  rows: [
-                    for (final row in rows)
-                      DataRow(
-                        cells: [
-                          DataCell(Text(row.rank?.toString() ?? '—')),
-                          DataCell(Text(row.circleName)),
-                          DataCell(Text(row.teachersLabel)),
-                          DataCell(Text('${row.studentsCount}')),
-                          DataCell(Text('${row.sessionsCount}')),
-                          DataCell(
-                            Text(
-                              // حلقةٌ بلا صفِّ حضورٍ واحد لا تُرسم صفراً: لم تُقَس
-                              // بعد، وهي ليست أسوأَ من حلقةٍ غاب طلابُها.
-                              row.rate == null
-                                  ? 'لم تُقَس'
-                                  : _percent(row.rate),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columnSpacing: 28,
+        columns: const [
+          DataColumn(label: Text('#')),
+          DataColumn(label: Text('الحلقة')),
+          DataColumn(label: Text('الأساتذة')),
+          DataColumn(label: Text('الطلاب')),
+          DataColumn(label: Text('الجلسات')),
+          DataColumn(label: Text('النسبة')),
+        ],
+        rows: [
+          for (final row in rows)
+            DataRow(
+              cells: [
+                DataCell(Text(row.rank?.toString() ?? '—')),
+                DataCell(Text(row.circleName)),
+                DataCell(Text(row.teachersLabel)),
+                DataCell(Text('${row.studentsCount}')),
+                DataCell(Text('${row.sessionsCount}')),
+                DataCell(
+                  Text(
+                    // حلقةٌ بلا صفِّ حضورٍ واحد لا تُرسم صفراً: لم تُقَس
+                    // بعد، وهي ليست أسوأَ من حلقةٍ غاب طلابُها.
+                    row.rate == null ? 'لم تُقَس' : _percent(row.rate),
+                  ),
                 ),
-              );
+              ],
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -569,7 +691,9 @@ class _HonourWallCard extends StatefulWidget {
 }
 
 class _HonourWallCardState extends State<_HonourWallCard> {
-  late final Future<HonourWall?> _wall = AppScope.of(context).library.honourWall().then<HonourWall?>((wall) => wall, onError: (_) => null);
+  late final Future<HonourWall?> _wall = AppScope.of(context).library
+      .honourWall()
+      .then<HonourWall?>((wall) => wall, onError: (_) => null);
 
   @override
   Widget build(BuildContext context) {
@@ -588,13 +712,22 @@ class _HonourWallCardState extends State<_HonourWallCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              Text('جدارُ الشرف', style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                'جدارُ الشرف',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               HonourWallPanel(
                 from: DateTime.tryParse(wall.from ?? ''),
                 to: DateTime.tryParse(wall.to ?? ''),
                 lines: [
                   for (final entry in wall.entries)
-                    (student: entry.student ?? '—', badge: entry.badge, icon: entry.icon, tier: entry.tier, scope: entry.scope),
+                    (
+                      student: entry.student ?? '—',
+                      badge: entry.badge,
+                      icon: entry.icon,
+                      tier: entry.tier,
+                      scope: entry.scope,
+                    ),
                 ],
               ),
             ],

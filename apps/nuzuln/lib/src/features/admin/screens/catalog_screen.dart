@@ -18,7 +18,10 @@ import '../widgets/sync_bar.dart';
 /// في `sync/pull` — ولذلك لا `GET` في `CatalogController` أصلاً. وثمنُه أن
 /// الأثرَ لا يظهر فوراً، فكلُّ كتابةٍ تُتبَع بمزامنةٍ فورية.
 class CatalogScreen extends StatelessWidget {
-  const CatalogScreen({super.key});
+  const CatalogScreen({super.key, this.showShifts = false});
+
+  /// يُفتح على «أوقات الدوام» — خطوةُ «أضف دواماً» في «ابدأ هنا».
+  final bool showShifts;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +45,7 @@ class CatalogScreen extends StatelessWidget {
 
     return DefaultTabController(
       length: tabs.length,
+      initialIndex: showShifts ? tabs.length - 1 : 0,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('الدورات وأوقات الدوام والحلقات'),
@@ -284,7 +288,9 @@ class _ShiftsTab extends StatelessWidget {
     // طرفا الدوام: ساعةٌ ثابتة (`null`) أو صلاةٌ بإزاحة — والنهايةُ قد تكون مدّةً بعد البداية.
     var startsAnchor = shift?.startsAnchor;
     var endsAnchor = shift?.endsAnchor;
-    final startsOffset = TextEditingController(text: '${shift?.startsOffset ?? 0}');
+    final startsOffset = TextEditingController(
+      text: '${shift?.startsOffset ?? 0}',
+    );
     final endsOffset = TextEditingController(text: '${shift?.endsOffset ?? 0}');
     final weekdays = {...?shift?.weekdays};
 
@@ -315,7 +321,8 @@ class _ShiftsTab extends StatelessWidget {
                       child: _AnchorField(
                         label: 'يبدأ',
                         value: startsAnchor,
-                        onChanged: (value) => setDialogState(() => startsAnchor = value),
+                        onChanged: (value) =>
+                            setDialogState(() => startsAnchor = value),
                       ),
                     ),
                     Expanded(
@@ -323,9 +330,13 @@ class _ShiftsTab extends StatelessWidget {
                           ? _TimeField(
                               label: 'الساعة',
                               value: startsAt,
-                              onChanged: (value) => setDialogState(() => startsAt = value),
+                              onChanged: (value) =>
+                                  setDialogState(() => startsAt = value),
                             )
-                          : _MinutesField(controller: startsOffset, label: 'بعد الأذان بـ (دقيقة)'),
+                          : _MinutesField(
+                              controller: startsOffset,
+                              label: 'بعد الأذان بـ (دقيقة)',
+                            ),
                     ),
                   ],
                 ),
@@ -337,18 +348,26 @@ class _ShiftsTab extends StatelessWidget {
                         label: 'ينتهي',
                         value: endsAnchor,
                         withDuration: true,
-                        onChanged: (value) => setDialogState(() => endsAnchor = value),
+                        onChanged: (value) =>
+                            setDialogState(() => endsAnchor = value),
                       ),
                     ),
                     Expanded(
                       child: switch (endsAnchor) {
                         null => _TimeField(
-                            label: 'الساعة',
-                            value: endsAt,
-                            onChanged: (value) => setDialogState(() => endsAt = value),
-                          ),
-                        ShiftRule.duration => _MinutesField(controller: endsOffset, label: 'المدة (دقيقة)'),
-                        _ => _MinutesField(controller: endsOffset, label: 'بعد الأذان بـ (دقيقة)'),
+                          label: 'الساعة',
+                          value: endsAt,
+                          onChanged: (value) =>
+                              setDialogState(() => endsAt = value),
+                        ),
+                        ShiftRule.duration => _MinutesField(
+                          controller: endsOffset,
+                          label: 'المدة (دقيقة)',
+                        ),
+                        _ => _MinutesField(
+                          controller: endsOffset,
+                          label: 'بعد الأذان بـ (دقيقة)',
+                        ),
                       },
                     ),
                   ],
@@ -533,11 +552,17 @@ class _AnchorField extends StatelessWidget {
     return DropdownButtonFormField<String?>(
       initialValue: value,
       isExpanded: true,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
       items: [
         const DropdownMenuItem(value: null, child: Text('ساعة ثابتة')),
         if (withDuration)
-          const DropdownMenuItem(value: ShiftRule.duration, child: Text('بعد مدّةٍ من البداية')),
+          const DropdownMenuItem(
+            value: ShiftRule.duration,
+            child: Text('بعد مدّةٍ من البداية'),
+          ),
         for (final anchor in PrayerAnchor.values)
           DropdownMenuItem(value: anchor.name, child: Text(anchor.label)),
       ],
@@ -558,7 +583,10 @@ class _MinutesField extends StatelessWidget {
     return TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(signed: true),
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
     );
   }
 }

@@ -7,13 +7,7 @@ import 'announcements_screen.dart';
 import 'student_shell.dart';
 
 /// ما تجمعه الرئيسية من ثلاث نقاط: الموقعُ، والأجزاءُ، وآخرُ إعلان.
-typedef _HomeData = ({
-  StudentStanding standing,
-  JuzSummary juz,
-  Announcement? latest,
-  BadgeCabinet? badges,
-  ReaderProfile? library,
-});
+typedef _HomeData = ({StudentStanding standing, JuzSummary juz, Announcement? latest, BadgeCabinet? badges, ReaderProfile? library});
 
 /// الرئيسية: تحيّةٌ باسمه وحلقته، ثم أرقامُه الأربعة، وآخرُ إعلان، وحديثُ اليوم.
 ///
@@ -53,9 +47,7 @@ class HomeScreen extends StatelessWidget {
           return (
             value: (
               standing: standing.value,
-              juz: progress == null
-                  ? const JuzSummary()
-                  : JuzSummary.fromEntries(progress.value.byCurriculum.values.expand((rows) => rows)),
+              juz: progress == null ? const JuzSummary() : JuzSummary.fromEntries(progress.value.byCurriculum.values.expand((rows) => rows)),
               latest: announcements?.value.firstOrNull,
               badges: badges?.value,
               library: library?.value,
@@ -88,10 +80,7 @@ class HomeScreen extends StatelessWidget {
             _Stats(data: data, onOpenTab: onOpenTab),
             _Doors(data: data, libraryEnabled: snapshot?.libraryEnabled ?? false),
             if (data.latest case final Announcement latest) _Latest(announcement: latest),
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: HomeHadith(),
-            ),
+            const Padding(padding: EdgeInsets.only(top: 8), child: HomeHadith()),
           ],
         ),
       ),
@@ -154,19 +143,12 @@ class _Greeting extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                Text(
-                  'السلام عليكم',
-                  style: NzType.caption.copyWith(color: scheme.onPrimary.withValues(alpha: 0.8)),
-                ),
+                Text('السلام عليكم', style: NzType.caption.copyWith(color: scheme.onPrimary.withValues(alpha: 0.8))),
                 Text(
                   name,
                   style: NzType.title.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700),
                 ),
-                if (details.isNotEmpty)
-                  Text(
-                    details,
-                    style: NzType.caption.copyWith(color: scheme.onPrimary.withValues(alpha: 0.85)),
-                  ),
+                if (details.isNotEmpty) Text(details, style: NzType.caption.copyWith(color: scheme.onPrimary.withValues(alpha: 0.85))),
               ],
             ),
           ),
@@ -188,13 +170,8 @@ class _Stats extends StatelessWidget {
     final standing = data.standing;
     final juz = data.juz;
 
-    Widget cell(Widget card, int tab) => Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(NzRadius.md),
-            onTap: onOpenTab == null ? null : () => onOpenTab!(tab),
-            child: card,
-          ),
-        );
+    Widget cell(Widget card, int tab) =>
+        InkWell(borderRadius: BorderRadius.circular(NzRadius.md), onTap: onOpenTab == null ? null : () => onOpenTab!(tab), child: card);
 
     // الهامشُ بين البطاقات هنا لا فيها: بطاقاتُ الثيم بلا هامش.
     return Padding(
@@ -202,64 +179,46 @@ class _Stats extends StatelessWidget {
       child: Column(
         spacing: 8,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                cell(
-                  StatCard(
-                    // 🔑 نسبةٌ `null` تُكتب «—» لا «0%»: طالبٌ لم يُتفقَّد بعد لم
-                    // يغب، وصفرٌ ههنا يقول إنه لم يحضر يوماً.
-                    value: standing.rate == null ? '—' : '${standing.rate!.toStringAsFixed(1)}%',
-                    label: 'نسبة حضوري',
-                    icon: NzIcons.percent,
-                  ),
-                  1,
-                ),
-                cell(
-                  StatCard(
-                    value: '${standing.points}',
-                    label: 'نقاطي',
-                    icon: NzIcons.star,
-                    hint: 'في الدورة الجارية',
-                  ),
-                  3,
-                ),
-              ],
+          // ما حفظه أهمُّ أرقامه تربوياً — فهو البطاقةُ الكبيرة، والحضورُ والنقاطُ والترتيبُ تحته.
+          cell(
+            StatCard(
+              key: const ValueKey('featured-juz'),
+              featured: true,
+              value: '${juz.memorized.length}',
+              label: 'أجزائي المحفوظة',
+              icon: NzIcons.mushaf,
+              hint: juz.current == null ? 'من 30 جزءاً' : 'أحفظ الآن الجزء ${juz.current}',
             ),
+            2,
           ),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                cell(
-                  StatCard(
-                    // 🔑 **رقمٌ لا كشف.** الرتبةُ تُحسب في الخادم فلا يصل الجهازَ صفٌّ
-                    // عن زميل ([PHASE-8-STAGES.MD §1.2]).
-                    value: standing.isRanked ? '${standing.rank}' : '—',
-                    label: 'ترتيبي في الحلقة',
-                    icon: NzIcons.reports,
-                    hint: standing.isRanked
-                        ? 'من ${standing.peers} طالباً'
-                        : standing.peers > 0
-                            ? 'لم يُقَس بعد'
-                            : 'لست في حلقةٍ جارية',
-                  ),
-                  1,
+          StatRow(
+            minCellWidth: 100,
+            children: [
+              cell(
+                StatCard(
+                  // 🔑 نسبةٌ `null` تُكتب «—» لا «0%»: طالبٌ لم يُتفقَّد بعد لم
+                  // يغب، وصفرٌ ههنا يقول إنه لم يحضر يوماً.
+                  value: standing.rate == null ? '—' : '${standing.rate!.toStringAsFixed(1)}%',
+                  label: 'نسبة حضوري',
                 ),
-                cell(
-                  StatCard(
-                    value: '${juz.memorized.length}',
-                    label: 'أجزائي المحفوظة',
-                    icon: NzIcons.mushaf,
-                    hint: juz.current == null ? 'من 30 جزءاً' : 'أحفظ الآن الجزء ${juz.current}',
-                  ),
-                  2,
+                1,
+              ),
+              cell(StatCard(value: '${standing.points}', label: 'نقاطي', hint: 'في الدورة'), 3),
+              cell(
+                StatCard(
+                  // 🔑 **رقمٌ لا كشف.** الرتبةُ تُحسب في الخادم فلا يصل الجهازَ صفٌّ
+                  // عن زميل ([PHASE-8-STAGES.MD §1.2]).
+                  value: standing.isRanked ? '${standing.rank}' : '—',
+                  label: 'ترتيبي في الحلقة',
+                  hint: standing.isRanked
+                      ? 'من ${standing.peers} طالباً'
+                      : standing.peers > 0
+                      ? 'لم يُقَس بعد'
+                      : 'لست في حلقةٍ جارية',
                 ),
-              ],
-            ),
+                1,
+              ),
+            ],
           ),
         ],
       ),
@@ -281,13 +240,9 @@ class _Latest extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
           child: Row(
             children: [
-              Expanded(
-                child: Text('آخر إعلان', style: Theme.of(context).textTheme.titleMedium),
-              ),
+              Expanded(child: Text('آخر إعلان', style: Theme.of(context).textTheme.titleMedium)),
               TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AnnouncementsScreen()),
-                ),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AnnouncementsScreen())),
                 child: const Text('كل الإعلانات'),
               ),
             ],

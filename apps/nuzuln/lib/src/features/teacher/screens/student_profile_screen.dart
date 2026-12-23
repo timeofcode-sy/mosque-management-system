@@ -80,6 +80,15 @@ class _About extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        // ما حفظه أهمُّ ما يقرؤه الأستاذُ عن طالبه، فله البطاقةُ الكبيرة.
+        StatCard(
+          featured: true,
+          value: '${details.memorizedJuz.length}',
+          label: 'الأجزاء المحفوظة',
+          icon: NzIcons.mushaf,
+          hint: details.currentJuz == null ? 'من 30 جزءاً' : 'يحفظ الآن الجزء ${details.currentJuz}',
+        ),
+        const SizedBox(height: 8),
         StatRow(
           children: [
             StatCard(
@@ -91,11 +100,6 @@ class _About extends StatelessWidget {
               value: profile.totalPoints.toStringAsFixed(1),
               label: 'مجموع النقاط',
               icon: NzIcons.star,
-            ),
-            StatCard(
-              value: '${details.memorizedJuz.length}',
-              label: 'جزءاً محفوظاً',
-              icon: NzIcons.mushaf,
             ),
           ],
         ),

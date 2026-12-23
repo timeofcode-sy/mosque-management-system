@@ -189,7 +189,7 @@ void main() {
         double height(String label) => tester.getSize(find.widgetWithText(StatCard, label)).height;
 
         // الصفُّ الواحد بارتفاعٍ واحد، ضاق فانقسم أو بقي.
-        for (final pair in [('حاضر', 'غائب'), ('متأخّر', 'بعذر'), ('نسبتي', 'الجلسات')]) {
+        for (final pair in [('حاضر', 'غائب'), ('متأخّر', 'بعذر')]) {
           expect(top(pair.$1), top(pair.$2), reason: '$pair');
           expect(height(pair.$1), height(pair.$2), reason: '$pair');
         }
