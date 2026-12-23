@@ -79,7 +79,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     final confirmed = await confirmAction(
       context,
       title: 'توليد كلمات المرور',
-      message: 'تُصدَر كلمةُ مرور جديدة لـ$_pending حساباً لم تُصدَر له كلمة بعد، وتظهر هنا للطباعة.',
+      message:
+          'تُصدَر كلمةُ مرور جديدة لـ$_pending حساباً لم تُصدَر له كلمة بعد، وتظهر هنا للطباعة.',
       confirmLabel: 'توليد',
     );
 
@@ -135,172 +136,159 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _search,
-                    onSubmitted: (_) {
-                      _page = 0;
-                      _reload();
-                    },
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const NzIcon(NzIcons.search, size: 20),
-                      hintText: context.isCompact
-                          ? 'ابحث بالاسم'
-                          : 'ابحث بالاسم ثم اضغط Enter',
-                      border: const OutlineInputBorder(),
-                    ),
+      body: CollapsingHeader(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _search,
+                  onSubmitted: (_) {
+                    _page = 0;
+                    _reload();
+                  },
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const NzIcon(NzIcons.search, size: 20),
+                    hintText: context.isCompact
+                        ? 'ابحث بالاسم'
+                        : 'ابحث بالاسم ثم اضغط Enter',
+                    border: const OutlineInputBorder(),
                   ),
                 ),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _role,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      labelText: 'الفئة',
-                      border: OutlineInputBorder(),
-                    ),
-                    // والإداريون أيضاً (1.1.0): كلماتُ المرور كلُّها تُدار من هنا، والخادمُ يعرض لكلٍّ من يعلوه.
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('الكل')),
-                      DropdownMenuItem(value: 'student', child: Text('الطلاب')),
-                      DropdownMenuItem(
-                        value: 'guardian',
-                        child: Text('أولياء الأمور'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'teacher',
-                        child: Text('الأساتذة'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'supervisor',
-                        child: Text('المشرفون'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'admin',
-                        child: Text('مديرو المعهد'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'region_supervisor',
-                        child: Text('مشرفو المعاهد'),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      _role = value;
-                      _page = 0;
-                      _reload();
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _reload,
-              child: FutureBuilder<AdminPage<CredentialCard>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _Scrollable(
-                      child: EmptyState(
-                        message: isOffline(snapshot.error!)
-                            ? 'البطاقاتُ لا تُخزَّن على الجهاز — تحتاج اتصالاً.'
-                            : messageFor(snapshot.error!),
-                        icon: NzIcons.offline,
-                        onRetry: _reload,
-                      ),
-                    );
-                  }
-
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final result = snapshot.data!;
-                  final cards = result.items;
-
-                  if (cards.isEmpty) {
-                    return const _Scrollable(
-                      child: EmptyState(
-                        message: 'لا بطاقاتِ دخولٍ مطابقة.',
-                        icon: NzIcons.key,
-                      ),
-                    );
-                  }
-
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: CustomScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  12,
-                                  16,
-                                  4,
-                                ),
-                                child: Text(
-                                  '${result.total} حساباً',
-                                  style: NzType.caption.copyWith(
-                                    color: context.nz.inkMuted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                              sliver: SliverGrid.builder(
-                                // عمودٌ على الهاتف، وعمودان فثلاثةٌ كلّما اتّسعت النافذة.
-                                gridDelegate:
-                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 520,
-                                      mainAxisExtent: 92,
-                                      crossAxisSpacing: 12,
-                                      mainAxisSpacing: 8,
-                                    ),
-                                itemCount: cards.length,
-                                itemBuilder: (context, index) => _Row(
-                                  card: cards[index],
-                                  canReset: canReset,
-                                  onChanged: _reload,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      PaginationBar(
-                        page: result.page - 1,
-                        pageSize: result.perPage,
-                        total: result.total,
-                        onPage: (page) {
-                          _page = page;
-                          _reload();
-                        },
-                      ),
-                    ],
-                  );
-                },
               ),
-            ),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<String?>(
+                  initialValue: _role,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'الفئة',
+                    border: OutlineInputBorder(),
+                  ),
+                  // والإداريون أيضاً (1.1.0): كلماتُ المرور كلُّها تُدار من هنا، والخادمُ يعرض لكلٍّ من يعلوه.
+                  items: const [
+                    DropdownMenuItem(value: null, child: Text('الكل')),
+                    DropdownMenuItem(value: 'student', child: Text('الطلاب')),
+                    DropdownMenuItem(
+                      value: 'guardian',
+                      child: Text('أولياء الأمور'),
+                    ),
+                    DropdownMenuItem(value: 'teacher', child: Text('الأساتذة')),
+                    DropdownMenuItem(
+                      value: 'supervisor',
+                      child: Text('المشرفون'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'admin',
+                      child: Text('مديرو المعهد'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'region_supervisor',
+                      child: Text('مشرفو المعاهد'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    _role = value;
+                    _page = 0;
+                    _reload();
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+        child: RefreshIndicator(
+          onRefresh: _reload,
+          child: FutureBuilder<AdminPage<CredentialCard>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _Scrollable(
+                  child: EmptyState(
+                    message: isOffline(snapshot.error!)
+                        ? 'البطاقاتُ لا تُخزَّن على الجهاز — تحتاج اتصالاً.'
+                        : messageFor(snapshot.error!),
+                    icon: NzIcons.offline,
+                    onRetry: _reload,
+                  ),
+                );
+              }
+
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final result = snapshot.data!;
+              final cards = result.items;
+
+              if (cards.isEmpty) {
+                return const _Scrollable(
+                  child: EmptyState(
+                    message: 'لا بطاقاتِ دخولٍ مطابقة.',
+                    icon: NzIcons.key,
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  Expanded(
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: Text(
+                              '${result.total} حساباً',
+                              style: NzType.caption.copyWith(
+                                color: context.nz.inkMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          sliver: SliverGrid.builder(
+                            // عمودٌ على الهاتف، وعمودان فثلاثةٌ كلّما اتّسعت النافذة.
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 520,
+                                  mainAxisExtent: 92,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 8,
+                                ),
+                            itemCount: cards.length,
+                            itemBuilder: (context, index) => _Row(
+                              card: cards[index],
+                              canReset: canReset,
+                              onChanged: _reload,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PaginationBar(
+                    page: result.page - 1,
+                    pageSize: result.perPage,
+                    total: result.total,
+                    onPage: (page) {
+                      _page = page;
+                      _reload();
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }

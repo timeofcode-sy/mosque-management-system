@@ -82,7 +82,7 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('التعارضات'),
-        // على الهاتف المرشّحُ تحت العنوان بعرض الشاشة.
+        // على الهاتف المرشّحُ فوق القائمة بعرض الشاشة، وينطوي حين يُنزَل فيها.
         actions: compact
             ? [const PhoneSyncAction(), if (!AdminConfig.isPhone) refresh]
             : [
@@ -91,68 +91,73 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
                   child: Row(spacing: 12, children: [filter, refresh]),
                 ),
               ],
-        bottom: compact
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(60),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: filter,
-                ),
-              )
-            : null,
       ),
-      body: RefreshIndicator(
-        onRefresh: _pull,
-        child: FutureBuilder<List<SyncConflict>>(
-          future: _conflicts,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
+      body: _foldable(
+        compact,
+        filter,
+        RefreshIndicator(
+          onRefresh: _pull,
+          child: FutureBuilder<List<SyncConflict>>(
+            future: _conflicts,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-            if (snapshot.hasError) {
-              final error = snapshot.error!;
+              if (snapshot.hasError) {
+                final error = snapshot.error!;
 
-              return ErrorState(
-                message: isOffline(error)
-                    ? 'التعارضاتُ تُقرأ من الخادم — لا من مخزن الجهاز — لأنها '
-                          'أثرُ الدفعة لا بيانُ المعهد. أعِد المحاولة حين تعود الشبكة.'
-                    : messageFor(error),
-                onRetry: _reload,
-              );
-            }
+                return ErrorState(
+                  message: isOffline(error)
+                      ? 'التعارضاتُ تُقرأ من الخادم — لا من مخزن الجهاز — لأنها '
+                            'أثرُ الدفعة لا بيانُ المعهد. أعِد المحاولة حين تعود الشبكة.'
+                      : messageFor(error),
+                  onRetry: _reload,
+                );
+              }
 
-            final conflicts = snapshot.data ?? const <SyncConflict>[];
+              final conflicts = snapshot.data ?? const <SyncConflict>[];
 
-            if (conflicts.isEmpty) {
-              return EmptyState(
-                message: _status == 'pending'
-                    ? 'لا تعارضَ ينتظر المراجعة — وهذا هو الحال المعتاد.'
-                    : 'لا تعارضَ في هذا المعهد.',
-                icon: NzIcons.attendance,
-                onRetry: _reload,
-              );
-            }
+              if (conflicts.isEmpty) {
+                return EmptyState(
+                  message: _status == 'pending'
+                      ? 'لا تعارضَ ينتظر المراجعة — وهذا هو الحال المعتاد.'
+                      : 'لا تعارضَ في هذا المعهد.',
+                  icon: NzIcons.attendance,
+                  onRetry: _reload,
+                );
+              }
 
-            return PagedView<SyncConflict>(
-              items: conflicts,
-              builder: (context, page) => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: page.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) => _ConflictCard(
-                  conflict: page[index],
-                  canReview: AppScope.of(context).session
-                      .can('conflicts.review'),
-                  onResolved: _reload,
+              return PagedView<SyncConflict>(
+                items: conflicts,
+                builder: (context, page) => ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: page.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) => _ConflictCard(
+                    conflict: page[index],
+                    canReview: AppScope.of(context).session
+                        .can('conflicts.review'),
+                    onResolved: _reload,
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
   }
+
+  static Widget _foldable(bool compact, Widget filter, Widget child) => compact
+      ? CollapsingHeader(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: filter,
+          ),
+          child: child,
+        )
+      : child;
 }
 
 class _ConflictCard extends StatelessWidget {

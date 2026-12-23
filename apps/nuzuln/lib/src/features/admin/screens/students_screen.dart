@@ -15,7 +15,10 @@ import 'transfer_dialog.dart';
 /// العملي بين هذا السطح واللوحة — المشرفُ يسجّل طالباً وصل مع أبيه إلى المسجد
 /// ولا شبكةَ في المكان.
 class StudentsScreen extends StatefulWidget {
-  const StudentsScreen({super.key, this.initialFilters = const StudentFilters()});
+  const StudentsScreen({
+    super.key,
+    this.initialFilters = const StudentFilters(),
+  });
 
   /// 🔄 1.1.0 — مرشّحاتٌ تُفتح بها الشاشة: «مسجَّلٌ في الدورة الجارية» في الرئيسية يفتحها على «بلا حلقة».
   final StudentFilters initialFilters;
@@ -120,54 +123,54 @@ class _StudentsScreenState extends State<StudentsScreen> {
           );
           final students = found.items;
 
-          return Column(
-            children: [
-              _Filters(
-                controller: _search,
-                filters: _filters,
-                circles: _sorted(all.map((s) => s.circleName)),
-                onQuery: (value) => setState(() => _query = value.trim()),
-                onFilters: (filters) => setState(() => _filters = filters),
-                onAdvanced: () => _openAdvanced(context, all),
-                total: all.length,
-                shown: students.length,
-              ),
-              _Chips(
-                filters: _filters,
-                fields: _fields,
-                onChanged: (filters) => setState(() => _filters = filters),
-              ),
-              if (found.approximate)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      'لا تطابقَ تامّاً لـ«$_query» — هذه أقرب النتائج.',
-                      style: NzType.caption.copyWith(color: context.nz.warning),
+          return CollapsingHeader(
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Filters(
+                  controller: _search,
+                  filters: _filters,
+                  circles: _sorted(all.map((s) => s.circleName)),
+                  onQuery: (value) => setState(() => _query = value.trim()),
+                  onFilters: (filters) => setState(() => _filters = filters),
+                  onAdvanced: () => _openAdvanced(context, all),
+                  total: all.length,
+                  shown: students.length,
+                ),
+                _Chips(
+                  filters: _filters,
+                  fields: _fields,
+                  onChanged: (filters) => setState(() => _filters = filters),
+                ),
+                if (found.approximate)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'لا تطابقَ تامّاً لـ«$_query» — هذه أقرب النتائج.',
+                        style: NzType.caption.copyWith(
+                          color: context.nz.warning,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              const Divider(height: 1),
-              Expanded(
-                child: students.isEmpty
-                    ? const EmptyState(
-                        message: 'لا طالب يطابق البحث.',
-                        icon: NzIcons.search,
-                      )
-                    : _StudentTable(
-                        resetKey: '$_query|${_filters.hashCode}',
-                        students: students,
-                        canManage: canManage,
-                        canTransfer: deps.session.can('transfers.manage'),
-                        onOpen: (student) => _openProfile(context, student),
-                        onEdit: (student) =>
-                            _openForm(context, uuid: student.uuid),
-                        onTransfer: (student) =>
-                            _openTransfer(context, student),
-                      ),
-              ),
-            ],
+              ],
+            ),
+            child: students.isEmpty
+                ? const EmptyState(
+                    message: 'لا طالب يطابق البحث.',
+                    icon: NzIcons.search,
+                  )
+                : _StudentTable(
+                    resetKey: '$_query|${_filters.hashCode}',
+                    students: students,
+                    canManage: canManage,
+                    canTransfer: deps.session.can('transfers.manage'),
+                    onOpen: (student) => _openProfile(context, student),
+                    onEdit: (student) => _openForm(context, uuid: student.uuid),
+                    onTransfer: (student) => _openTransfer(context, student),
+                  ),
           );
         },
       ),

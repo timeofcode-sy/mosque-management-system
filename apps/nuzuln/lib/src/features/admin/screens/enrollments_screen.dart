@@ -79,21 +79,17 @@ class _EnrollmentsScreenState extends State<EnrollmentsScreen> {
               // الهاتف: القائمةُ الجانبية (320px) لا تجاور المحتوى في 360px —
               // فتصير منتقياً فوقه بالخيارات نفسها.
               if (context.isCompact) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: _CirclePicker(
-                        circles: circles,
-                        selected: _circle,
-                        onSelect: (uuid) => setState(() => _circle = uuid),
-                        unassignedCount: unassigned.length,
-                      ),
+                return CollapsingHeader(
+                  header: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: _CirclePicker(
+                      circles: circles,
+                      selected: _circle,
+                      onSelect: (uuid) => setState(() => _circle = uuid),
+                      unassignedCount: unassigned.length,
                     ),
-                    const Divider(height: 1),
-                    Expanded(child: content),
-                  ],
+                  ),
+                  child: content,
                 );
               }
 
@@ -355,7 +351,10 @@ class _Roster extends StatelessWidget {
                   itemCount: roster.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) => ListTile(
-                    leading: StudentAvatar(photoPath: roster[index].photoPath, size: 40),
+                    leading: StudentAvatar(
+                      photoPath: roster[index].photoPath,
+                      size: 40,
+                    ),
                     title: Text(roster[index].fullName),
                     subtitle: Text(roster[index].registrationNo ?? '—'),
                     trailing: canTransfer

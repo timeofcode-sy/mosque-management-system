@@ -44,7 +44,7 @@ class _ExcusesScreenState extends State<ExcusesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('أعذار الغياب'),
-        // على الهاتف المرشّحُ تحت العنوان بعرض الشاشة.
+        // على الهاتف المرشّحُ فوق القائمة بعرض الشاشة، وينطوي حين يُنزَل فيها.
         actions: context.isCompact
             ? const [PhoneSyncAction()]
             : [
@@ -53,53 +53,59 @@ class _ExcusesScreenState extends State<ExcusesScreen> {
                   child: filter,
                 ),
               ],
-        bottom: context.isCompact
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(60),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: filter,
-                ),
-              )
-            : null,
       ),
-      body: StreamBuilder<List<ExcuseView>>(
-        stream: deps.students.watchExcuses(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      body: _foldable(
+        context,
+        filter,
+        StreamBuilder<List<ExcuseView>>(
+          stream: deps.students.watchExcuses(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          final excuses = snapshot.data!
-              .where((excuse) => _filter == 'all' || excuse.isPending)
-              .toList();
+            final excuses = snapshot.data!
+                .where((excuse) => _filter == 'all' || excuse.isPending)
+                .toList();
 
-          if (excuses.isEmpty) {
-            return EmptyState(
-              message: _filter == 'pending'
-                  ? 'لا عذرَ ينتظر المراجعة.'
-                  : 'لم يصل أيُّ عذرِ غيابٍ بعد.',
-              icon: NzIcons.envelopeOpen,
-              onRetry: deps.sync.syncNow,
-            );
-          }
+            if (excuses.isEmpty) {
+              return EmptyState(
+                message: _filter == 'pending'
+                    ? 'لا عذرَ ينتظر المراجعة.'
+                    : 'لم يصل أيُّ عذرِ غيابٍ بعد.',
+                icon: NzIcons.envelopeOpen,
+                onRetry: deps.sync.syncNow,
+              );
+            }
 
-          return PagedView<ExcuseView>(
-            items: excuses,
-            builder: (context, page) => ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: page.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) => _ExcuseCard(
-                excuse: page[index],
-                canReview: deps.session.can('excuses.review'),
+            return PagedView<ExcuseView>(
+              items: excuses,
+              builder: (context, page) => ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: page.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) => _ExcuseCard(
+                  excuse: page[index],
+                  canReview: deps.session.can('excuses.review'),
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
+
+  static Widget _foldable(BuildContext context, Widget filter, Widget child) =>
+      context.isCompact
+      ? CollapsingHeader(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: filter,
+          ),
+          child: child,
+        )
+      : child;
 }
 
 class _ExcuseCard extends StatelessWidget {

@@ -114,86 +114,78 @@ class _UsersScreenState extends State<UsersScreen> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: TextField(
-              controller: _search,
-              onSubmitted: _searchFor,
-              decoration: InputDecoration(
-                isDense: true,
-                prefixIcon: const NzIcon(NzIcons.search, size: 20),
-                hintText: context.isCompact
-                    ? 'ابحث بالاسم أو اسم الدخول'
-                    : 'ابحث بالاسم أو اسم الدخول ثم اضغط Enter',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: const NzIcon(NzIcons.arrowRight),
-                  onPressed: () => _searchFor(_search.text),
-                ),
+      body: CollapsingHeader(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: TextField(
+            controller: _search,
+            onSubmitted: _searchFor,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const NzIcon(NzIcons.search, size: 20),
+              hintText: context.isCompact
+                  ? 'ابحث بالاسم أو اسم الدخول'
+                  : 'ابحث بالاسم أو اسم الدخول ثم اضغط Enter',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: const NzIcon(NzIcons.arrowRight),
+                onPressed: () => _searchFor(_search.text),
               ),
             ),
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _pull,
-              child: FutureBuilder<(AdminPage<AdminUser>, List<RoleOption>)>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _NetworkError(
-                      error: snapshot.error!,
-                      onRetry: _reload,
-                    );
-                  }
+        ),
+        child: RefreshIndicator(
+          onRefresh: _pull,
+          child: FutureBuilder<(AdminPage<AdminUser>, List<RoleOption>)>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _NetworkError(error: snapshot.error!, onRetry: _reload);
+              }
 
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-                  final (users, roles) = snapshot.data!;
+              final (users, roles) = snapshot.data!;
 
-                  if (users.items.isEmpty) {
-                    return const EmptyState(
-                      message: 'لا مستخدمين مطابقين.',
-                      icon: NzIcons.badge,
-                    );
-                  }
+              if (users.items.isEmpty) {
+                return const EmptyState(
+                  message: 'لا مستخدمين مطابقين.',
+                  icon: NzIcons.badge,
+                );
+              }
 
-                  return Column(
-                    children: [
-                      Expanded(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          itemCount: users.items.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, index) => _UserRow(
-                            user: users.items[index],
-                            roles: roles,
-                            canManage: _canManage,
-                            grantsInstituteManagement: _grantsInstituteManagement,
-                            onChanged: _reload,
-                          ),
-                        ),
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      itemCount: users.items.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) => _UserRow(
+                        user: users.items[index],
+                        roles: roles,
+                        canManage: _canManage,
+                        grantsInstituteManagement: _grantsInstituteManagement,
+                        onChanged: _reload,
                       ),
-                      PaginationBar(
-                        page: users.page - 1,
-                        pageSize: users.perPage,
-                        total: users.total,
-                        onPage: (page) {
-                          _page = page;
-                          _reload();
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
+                    ),
+                  ),
+                  PaginationBar(
+                    page: users.page - 1,
+                    pageSize: users.perPage,
+                    total: users.total,
+                    onPage: (page) {
+                      _page = page;
+                      _reload();
+                    },
+                  ),
+                ],
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
@@ -346,9 +338,12 @@ Future<UserFormResult?> showUserForm(
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('يدير المعاهد التي يشرف عليها'),
-                    subtitle: const Text('إضافةٌ وتعديلٌ وحذف في معاهده. وإطفاؤه يجعله يطّلع فقط.'),
+                    subtitle: const Text(
+                      'إضافةٌ وتعديلٌ وحذف في معاهده. وإطفاؤه يجعله يطّلع فقط.',
+                    ),
                     value: managesInstitutes,
-                    onChanged: (value) => setDialogState(() => managesInstitutes = value),
+                    onChanged: (value) =>
+                        setDialogState(() => managesInstitutes = value),
                   ),
                 if (editing == null)
                   Text(
@@ -382,7 +377,9 @@ Future<UserFormResult?> showUserForm(
                       email: email.text.trim(),
                       phone: phone.text.trim(),
                       role: role,
-                      managesInstitutes: offerInstituteManagement ? managesInstitutes : null,
+                      managesInstitutes: offerInstituteManagement
+                          ? managesInstitutes
+                          : null,
                     ),
                   ),
             child: Text(editing == null ? 'إنشاء' : 'حفظ'),
@@ -416,7 +413,8 @@ class _UserRow extends StatelessWidget {
     final theme = Theme.of(context);
 
     // 🔄 1.1.0 — الحسابُ نفسُه يقول ما يُفعل به (AccountAdministration على الخادم): المديرُ يرى نظيرَه ولا يديره.
-    final canManage = this.canManage && user.canManage && deps.session.can('users.manage');
+    final canManage =
+        this.canManage && user.canManage && deps.session.can('users.manage');
     final revocable = [
       for (final role in user.roles)
         if (role.isAdministrative) role,
@@ -499,7 +497,8 @@ class _UserRow extends StatelessWidget {
     final form = await showUserForm(
       context,
       editing: user,
-      offerInstituteManagement: grantsInstituteManagement && user.isRegionSupervisor,
+      offerInstituteManagement:
+          grantsInstituteManagement && user.isRegionSupervisor,
     );
 
     if (form == null || !context.mounted) {
@@ -529,7 +528,8 @@ class _UserRow extends StatelessWidget {
     final confirmed = await confirmAction(
       context,
       title: 'حذف الحساب',
-      message: 'سيُحذف حسابُ «${user.name}» نهائياً.\nويبقى ما كتبه في السجلّ بلا اسمه.',
+      message:
+          'سيُحذف حسابُ «${user.name}» نهائياً.\nويبقى ما كتبه في السجلّ بلا اسمه.',
       confirmLabel: 'حذف',
       destructive: true,
     );

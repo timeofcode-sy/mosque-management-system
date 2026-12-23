@@ -52,66 +52,54 @@ class _SessionsLogScreenState extends State<SessionsLogScreen> {
               ? all
               : all.where((entry) => entry.status == _status).toList();
 
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Flex(
-                  // الهاتف: الحالاتُ الأربع بعرض الشاشة والعددُ تحتها.
-                  direction: context.isCompact
-                      ? Axis.vertical
-                      : Axis.horizontal,
-                  crossAxisAlignment: context.isCompact
-                      ? CrossAxisAlignment.stretch
-                      : CrossAxisAlignment.center,
-                  spacing: 12,
-                  children: [
-                    SegmentedButton<String?>(
-                      showSelectedIcon: false,
-                      expandedInsets: context.isCompact
-                          ? EdgeInsets.zero
-                          : null,
-                      segments: const [
-                        ButtonSegment(value: null, label: Text('الكل')),
-                        ButtonSegment(value: 'draft', label: Text('مسودّة')),
-                        ButtonSegment(
-                          value: 'completed',
-                          label: Text('مكتملة'),
-                        ),
-                        ButtonSegment(value: 'locked', label: Text('مقفلة')),
-                      ],
-                      selected: {_status},
-                      onSelectionChanged: (values) =>
-                          setState(() => _status = values.first),
-                    ),
-                    if (!context.isCompact) const Spacer(),
-                    Text(
-                      '${entries.length} جلسة',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                  ],
-                ),
+          return CollapsingHeader(
+            header: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Flex(
+                // الهاتف: الحالاتُ الأربع بعرض الشاشة والعددُ تحتها.
+                direction: context.isCompact ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: context.isCompact
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.center,
+                spacing: 12,
+                children: [
+                  SegmentedButton<String?>(
+                    showSelectedIcon: false,
+                    expandedInsets: context.isCompact ? EdgeInsets.zero : null,
+                    segments: const [
+                      ButtonSegment(value: null, label: Text('الكل')),
+                      ButtonSegment(value: 'draft', label: Text('مسودّة')),
+                      ButtonSegment(value: 'completed', label: Text('مكتملة')),
+                      ButtonSegment(value: 'locked', label: Text('مقفلة')),
+                    ],
+                    selected: {_status},
+                    onSelectionChanged: (values) =>
+                        setState(() => _status = values.first),
+                  ),
+                  if (!context.isCompact) const Spacer(),
+                  Text(
+                    '${entries.length} جلسة',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ],
               ),
-              const Divider(height: 1),
-              Expanded(
-                child: entries.isEmpty
-                    ? const EmptyState(
-                        message: 'لا جلسة بهذه الحالة.',
-                        icon: NzIcons.funnel,
-                      )
-                    : PagedView<SessionLogEntry>(
-                        items: entries,
-                        resetKey: _status,
-                        builder: (context, page) => ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: page.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) =>
-                              _SessionCard(entry: page[index]),
-                        ),
-                      ),
-              ),
-            ],
+            ),
+            child: entries.isEmpty
+                ? const EmptyState(
+                    message: 'لا جلسة بهذه الحالة.',
+                    icon: NzIcons.funnel,
+                  )
+                : PagedView<SessionLogEntry>(
+                    items: entries,
+                    resetKey: _status,
+                    builder: (context, page) => ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: page.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) =>
+                          _SessionCard(entry: page[index]),
+                    ),
+                  ),
           );
         },
       ),

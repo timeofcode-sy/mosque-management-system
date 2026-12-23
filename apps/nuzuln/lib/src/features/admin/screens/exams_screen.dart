@@ -57,66 +57,62 @@ class _ExamsScreenState extends State<ExamsScreen> {
           const PhoneSyncAction(),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'بحث',
-                hintText: 'اسم الطالب أو الحلقة',
-                prefixIcon: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: NzIcon(NzIcons.search, size: 20),
-                ),
-                border: OutlineInputBorder(),
+      body: CollapsingHeader(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'بحث',
+              hintText: 'اسم الطالب أو الحلقة',
+              prefixIcon: Padding(
+                padding: EdgeInsets.all(12),
+                child: NzIcon(NzIcons.search, size: 20),
               ),
+              border: OutlineInputBorder(),
             ),
           ),
-          Expanded(
-            child: SnapshotView<List<JuzExamEntry>>(
-              key: ValueKey('exams-$_generation'),
-              load: () async => (await content.loadExams()).ui,
-              errorMessageBuilder: messageFor,
-              emptyMessage: 'لم يُسبر أحدٌ بعد.',
-              isEmpty: (exams) => exams.isEmpty,
-              builder: (context, exams) {
-                final query = _search.text.trim();
-                final shown = [
-                  for (final exam in exams)
-                    if (query.isEmpty ||
-                        exam.studentName.contains(query) ||
-                        (exam.circleName ?? '').contains(query))
-                      exam,
-                ];
+        ),
+        child: SnapshotView<List<JuzExamEntry>>(
+          key: ValueKey('exams-$_generation'),
+          load: () async => (await content.loadExams()).ui,
+          errorMessageBuilder: messageFor,
+          emptyMessage: 'لم يُسبر أحدٌ بعد.',
+          isEmpty: (exams) => exams.isEmpty,
+          builder: (context, exams) {
+            final query = _search.text.trim();
+            final shown = [
+              for (final exam in exams)
+                if (query.isEmpty ||
+                    exam.studentName.contains(query) ||
+                    (exam.circleName ?? '').contains(query))
+                  exam,
+            ];
 
-                if (shown.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'لا اختباراتَ مطابقة.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: context.nz.inkMuted),
-                    ),
-                  );
-                }
+            if (shown.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'لا اختباراتَ مطابقة.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.nz.inkMuted),
+                ),
+              );
+            }
 
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final exam in shown) ExamTile(exam: exam, showStudent: true),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final exam in shown)
+                    ExamTile(exam: exam, showStudent: true),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

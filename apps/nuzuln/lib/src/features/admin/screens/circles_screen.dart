@@ -97,64 +97,58 @@ class _CirclesScreenState extends State<CirclesScreen> {
               shifts.putIfAbsent(circle.shiftName, () => []).add(circle);
             }
 
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: TextField(
-                    controller: _search,
-                    onChanged: (value) => setState(() => _query = value.trim()),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixIcon: const NzIcon(NzIcons.search, size: 20),
-                      hintText: 'ابحث باسم الحلقة أو الأستاذ أو القاعة',
-                      border: const OutlineInputBorder(),
-                      suffixText:
-                          '${running.data!.length} تعمل · ${definitions.data!.length - running.data!.length} لا تعمل',
+            return CollapsingHeader(
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (value) => setState(() => _query = value.trim()),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const NzIcon(NzIcons.search, size: 20),
+                    hintText: 'ابحث باسم الحلقة أو الأستاذ أو القاعة',
+                    border: const OutlineInputBorder(),
+                    suffixText:
+                        '${running.data!.length} تعمل · ${definitions.data!.length - running.data!.length} لا تعمل',
+                  ),
+                ),
+              ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  for (final entry in shifts.entries) ...[
+                    _SectionHeader(
+                      title: entry.key,
+                      subtitle:
+                          '${entry.value.first.shiftStartsAtLabel} · ${entry.value.length} حلقة',
                     ),
-                  ),
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    children: [
-                      for (final entry in shifts.entries) ...[
-                        _SectionHeader(
-                          title: entry.key,
-                          subtitle:
-                              '${entry.value.first.shiftStartsAtLabel} · ${entry.value.length} حلقة',
-                        ),
-                        for (final circle in entry.value)
-                          _RunningCircleCard(
-                            circle: circle,
-                            definition: byUuid[circle.circleUuid],
-                          ),
-                      ],
-                      if (idle.isNotEmpty) ...[
-                        const _SectionHeader(
-                          title: 'لا تعمل في الدورة الجارية',
-                          subtitle:
-                              'مُعرَّفةٌ في المعهد — اختر لها دواماً لتعمل',
-                        ),
-                        for (final definition in idle)
-                          _IdleCircleCard(
-                            definition: definition,
-                            canManage: canManage,
-                          ),
-                      ],
-                      if (shifts.isEmpty && idle.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 48),
-                          child: EmptyState(
-                            message: 'لا حلقة تطابق البحث.',
-                            icon: NzIcons.search,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+                    for (final circle in entry.value)
+                      _RunningCircleCard(
+                        circle: circle,
+                        definition: byUuid[circle.circleUuid],
+                      ),
+                  ],
+                  if (idle.isNotEmpty) ...[
+                    const _SectionHeader(
+                      title: 'لا تعمل في الدورة الجارية',
+                      subtitle: 'مُعرَّفةٌ في المعهد — اختر لها دواماً لتعمل',
+                    ),
+                    for (final definition in idle)
+                      _IdleCircleCard(
+                        definition: definition,
+                        canManage: canManage,
+                      ),
+                  ],
+                  if (shifts.isEmpty && idle.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 48),
+                      child: EmptyState(
+                        message: 'لا حلقة تطابق البحث.',
+                        icon: NzIcons.search,
+                      ),
+                    ),
+                ],
+              ),
             );
           },
         ),

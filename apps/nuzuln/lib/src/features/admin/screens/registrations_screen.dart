@@ -70,76 +70,82 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
             ),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.fromLTRB(context.gutter(), 12, context.gutter(), 4),
-            child: Row(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: const Text('الكل'),
-                  selected: _status == null,
-                  onSelected: (_) => _filter(null),
-                ),
-                for (final status in RegistrationStatus.values)
-                  ChoiceChip(
-                    label: Text(status.label),
-                    selected: _status == status,
-                    onSelected: (_) => _filter(status),
-                  ),
-              ],
-            ),
+      body: CollapsingHeader(
+        header: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.fromLTRB(
+            context.gutter(),
+            12,
+            context.gutter(),
+            12,
           ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _pull,
-              child: FutureBuilder<List<MosqueRegistration>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _Scrollable(
-                      child: EmptyState(
-                        message: isOffline(snapshot.error!)
-                            ? 'طلباتُ التسجيل تحتاج اتصالاً.'
-                            : messageFor(snapshot.error!),
-                        icon: NzIcons.offline,
-                        onRetry: _reload,
-                      ),
-                    );
-                  }
-
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  final registrations = snapshot.data!;
-
-                  if (registrations.isEmpty) {
-                    return _Scrollable(
-                      child: EmptyState(
-                        message: _status == null
-                            ? 'لا طلبات بعد.\nما يُرسَل من «سجّل مسجدك» في الموقع يظهر هنا.'
-                            : 'لا طلبات بحالة «${_status!.label}».',
-                        icon: NzIcons.envelope,
-                      ),
-                    );
-                  }
-
-                  return ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(context.gutter(), 12, context.gutter(), 32),
-                    itemCount: registrations.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) => _card(context, registrations[index]),
-                  );
-                },
+          child: Row(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('الكل'),
+                selected: _status == null,
+                onSelected: (_) => _filter(null),
               ),
-            ),
+              for (final status in RegistrationStatus.values)
+                ChoiceChip(
+                  label: Text(status.label),
+                  selected: _status == status,
+                  onSelected: (_) => _filter(status),
+                ),
+            ],
           ),
-        ],
+        ),
+        child: RefreshIndicator(
+          onRefresh: _pull,
+          child: FutureBuilder<List<MosqueRegistration>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return _Scrollable(
+                  child: EmptyState(
+                    message: isOffline(snapshot.error!)
+                        ? 'طلباتُ التسجيل تحتاج اتصالاً.'
+                        : messageFor(snapshot.error!),
+                    icon: NzIcons.offline,
+                    onRetry: _reload,
+                  ),
+                );
+              }
+
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              final registrations = snapshot.data!;
+
+              if (registrations.isEmpty) {
+                return _Scrollable(
+                  child: EmptyState(
+                    message: _status == null
+                        ? 'لا طلبات بعد.\nما يُرسَل من «سجّل مسجدك» في الموقع يظهر هنا.'
+                        : 'لا طلبات بحالة «${_status!.label}».',
+                    icon: NzIcons.envelope,
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  context.gutter(),
+                  12,
+                  context.gutter(),
+                  32,
+                ),
+                itemCount: registrations.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) =>
+                    _card(context, registrations[index]),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -160,15 +166,22 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text(registration.mosqueName, style: theme.textTheme.titleMedium),
+                  child: Text(
+                    registration.mosqueName,
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
-                StatusBadge(registration.statusLabel, tone: _tone(registration.status)),
+                StatusBadge(
+                  registration.statusLabel,
+                  tone: _tone(registration.status),
+                ),
                 RowActionsMenu(
                   actions: [
                     RowAction(
                       icon: NzIcons.externalLink,
                       label: 'تواصل على واتساب',
-                      onPressed: () => openLink(context, registration.whatsappUrl),
+                      onPressed: () =>
+                          openLink(context, registration.whatsappUrl),
                     ),
                     RowAction(
                       icon: NzIcons.copy,
@@ -180,7 +193,8 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
                         RowAction(
                           icon: NzIcons.check,
                           label: 'اجعله: ${status.label}',
-                          onPressed: () => _setStatus(context, registration, status),
+                          onPressed: () =>
+                              _setStatus(context, registration, status),
                         ),
                     RowAction(
                       icon: NzIcons.trash,
@@ -203,11 +217,17 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  NzIcon(NzIcons.phone, size: 16, color: theme.colorScheme.primary),
+                  NzIcon(
+                    NzIcons.phone,
+                    size: 16,
+                    color: theme.colorScheme.primary,
+                  ),
                   Text(
                     registration.whatsapp,
                     textDirection: TextDirection.ltr,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ],
               ),
@@ -216,8 +236,10 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
               Text(registration.notes!, style: theme.textTheme.bodySmall),
             Text(
               [
-                if (registration.createdAt != null) 'وصل ${formatStamp(registration.createdAt!)}',
-                if (registration.reviewer != null) 'راجعه ${registration.reviewer}',
+                if (registration.createdAt != null)
+                  'وصل ${formatStamp(registration.createdAt!)}',
+                if (registration.reviewer != null)
+                  'راجعه ${registration.reviewer}',
               ].join(' · '),
               style: theme.textTheme.bodySmall?.copyWith(color: nz.inkMuted),
             ),
@@ -228,11 +250,11 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
   }
 
   static StatusTone _tone(RegistrationStatus status) => switch (status) {
-        RegistrationStatus.pending => StatusTone.warning,
-        RegistrationStatus.contacted => StatusTone.info,
-        RegistrationStatus.accepted => StatusTone.success,
-        RegistrationStatus.declined => StatusTone.neutral,
-      };
+    RegistrationStatus.pending => StatusTone.warning,
+    RegistrationStatus.contacted => StatusTone.info,
+    RegistrationStatus.accepted => StatusTone.success,
+    RegistrationStatus.declined => StatusTone.neutral,
+  };
 
   Future<void> _copy(BuildContext context, String value) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -259,11 +281,15 @@ class _RegistrationsScreenState extends State<RegistrationsScreen> {
     }
   }
 
-  Future<void> _delete(BuildContext context, MosqueRegistration registration) async {
+  Future<void> _delete(
+    BuildContext context,
+    MosqueRegistration registration,
+  ) async {
     final confirmed = await confirmAction(
       context,
       title: 'حذف الطلب',
-      message: 'يُحذف طلبُ «${registration.mosqueName}» نهائيًا. لتأرشفه دون حذف، اجعل حالته «معتذَر عنه».',
+      message:
+          'يُحذف طلبُ «${registration.mosqueName}» نهائيًا. لتأرشفه دون حذف، اجعل حالته «معتذَر عنه».',
       confirmLabel: 'حذف',
       destructive: true,
     );
