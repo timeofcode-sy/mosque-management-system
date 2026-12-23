@@ -25,8 +25,14 @@ class CollapsingHeader extends StatefulWidget {
 class _CollapsingHeaderState extends State<CollapsingHeader> {
   static const _slack = 48.0;
 
+  /// أقلُّ مسافةٍ في اتّجاهٍ واحد تُعدّ قصداً: رفعُ الإصبع يرتدّ نقطةً أو نقطتين، فلو أُخذ بالاتّجاه وحده لانقلبت
+  /// الأدواتُ عكسَ ما أُريد في آخر كلِّ تمريرة.
+  static const _intent = 12.0;
+
   final _headerKey = GlobalKey();
   bool _hidden = false;
+  bool _byUser = false;
+  double _travel = 0;
 
   void _set(bool hidden) {
     if (hidden != _hidden && mounted) {
@@ -42,19 +48,18 @@ class _CollapsingHeaderState extends State<CollapsingHeader> {
     }
 
     if (notification is UserScrollNotification) {
-      if (notification.direction == ScrollDirection.forward) {
-        _set(false);
-      } else if (notification.direction == ScrollDirection.reverse) {
-        final height = _headerKey.currentContext?.size?.height ?? 0;
+      _byUser = notification.direction != ScrollDirection.idle;
+      _travel = 0;
+    } else if (notification is ScrollUpdateNotification && _byUser && !metrics.outOfRange) {
+      final delta = notification.scrollDelta ?? 0;
 
-        if (metrics.maxScrollExtent > height + _slack) {
-          _set(true);
-        }
+      _travel = delta.sign == _travel.sign ? _travel + delta : delta;
+
+      if (_travel <= -_intent || (delta < 0 && metrics.pixels <= metrics.minScrollExtent)) {
+        _set(false);
+      } else if (_travel >= _intent && metrics.maxScrollExtent > (_headerKey.currentContext?.size?.height ?? 0) + _slack) {
+        _set(true);
       }
-    } else if (notification is ScrollUpdateNotification &&
-        (notification.scrollDelta ?? 0) < 0 &&
-        metrics.pixels <= metrics.minScrollExtent) {
-      _set(false);
     }
 
     return false;

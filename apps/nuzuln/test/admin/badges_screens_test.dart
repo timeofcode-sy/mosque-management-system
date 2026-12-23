@@ -228,5 +228,17 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, 100));
     await tester.pumpAndSettle();
     expect(height(), before);
+
+    // على الجهاز يرتدّ الإصبعُ قليلاً عند الرفع: لا يعيد ذلك ما انطوى.
+    final finger = await tester.startGesture(tester.getCenter(find.byType(ListView)));
+    for (var i = 0; i < 10; i++) {
+      await finger.moveBy(const Offset(0, -20));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await finger.moveBy(const Offset(0, 3));
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(height(), greaterThanOrEqualTo(before + 80));
   });
 }
