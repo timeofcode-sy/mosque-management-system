@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
-import 'package:printing/printing.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../reports/report_documents.dart';
 import '../reports/report_fonts.dart';
-import '../reports/report_image.dart';
 import '../reports/report_logo.dart';
+import '../reports/report_preview.dart';
 import '../widgets/sync_bar.dart';
 
 /// التقاريرُ والطباعة — ✅ م.6.6، **من الجهاز لا من الخادم**؛ و🔄 1.1.0 التقريرُ المخصّص وحده من الخادم.
@@ -49,55 +48,74 @@ class _ReportsScreenState extends State<ReportsScreen> {
       body: _kind == 'custom'
           ? _CustomReportView(onKind: (value) => setState(() => _kind = value))
           : FutureBuilder<List<CircleStanding>>(
-        future: deps.stats.loadReportableCircles(),
-        builder: (context, snapshot) {
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
+              future: deps.stats.loadReportableCircles(),
+              builder: (context, snapshot) {
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-          final circles = snapshot.data!;
+                final circles = snapshot.data!;
 
-          if (circles.isEmpty) {
-            return EmptyState(
-              message:
-                  'لا حلقةَ مفعّلةٌ في الدورة الجارية، فلا تقريرَ يُبنى. '
-                  'تُفعَّل الحلقاتُ من باب «الدورات وأوقات الدوام».',
-              icon: NzIcons.printer,
-              onRetry: deps.sync.syncNow,
-            );
-          }
+                if (circles.isEmpty) {
+                  return EmptyState(
+                    message:
+                        'لا حلقةَ مفعّلةٌ في الدورة الجارية، فلا تقريرَ يُبنى. '
+                        'تُفعَّل الحلقاتُ من باب «الدورات وأوقات الدوام».',
+                    icon: NzIcons.printer,
+                    onRetry: deps.sync.syncNow,
+                  );
+                }
 
-          final selected = _courseCircleId ?? circles.first.courseCircleId;
+                final selected =
+                    _courseCircleId ?? circles.first.courseCircleId;
 
-          return Column(
-            children: [
-              _Toolbar(
-                circles: circles,
-                kind: _kind,
-                courseCircleId: selected,
-                date: _date,
-                range: _range ?? _defaultRange(),
-                onKind: (value) => setState(() => _kind = value),
-                onCircle: (value) => setState(() => _courseCircleId = value),
-                onDate: (value) => setState(() => _date = value),
-                onRange: (value) => setState(() => _range = value),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: _Preview(
-                  key: ValueKey(
-                    '$_kind-$selected-$_date-${_range ?? _defaultRange()}',
+                final circle = circles
+                    .where((circle) => circle.courseCircleId == selected)
+                    .firstOrNull;
+                final range = _range ?? _defaultRange();
+                final period = _kind == 'daily'
+                    ? _Toolbar._date(_date)
+                    : '${_Toolbar._date(range.start)} ← ${_Toolbar._date(range.end)}';
+
+                return CollapsingHeader(
+                  collapsed: (context, expand) => _SummaryStrip(
+                    text: [
+                      _KindSwitch.labels[_kind]!,
+                      ?circle?.circleName,
+                      period,
+                    ].join(' · '),
+                    onTap: expand,
                   ),
-                  kind: _kind,
-                  courseCircleId: selected,
-                  date: _date,
-                  range: _range ?? _defaultRange(),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+                  header: _Toolbar(
+                    circles: circles,
+                    kind: _kind,
+                    courseCircleId: selected,
+                    date: _date,
+                    range: _range ?? _defaultRange(),
+                    onKind: (value) => setState(() => _kind = value),
+                    onCircle: (value) =>
+                        setState(() => _courseCircleId = value),
+                    onDate: (value) => setState(() => _date = value),
+                    onRange: (value) => setState(() => _range = value),
+                  ),
+                  child: _Preview(
+                    key: ValueKey(
+                      '$_kind-$selected-$_date-${_range ?? _defaultRange()}',
+                    ),
+                    kind: _kind,
+                    courseCircleId: selected,
+                    date: _date,
+                    range: range,
+                    fileName: [
+                      'تقرير',
+                      _KindSwitch.labels[_kind]!,
+                      ?circle?.circleName,
+                      period,
+                    ].join(' '),
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -133,96 +151,150 @@ class _Toolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = context.isCompact;
+    if (context.isCompact) {
+      // الهاتف: النوعُ في سطر، والحلقةُ وتاريخُها في سطرٍ واحد تحته — لا ثلاثةُ أسطرٍ تأكل ثلثَ الشاشة.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: Column(
+          spacing: 8,
+          children: [
+            _KindSwitch(kind: kind, onKind: onKind),
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(flex: 5, child: _circlePicker()),
+                Expanded(flex: 4, child: _datePicker(context, short: true)),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Wrap(
         spacing: 16,
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           _KindSwitch(kind: kind, onKind: onKind),
-          // الهاتف: كلُّ أداةٍ بعرض الشاشة في سطرها.
-          SizedBox(
-            width: compact ? double.infinity : 280,
-            child: DropdownButtonFormField<int>(
-              initialValue: courseCircleId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'الحلقة',
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-              items: [
-                for (final circle in circles)
-                  DropdownMenuItem(
-                    value: circle.courseCircleId,
-                    child: Text(
-                      '${circle.circleName} · ${circle.shiftName}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (value) => value == null ? null : onCircle(value),
-            ),
-          ),
-          if (kind == 'daily')
-            _wide(
-              compact,
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: date,
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                  );
-
-                  if (picked != null) {
-                    onDate(picked);
-                  }
-                },
-                icon: const NzIcon(NzIcons.calendar, size: 18),
-                label: Text(_date(date)),
-              ),
-            )
-          else
-            _wide(
-              compact,
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    initialDateRange: range,
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                  );
-
-                  if (picked != null) {
-                    onRange(picked);
-                  }
-                },
-                icon: const NzIcon(NzIcons.calendar, size: 18),
-                label: Text('${_date(range.start)} ← ${_date(range.end)}'),
-              ),
-            ),
+          SizedBox(width: 280, child: _circlePicker()),
+          _datePicker(context),
         ],
       ),
     );
   }
 
-  /// بعرض السطر كلِّه على الهاتف.
-  static Widget _wide(bool compact, Widget child) =>
-      compact ? SizedBox(width: double.infinity, child: child) : child;
+  Widget _circlePicker() => DropdownButtonFormField<int>(
+    initialValue: courseCircleId,
+    isExpanded: true,
+    decoration: const InputDecoration(
+      labelText: 'الحلقة',
+      border: OutlineInputBorder(),
+      isDense: true,
+    ),
+    items: [
+      for (final circle in circles)
+        DropdownMenuItem(
+          value: circle.courseCircleId,
+          child: Text(
+            '${circle.circleName} · ${circle.shiftName}',
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ],
+    onChanged: (value) => value == null ? null : onCircle(value),
+  );
+
+  /// يومٌ للتفقّد ومدّةٌ للنقاط. و[short] يُسقط السنةَ من المدّة فيسعها نصفُ عرض الهاتف.
+  Widget _datePicker(BuildContext context, {bool short = false}) {
+    String day(DateTime value) =>
+        short ? '${value.day}/${value.month}' : _date(value);
+    final first = DateTime(2024);
+    final last = DateTime.now().add(const Duration(days: 1));
+
+    return OutlinedButton.icon(
+      onPressed: () async {
+        if (kind == 'daily') {
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: date,
+            firstDate: first,
+            lastDate: last,
+          );
+
+          if (picked != null) {
+            onDate(picked);
+          }
+        } else {
+          final picked = await showDateRangePicker(
+            context: context,
+            initialDateRange: range,
+            firstDate: first,
+            lastDate: last,
+          );
+
+          if (picked != null) {
+            onRange(picked);
+          }
+        }
+      },
+      icon: const NzIcon(NzIcons.calendar, size: 18),
+      label: FittedBox(
+        child: Text(
+          kind == 'daily'
+              ? _date(date)
+              : '${day(range.start)} ← ${day(range.end)}',
+        ),
+      ),
+    );
+  }
 
   static String _date(DateTime value) =>
       '${value.year}/${value.month.toString().padLeft(2, '0')}/'
       '${value.day.toString().padLeft(2, '0')}';
 }
 
-/// المعاينةُ والطباعةُ في مكوّنٍ واحد — و`PdfPreview` يعطي الحفظَ والمشاركةَ
-/// وحوارَ الطابعة معاً على ويندوز.
+/// ما اختير في سطرٍ نحيل حين تنطوي الأدواتُ عند التمرير — ولمستُه تعيدها.
+class _SummaryStrip extends StatelessWidget {
+  const _SummaryStrip({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nz;
+
+    return Material(
+      color: c.surfaceRaised,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            spacing: 8,
+            children: [
+              NzIcon(NzIcons.funnel, size: 16, color: c.bronzeInk),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NzType.label.copyWith(color: c.ink),
+                ),
+              ),
+              NzIcon(NzIcons.chevronDown, size: 16, color: c.inkMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// المعاينةُ والطباعةُ والتصديرُ في مكوّنٍ واحد — [ReportPreview].
 class _Preview extends StatelessWidget {
   const _Preview({
     super.key,
@@ -230,36 +302,22 @@ class _Preview extends StatelessWidget {
     required this.courseCircleId,
     required this.date,
     required this.range,
+    required this.fileName,
   });
 
   final String kind;
   final int courseCircleId;
   final DateTime date;
   final DateTimeRange range;
+  final String fileName;
 
   @override
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
 
-    return PdfPreview(
-      canDebug: false,
-      canChangeOrientation: false,
-      canChangePageFormat: false,
-      pdfFileName:
-          '${kind == 'daily' ? 'daily' : 'points'}-$courseCircleId.pdf',
-      // صورةٌ بجانب الطباعة وPDF: تُرسم من المستند نفسه فتطابق المطبوع.
-      actions: [
-        PdfPreviewAction(
-          icon: const NzIcon(NzIcons.image, semanticLabel: 'حفظ صورة'),
-          onPressed: (context, build, format) => ReportImage.export(
-            ScaffoldMessenger.of(context),
-            pdf: Future.value(build(format)),
-            baseName:
-                '${kind == 'daily' ? 'daily' : 'points'}-$courseCircleId',
-          ),
-        ),
-      ],
-      build: (format) async {
+    return ReportPreview(
+      fileName: fileName,
+      build: () async {
         final fonts = await ReportFonts.load();
         final snapshot = deps.session.snapshot;
         final institute = snapshot?.institute.name ?? 'المعهد';
@@ -297,7 +355,14 @@ class _Preview extends StatelessWidget {
           points:
               deps.session.snapshot?.institute.points ?? const PointsSettings(),
           countLibrary: deps.session.snapshot?.libraryCountsInTotal ?? true,
-          lessonPoints: deps.session.snapshot?.lessonPoints ?? const {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
+          lessonPoints:
+              deps.session.snapshot?.lessonPoints ??
+              const {
+                'present': 2.0,
+                'late': 1.0,
+                'excused': 0.0,
+                'absent': 0.0,
+              },
         );
 
         final document = await ReportDocuments.points(
@@ -318,7 +383,9 @@ class _Preview extends StatelessWidget {
   /// الكشفُ من [CircleRepository.loadSession] نفسِه الذي تتفقّد به الشاشةُ — فيحمل ما سُجّل على هذا الجهاز ولم
   /// يصل الخادمَ بعد — والنقاطُ من تقرير النقاط ليوم واحد، فيطابق مجموعُ الطالب ما تحسبه اللوحة (حضورٌ وتسميعٌ ويدوية).
   Future<List<DailySheetRow>> _sheetRows(AppDependencies deps) async {
-    final circle = (await deps.circles.loadCircles()).where((row) => row.id == courseCircleId).firstOrNull;
+    final circle = (await deps.circles.loadCircles())
+        .where((row) => row.id == courseCircleId)
+        .firstOrNull;
 
     if (circle == null) {
       return const [];
@@ -336,10 +403,15 @@ class _Preview extends StatelessWidget {
       to: date,
       points: deps.session.snapshot?.institute.points ?? const PointsSettings(),
       countLibrary: deps.session.snapshot?.libraryCountsInTotal ?? true,
-      lessonPoints: deps.session.snapshot?.lessonPoints ?? const {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
+      lessonPoints:
+          deps.session.snapshot?.lessonPoints ??
+          const {'present': 2.0, 'late': 1.0, 'excused': 0.0, 'absent': 0.0},
     );
 
-    final totals = {for (final row in points?.rows ?? const <PointsReportRow>[]) row.studentId: row.total};
+    final totals = {
+      for (final row in points?.rows ?? const <PointsReportRow>[])
+        row.studentId: row.total,
+    };
 
     return [
       for (final entry in session.roster)
@@ -353,7 +425,8 @@ class _Preview extends StatelessWidget {
           points: totals[entry.studentId] ?? 0,
           note: [
             // فراغان قبل الرقم: `pdf` يُسقط الفراغَ الواحد بين الكلمة العربية والرقم اللاتيني فيلتصقان.
-            if (entry.status == AttendanceStatus.late && (entry.lateMinutes ?? 0) > 0)
+            if (entry.status == AttendanceStatus.late &&
+                (entry.lateMinutes ?? 0) > 0)
               'تأخّر  ${entry.lateMinutes} دقيقة',
             if (entry.note != null && entry.note!.isNotEmpty) entry.note!,
           ].join(' · '),
@@ -374,15 +447,20 @@ class _KindSwitch extends StatelessWidget {
   final String kind;
   final ValueChanged<String> onKind;
 
+  static const labels = {
+    'daily': 'تفقّدُ يوم',
+    'points': 'النقاط',
+    'custom': 'تقرير مخصّص',
+  };
+
   @override
   Widget build(BuildContext context) {
     return SegmentedButton<String>(
       expandedInsets: context.isCompact ? EdgeInsets.zero : null,
       showSelectedIcon: false,
-      segments: const [
-        ButtonSegment(value: 'daily', label: Text('تفقّدُ يوم')),
-        ButtonSegment(value: 'points', label: Text('النقاط')),
-        ButtonSegment(value: 'custom', label: Text('تقرير مخصّص')),
+      segments: [
+        for (final MapEntry(key: value, value: label) in labels.entries)
+          ButtonSegment(value: value, label: Text(label)),
       ],
       selected: {kind},
       onSelectionChanged: (value) => onKind(value.first),
@@ -454,87 +532,92 @@ class _CustomReportViewState extends State<_CustomReportView> {
       );
     }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _KindSwitch(kind: 'custom', onKind: widget.onKind),
-              select(
-                'الكيان',
-                _criteria.entity,
-                CustomReportCriteria.entities,
-                (value) => _update(_criteria.copyWith(entity: value)),
-              ),
-              select(
-                'نوع التقرير',
-                _criteria.type,
-                CustomReportCriteria.types,
-                (value) => _update(_criteria.copyWith(type: value)),
-              ),
-              select(
-                'المدّة',
-                _criteria.range,
-                CustomReportCriteria.ranges,
-                (value) => value == 'custom'
-                    ? _pickRange()
-                    : _update(_criteria.copyWith(range: value)),
-              ),
-              if (_criteria.range == 'custom' && _criteria.from != null)
-                OutlinedButton.icon(
-                  onPressed: _pickRange,
-                  icon: const NzIcon(NzIcons.calendar, size: 18),
-                  label: Text(
-                    '${_Toolbar._date(_criteria.from!)} ← ${_Toolbar._date(_criteria.to!)}',
-                  ),
+    return CollapsingHeader(
+      collapsed: (context, expand) => _SummaryStrip(
+        text: [
+          CustomReportCriteria.types[_criteria.type],
+          CustomReportCriteria.entities[_criteria.entity],
+          _criteria.range == 'custom' && _criteria.from != null
+              ? '${_Toolbar._date(_criteria.from!)} ← ${_Toolbar._date(_criteria.to!)}'
+              : CustomReportCriteria.ranges[_criteria.range],
+        ].nonNulls.join(' · '),
+        onTap: expand,
+      ),
+      header: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _KindSwitch(kind: 'custom', onKind: widget.onKind),
+            select(
+              'الكيان',
+              _criteria.entity,
+              CustomReportCriteria.entities,
+              (value) => _update(_criteria.copyWith(entity: value)),
+            ),
+            select(
+              'نوع التقرير',
+              _criteria.type,
+              CustomReportCriteria.types,
+              (value) => _update(_criteria.copyWith(type: value)),
+            ),
+            select(
+              'المدّة',
+              _criteria.range,
+              CustomReportCriteria.ranges,
+              (value) => value == 'custom'
+                  ? _pickRange()
+                  : _update(_criteria.copyWith(range: value)),
+            ),
+            if (_criteria.range == 'custom' && _criteria.from != null)
+              OutlinedButton.icon(
+                onPressed: _pickRange,
+                icon: const NzIcon(NzIcons.calendar, size: 18),
+                label: Text(
+                  '${_Toolbar._date(_criteria.from!)} ← ${_Toolbar._date(_criteria.to!)}',
                 ),
-              select(
-                'الترتيب',
-                _criteria.sort,
-                CustomReportCriteria.sorts,
-                (value) => _update(_criteria.copyWith(sort: value)),
               ),
-              // الحلقاتُ صفوفُ التقرير نفسُها، فلا تُجمع بالحلقة.
-              if (_criteria.entity == 'students')
-                select(
-                  'التجميع',
-                  _criteria.group,
-                  CustomReportCriteria.groups,
-                  (value) => _update(_criteria.copyWith(group: value)),
-                ),
-            ],
-          ),
+            select(
+              'الترتيب',
+              _criteria.sort,
+              CustomReportCriteria.sorts,
+              (value) => _update(_criteria.copyWith(sort: value)),
+            ),
+            // الحلقاتُ صفوفُ التقرير نفسُها، فلا تُجمع بالحلقة.
+            if (_criteria.entity == 'students')
+              select(
+                'التجميع',
+                _criteria.group,
+                CustomReportCriteria.groups,
+                (value) => _update(_criteria.copyWith(group: value)),
+              ),
+          ],
         ),
-        const Divider(height: 1),
-        Expanded(
-          child: FutureBuilder<CustomReport>(
-            future: _report,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return EmptyState(
-                  message:
-                      '${messageFor(snapshot.error!)}\nالتقريرُ المخصّص يُبنى على الخادم، فيحتاج اتصالاً.',
-                  icon: NzIcons.offline,
-                  onRetry: () => _update(_criteria),
-                );
-              }
+      ),
+      child: FutureBuilder<CustomReport>(
+        future: _report,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return EmptyState(
+              message:
+                  '${messageFor(snapshot.error!)}\nالتقريرُ المخصّص يُبنى على الخادم، فيحتاج اتصالاً.',
+              icon: NzIcons.offline,
+              onRetry: () => _update(_criteria),
+            );
+          }
 
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-              return _CustomPreview(
-                key: ValueKey(_criteria),
-                report: snapshot.data!,
-              );
-            },
-          ),
-        ),
-      ],
+          return _CustomPreview(
+            key: ValueKey(_criteria),
+            report: snapshot.data!,
+          );
+        },
+      ),
     );
   }
 
@@ -543,7 +626,10 @@ class _CustomReportViewState extends State<_CustomReportView> {
     final picked = await showDateRangePicker(
       context: context,
       initialDateRange: _criteria.from == null
-          ? DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now)
+          ? DateTimeRange(
+              start: now.subtract(const Duration(days: 6)),
+              end: now,
+            )
           : DateTimeRange(start: _criteria.from!, end: _criteria.to!),
       firstDate: DateTime(2024),
       lastDate: now.add(const Duration(days: 1)),
@@ -568,24 +654,12 @@ class _CustomPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final deps = AppScope.of(context);
-    final name = 'report-${report.type}-${report.entity}';
+    final name =
+        'تقرير ${CustomReportCriteria.types[report.type] ?? report.type} ${CustomReportCriteria.entities[report.entity] ?? report.entity}';
 
-    return PdfPreview(
-      canDebug: false,
-      canChangeOrientation: false,
-      canChangePageFormat: false,
-      pdfFileName: '$name.pdf',
-      actions: [
-        PdfPreviewAction(
-          icon: const NzIcon(NzIcons.image, semanticLabel: 'حفظ صورة'),
-          onPressed: (context, build, format) => ReportImage.export(
-            ScaffoldMessenger.of(context),
-            pdf: Future.value(build(format)),
-            baseName: name,
-          ),
-        ),
-      ],
-      build: (format) async {
+    return ReportPreview(
+      fileName: name,
+      build: () async {
         final snapshot = deps.session.snapshot;
         final document = await ReportDocuments.custom(
           report: report,

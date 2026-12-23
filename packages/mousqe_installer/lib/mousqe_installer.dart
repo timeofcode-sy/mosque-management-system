@@ -69,6 +69,24 @@ class FileSharer {
         }) ??
         false;
   }
+
+  /// ملفاتٌ عدّة من نوعٍ واحد معاً (صفحاتُ تقريرٍ صوراً) — وملفٌّ واحد كـ[share].
+  Future<bool> shareAll(List<String> paths, {required String mimeType, String? title}) async {
+    if (paths.length == 1) {
+      return share(paths.single, mimeType: mimeType, title: title);
+    }
+
+    if (!supported) {
+      throw UnsupportedError('المشاركة من داخل التطبيق على أندرويد وحده.');
+    }
+
+    return await ApkInstaller.channel.invokeMethod<bool>('shareAll', {
+          'paths': paths,
+          'mimeType': mimeType,
+          'title': title,
+        }) ??
+        false;
+  }
 }
 
 /// مصدرُ الصورة على أندرويد.

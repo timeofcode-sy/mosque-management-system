@@ -40,6 +40,7 @@ export 'src/widgets/home_hadith.dart';
 export 'src/widgets/juz_picker.dart';
 export 'src/widgets/juz_progress_card.dart';
 export 'src/widgets/sync_status_indicator.dart';
+export 'src/widgets/collapsing_header.dart';
 export 'src/widgets/confirm_dialog.dart';
 export 'src/widgets/empty_state.dart';
 export 'src/widgets/snapshot_view.dart';

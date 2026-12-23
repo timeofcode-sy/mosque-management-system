@@ -3,12 +3,11 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 
 import '../../di/app_scope.dart';
 import '../../reports/report_fonts.dart';
-import '../../reports/report_image.dart';
 import '../../reports/report_logo.dart';
+import '../../reports/report_preview.dart';
 
 /// ✅ م.12.6 — تقريرُ حضور الدروس الجماعية في مدّة: لدرسٍ أو تصنيفٍ أو للكلّ، بنسبة حضور كلّ طالب — من المخزن،
 /// ويُطبع PDF أو يُشارك صورة.
@@ -51,39 +50,27 @@ class _LessonReportsTabState extends State<LessonReportsTab> {
   void _print(LessonReport report, String scope) {
     final deps = AppScope.of(context);
 
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('تقرير الدروس الجماعية')),
-        body: PdfPreview(
-          canDebug: false,
-          canChangeOrientation: false,
-          canChangePageFormat: false,
-          pdfFileName: 'lessons-report.pdf',
-          actions: [
-            PdfPreviewAction(
-              icon: const NzIcon(NzIcons.image, semanticLabel: 'حفظ صورة'),
-              onPressed: (context, build, format) => ReportImage.export(
-                ScaffoldMessenger.of(context),
-                pdf: Future.value(build(format)),
-                baseName: 'lessons-report',
-              ),
-            ),
-          ],
-          build: (format) async {
-            final snapshot = deps.session.snapshot;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('تقرير الدروس الجماعية')),
+          body: ReportPreview(
+            fileName: 'تقرير الدروس الجماعية $scope',
+            build: () async {
+              final snapshot = deps.session.snapshot;
 
-            return (await _document(
-              report: report,
-              scope: scope,
-              fonts: await ReportFonts.load(),
-              instituteName: snapshot?.institute.name ?? 'المعهد',
-              logo: await ReportLogo.of(deps.media, snapshot?.institute),
-            ))
-                .save();
-          },
+              return (await _document(
+                report: report,
+                scope: scope,
+                fonts: await ReportFonts.load(),
+                instituteName: snapshot?.institute.name ?? 'المعهد',
+                logo: await ReportLogo.of(deps.media, snapshot?.institute),
+              )).save();
+            },
+          ),
         ),
       ),
-    ));
+    );
   }
 
   Future<pw.Document> _document({
@@ -98,51 +85,60 @@ class _LessonReportsTabState extends State<LessonReportsTab> {
     const labels = ['حاضر', 'متأخر', 'معذور', 'غائب'];
 
     pw.Widget table(List<String> headers, List<List<String>> rows) => pw.TableHelper.fromTextArray(
-          headers: headers,
-          data: rows,
-          headerStyle: pw.TextStyle(font: fonts.bold, fontSize: 9),
-          cellStyle: const pw.TextStyle(fontSize: 9),
-          headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF1EEE6)),
-          cellAlignment: pw.Alignment.centerRight,
-          headerAlignment: pw.Alignment.centerRight,
-        );
+      headers: headers,
+      data: rows,
+      headerStyle: pw.TextStyle(font: fonts.bold, fontSize: 9),
+      cellStyle: const pw.TextStyle(fontSize: 9),
+      headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF1EEE6)),
+      cellAlignment: pw.Alignment.centerRight,
+      headerAlignment: pw.Alignment.centerRight,
+    );
 
-    document.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      textDirection: pw.TextDirection.rtl,
-      margin: const pw.EdgeInsets.all(28),
-      header: (context) => pw.Row(
-        children: [
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('تقرير حضور الدروس الجماعية', style: pw.TextStyle(font: fonts.bold, fontSize: 18)),
-                pw.Text('$scope · ${formatLongDate(_from, withWeekday: false)} — ${formatLongDate(_to, withWeekday: false)}',
-                    style: const pw.TextStyle(fontSize: 10)),
-              ],
+    document.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: pw.TextDirection.rtl,
+        margin: const pw.EdgeInsets.all(28),
+        header: (context) => pw.Row(
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text('تقرير حضور الدروس الجماعية', style: pw.TextStyle(font: fonts.bold, fontSize: 18)),
+                  pw.Text(
+                    '$scope · ${formatLongDate(_from, withWeekday: false)} — ${formatLongDate(_to, withWeekday: false)}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                ],
+              ),
             ),
+            if (logo != null) pw.Image(logo, height: 40) else pw.Text(instituteName),
+          ],
+        ),
+        build: (context) => [
+          pw.SizedBox(height: 12),
+          pw.Text('المواعيد', style: pw.TextStyle(font: fonts.bold, fontSize: 12)),
+          pw.SizedBox(height: 4),
+          table(
+            ['التاريخ', 'الدرس', ...labels],
+            [
+              for (final session in report.sessions)
+                [formatLongDate(session.date, withWeekday: false), session.lesson, for (final status in statuses) '${session.counts[status] ?? 0}'],
+            ],
           ),
-          if (logo != null) pw.Image(logo, height: 40) else pw.Text(instituteName),
+          pw.SizedBox(height: 14),
+          pw.Text('الطلاب', style: pw.TextStyle(font: fonts.bold, fontSize: 12)),
+          pw.SizedBox(height: 4),
+          table(
+            ['الطالب', 'الحلقة', ...labels, 'النسبة'],
+            [
+              for (final row in report.students) [row.name, row.circle, for (final status in statuses) '${row.count(status)}', '${row.rate}%'],
+            ],
+          ),
         ],
       ),
-      build: (context) => [
-        pw.SizedBox(height: 12),
-        pw.Text('المواعيد', style: pw.TextStyle(font: fonts.bold, fontSize: 12)),
-        pw.SizedBox(height: 4),
-        table(['التاريخ', 'الدرس', ...labels], [
-          for (final session in report.sessions)
-            [formatLongDate(session.date, withWeekday: false), session.lesson, for (final status in statuses) '${session.counts[status] ?? 0}'],
-        ]),
-        pw.SizedBox(height: 14),
-        pw.Text('الطلاب', style: pw.TextStyle(font: fonts.bold, fontSize: 12)),
-        pw.SizedBox(height: 4),
-        table(['الطالب', 'الحلقة', ...labels, 'النسبة'], [
-          for (final row in report.students)
-            [row.name, row.circle, for (final status in statuses) '${row.count(status)}', '${row.rate}%'],
-        ]),
-      ],
-    ));
+    );
 
     return document;
   }
@@ -200,7 +196,11 @@ class _LessonReportsTabState extends State<LessonReportsTab> {
                   else if (report.students.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text('لا حضورَ مسجَّلاً في هذه المدّة.', textAlign: TextAlign.center, style: TextStyle(color: context.nz.inkMuted)),
+                      child: Text(
+                        'لا حضورَ مسجَّلاً في هذه المدّة.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.nz.inkMuted),
+                      ),
                     )
                   else ...[
                     Text('${report.sessions.length} موعداً · ${report.students.length} طالباً', style: Theme.of(context).textTheme.titleSmall),

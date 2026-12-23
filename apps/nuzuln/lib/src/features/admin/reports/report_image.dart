@@ -1,7 +1,5 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:mousqe_installer/mousqe_installer.dart';
@@ -11,100 +9,93 @@ import 'package:printing/printing.dart';
 
 /// التقريرُ صورةً بجانب PDF — لمن يرسله في واتساب أو يعرضه بلا قارئ PDF.
 ///
-/// **الصورةُ تُرسم من المستند نفسه لا من الشاشة:** صفحاتُ الـPDF تُنقَّط ثم تُرصف
-/// الواحدةُ تحت الأخرى في صورةٍ واحدة، فتطابق المطبوعَ حرفاً بحرف.
+/// **الصورةُ تُرسم من المستند نفسه لا من الشاشة:** صفحاتُ الـPDF تُنقَّط فتطابق المطبوعَ حرفاً بحرف. ولكلّ صفحةٍ
+/// صورتُها: صورةٌ واحدة طويلة لصفحاتٍ كثيرة كانت تصغّرها تطبيقاتُ المراسلة إلى أن لا تُقرأ.
 abstract final class ReportImage {
-  /// دقّةُ التنقيط: 150 نقطةً في البوصة تُخرج صفحةَ A4 بعرض 1240 بكسلاً — تُقرأ على الهاتف ولا تثقل.
-  static const double dpi = 150;
+  /// دقّةُ الطباعة: 300 نقطةٍ في البوصة تُخرج صفحةَ A4 بـ2480×3508 بكسلاً — أربعةُ أضعاف بكسلات 150 السابقة.
+  static const double dpi = 300;
 
-  /// صفحاتُ [pdf] كلُّها في صورة PNG واحدة.
-  static Future<List<int>> toPng(List<int> pdf) async {
-    final pages = <ui.Image>[];
+  /// أسماءُ صور التقرير: `التقرير.png` لصفحةٍ واحدة، و`التقرير-1.png`… لأكثر.
+  static String pageName(String baseName, int index, int total) =>
+      total == 1 ? '$baseName.png' : '$baseName-${index + 1}.png';
 
-    await for (final page in Printing.raster(
-      pdf is Uint8List ? pdf : Uint8List.fromList(pdf),
-      dpi: dpi,
-    )) {
-      pages.add(await page.toImage());
+  /// اسمُ ملفٍّ يقبله ويندوز وأندرويد: ما لا يصلح في الأسماء شرطة.
+  static String safeName(String name) => name
+      .replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+
+  /// يكتب كلَّ صفحةٍ من [pdf] صورةً في [folder] واحدةً بعد أخرى، فلا تجتمع في الذاكرة إلا صفحة.
+  static Future<List<File>> writePages(
+    Uint8List pdf, {
+    required Directory folder,
+    required String baseName,
+  }) async {
+    final files = <File>[];
+
+    await for (final page in Printing.raster(pdf, dpi: dpi)) {
+      final file = File(
+        p.join(folder.path, '$baseName-${files.length + 1}.png'),
+      );
+      await file.writeAsBytes(await page.toPng(), flush: true);
+      files.add(file);
     }
 
-    if (pages.isEmpty) {
+    if (files.isEmpty) {
       throw StateError('التقرير بلا صفحات.');
     }
 
-    final width = pages.map((page) => page.width).reduce(math.max);
-    final height = pages.fold<int>(0, (sum, page) => sum + page.height);
-
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)
-      ..drawRect(
-        Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-        Paint()..color = Colors.white,
-      );
-
-    var top = 0.0;
-    for (final page in pages) {
-      canvas.drawImage(page, Offset(0, top), Paint());
-      top += page.height;
-      page.dispose();
-    }
-
-    final image = await recorder.endRecording().toImage(width, height);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-
-    return bytes!.buffer.asUint8List();
+    // صفحةٌ واحدة بلا رقمٍ في اسمها.
+    return files.length == 1
+        ? [
+            await files.single.rename(
+              p.join(folder.path, pageName(baseName, 0, 1)),
+            ),
+          ]
+        : files;
   }
 
-  /// يحفظ [pdf] صورةً باسم [baseName]: في مجلّد التنزيلات على ويندوز، وبقائمة المشاركة على أندرويد.
+  /// يحفظ [pdf] صوراً باسم [baseName]: في مجلّد التنزيلات على ويندوز، وبقائمة المشاركة على أندرويد.
   static Future<void> export(
     ScaffoldMessengerState messenger, {
-    required Future<List<int>> pdf,
+    required Uint8List pdf,
     required String baseName,
   }) async {
-    try {
-      final png = await toPng(await pdf);
-      final name = '$baseName.png';
-
-      if (FileSharer.supported) {
-        final folder = Directory(
-          p.join((await getTemporaryDirectory()).path, 'shared'),
-        );
-        await folder.create(recursive: true);
-        final file = File(p.join(folder.path, name));
-        await file.writeAsBytes(png, flush: true);
-
-        await const FileSharer().share(
-          file.path,
-          mimeType: 'image/png',
-          title: 'حفظ صورة التقرير',
-        );
-
-        return;
-      }
-
-      final folder =
-          await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
-      final file = File(p.join(folder.path, name));
-      await file.writeAsBytes(png, flush: true);
-
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('حُفظت صورة التقرير: ${file.path}'),
-          action: Platform.isWindows
-              ? SnackBarAction(
-                  label: 'إظهار',
-                  onPressed: () =>
-                      Process.run('explorer.exe', ['/select,', file.path]),
-                )
-              : null,
-        ),
+    if (FileSharer.supported) {
+      final folder = Directory(
+        p.join((await getTemporaryDirectory()).path, 'shared'),
       );
-    } on Object catch (error) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('تعذّر حفظ الصورة: $error')),
+      await folder.create(recursive: true);
+      final files = await writePages(pdf, folder: folder, baseName: baseName);
+
+      await const FileSharer().shareAll(
+        [for (final file in files) file.path],
+        mimeType: 'image/png',
+        title: 'حفظ صورة التقرير',
       );
+
+      return;
     }
+
+    final folder =
+        await getDownloadsDirectory() ??
+        await getApplicationDocumentsDirectory();
+    final files = await writePages(pdf, folder: folder, baseName: baseName);
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          files.length == 1
+              ? 'حُفظت صورة التقرير: ${files.single.path}'
+              : 'حُفظت صفحاتُ التقرير صوراً (${files.length}) في: ${folder.path}',
+        ),
+        action: Platform.isWindows
+            ? SnackBarAction(
+                label: 'إظهار',
+                onPressed: () =>
+                    Process.run('explorer.exe', ['/select,', files.first.path]),
+              )
+            : null,
+      ),
+    );
   }
 }

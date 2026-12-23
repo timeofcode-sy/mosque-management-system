@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+
+/// أدواتُ البحث والتصفية فوق قائمة: تنطوي حين يُنزَل في القائمة وتعود عند أوّل رفعٍ إلى الأعلى، فتبقى الشاشةُ
+/// لما يُقرأ لا لما يُضبط.
+///
+/// و[collapsed] شريطٌ نحيل يحلّ محلَّها وهي مطويّة (ما اختير في التقرير مثلاً) ولمستُه تعيدها؛ وبدونه تختفي كلُّها.
+/// ولا تنطوي فوق قائمةٍ قصيرة: لو انطوت لاتّسعت الشاشةُ لها كلِّها فلا يبقى ما يُمرَّر ليعيد الأدوات.
+class CollapsingHeader extends StatefulWidget {
+  const CollapsingHeader({
+    super.key,
+    required this.header,
+    required this.child,
+    this.collapsed,
+  });
+
+  final Widget header;
+  final Widget child;
+  final Widget Function(BuildContext context, VoidCallback expand)? collapsed;
+
+  @override
+  State<CollapsingHeader> createState() => _CollapsingHeaderState();
+}
+
+class _CollapsingHeaderState extends State<CollapsingHeader> {
+  static const _slack = 48.0;
+
+  final _headerKey = GlobalKey();
+  bool _hidden = false;
+
+  void _set(bool hidden) {
+    if (hidden != _hidden && mounted) {
+      setState(() => _hidden = hidden);
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    final metrics = notification.metrics;
+
+    if (metrics.axis != Axis.vertical) {
+      return false;
+    }
+
+    if (notification is UserScrollNotification) {
+      if (notification.direction == ScrollDirection.forward) {
+        _set(false);
+      } else if (notification.direction == ScrollDirection.reverse) {
+        final height = _headerKey.currentContext?.size?.height ?? 0;
+
+        if (metrics.maxScrollExtent > height + _slack) {
+          _set(true);
+        }
+      }
+    } else if (notification is ScrollUpdateNotification &&
+        (notification.scrollDelta ?? 0) < 0 &&
+        metrics.pixels <= metrics.minScrollExtent) {
+      _set(false);
+    }
+
+    return false;
+  }
+
+  /// قصُرت القائمةُ وهي مطويّة (مرشّحٌ أو مزامنة) فلم يبقَ ما يُمرَّر: تعود الأدوات.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (_hidden && notification.metrics.axis == Axis.vertical && notification.metrics.maxScrollExtent <= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _set(false));
+    }
+
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200);
+
+    Widget fold({required bool shown, required Widget child}) => ClipRect(
+          child: AnimatedAlign(
+            duration: duration,
+            curve: Curves.easeOut,
+            alignment: Alignment.bottomCenter,
+            heightFactor: shown ? 1 : 0,
+            child: ExcludeFocus(
+              excluding: !shown,
+              child: ExcludeSemantics(excluding: !shown, child: child),
+            ),
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        fold(shown: !_hidden, child: KeyedSubtree(key: _headerKey, child: widget.header)),
+        if (widget.collapsed case final builder?)
+          fold(shown: _hidden, child: builder(context, () => _set(false))),
+        const Divider(height: 1),
+        Expanded(
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: _onMetrics,
+            child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.child),
+          ),
+        ),
+      ],
+    );
+  }
+}

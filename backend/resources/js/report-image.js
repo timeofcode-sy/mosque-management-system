@@ -1,9 +1,18 @@
 import { domToPng } from 'modern-screenshot';
 
 /**
- * «حفظ صورة» في صفحات التقارير: تُرسم الورقةُ نفسُها (`.sheet`) صورةَ PNG بضعف الدقّة وتُنزَّل —
+ * «حفظ صورة» في صفحات التقارير: تُرسم الورقةُ نفسُها (`.sheet`) صورةَ PNG بأربعة أضعاف الدقّة وتُنزَّل —
  * لمن يرسل التقرير في واتساب بدل ملف PDF. شريطُ الأدوات خارج الورقة فلا يظهر فيها.
  */
+const SCALE = 4;
+
+/** حدودُ لوحة الرسم في المتصفّحات (الأضيقُ منها): تقريرٌ طويل تُخفَّض دقّتُه بقدر ما تسعه، ولا يخرج فارغاً. */
+const MAX_SIDE = 16000;
+const MAX_AREA = 120_000_000;
+
+const scaleFor = ({ offsetWidth: width, offsetHeight: height }) =>
+    Math.max(1, Math.min(SCALE, MAX_SIDE / Math.max(width, height), Math.sqrt(MAX_AREA / (width * height))));
+
 document.addEventListener('click', async (event) => {
     const button = event.target.closest('[data-report-image]');
 
@@ -25,7 +34,7 @@ document.addEventListener('click', async (event) => {
         await document.fonts.ready;
 
         const dataUrl = await domToPng(sheet, {
-            scale: 2,
+            scale: scaleFor(sheet),
             backgroundColor: '#ffffff',
             // الهامشُ السفلي في الورقة محجوزٌ لتذييل الطباعة الثابت، ولا تذييلَ في الصورة.
             style: { margin: '0', paddingBottom: '2rem', boxShadow: 'none' },

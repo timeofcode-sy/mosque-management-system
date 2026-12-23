@@ -122,6 +122,17 @@ class MousqeInstallerPlugin :
                     result.error("SHARE_FAILED", error.message, null)
                 }
             }
+            "shareAll" -> {
+                val paths = call.argument<List<String>>("paths")
+                    ?: return result.error("BAD_ARGS", "No file paths.", null)
+                val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                val title = call.argument<String>("title")
+                try {
+                    result.success(shareAll(context, paths.map { File(it) }, mimeType, title))
+                } catch (error: Exception) {
+                    result.error("SHARE_FAILED", error.message, null)
+                }
+            }
             "pickImage" -> pickImage(context, call.argument<String>("source") ?: "gallery", result)
             else -> result.notImplemented()
         }
@@ -322,6 +333,22 @@ class MousqeInstallerPlugin :
         val send = Intent(Intent.ACTION_SEND)
             .setType(mimeType)
             .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        return start(context, Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
+    /** Several files of one type at once (a report's pages as images). */
+    private fun shareAll(context: Context, files: List<File>, mimeType: String, title: String?): Boolean {
+        require(files.isNotEmpty()) { "No files to share." }
+
+        val uris = files.map { file ->
+            require(file.exists()) { "The file to share is missing: ${file.path}" }
+            FileProvider.getUriForFile(context, "${context.packageName}.mousqe_installer", file)
+        }
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+            .setType(mimeType)
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
         return start(context, Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
