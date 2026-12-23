@@ -53,6 +53,27 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.7.0 (build 43) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.7.0:
+• الأوسمة في التطبيق: تفاصيل كل وسام ومن ناله، وإضافة أوسمة جديدة
+• التقارير: صور عالية الدقة وتكبير بلمسة واحدة
+• أشرطة البحث والتصفية تختفي عند النزول وتعود عند الصعود
+• خطوات إعداد المعهد تفتح شاشاتها مباشرة
+• إبراز الرقم الأهم في كل لوحة
+</ar>
+<en-US>
+Update 1.7.0:
+• Badges in the app: details and holders of each badge, and adding new ones
+• Reports: high-resolution images and one-tap zoom
+• Search and filter bars hide on scrolling down and return on scrolling up
+• Institute setup steps open their screens directly
+• The most important number stands out on every dashboard
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.6.8 (build 42) (حدّها 500 محرف لكل لغة)
 
 جديدُ 1.6.8 في الموقع ولوحة الإدارة (طباعة بطاقات الطلاب على دفعات بصورٍ مصغّرة)، وتطبيقُ الهاتف يخرج معه برقمه بلا تغييرٍ
