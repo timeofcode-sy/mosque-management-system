@@ -12,6 +12,7 @@ import '../api/token_store.dart';
 import '../db/database.dart';
 import '../models/bootstrap_snapshot.dart';
 import '../models/institute_option.dart';
+import '../models/oversight.dart';
 import 'device_details.dart';
 
 enum SessionStage {
@@ -403,6 +404,25 @@ class SessionController extends ChangeNotifier {
     await _wipe();
     _notice = null;
     notifyListeners();
+  }
+
+  /// اسمُ صاحب الجلسة وبريدُه — لصفحة «حسابي».
+  Future<OwnAccount> loadAccount() async =>
+      OwnAccount.fromJson(Map<String, dynamic>.from((await _apiClient.me()).data as Map));
+
+  Future<void> updateAccount({required String firstName, required String lastName, String? email}) async {
+    await _apiClient.updateOwnAccount({
+      'first_name': firstName.trim(),
+      'last_name': lastName.trim(),
+      'email': email == null || email.trim().isEmpty ? null : email.trim(),
+    });
+    await refreshSnapshot();
+  }
+
+  /// حذفُ الحساب من الخادم بكلمة مروره، ثم الخروجُ من هذا الجهاز ومسحُ مخزنه.
+  Future<void> deleteAccount(String password) async {
+    await _apiClient.deleteOwnAccount({'password': password});
+    await signOut();
   }
 
   Future<void> signOut() async {

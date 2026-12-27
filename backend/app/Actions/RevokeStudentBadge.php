@@ -16,12 +16,21 @@ class RevokeStudentBadge
 {
     public function handle(StudentBadge $award, User $actor): void
     {
-        $ownManual = $award->awarded_by !== null && $award->awarded_by === $actor->id && $actor->can('badges.award');
-
-        if (! $actor->can('badges.manage') && ! $ownManual) {
+        if (! self::allows($award, $actor)) {
             throw new UnauthorizedException('لا تملك سحب هذا الوسام.');
         }
 
         $award->delete();
+    }
+
+    public static function allows(StudentBadge $award, ?User $actor): bool
+    {
+        if ($actor === null) {
+            return false;
+        }
+
+        $ownManual = $award->awarded_by !== null && $award->awarded_by === $actor->id && $actor->can('badges.award');
+
+        return $ownManual || $actor->can('badges.manage');
     }
 }

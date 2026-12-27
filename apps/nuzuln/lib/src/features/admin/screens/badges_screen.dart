@@ -3,6 +3,7 @@ import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../../../widgets/achievements_view.dart';
+import '../../../widgets/badge_award_log.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/sync_bar.dart';
@@ -59,6 +60,15 @@ class _BadgesScreenState extends State<BadgesScreen> {
       appBar: AppBar(
         title: const Text('الأوسمة'),
         actions: [
+          AdaptiveAction(
+            icon: NzIcons.list,
+            label: 'سجل الأوسمة',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BadgeAwardLogScreen(library: AppScope.of(context).library),
+              ),
+            ),
+          ),
           const PhoneSyncAction(),
           if (canManage && !compact)
             AdaptiveAction(

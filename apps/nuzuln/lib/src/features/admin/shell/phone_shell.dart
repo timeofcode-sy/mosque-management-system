@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
+import '../../../screens/account_screen.dart';
 import '../../../screens/accounts_sheet.dart';
 import '../config.dart';
 import '../di/app_scope.dart';
@@ -168,6 +169,11 @@ class MoreScreen extends StatelessWidget {
                   label: otherAccountsOf(context) == 0 ? 'إضافة حساب' : 'تبديل الحساب',
                   onTap: open,
                 ),
+              _DoorTile(
+                icon: NzIcons.user,
+                label: 'حسابي',
+                onTap: () => openOwnAccount(context, AppScope.of(context).session),
+              ),
               const _SignOutTile(),
             ],
           ),

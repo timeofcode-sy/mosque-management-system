@@ -443,6 +443,15 @@ class _UserRow extends StatelessWidget {
             destructive: true,
             onPressed: () => _revoke(context, role),
           ),
+      // أمانةُ المكتبة للمشرف، يمنحها من يدير المكتبة — كاللوحة.
+      if (canManage &&
+          user.roles.any((role) => role.role == 'supervisor') &&
+          AppScope.of(context).session.can('library.manage'))
+        RowAction(
+          icon: NzIcons.bookshelf,
+          label: user.isLibrarian ? 'سحب أمانة المكتبة' : 'تعيينه أميناً للمكتبة',
+          onPressed: () => _librarian(context),
+        ),
       if (canManage)
         RowAction(
           icon: user.isActive ? NzIcons.lockClosed : NzIcons.lockOpen,
@@ -516,6 +525,19 @@ class _UserRow extends StatelessWidget {
         managesInstitutes: form.managesInstitutes,
       ),
       success: 'حُفظت بيانات الحساب.',
+    );
+
+    if (ok) {
+      onChanged();
+    }
+  }
+
+  Future<void> _librarian(BuildContext context) async {
+    final grant = !user.isLibrarian;
+    final ok = await runConnected(
+      context,
+      () => AppScope.of(context).admin.setLibrarian(user.id, grant: grant),
+      success: grant ? 'صار ${user.name} أميناً للمكتبة.' : 'سُحبت أمانةُ المكتبة من ${user.name}.',
     );
 
     if (ok) {

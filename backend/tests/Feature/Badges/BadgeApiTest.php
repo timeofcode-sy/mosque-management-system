@@ -131,6 +131,31 @@ class BadgeApiTest extends TestCase
         $this->assertNotSoftDeleted($theirs);
     }
 
+    public function test_the_award_log_keeps_a_teacher_to_their_circles_and_says_what_they_may_revoke(): void
+    {
+        $own = $this->studentIn($this->ownCircle);
+        $other = $this->studentIn($this->otherCircle);
+        $supervisor = User::factory()->create();
+        $this->assignRole($supervisor, 'supervisor');
+        $teacher = $this->actingAsTeacherOf($this->ownCircle)->user;
+
+        $mine = StudentBadge::factory()->create(['badge_id' => $this->volunteer->id, 'student_id' => $own->id, 'awarded_by' => $teacher->id]);
+        $theirs = StudentBadge::factory()->create(['badge_id' => $this->competition->id, 'student_id' => $own->id, 'awarded_by' => $supervisor->id]);
+        StudentBadge::factory()->create(['badge_id' => $this->volunteer->id, 'student_id' => $other->id, 'awarded_by' => $supervisor->id]);
+
+        $rows = collect($this->getJson('/api/v1/admin/badges/awards')->assertOk()->json('data'))->pluck('revocable', 'uuid')->all();
+        $this->assertEquals([$mine->uuid => true, $theirs->uuid => false], $rows);
+
+        $this->getJson("/api/v1/admin/students/{$own->uuid}/badges")->assertOk();
+        $this->getJson("/api/v1/admin/students/{$other->uuid}/badges")->assertForbidden();
+        $this->deleteJson("/api/v1/admin/student-badges/{$theirs->uuid}")->assertForbidden();
+
+        $this->actingAsAdministrator($this->institute);
+        $all = collect($this->getJson('/api/v1/admin/badges/awards')->assertOk()->json('data'));
+        $this->assertCount(3, $all);
+        $this->assertTrue($all->every(fn (array $row): bool => $row['revocable']));
+    }
+
     public function test_the_catalog_is_read_by_awarders_and_edited_by_managers_with_rules_per_kind(): void
     {
         $this->actingAsAdministrator($this->institute, 'supervisor');

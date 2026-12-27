@@ -8,6 +8,7 @@ import '../screens/badges_screen.dart';
 import '../screens/catalog_screen.dart';
 import '../screens/conflicts_screen.dart';
 import '../screens/circles_screen.dart';
+import '../screens/contact_messages_screen.dart';
 import '../screens/credentials_screen.dart';
 import '../screens/curricula_screen.dart';
 import '../screens/dashboard_screen.dart';
@@ -20,11 +21,13 @@ import '../screens/institute_settings_screen.dart';
 import '../screens/institutes_screen.dart';
 import '../screens/lessons/lessons_screen.dart';
 import '../screens/library_screen.dart';
+import '../screens/oversight_screens.dart';
 import '../screens/registrations_screen.dart';
 import '../screens/reports_screen.dart';
 import '../screens/stats_screen.dart';
 import '../screens/server_backups_screen.dart';
 import '../screens/students_screen.dart';
+import '../screens/system_screens.dart';
 import '../screens/teachers_screen.dart';
 import '../screens/users_screen.dart';
 
@@ -108,12 +111,28 @@ const List<DesktopSection> desktopSections = [
     builder: _stats,
   ),
   DesktopSection(
+    id: 'overview',
+    label: 'مقارنة المعاهد',
+    icon: NzIcons.mosque,
+    group: SectionGroup.overview,
+    permissions: ['institutes.overview'],
+    builder: _overview,
+  ),
+  DesktopSection(
     id: 'attendance',
     label: 'التفقّد',
     icon: NzIcons.attendance,
     group: SectionGroup.circle,
     permissions: ['attendance.view'],
     builder: _attendance,
+  ),
+  DesktopSection(
+    id: 'teacher-attendance',
+    label: 'تفقّد الأساتذة',
+    icon: NzIcons.clock,
+    group: SectionGroup.circle,
+    permissions: ['attendance.amend'],
+    builder: _teacherAttendance,
   ),
   DesktopSection(
     id: 'circles',
@@ -274,6 +293,14 @@ const List<DesktopSection> desktopSections = [
     builder: _registrations,
   ),
   DesktopSection(
+    id: 'messages',
+    label: 'رسائل التواصل',
+    icon: NzIcons.send,
+    group: SectionGroup.institute,
+    permissions: ['institutes.manage'],
+    builder: _messages,
+  ),
+  DesktopSection(
     id: 'conflicts',
     label: 'التعارضات',
     icon: NzIcons.attendance,
@@ -290,6 +317,31 @@ const List<DesktopSection> desktopSections = [
     // المحلّي لملفّ drift: مصدرُ الحقيقة قاعدةُ الخادم لا مخزنُ الجهاز.
     permissions: ['system.debug'],
     builder: _backups,
+  ),
+  // أدواتُ المبرمج التي كانت في اللوحة وحدها.
+  DesktopSection(
+    id: 'devices',
+    label: 'الأجهزة',
+    icon: NzIcons.phone,
+    group: SectionGroup.system,
+    permissions: ['system.debug'],
+    builder: _devices,
+  ),
+  DesktopSection(
+    id: 'change-log',
+    label: 'سجل التغييرات',
+    icon: NzIcons.list,
+    group: SectionGroup.system,
+    permissions: ['system.debug'],
+    builder: _changeLog,
+  ),
+  DesktopSection(
+    id: 'app-releases',
+    label: 'إصدارات التطبيقات',
+    icon: NzIcons.download,
+    group: SectionGroup.system,
+    permissions: ['system.debug'],
+    builder: _releases,
   ),
 ];
 
@@ -364,3 +416,15 @@ Widget _conflicts(BuildContext context) => const ConflictsScreen();
 Widget _registrations(BuildContext context) => const RegistrationsScreen();
 
 Widget _backups(BuildContext context) => const ServerBackupsScreen();
+
+Widget _overview(BuildContext context) => const InstitutesOverviewScreen();
+
+Widget _teacherAttendance(BuildContext context) => const TeacherAttendanceScreen();
+
+Widget _messages(BuildContext context) => const ContactMessagesScreen();
+
+Widget _devices(BuildContext context) => const DevicesScreen();
+
+Widget _changeLog(BuildContext context) => const ChangeLogScreen();
+
+Widget _releases(BuildContext context) => const AppReleasesScreen();

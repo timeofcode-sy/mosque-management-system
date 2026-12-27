@@ -19,6 +19,7 @@ use App\Queries\StudentBadgesQuery;
 use App\Support\ApiScope;
 use App\Support\BadgeForm;
 use App\Support\SyncScope;
+use App\Support\TeacherCircles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,9 +77,11 @@ class BadgeAdminController extends Controller
     public function awards(Request $request): JsonResponse
     {
         $institute = $this->institute($request);
+        $own = TeacherCircles::ids($request->user());
 
         $awards = StudentBadge::query()
-            ->whereHas('student', fn ($query) => $query->where('institute_id', $institute->id))
+            // والأستاذُ يرى منحَ طلاب حلقاته وحدهم، كاللوحة.
+            ->whereHas('student', fn ($query) => TeacherCircles::constrain($query->where('institute_id', $institute->id), $own))
             ->when($request->query('badge'), fn ($query, $uuid) => $query->whereHas('badge', fn ($badge) => $badge->where('uuid', $uuid)))
             ->with(['badge', 'student:id,uuid,first_name,father_name,family_name', 'awardedBy:id,first_name,last_name'])
             ->orderByDesc('awarded_on')
@@ -95,7 +98,10 @@ class BadgeAdminController extends Controller
 
     public function studentBadges(Request $request, string $uuid, StudentBadgesQuery $query): JsonResponse
     {
-        return response()->json(['data' => new BadgeCabinetResource($query->for($this->student($request, $uuid)))]);
+        $student = $this->student($request, $uuid);
+        TeacherCircles::ensureStudent($student);
+
+        return response()->json(['data' => new BadgeCabinetResource($query->for($student))]);
     }
 
     public function award(Request $request, string $uuid, AwardStudentBadge $award): JsonResponse

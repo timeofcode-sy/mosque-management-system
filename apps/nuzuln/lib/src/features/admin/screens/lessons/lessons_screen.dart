@@ -12,7 +12,8 @@ import 'lesson_reports_tab.dart';
 /// ✅ م.12.4 — «الدروس الجماعية» في برنامج الإدارة: ألسنةٌ بحسب الصلاحية.
 ///
 /// - **اليوم** (`lessons.attendance`): دروسُ اليوم وبابُ تسجيلها — بلا شبكة.
-/// - **الدروس** و**التصنيفات** و**التقارير** (`lessons.manage`): الإدارةُ عبر REST، والقراءةُ من المخزن.
+/// - **التقارير** (لأيّهما): قراءةٌ من المخزن، كصفحتها في اللوحة.
+/// - **الدروس** و**التصنيفات** (`lessons.manage`): الإدارةُ عبر REST، والقراءةُ من المخزن.
 /// - **البطاقات** (`student_cards.print`): بطاقاتُ الطلاب ذاتُ رمز QR، PDF يُطبع أو يُشارك.
 class LessonsScreen extends StatelessWidget {
   const LessonsScreen({super.key});
@@ -29,7 +30,7 @@ class LessonsScreen extends StatelessWidget {
       if (canTake) ('اليوم', LessonsDayView(repository: deps.lessons, graceMinutes: snapshot?.lateGraceMinutes ?? 0)),
       if (canManage) ('الدروس', const _LessonsTab()),
       if (canManage) ('التصنيفات', const _CategoriesTab()),
-      if (canManage) ('التقارير', const LessonReportsTab()),
+      if (canManage || canTake) ('التقارير', const LessonReportsTab()),
       if (canPrint) ('البطاقات', const LessonCardsTab()),
     ];
 

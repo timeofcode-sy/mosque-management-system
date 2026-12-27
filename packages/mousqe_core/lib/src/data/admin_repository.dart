@@ -9,6 +9,7 @@ import '../models/institute_plan.dart';
 import '../models/onboarding_step.dart';
 import '../models/workbook_import_report.dart';
 import '../models/mosque_registration.dart';
+import '../models/oversight.dart';
 
 /// صفحةٌ من قائمةٍ يقطّعها الخادم (`data` و`meta`) — 🔄 1.1.0: المستخدمون وبياناتُ الدخول كانا يُجلبان
 /// كاملَين أو أوّلَ عشرين وحدها.
@@ -346,6 +347,47 @@ class AdminRepository {
       _api.updateRegistration(id, {'status': status.name});
 
   Future<void> deleteRegistration(int id) => _api.deleteRegistration(id);
+
+  // ------------------------------------------------- ما كان في اللوحة وحدها
+
+  /// أمينُ المكتبة: إدارةُ مكتبة المعهد العامل لمشرفٍ بعينه.
+  Future<void> setLibrarian(int userId, {required bool grant}) => _api.setLibrarian(userId, {'grant': grant});
+
+  /// كشفُ بيانات الدخول CSV — ملفُّ اللوحة نفسُه.
+  Future<Uint8List> exportCredentials({String? role, String? search}) async =>
+      Uint8List.fromList((await _api.exportCredentials(role, search)).data);
+
+  /// [range]: `week` · `month`.
+  Future<List<InstituteComparison>> loadInstitutesOverview(String range) async =>
+      _list((await _api.institutesOverview(range)).data).map(InstituteComparison.fromJson).toList();
+
+  /// [range]: `week` · `month` · `course`.
+  Future<List<TeacherAttendanceSummary>> loadTeacherAttendance(String range) async =>
+      _list((await _api.teacherAttendance(range)).data).map(TeacherAttendanceSummary.fromJson).toList();
+
+  Future<List<TeacherAttendanceDay>> loadTeacherAttendanceLog(String teacherUuid, String range) async =>
+      _list((await _api.teacherAttendanceLog(teacherUuid, range)).data).map(TeacherAttendanceDay.fromJson).toList();
+
+  Future<RemotePage<ContactMessage>> loadContactMessages({ContactMessageStatus? status, int page = 1}) async =>
+      RemotePage.fromBody((await _api.contactMessages(status?.value, page)).data, ContactMessage.fromJson);
+
+  Future<void> setContactMessageStatus(int id, ContactMessageStatus status) =>
+      _api.updateContactMessage(id, {'status': status.value});
+
+  Future<void> deleteContactMessage(int id) => _api.deleteContactMessage(id);
+
+  Future<RemotePage<SyncedDevice>> loadDevices({int page = 1}) async =>
+      RemotePage.fromBody((await _api.systemDevices(page)).data, SyncedDevice.fromJson);
+
+  /// [operation]: `create` · `update` · `delete`، أو الكلّ.
+  Future<RemotePage<ChangeLogEntry>> loadChangeLog({String? operation, int page = 1}) async =>
+      RemotePage.fromBody((await _api.systemChangeLog(operation, page)).data, ChangeLogEntry.fromJson);
+
+  Future<List<PublishedRelease>> loadAppReleases() async =>
+      _list((await _api.systemAppReleases()).data).map(PublishedRelease.fromJson).toList();
+
+  Future<void> publishAppRelease(String uuid, {required bool published}) =>
+      _api.publishAppRelease(uuid, {'published': published});
 
   // ------------------------------------------------- نسخُ قاعدة الخادم
 

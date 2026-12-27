@@ -35,6 +35,7 @@ class MorePage extends StatelessWidget {
     required this.onSignOut,
     this.subtitle,
     this.entries = const [],
+    this.onAccount,
     this.onAccounts,
     this.otherAccounts = 0,
   });
@@ -46,6 +47,9 @@ class MorePage extends StatelessWidget {
   final String? subtitle;
   final List<MoreEntry> entries;
   final Future<void> Function() onSignOut;
+
+  /// يفتح «حسابي» (الاسمُ والبريد وحذفُ الحساب)؛ `null` يُخفي البند.
+  final VoidCallback? onAccount;
 
   /// 🔄 1.2.0 — يفتح قائمةَ الحسابات المحفوظة على الجهاز للتبديل أو الإضافة؛ `null` يُخفي البند.
   final VoidCallback? onAccounts;
@@ -91,19 +95,27 @@ class MorePage extends StatelessWidget {
               ),
             ),
           ),
-          if (onAccounts != null)
+          if (onAccount != null || onAccounts != null)
             _Group(
               children: [
-                _Tile(
-                  icon: otherAccounts == 0 ? NzIcons.userPlus : NzIcons.review,
-                  label: otherAccounts == 0 ? 'إضافة حساب' : 'تبديل الحساب',
-                  subtitle: otherAccounts == 0
-                      ? 'حسابٌ آخر على هذا الجهاز، تنتقل إليه بلا خروج'
-                      : otherAccounts == 1
-                          ? 'حسابٌ آخر محفوظ على هذا الجهاز'
-                          : '$otherAccounts حساباتٍ أخرى محفوظة على هذا الجهاز',
-                  onTap: onAccounts!,
-                ),
+                if (onAccount != null)
+                  _Tile(
+                    icon: NzIcons.user,
+                    label: 'حسابي',
+                    subtitle: 'اسمك وبريدك وحذف الحساب',
+                    onTap: onAccount!,
+                  ),
+                if (onAccounts != null)
+                  _Tile(
+                    icon: otherAccounts == 0 ? NzIcons.userPlus : NzIcons.review,
+                    label: otherAccounts == 0 ? 'إضافة حساب' : 'تبديل الحساب',
+                    subtitle: otherAccounts == 0
+                        ? 'حسابٌ آخر على هذا الجهاز، تنتقل إليه بلا خروج'
+                        : otherAccounts == 1
+                            ? 'حسابٌ آخر محفوظ على هذا الجهاز'
+                            : '$otherAccounts حساباتٍ أخرى محفوظة على هذا الجهاز',
+                    onTap: onAccounts!,
+                  ),
               ],
             ),
           if (entries.isNotEmpty)

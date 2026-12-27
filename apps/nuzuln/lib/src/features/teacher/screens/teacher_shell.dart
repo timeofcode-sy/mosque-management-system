@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../../../config.dart';
@@ -7,7 +8,9 @@ import 'announcements_screen.dart';
 import 'circles_screen.dart';
 import 'exams_screen.dart';
 import 'sessions_log_screen.dart';
+import '../../../widgets/badge_award_log.dart';
 import '../../../widgets/lessons/lessons_day_view.dart';
+import '../../../screens/account_screen.dart';
 import '../../../screens/accounts_sheet.dart';
 
 /// سطحُ الأستاذ على نمط الطالب ووليّ الأمر: الرئيسية · سجل الجلسات · الاختبارات · الإعلانات · المزيد.
@@ -103,6 +106,15 @@ class _More extends StatelessWidget {
               ),
             )),
           ),
+        if (snapshot?.can('badges.award') ?? false)
+          MoreEntry(
+            icon: NzIcons.medal,
+            label: 'سجل الأوسمة',
+            subtitle: 'أوسمة طلاب حلقاتك، وسحب ما منحته أنت',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => BadgeAwardLogScreen(library: LibraryRepository(apiClient: deps.apiClient)),
+            )),
+          ),
         MoreEntry(
           icon: NzIcons.upload,
           label: 'زامِن الآن',
@@ -111,6 +123,7 @@ class _More extends StatelessWidget {
         ),
       ],
       onSignOut: () => _signOut(context),
+      onAccount: () => openOwnAccount(context, deps.session),
       onAccounts: accountsAction(context),
       otherAccounts: otherAccountsOf(context),
     );

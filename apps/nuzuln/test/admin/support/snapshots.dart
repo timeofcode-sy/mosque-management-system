@@ -13,7 +13,7 @@ class SeededRoles {
   const SeededRoles._();
 
   static const List<String> all = [
-    'institutes.view', 'institutes.manage',
+    'institutes.view', 'institutes.manage', 'institutes.overview',
     'courses.view', 'courses.manage',
     'shifts.manage',
     'circles.view', 'circles.manage',
@@ -50,7 +50,7 @@ class SeededRoles {
   /// مديرُ المعهد مثلَه داخل معهده وحده: لا ينشئ معهداً ولا يبدّل بين المعاهد.
   static final List<String> admin = [
     for (final permission in all)
-      if (permission != 'system.debug' && permission != 'institutes.manage')
+      if (!const {'system.debug', 'institutes.manage', 'institutes.overview'}.contains(permission))
         permission,
   ];
 

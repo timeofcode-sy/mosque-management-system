@@ -108,6 +108,11 @@ class _CoursesTab extends StatelessWidget {
                     label: 'تحرير الدورة',
                     onPressed: () => _edit(context, course),
                   ),
+                  RowAction(
+                    icon: NzIcons.copy,
+                    label: 'نسخ من دورة أخرى',
+                    onPressed: () => _clone(context, course),
+                  ),
                 ],
               )
             : Row(
@@ -121,12 +126,63 @@ class _CoursesTab extends StatelessWidget {
                       child: const Text('اجعلها الجارية'),
                     ),
                   IconButton(
+                    tooltip: 'نسخ من دورة أخرى',
+                    icon: const NzIcon(NzIcons.copy, size: 18),
+                    onPressed: () => _clone(context, course),
+                  ),
+                  IconButton(
+                    tooltip: 'تحرير الدورة',
                     icon: const NzIcon(NzIcons.edit, size: 18),
                     onPressed: () => _edit(context, course),
                   ),
                 ],
               ),
       ),
+    );
+  }
+
+  /// بنيةُ دورةٍ سابقة إلى هذه: الدواماتُ والحلقاتُ وأساتذتُها، بلا طلابٍ ولا تفقّد.
+  Future<void> _clone(BuildContext context, CourseView course) async {
+    final catalog = AppScope.of(context).catalog;
+    final others = [
+      for (final other in await catalog.loadCourses())
+        if (other.uuid != course.uuid) other,
+    ];
+
+    if (!context.mounted) {
+      return;
+    }
+
+    final source = await showDialog<CourseView>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text('نسخ إلى «${course.name}»'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              others.isEmpty
+                  ? 'لا دورةَ أخرى تُنسخ منها.'
+                  : 'اختر الدورة التي تُنسخ منها الدواماتُ والحلقاتُ وأساتذتُها. ولا يُنسخ الطلابُ ولا التفقّد.',
+            ),
+          ),
+          for (final other in others)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(other),
+              child: Text(other.name),
+            ),
+        ],
+      ),
+    );
+
+    if (source == null || !context.mounted) {
+      return;
+    }
+
+    await runConnected(
+      context,
+      () => catalog.cloneCourse(sourceUuid: source.uuid, targetUuid: course.uuid),
+      success: 'نُسخت بنيةُ «${source.name}» إلى «${course.name}».',
     );
   }
 
@@ -273,11 +329,42 @@ class _ShiftsTab extends StatelessWidget {
           '${shift.timeLabel} · ${shift.weekdaysLabel}'
           ' · ${shift.circlesCount} حلقة',
         ),
-        trailing: IconButton(
-          icon: const NzIcon(NzIcons.edit, size: 18),
-          onPressed: () => _edit(context, shift),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'تحرير الدوام',
+              icon: const NzIcon(NzIcons.edit, size: 18),
+              onPressed: () => _edit(context, shift),
+            ),
+            IconButton(
+              tooltip: 'حذف الدوام',
+              icon: const NzIcon(NzIcons.trash, size: 18),
+              onPressed: () => _delete(context, shift),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Future<void> _delete(BuildContext context, ShiftView shift) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'حذف الدوام',
+      message: 'يُحذف دوام «${shift.name}». ولا يُحذف دوامٌ تعمل فيه حلقات.',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    await runConnected(
+      context,
+      () => AppScope.of(context).catalog.deleteShift(shift.uuid),
+      success: 'حُذف الدوام.',
     );
   }
 

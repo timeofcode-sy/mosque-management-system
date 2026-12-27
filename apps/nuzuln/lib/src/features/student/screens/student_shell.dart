@@ -10,6 +10,7 @@ import 'attendance_screen.dart';
 import 'behavior_screen.dart';
 import 'home_screen.dart';
 import 'progress_screen.dart';
+import '../../../screens/account_screen.dart';
 import '../../../screens/accounts_sheet.dart';
 
 /// سطحُ الطالب: خمسةُ ألسنةٍ في الشريط السفلي — الرئيسية · حضوري · حفظي · سلوكي · المزيد.
@@ -119,6 +120,7 @@ class _More extends StatelessWidget {
           ),
       ],
       onSignOut: session.signOut,
+      onAccount: () => openOwnAccount(context, session),
       onAccounts: accountsAction(context),
       otherAccounts: otherAccountsOf(context),
     );

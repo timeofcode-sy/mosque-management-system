@@ -8,6 +8,7 @@ import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
 import '../widgets/connected_action.dart';
 import '../widgets/credentials_dialog.dart';
+import '../widgets/save_file.dart';
 import '../widgets/sync_bar.dart';
 
 /// بطاقاتُ الدخول — ✅ م.6.5، فوق `GET /admin/credentials`.
@@ -41,6 +42,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   /// 🔄 1.1.0 — من لا كلمةَ له بعد في المعهد كلِّه: الزرُّ يظهر حين يوجد أحدٌ ويغيب حين لا يبقى.
   int _pending = 0;
   bool _issuing = false;
+  bool _exporting = false;
 
   @override
   void initState() {
@@ -109,6 +111,38 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     }
   }
 
+  /// كشفُ ما تعرضه القائمة (بفئتها وبحثها) في ملفّ CSV يفتحه Excel.
+  Future<void> _export() async {
+    final deps = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _exporting = true);
+
+    try {
+      final bytes = await deps.admin.exportCredentials(
+        role: _role,
+        search: _search.text.trim().isEmpty ? null : _search.text.trim(),
+      );
+
+      await saveFile(
+        messenger,
+        bytes: bytes,
+        name: 'credentials-${DateTime.now().toIso8601String().substring(0, 10)}.csv',
+        mimeType: 'text/csv',
+        shareTitle: 'حفظ بيانات الدخول',
+        savedMessage: 'حُفظ الكشف',
+      );
+    } on Object catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(isOffline(error) ? 'التصديرُ يحتاج اتصالاً.' : messageFor(error))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final canReset = AppScope.of(context).session.can('credentials.manage');
@@ -124,6 +158,13 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
               tooltip: 'تحديث',
               icon: const NzIcon(NzIcons.review),
               onPressed: _reload,
+            ),
+          if (AppScope.of(context).session.can('credentials.export'))
+            AdaptiveAction(
+              icon: NzIcons.download,
+              label: 'تصدير ملف',
+              busy: _exporting,
+              onPressed: _exporting ? null : _export,
             ),
           if (canReset && _pending > 0)
             AdaptiveAction(

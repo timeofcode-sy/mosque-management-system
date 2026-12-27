@@ -1,15 +1,11 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:mousqe_core/mousqe_core.dart';
-import 'package:mousqe_installer/mousqe_installer.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../config.dart';
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/save_file.dart';
 import '../widgets/sync_bar.dart';
 
 /// النسخ الاحتياطية — تصديرُ قاعدة **الخادم** كاملةً، للمبرمج وحده (`system.debug`)،
@@ -112,35 +108,13 @@ class _ServerBackupsScreenState extends State<ServerBackupsScreen> {
     final deps = AppScope.of(context);
     final bytes = await deps.admin.downloadServerBackup(name);
 
-    if (FileSharer.supported) {
-      final folder = Directory(p.join((await getTemporaryDirectory()).path, 'shared'));
-      await folder.create(recursive: true);
-      final file = File(p.join(folder.path, name));
-      await file.writeAsBytes(bytes, flush: true);
-
-      await const FileSharer().share(
-        file.path,
-        mimeType: 'application/zip',
-        title: 'حفظ نسخة قاعدة البيانات',
-      );
-
-      return;
-    }
-
-    final folder = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
-    final file = File(p.join(folder.path, name));
-    await file.writeAsBytes(bytes, flush: true);
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('حُفظت النسخة: ${file.path}'),
-        action: Platform.isWindows
-            ? SnackBarAction(
-                label: 'إظهار',
-                onPressed: () => Process.run('explorer.exe', ['/select,', file.path]),
-              )
-            : null,
-      ),
+    await saveFile(
+      messenger,
+      bytes: bytes,
+      name: name,
+      mimeType: 'application/zip',
+      shareTitle: 'حفظ نسخة قاعدة البيانات',
+      savedMessage: 'حُفظت النسخة',
     );
   }
 

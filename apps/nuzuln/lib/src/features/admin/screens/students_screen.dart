@@ -4,6 +4,7 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../widgets/adaptive.dart';
+import '../widgets/connected_action.dart';
 import '../widgets/sync_bar.dart';
 import 'student_form_screen.dart';
 import 'student_profile_screen.dart';
@@ -170,6 +171,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                     onOpen: (student) => _openProfile(context, student),
                     onEdit: (student) => _openForm(context, uuid: student.uuid),
                     onTransfer: (student) => _openTransfer(context, student),
+                    onDelete: (student) => _delete(context, student),
                   ),
           );
         },
@@ -239,6 +241,28 @@ class _StudentsScreenState extends State<StudentsScreen> {
     StudentListEntry student,
   ) async {
     await showTransferDialog(context, student: student);
+  }
+
+  /// حذفُ الطالب كزرّ اللوحة — متّصلٌ، فيُسحب أثرُه إلى الأجهزة.
+  Future<void> _delete(BuildContext context, StudentListEntry student) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'حذف الطالب',
+      message:
+          'يُحذف «${student.fullName}» من المعهد ويخرج من حلقته. ومن ترك المعهد فصلُه أو انسحابُه أولى من حذفه.',
+      confirmLabel: 'حذف',
+      destructive: true,
+    );
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    await runConnected(
+      context,
+      () => AppScope.of(context).catalog.deleteStudent(student.uuid),
+      success: 'حُذف الطالب.',
+    );
   }
 }
 
@@ -636,6 +660,7 @@ class _StudentTable extends StatelessWidget {
     required this.onOpen,
     required this.onEdit,
     required this.onTransfer,
+    required this.onDelete,
     this.resetKey,
   });
 
@@ -646,6 +671,7 @@ class _StudentTable extends StatelessWidget {
   final ValueChanged<StudentListEntry> onOpen;
   final ValueChanged<StudentListEntry> onEdit;
   final ValueChanged<StudentListEntry> onTransfer;
+  final ValueChanged<StudentListEntry> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -675,6 +701,13 @@ class _StudentTable extends StatelessWidget {
                 icon: NzIcons.review,
                 label: 'نقل إلى حلقة أخرى',
                 onPressed: () => onTransfer(student),
+              ),
+            if (canManage && !student.pending)
+              RowAction(
+                icon: NzIcons.trash,
+                label: 'حذف الطالب',
+                destructive: true,
+                onPressed: () => onDelete(student),
               ),
           ],
         ),
@@ -729,6 +762,12 @@ class _StudentTable extends StatelessWidget {
                 tooltip: 'نقل إلى حلقة أخرى',
                 icon: const NzIcon(NzIcons.review, size: 18),
                 onPressed: () => onTransfer(student),
+              ),
+            if (canManage && !student.pending)
+              IconButton(
+                tooltip: 'حذف الطالب',
+                icon: const NzIcon(NzIcons.trash, size: 18),
+                onPressed: () => onDelete(student),
               ),
           ],
         ),
@@ -821,7 +860,7 @@ class _Row extends StatelessWidget {
         Expanded(flex: 4, child: name),
         Expanded(flex: 3, child: circle),
         Expanded(flex: 2, child: phone),
-        SizedBox(width: 104, child: actions),
+        SizedBox(width: 152, child: actions),
       ],
     );
   }

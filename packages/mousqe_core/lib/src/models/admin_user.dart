@@ -37,6 +37,9 @@ abstract class AdminUser with _$AdminUser {
 
     /// إذنُ مشرف المعاهد بإدارة معاهده (وإلا فاطّلاعٌ فقط) — يمنحه المبرمج.
     @Default(true) bool managesInstitutes,
+
+    /// أمينُ المكتبة في المعهد العامل.
+    @Default(false) bool isLibrarian,
   }) = _AdminUser;
 
   const AdminUser._();

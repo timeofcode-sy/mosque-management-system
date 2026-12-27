@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Actions\RevokeStudentBadge;
 use App\Models\StudentBadge;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -37,6 +38,8 @@ class StudentBadgeResource extends JsonResource
             'awarded_on' => $this->awarded_on?->toDateString(),
             'automatic' => $this->awarded_by === null,
             'awarded_by' => $this->whenLoaded('awardedBy', fn () => $this->awardedBy?->name),
+            // أيسحبه صاحبُ الطلب؟ — قاعدةُ RevokeStudentBadge نفسُها، فلا يعرض التطبيقُ زرّاً يُرفض.
+            'revocable' => RevokeStudentBadge::allows($this->resource, $request->user()),
         ];
     }
 }

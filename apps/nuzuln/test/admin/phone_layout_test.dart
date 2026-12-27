@@ -609,8 +609,9 @@ void main() {
     expect(find.text('معهد النور'), findsWidgets);
     await shot(tester, '02-more');
 
-    await reveal(tester, find.text('تسجيل الخروج'));
+    await reveal(tester, find.text('بيانات المعهد'));
     expect(find.text('بيانات المعهد'), findsOneWidget);
+    await reveal(tester, find.text('تسجيل الخروج'));
     expect(find.text('تسجيل الخروج'), findsOneWidget);
     await shot(tester, '03-more-bottom');
 

@@ -28,6 +28,7 @@ export 'src/models/recitation_log_entry.dart';
 export 'src/models/student.dart';
 export 'src/models/student_behavior.dart';
 export 'src/models/mosque_registration.dart';
+export 'src/models/oversight.dart';
 export 'src/models/points_settings.dart';
 export 'src/models/prayer_zone.dart';
 export 'src/models/student_point.dart';

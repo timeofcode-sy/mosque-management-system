@@ -836,6 +836,64 @@ abstract class ApiClient {
   @DELETE('/admin/registrations/{id}')
   Future<HttpResponse<dynamic>> deleteRegistration(@Path('id') int id);
 
+  // ---------------------------------------------------------------- ما كان في اللوحة وحدها
+
+  @PUT('/auth/account')
+  Future<HttpResponse<dynamic>> updateOwnAccount(@Body() Map<String, dynamic> body);
+
+  @DELETE('/auth/account')
+  Future<HttpResponse<dynamic>> deleteOwnAccount(@Body() Map<String, dynamic> body);
+
+  @DELETE('/admin/students/{uuid}')
+  Future<HttpResponse<dynamic>> deleteStudent(@Path('uuid') String uuid);
+
+  @DELETE('/admin/shifts/{uuid}')
+  Future<HttpResponse<dynamic>> deleteShift(@Path('uuid') String uuid);
+
+  /// `{source_uuid}` — ينسخ دواماتِ الدورة المصدر وحلقاتِها وأساتذتها.
+  @POST('/admin/courses/{uuid}/clone')
+  Future<HttpResponse<dynamic>> cloneCourse(@Path('uuid') String uuid, @Body() Map<String, dynamic> body);
+
+  @PUT('/admin/users/{id}/librarian')
+  Future<HttpResponse<dynamic>> setLibrarian(@Path('id') int id, @Body() Map<String, dynamic> body);
+
+  @GET('/admin/credentials/export')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> exportCredentials(@Query('role') String? role, @Query('q') String? search);
+
+  @GET('/admin/badges/awards')
+  Future<HttpResponse<dynamic>> badgeAwardLog(@Query('page') int page, @Query('per_page') int perPage);
+
+  @GET('/admin/institutes-overview')
+  Future<HttpResponse<dynamic>> institutesOverview(@Query('range') String range);
+
+  @GET('/admin/teacher-attendance')
+  Future<HttpResponse<dynamic>> teacherAttendance(@Query('range') String range);
+
+  @GET('/admin/teacher-attendance/{uuid}')
+  Future<HttpResponse<dynamic>> teacherAttendanceLog(@Path('uuid') String uuid, @Query('range') String range);
+
+  @GET('/admin/contact-messages')
+  Future<HttpResponse<dynamic>> contactMessages(@Query('status') String? status, @Query('page') int page);
+
+  @PUT('/admin/contact-messages/{id}')
+  Future<HttpResponse<dynamic>> updateContactMessage(@Path('id') int id, @Body() Map<String, dynamic> body);
+
+  @DELETE('/admin/contact-messages/{id}')
+  Future<HttpResponse<dynamic>> deleteContactMessage(@Path('id') int id);
+
+  @GET('/admin/system/devices')
+  Future<HttpResponse<dynamic>> systemDevices(@Query('page') int page);
+
+  @GET('/admin/system/change-log')
+  Future<HttpResponse<dynamic>> systemChangeLog(@Query('operation') String? operation, @Query('page') int page);
+
+  @GET('/admin/system/app-releases')
+  Future<HttpResponse<dynamic>> systemAppReleases();
+
+  @PUT('/admin/system/app-releases/{uuid}')
+  Future<HttpResponse<dynamic>> publishAppRelease(@Path('uuid') String uuid, @Body() Map<String, dynamic> body);
+
   // ---------------------------------------------------------------- نسخُ قاعدة الخادم
 
   /// أرشيفاتُ مجلَّد النسخ على الخادم — للمبرمج وحده (`system.debug`).

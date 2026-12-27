@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mousqe_core/mousqe_core.dart';
 import 'package:mousqe_ui/mousqe_ui.dart';
 
+import '../../../screens/account_screen.dart';
 import '../../../screens/accounts_sheet.dart';
 import '../config.dart';
 import '../di/app_scope.dart';
@@ -774,6 +775,11 @@ class _AccountFooter extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             ?switchAccount,
+            IconButton(
+              tooltip: 'حسابي',
+              icon: const NzIcon(NzIcons.user, size: 22),
+              onPressed: () => openOwnAccount(context, session),
+            ),
             const AboutMenuButton(app: AdminConfig.about),
             IconButton(
               tooltip: 'خروج — ${snapshot?.userName ?? ''}',
@@ -785,30 +791,35 @@ class _AccountFooter extends StatelessWidget {
       );
     }
 
-    return ListTile(
-      dense: true,
-      leading: const NzIcon(NzIcons.user),
-      title: Text(
-        snapshot?.userName ?? '',
-        style: theme.textTheme.bodyMedium,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        snapshot?.roles.join(' · ') ?? '',
-        style: theme.textTheme.labelSmall,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ?switchAccount,
-          const AboutMenuButton(app: AdminConfig.about),
-          IconButton(
-            tooltip: 'خروج',
-            icon: const NzIcon(NzIcons.logout, size: 18),
-            onPressed: () => confirmAndSignOut(context),
-          ),
-        ],
+    // سطحٌ شفّاف: القائمةُ ملوَّنة، وتموّجُ اللمس يُرسم على أقرب Material.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        dense: true,
+        leading: const NzIcon(NzIcons.user),
+        title: Text(
+          snapshot?.userName ?? '',
+          style: theme.textTheme.bodyMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          snapshot?.roles.join(' · ') ?? '',
+          style: theme.textTheme.labelSmall,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () => openOwnAccount(context, session),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ?switchAccount,
+            const AboutMenuButton(app: AdminConfig.about),
+            IconButton(
+              tooltip: 'خروج',
+              icon: const NzIcon(NzIcons.logout, size: 18),
+              onPressed: () => confirmAndSignOut(context),
+            ),
+          ],
+        ),
       ),
     );
   }

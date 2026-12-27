@@ -445,6 +445,16 @@ class CatalogRepository {
     'role': role,
   });
 
+  /// الخادمُ يرفض حذفَ دوامٍ تعمل فيه حلقات.
+  Future<void> deleteShift(String uuid) => _api.deleteShift(uuid);
+
+  /// دواماتُ [sourceUuid] وحلقاتُها وأساتذتُها إلى [targetUuid] — بلا تسجيلاتٍ ولا تفقّد.
+  Future<void> cloneCourse({required String sourceUuid, required String targetUuid}) =>
+      _api.cloneCourse(targetUuid, {'source_uuid': sourceUuid});
+
+  /// حذفُ طالبٍ وخروجُه من حلقته — متّصلٌ لأنه لا يُتراجع عنه من التطبيق.
+  Future<void> deleteStudent(String uuid) => _api.deleteStudent(uuid);
+
   /// إنهاءُ إسناد الأستاذ اليوم — ويبقى تفقّدُه السابق منسوباً إليه.
   Future<void> unassignCircleTeacher({
     required String courseCircleUuid,

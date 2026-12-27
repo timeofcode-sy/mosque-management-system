@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../media/image_preparation.dart';
 import '../models/badges.dart';
 import '../models/library.dart';
+import '../models/oversight.dart';
 
 /// صفحةٌ من قائمةٍ طويلة، وهل بعدها صفحة.
 typedef LibraryPage<T> = ({List<T> items, bool hasMore});
@@ -225,6 +226,10 @@ class LibraryRepository {
   /// آخرُ مئةٍ نالوا هذه الشارة.
   Future<List<BadgeAward>> awardsOf(String badgeUuid) async =>
       [for (final row in _list((await _api.badgeAwards(badgeUuid, 100)).data)) BadgeAward.fromJson(row)];
+
+  /// سجلُّ المنح في المعهد كلِّه، الأحدثُ أولاً.
+  Future<RemotePage<BadgeAward>> awardLog({int page = 1}) async =>
+      RemotePage.fromBody((await _api.badgeAwardLog(page, 30)).data, BadgeAward.fromJson);
 
   Future<BadgeCabinet> cabinetOf(String studentUuid) async =>
       BadgeCabinet.fromJson(_data(await _api.adminStudentBadges(studentUuid)));

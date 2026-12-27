@@ -66,6 +66,9 @@ abstract class BadgeAward with _$BadgeAward {
     String? awardedOn,
     @Default(true) bool automatic,
     String? awardedBy,
+
+    /// أيسحبه صاحبُ الجلسة؟ — يقوله الخادم.
+    @Default(false) bool revocable,
   }) = _BadgeAward;
 
   factory BadgeAward.fromJson(Map<String, dynamic> json) => _$BadgeAwardFromJson(json);
