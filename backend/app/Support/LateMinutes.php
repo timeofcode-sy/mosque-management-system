@@ -22,12 +22,15 @@ class LateMinutes
     /**
      * الدقائق، أو null حين لا مرجع يُقاس عليه.
      *
-     * ثلاث حالات تعود null قصداً:
+     * ثلاث حالات تعود null قصداً، فيكتبها الأستاذُ بيده:
      * 1. لا دوام للحلقة (بيانات ناقصة) — لا مرجع أصلاً.
      * 2. زمن التسجيل من **يوم غير يوم الجلسة**: التفقّد الرجعي لتاريخٍ ماضٍ يُسجَّل اليوم،
      *    فالفرق بينه وبين بداية دوام ذلك اليوم أيامٌ لا دقائق. رقمٌ بلا معنى، وتركُه
      *    فارغاً أصدق من ملئه بعددٍ خيالي.
-     * 3. الطالب وصل قبل بداية الدوام أو معها ⇒ صفر لا سالب.
+     * 3. سُجّل بعد انتهاء الدوام: الأستاذُ يُدخل تفقّدَه متأخراً لا الطالبُ جاء بعد انصراف الحلقة —
+     *    كان الفرقُ يُكتب تأخيراً بمئات الدقائق.
+     *
+     * والطالب وصل قبل بداية الدوام أو معها ⇒ صفر لا سالب.
      */
     public static function forSession(AttendanceSession $session, ?CarbonInterface $recordedAt = null): ?int
     {
@@ -47,10 +50,14 @@ class LateMinutes
             return null;
         }
 
-        // بدايةُ دوام **ذلك اليوم**: ساعةٌ ثابتة، أو صلاةٌ تتبدّل كل يوم (ShiftSchedule).
-        $start = Carbon::parse($sessionDate)->startOfDay()->addMinutes(ShiftSchedule::startMinutes($shift, $sessionDate));
+        $end = ShiftSchedule::endMinutes($shift, $sessionDate);
+        $begin = ShiftSchedule::startMinutes($shift, $sessionDate);
 
-        return max(0, (int) floor($start->diffInMinutes($recordedAt, absolute: false)));
+        // بدايةُ دوام **ذلك اليوم**: ساعةٌ ثابتة، أو صلاةٌ تتبدّل كل يوم (ShiftSchedule).
+        $start = Carbon::parse($sessionDate)->startOfDay()->addMinutes($begin);
+        $minutes = max(0, (int) floor($start->diffInMinutes($recordedAt, absolute: false)));
+
+        return $end > $begin && $minutes > $end - $begin ? null : $minutes;
     }
 
     /**

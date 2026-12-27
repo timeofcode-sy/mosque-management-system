@@ -169,7 +169,7 @@ new #[Title('الواصفات المخصّصة')] class extends Component {
                                     <flux:menu>
                                         <flux:menu.item wire:click="edit('{{ $field->uuid }}')" icon="pencil">تعديل</flux:menu.item>
                                         <flux:menu.separator />
-                                        <flux:menu.item wire:click="delete('{{ $field->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
+                                        <flux:menu.item wire:click="delete('{{ $field->uuid }}')" wire:confirm="حذف الواصفة «{{ $field->label }}»؟ تختفي من الاستمارات مع قيمها." icon="trash" variant="danger">حذف</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>

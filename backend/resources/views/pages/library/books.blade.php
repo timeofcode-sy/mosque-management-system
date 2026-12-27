@@ -387,7 +387,7 @@ new #[Title('فهرس المكتبة')] class extends Component {
                 <flux:checkbox wire:model="shelfForm.is_reference" label="مرجعيّ (كتبه للمطالعة الداخلية افتراضياً)" />
                 <div class="flex justify-between gap-2">
                     @if ($shelfEditingId)
-                        <flux:button wire:click="deleteShelf({{ $shelfEditingId }})" variant="danger" icon="trash">حذف</flux:button>
+                        <flux:button wire:click="deleteShelf({{ $shelfEditingId }})" wire:confirm="حذف هذا التصنيف من المكتبة؟" variant="danger" icon="trash">حذف</flux:button>
                     @endif
                     <div class="ms-auto flex gap-2">
                         <flux:modal.close><flux:button variant="ghost">إلغاء</flux:button></flux:modal.close>

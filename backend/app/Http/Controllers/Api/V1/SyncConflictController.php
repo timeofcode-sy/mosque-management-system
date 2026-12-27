@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\SyncConflictResource;
 use App\Models\SyncConflict;
 use App\Support\ApiScope;
+use App\Support\ConflictPresenter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ use RuntimeException;
  */
 class SyncConflictController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ConflictPresenter $presenter): JsonResponse
     {
         $validated = $request->validate([
             'status' => ['nullable', 'in:pending,reviewed,all'],
@@ -40,6 +41,9 @@ class SyncConflictController extends Controller
             ->latest('id')
             ->limit(200)
             ->get();
+
+        $presented = $presenter->describe($conflicts);
+        $conflicts->each(fn (SyncConflict $conflict) => $conflict->setRelation('presented', $presented[$conflict->id]));
 
         return response()->json(['data' => SyncConflictResource::collection($conflicts)]);
     }

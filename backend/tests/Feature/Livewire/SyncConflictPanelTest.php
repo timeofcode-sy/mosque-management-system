@@ -76,8 +76,13 @@ class SyncConflictPanelTest extends TestCase
         $this->assignRole($supervisor, 'supervisor');
         $this->actingAs($supervisor)->withSession(['institute_id' => $this->institute->id]);
 
-        /** الجدول يقصّ المعرّف إلى 13 محرفاً، فالمقارنة على المقصوص لا على الكامل */
-        Livewire::test('pages::system.sync-conflicts')->assertSee(Str::limit($this->attendance->uuid, 13));
+        // يُعرض الصاحبُ والاختلافُ بالعربية لا أسماءُ الجداول والمعرّفات.
+        Livewire::test('pages::system.sync-conflicts')
+            ->assertSee('تفقّد طالب')
+            ->assertSee($this->attendance->student->full_name)
+            ->assertSee(AttendanceStatus::Present->label())
+            ->assertDontSee('attendances')
+            ->assertDontSee('server_wins');
     }
 
     /**
@@ -98,7 +103,9 @@ class SyncConflictPanelTest extends TestCase
         ]);
 
         Livewire::test('pages::system.sync-conflicts')
-            ->assertSee('رُفضت: لا يوجد تسجيل جارٍ')
+            ->assertSee('نقل طالب')
+            ->assertSee($student->full_name)
+            ->assertSee('لا يوجد تسجيل جارٍ')
             ->call('overturn', $rejected->uuid)
             ->assertHasNoErrors();
 
@@ -115,7 +122,7 @@ class SyncConflictPanelTest extends TestCase
     {
         $other = $this->conflictInAnotherInstitute();
 
-        Livewire::test('pages::system.sync-conflicts')->assertDontSee(Str::limit($other->row_uuid, 13));
+        Livewire::test('pages::system.sync-conflicts')->assertDontSee($other->uuid);
 
         // المطلوب: لا يُعثر عليه أصلاً — لا رفضٌ بعد قراءته. ولايفواير (4.4.5+) يجيب
         // `ModelNotFoundException` في فعلٍ بـ404 بدل أن يمرّر الاستثناء.

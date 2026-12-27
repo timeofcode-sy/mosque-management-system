@@ -94,6 +94,16 @@ class LateMinutesTest extends TestCase
     }
 
     /**
+     * تفقّدٌ يُدخَل ليلاً لحلقةٍ انصرفت صباحاً: الوقتُ وقتُ الإدخال لا وصولُ الطالب.
+     */
+    public function test_a_take_after_the_shift_ended_records_no_phantom_lateness(): void
+    {
+        $this->courseCircle->shift->update(['ends_at' => '10:00']);
+
+        $this->assertSame(0, $this->take(recordedAt: '2026-09-08 23:30:00')->late_minutes);
+    }
+
+    /**
      * دوامٌ «بعد العشاء بربع ساعة»: مرجعُ التأخير عشاءُ ذلك اليوم لا ساعةٌ ثابتة.
      */
     public function test_a_prayer_anchored_shift_measures_lateness_from_that_days_prayer(): void

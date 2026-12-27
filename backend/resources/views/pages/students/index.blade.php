@@ -291,7 +291,7 @@ new #[Title('الطلاب')] class extends Component {
         $student->delete();
 
         unset($this->result);
-        Flux::toast(variant: 'success', text: 'حُذف الطالب — بياناته قابلة للاسترجاع.');
+        Flux::toast(variant: 'success', text: 'حُذف الطالب، ويبقى سجلُّ حضوره وتسميعه محفوظاً.');
     }
 }; ?>
 
@@ -475,7 +475,7 @@ new #[Title('الطلاب')] class extends Component {
                                         <flux:menu.item :href="route('students.show', $student)" wire:navigate icon="identification">الملف</flux:menu.item>
                                         <flux:menu.item :href="route('students.edit', $student)" wire:navigate icon="pencil">تعديل</flux:menu.item>
                                         <flux:menu.separator />
-                                        <flux:menu.item wire:click="delete('{{ $student->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
+                                        <flux:menu.item wire:click="delete('{{ $student->uuid }}')" wire:confirm="حذف الطالب «{{ $student->full_name }}»؟ يُزال من القوائم وحلقته، ويبقى سجلُّه محفوظاً." icon="trash" variant="danger">حذف</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>

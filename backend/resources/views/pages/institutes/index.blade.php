@@ -222,7 +222,7 @@ new #[Title('المعاهد')] class extends Component {
                                             {{ $institute->is_active ? 'تعطيل' : 'تفعيل' }}
                                         </flux:menu.item>
                                         <flux:menu.separator />
-                                        <flux:menu.item wire:click="delete('{{ $institute->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
+                                        <flux:menu.item wire:click="delete('{{ $institute->uuid }}')" wire:confirm="حذف معهد «{{ $institute->name }}»؟ لا يدخله أحدٌ بعد حذفه." icon="trash" variant="danger">حذف</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>

@@ -4,6 +4,7 @@ use App\Actions\OverturnSyncConflict;
 use App\Actions\ReviewSyncConflict;
 use App\Concerns\InteractsWithInstitute;
 use App\Models\SyncConflict;
+use App\Support\ConflictPresenter;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -67,6 +68,15 @@ new #[Title('تعارضات المزامنة')] class extends Component {
             ->unless(auth()->user()?->can('system.debug'), fn ($query) => $query->where('institute_id', $this->institute?->id));
     }
 
+    /**
+     * @return array<int, array{title: string, subject: string, device: ?string, differences: list<array{label: string, server: string, client: string}>}>
+     */
+    #[Computed]
+    public function presented(): array
+    {
+        return app(ConflictPresenter::class)->describe($this->conflicts->getCollection());
+    }
+
     #[Computed]
     public function inspected(): ?SyncConflict
     {
@@ -88,7 +98,7 @@ new #[Title('تعارضات المزامنة')] class extends Component {
     {
         $review->handle($this->find($uuid), auth()->user());
 
-        unset($this->conflicts);
+        unset($this->conflicts, $this->presented);
         Flux::toast(variant: 'success', text: 'أُبقيت قيمة الخادم، وعُلّم التعارض مراجَعاً.');
     }
 
@@ -114,7 +124,7 @@ new #[Title('تعارضات المزامنة')] class extends Component {
             return;
         }
 
-        unset($this->conflicts, $this->inspected);
+        unset($this->conflicts, $this->presented, $this->inspected);
         Flux::modal('conflict-payload')->close();
         Flux::toast(variant: 'success', text: 'اعتُمدت قيمة الجهاز، وسجِّل التغيير للأجهزة.');
     }
@@ -144,9 +154,8 @@ new #[Title('تعارضات المزامنة')] class extends Component {
         @else
             <flux:table :paginate="$this->conflicts">
                 <flux:table.columns>
-                    <flux:table.column>الجدول</flux:table.column>
-                    <flux:table.column>الصفّ</flux:table.column>
-                    <flux:table.column>القرار</flux:table.column>
+                    <flux:table.column>ما تعارض</flux:table.column>
+                    <flux:table.column>الاختلاف</flux:table.column>
                     <flux:table.column>الجهاز</flux:table.column>
                     <flux:table.column>وقع في</flux:table.column>
                     <flux:table.column>المراجعة</flux:table.column>
@@ -155,17 +164,25 @@ new #[Title('تعارضات المزامنة')] class extends Component {
 
                 <flux:table.rows>
                     @foreach ($this->conflicts as $conflict)
+                        @php($row = $this->presented[$conflict->id])
                         <flux:table.row :key="$conflict->id">
-                            <flux:table.cell class="latin-numerals">{{ $conflict->table_name }}</flux:table.cell>
-                            <flux:table.cell class="latin-numerals text-xs">{{ Str::limit($conflict->row_uuid, 13) }}</flux:table.cell>
                             <flux:table.cell>
+                                <div class="font-medium">{{ $row['title'] }}</div>
+                                <flux:text size="sm" class="whitespace-normal">{{ $row['subject'] }}</flux:text>
+                            </flux:table.cell>
+                            <flux:table.cell class="whitespace-normal">
                                 @if ($conflict->resolution === 'rejected')
-                                    <flux:badge size="sm" color="red" title="{{ $conflict->server_payload['reason'] ?? '' }}">رُفضت: {{ Str::limit($conflict->server_payload['reason'] ?? '', 40) }}</flux:badge>
+                                    <flux:badge size="sm" color="red">رفضها الخادم</flux:badge>
+                                    <flux:text size="sm">{{ $conflict->server_payload['reason'] ?? '' }}</flux:text>
                                 @else
-                                    <span class="latin-numerals">{{ $conflict->resolution }}</span>
+                                    @forelse ($row['differences'] as $difference)
+                                        <flux:text size="sm">{{ $difference['label'] }}: <bdi>{{ $difference['server'] }}</bdi> في الخادم، <bdi>{{ $difference['client'] }}</bdi> في الجهاز</flux:text>
+                                    @empty
+                                        <flux:text size="sm">لا فرق بين القيمتين</flux:text>
+                                    @endforelse
                                 @endif
                             </flux:table.cell>
-                            <flux:table.cell class="latin-numerals text-xs">{{ Str::limit((string) $conflict->device_uuid, 13) ?: '—' }}</flux:table.cell>
+                            <flux:table.cell>{{ $row['device'] ?? '—' }}</flux:table.cell>
                             <flux:table.cell class="latin-numerals">{{ $conflict->created_at?->format('Y-m-d H:i') }}</flux:table.cell>
                             <flux:table.cell>
                                 @if ($conflict->resolved_at)
@@ -175,12 +192,12 @@ new #[Title('تعارضات المزامنة')] class extends Component {
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell>
-                                <div class="flex gap-1">
-                                    <flux:button wire:click="inspect('{{ $conflict->uuid }}')" size="sm" variant="subtle" icon="eye" title="عرض الحمولتين" />
+                                <div class="flex flex-wrap gap-1">
+                                    <flux:button wire:click="inspect('{{ $conflict->uuid }}')" size="sm" variant="ghost" icon="eye">التفاصيل</flux:button>
 
                                     @unless ($conflict->resolved_at)
-                                        <flux:button wire:click="markReviewed('{{ $conflict->uuid }}')" size="sm" variant="subtle" icon="check" title="أبقِ قيمة الخادم" />
-                                        <flux:button wire:click="overturn('{{ $conflict->uuid }}')" wire:confirm="ستُعتمد قيمة الجهاز بدل قيمة الخادم، ويصل التغيير كلَّ الأجهزة. متابعة؟" size="sm" variant="subtle" icon="arrow-uturn-left" title="اعتمِد قيمة الجهاز" />
+                                        <flux:button wire:click="markReviewed('{{ $conflict->uuid }}')" size="sm" variant="ghost" icon="check">أبقِ قيمة الخادم</flux:button>
+                                        <flux:button wire:click="overturn('{{ $conflict->uuid }}')" wire:confirm="ستُعتمد قيمة الجهاز بدل قيمة الخادم، ويصل التغيير كلَّ الأجهزة. متابعة؟" size="sm" variant="ghost" icon="arrow-uturn-left">اعتمِد قيمة الجهاز</flux:button>
                                     @endunless
                                 </div>
                             </flux:table.cell>
@@ -193,24 +210,48 @@ new #[Title('تعارضات المزامنة')] class extends Component {
 
     <flux:modal name="conflict-payload" class="w-full max-w-3xl">
         <div class="space-y-4">
-            <flux:heading size="lg">حمولتا التعارض</flux:heading>
+            <flux:heading size="lg">تفاصيل التعارض</flux:heading>
 
             @if ($this->inspected?->resolution === 'rejected')
                 <flux:text>عمليةٌ من جهازٍ رفضها الخادم فخرجت من طابوره. «اعتمِد قيمة الجهاز» يعيد تطبيقَها بعد أن تصلح سببَها، و«أبقِ قيمة الخادم» يتخلّى عنها.</flux:text>
             @endif
 
-            @if ($this->inspected)
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <div>
-                        <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'سبب الرفض' : 'قيمة الخادم (الفائزة)' }}</flux:heading>
-                        <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->server_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                    </div>
-                    <div>
-                        <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'العملية كما أرسلها الجهاز' : 'قيمة الجهاز (المرفوضة)' }}</flux:heading>
-                        <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->client_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                    </div>
-                </div>
+            @if ($this->inspected && $this->inspected->resolution !== 'rejected')
+                <flux:table>
+                    <flux:table.columns>
+                        <flux:table.column>الحقل</flux:table.column>
+                        <flux:table.column>قيمة الخادم</flux:table.column>
+                        <flux:table.column>قيمة الجهاز</flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @foreach ($this->presented[$this->inspected->id]['differences'] ?? [] as $difference)
+                            <flux:table.row :key="$difference['label']">
+                                <flux:table.cell>{{ $difference['label'] }}</flux:table.cell>
+                                <flux:table.cell><bdi>{{ $difference['server'] }}</bdi></flux:table.cell>
+                                <flux:table.cell><bdi>{{ $difference['client'] }}</bdi></flux:table.cell>
+                            </flux:table.row>
+                        @endforeach
+                    </flux:table.rows>
+                </flux:table>
+            @elseif ($this->inspected)
+                <flux:text>{{ $this->inspected->server_payload['reason'] ?? '' }}</flux:text>
             @endif
+
+            {{-- الحمولةُ الخام أداةُ تشخيصٍ للمبرمج وحده. --}}
+            @can('system.debug')
+                @if ($this->inspected)
+                    <div class="grid gap-4 lg:grid-cols-2">
+                        <div>
+                            <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'سبب الرفض' : 'قيمة الخادم (الفائزة)' }}</flux:heading>
+                            <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->server_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                        </div>
+                        <div>
+                            <flux:heading size="sm">{{ $this->inspected->resolution === 'rejected' ? 'العملية كما أرسلها الجهاز' : 'قيمة الجهاز (المرفوضة)' }}</flux:heading>
+                            <pre dir="ltr" class="latin-numerals mt-2 max-h-80 overflow-auto rounded-lg bg-sunken p-3 text-xs">{{ json_encode($this->inspected->client_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                        </div>
+                    </div>
+                @endif
+            @endcan
 
             <div class="flex items-center gap-2">
                 @if ($this->inspected && ! $this->inspected->resolved_at)

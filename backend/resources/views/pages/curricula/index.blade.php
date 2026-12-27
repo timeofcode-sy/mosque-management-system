@@ -399,7 +399,7 @@ new #[Title('المناهج')] class extends Component
                                 <button type="button" wire:click="editItem('{{ $item->uuid }}')" class="cursor-pointer">
                                     {{ $item->name }}@if ($countLabel)<span class="latin-numerals text-muted"> · {{ $countLabel }}</span>@endif
                                 </button>
-                                <flux:badge.close wire:click="deleteItem('{{ $item->uuid }}')" />
+                                <flux:badge.close wire:click="deleteItem('{{ $item->uuid }}')" wire:confirm="حذف «{{ $item->name }}» من المنهج؟" />
                             @endif
                         </flux:badge>
                     @empty

@@ -453,7 +453,7 @@ new #[Title('المستخدمون')] class extends Component {
     <div class="flex flex-wrap items-end gap-4">
         <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="ابحث بالاسم أو البريد" class="sm:max-w-xs" />
 
-        <flux:select wire:model.live="role" placeholder="كل الأدوار" class="sm:max-w-40">
+        <flux:select wire:model.live="role" aria-label="الدور" class="sm:max-w-40">
             <flux:select.option value="">كل الأدوار</flux:select.option>
             @foreach (\App\Enums\PanelRole::cases() as $panelRole)
                 @continue(! in_array($panelRole, \App\Support\AccountAdministration::visibleRoles(auth()->user()), true))
@@ -544,6 +544,7 @@ new #[Title('المستخدمون')] class extends Component {
                                             <flux:menu.item
                                                 wire:key="revoke-{{ $user->id }}-{{ $assignment['role'] }}-{{ $assignment['institute_id'] }}"
                                                 wire:click="revoke({{ $user->id }}, '{{ $assignment['role'] }}', {{ $assignment['institute_id'] }})"
+                                                wire:confirm="سحبُ هذا الدور من {{ $user->name }}؟"
                                                 icon="x-mark"
                                                 variant="danger"
                                             >

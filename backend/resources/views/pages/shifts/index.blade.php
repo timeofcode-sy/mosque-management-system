@@ -176,7 +176,7 @@ new #[Title('أوقات الدوام')] class extends Component {
                             <flux:button icon="ellipsis-horizontal" size="sm" variant="subtle" />
                             <flux:menu>
                                 <flux:menu.item wire:click="edit('{{ $shift->uuid }}')" icon="pencil">تعديل</flux:menu.item>
-                                <flux:menu.item wire:click="delete('{{ $shift->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
+                                <flux:menu.item wire:click="delete('{{ $shift->uuid }}')" wire:confirm="حذف وقت الدوام «{{ $shift->name }}»؟" icon="trash" variant="danger">حذف</flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
                     </div>

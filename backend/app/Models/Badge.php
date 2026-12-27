@@ -48,6 +48,13 @@ class Badge extends Model implements Syncable
         'calendar', 'clock', 'certificate', 'flame', 'voice', 'lightbulb',
     ];
 
+    /** أسماؤها العربية — نفسُها في تطبيق الإدارة (BadgeForm.icons). */
+    public const ICON_LABELS = [
+        'medal' => 'وسام', 'trophy' => 'كأس', 'star' => 'نجمة', 'crown' => 'تاج', 'mushaf' => 'مصحف',
+        'book' => 'كتاب', 'bookshelf' => 'رفّ كتب', 'heart' => 'قلب', 'hand' => 'يد', 'calendar' => 'تقويم',
+        'clock' => 'ساعة', 'certificate' => 'شهادة', 'flame' => 'شعلة', 'voice' => 'صوت', 'lightbulb' => 'مصباح',
+    ];
+
     /**
      * @return array<string, string>
      */

@@ -216,7 +216,7 @@ new #[Title('الشارات')] class extends Component {
             <div class="grid gap-4 sm:grid-cols-3">
                 <flux:select wire:model="form.icon" label="الأيقونة">
                     @foreach (Badge::ICONS as $icon)
-                        <flux:select.option value="{{ $icon }}">{{ $icon }}</flux:select.option>
+                        <flux:select.option value="{{ $icon }}">{{ Badge::ICON_LABELS[$icon] ?? $icon }}</flux:select.option>
                     @endforeach
                 </flux:select>
                 <flux:select wire:model="form.tier" label="الرتبة">

@@ -231,7 +231,7 @@ new #[Title('الأساتذة')] class extends Component {
                                         <flux:menu.item wire:click="edit('{{ $teacher->uuid }}')" icon="pencil">تعديل</flux:menu.item>
 
                                         <flux:menu.separator />
-                                        <flux:menu.item wire:click="delete('{{ $teacher->uuid }}')" icon="trash" variant="danger">حذف</flux:menu.item>
+                                        <flux:menu.item wire:click="delete('{{ $teacher->uuid }}')" wire:confirm="حذف الأستاذ «{{ $teacher->display_name }}»؟ تبقى جلساتُه وتفقّداتُه السابقة في السجلّ." icon="trash" variant="danger">حذف</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </flux:table.cell>

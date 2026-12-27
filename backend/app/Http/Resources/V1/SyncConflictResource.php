@@ -23,6 +23,8 @@ class SyncConflictResource extends JsonResource
             'row_uuid' => $this->row_uuid,
             'server_payload' => $this->server_payload,
             'client_payload' => $this->client_payload,
+            // ما يُعرض للناس: العنوانُ والصاحبُ والفروقُ بأسمائها — يملؤها المتحكّم (ConflictPresenter).
+            'presented' => $this->whenLoaded('presented'),
             'resolution' => $this->resolution,
             'device_uuid' => $this->device_uuid,
             'reviewed_by' => $this->whenLoaded('reviewedBy', fn () => $this->reviewedBy?->name),
