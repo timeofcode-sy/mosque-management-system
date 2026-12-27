@@ -98,6 +98,38 @@ void main() {
       );
     }
 
+    // التبديلُ يُنهي الجلسة، والتطبيقُ عندها يغلق كلَّ ما فوق الرئيسية: كان الحوارُ يُغلق ثانيةً فتخرج الرئيسيةُ وتسودّ الشاشة.
+    testWidgets('a change that ends the session leaves the first screen in place', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      final choice = ServerChoice(
+        primaryHost: 'nuzuln.com',
+        usesPrimary: true,
+        localAddress: '',
+        validateLocal: (_) => null,
+        check: (_, _) async => null,
+        apply: (_, _) async => navigator.currentState!.popUntil((route) => route.isFirst),
+      );
+      await tester.pumpWidget(
+        MousqeApp(
+          theme: MousqeTheme.light(),
+          navigatorKey: navigator,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showServerChoiceDialog(context, choice),
+              child: const Text('الشاشة الأولى'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('الشاشة الأولى'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('حفظ'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('الشاشة الأولى'), findsOneWidget);
+    });
+
     testWidgets('two taps open nothing', (tester) async {
       await pumpSplash(tester, choice: choice());
 

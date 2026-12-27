@@ -10,6 +10,7 @@ import 'package:nuzuln/src/di/app_scope.dart';
 import 'package:nuzuln/src/features/admin/shell/desktop_shell.dart';
 import 'package:nuzuln/src/features/guardian/screens/guardian_shell.dart';
 import 'package:nuzuln/src/features/student/screens/student_shell.dart';
+import 'package:nuzuln/src/screens/account_screen.dart';
 import 'package:nuzuln/src/screens/login_screen.dart';
 import 'package:retrofit/retrofit.dart';
 
@@ -166,6 +167,29 @@ void main() {
   });
 
   /// 🔄 1.3.0 — كان المشرفُ يُردّ إلى تطبيق الإدارة؛ والإدارةُ الآن صفةٌ في التطبيق الواحد.
+  /// انتهاءُ الجلسة يغلق الحوارَ وصفحةَ «حسابي»، وكان إغلاقُهما ثانيةً يُخرج الرئيسيةَ فتسودّ الشاشة.
+  testWidgets('deleting the account lands on the sign-in screen', (tester) async {
+    account('guardian');
+    when(() => api.me()).thenAnswer(
+      (_) async => _response({'first_name': 'أحمد', 'last_name': 'سعيد', 'username': 'guardian1000'}),
+    );
+    when(() => api.deleteOwnAccount(any())).thenAnswer((_) async => _response(null));
+    await launch(tester);
+    await signIn(tester, 'guardian1000');
+
+    openOwnAccount(tester.element(find.byType(GuardianShell)), dependencies.session);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete-account')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('delete-account-password')), 'secret-pass');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-account')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(AccountScreen), findsNothing);
+  });
+
   testWidgets('a staff account opens the admin surface and registers as the admin app did', (tester) async {
     for (final role in ['supervisor', 'admin', 'super_admin']) {
       account(role);

@@ -211,11 +211,13 @@ class _DeleteDialogState extends State<_DeleteDialog> {
       _error = null;
     });
 
-    final navigator = Navigator.of(context);
-
     try {
       await widget.session.deleteAccount(_password.text);
-      navigator.pop(true);
+
+      // انتهاءُ الجلسة يغلق ما فوق الرئيسية ومنه هذا الحوار؛ وإغلاقُه ثانيةً يُخرج الرئيسيةَ نفسَها.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop(true);
+      }
     } on Object catch (error) {
       if (mounted) {
         setState(() {

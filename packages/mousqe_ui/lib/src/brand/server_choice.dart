@@ -128,7 +128,9 @@ class _ServerChoiceDialogState extends State<_ServerChoiceDialog> {
     try {
       await _choice.apply(_primary, _local.text);
 
-      if (mounted) {
+      // التبديلُ يُنهي الجلسة، وانتهاؤها يغلق ما فوق الرئيسية ومنه هذا الحوار. وإغلاقُه ثانيةً كان يُخرج
+      // الرئيسيةَ نفسَها فتسودّ الشاشة؛ و`mounted` لا يكفي: يبقى صحيحاً حتى تنتهي حركةُ الإغلاق.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
         Navigator.of(context).pop();
       }
     } on Object catch (failure) {
