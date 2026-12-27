@@ -175,9 +175,7 @@ new #[Title('سجلّ الأوسمة')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <x-page-header heading="سجلّ الأوسمة" :subheading="$this->institute?->name">
         <x-slot name="actions">
-            @can('badges.manage')
-                <flux:button :href="route('badges.index')" icon="cog-6-tooth" wire:navigate>الكتالوج</flux:button>
-            @endcan
+            <flux:button :href="route('badges.index')" icon="cog-6-tooth" wire:navigate>الكتالوج</flux:button>
             <flux:button :href="route('badges.honour-wall')" icon="printer" target="_blank">طباعة جدار الشرف</flux:button>
             <flux:button wire:click="openAward" variant="primary" icon="plus" data-test="award-badge">منح وسام</flux:button>
         </x-slot>

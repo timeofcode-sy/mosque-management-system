@@ -79,6 +79,8 @@ new #[Title('الشارات')] class extends Component {
 
     public function create(): void
     {
+        abort_unless((bool) auth()->user()?->can('badges.manage'), 403);
+
         $this->editingId = null;
         $this->form = [
             'name' => '', 'description' => '', 'icon' => 'medal', 'tier' => 'bronze', 'category' => 'service',
@@ -92,6 +94,8 @@ new #[Title('الشارات')] class extends Component {
 
     public function edit(int $id): void
     {
+        abort_unless((bool) auth()->user()?->can('badges.manage'), 403);
+
         $badge = $this->owned($id);
 
         $this->editingId = $badge->id;
@@ -119,6 +123,8 @@ new #[Title('الشارات')] class extends Component {
 
     public function save(): void
     {
+        abort_unless((bool) auth()->user()?->can('badges.manage'), 403);
+
         $rules = collect(BadgeForm::rules($this->form['kind'] ?? null))
             ->mapWithKeys(fn (array $rule, string $key): array => ["form.$key" => $rule])
             ->all();
@@ -137,6 +143,8 @@ new #[Title('الشارات')] class extends Component {
 
     public function toggle(int $id): void
     {
+        abort_unless((bool) auth()->user()?->can('badges.manage'), 403);
+
         $badge = $this->owned($id);
         $badge->update(['is_active' => ! $badge->is_active]);
 
@@ -145,6 +153,8 @@ new #[Title('الشارات')] class extends Component {
 
     public function delete(int $id): void
     {
+        abort_unless((bool) auth()->user()?->can('badges.manage'), 403);
+
         $this->owned($id)->delete();
 
         unset($this->catalog);
@@ -164,7 +174,9 @@ new #[Title('الشارات')] class extends Component {
             @canany(['badges.manage', 'badges.award'])
                 <flux:button :href="route('badges.awards')" icon="medal" wire:navigate>سجلّ المنح</flux:button>
             @endcanany
-            <flux:button wire:click="create" variant="primary" icon="plus" data-test="new-badge">شارة جديدة</flux:button>
+            @can('badges.manage')
+                <flux:button wire:click="create" variant="primary" icon="plus" data-test="new-badge">شارة جديدة</flux:button>
+            @endcan
         </x-slot>
     </x-page-header>
 
@@ -195,10 +207,12 @@ new #[Title('الشارات')] class extends Component {
                             <flux:text size="sm">{{ $this->describe($badge) }}</flux:text>
                             <flux:text size="sm" class="latin-numerals">مُنحت {{ $badge->awards_count }} مرّة</flux:text>
 
-                            <div class="mt-1 flex items-center gap-2">
-                                <flux:switch :checked="$badge->is_active" wire:click="toggle({{ $badge->id }})" label="فعّالة" align="left" />
-                                <flux:button wire:click="edit({{ $badge->id }})" size="sm" variant="ghost" icon="pencil" class="ms-auto">تعديل</flux:button>
-                            </div>
+                            @can('badges.manage')
+                                <div class="mt-1 flex items-center gap-2">
+                                    <flux:switch :checked="$badge->is_active" wire:click="toggle({{ $badge->id }})" label="فعّالة" align="left" />
+                                    <flux:button wire:click="edit({{ $badge->id }})" size="sm" variant="ghost" icon="pencil" class="ms-auto">تعديل</flux:button>
+                                </div>
+                            @endcan
                         </div>
                     </div>
                 @endforeach
@@ -206,6 +220,7 @@ new #[Title('الشارات')] class extends Component {
         </section>
     @endforeach
 
+    @can('badges.manage')
     <flux:modal name="badge-form" class="w-full max-w-xl">
         <form wire:submit="save" class="flex flex-col gap-4">
             <flux:heading size="lg">{{ $editingId ? 'تعديل شارة' : 'شارة جديدة' }}</flux:heading>
@@ -290,4 +305,5 @@ new #[Title('الشارات')] class extends Component {
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

@@ -298,6 +298,9 @@ new #[Title('الطلاب')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <x-page-header heading="الطلاب" :subheading="$this->institute?->name">
         <x-slot name="actions">
+            @can('enrollments.manage')
+                <flux:button :href="route('students.unassigned')" wire:navigate icon="user-plus">بلا حلقة</flux:button>
+            @endcan
             <flux:button :href="route('students.create')" wire:navigate variant="primary" icon="plus" data-test="new-student">
                 تسجيل طالب
             </flux:button>

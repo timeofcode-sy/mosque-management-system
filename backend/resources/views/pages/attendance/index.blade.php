@@ -97,6 +97,7 @@ new #[Title('التفقّد')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <x-page-header heading="التفقّد" :subheading="$this->currentCourse?->name">
         <x-slot name="actions">
+            <flux:button :href="route('attendance.log')" wire:navigate size="sm" icon="clock">سجل الجلسات</flux:button>
             <flux:button wire:click="shiftDay(-1)" size="sm" variant="ghost" icon="chevron-right">السابق</flux:button>
             <flux:button wire:click="today" size="sm" variant="ghost">اليوم</flux:button>
             <flux:button wire:click="shiftDay(1)" size="sm" variant="ghost" icon-trailing="chevron-left">التالي</flux:button>

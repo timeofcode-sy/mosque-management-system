@@ -245,6 +245,12 @@ new #[Title('الصفحة الرئيسية')] class extends Component {
                         <flux:text size="sm" class="mb-2">المحفوظات</flux:text>
                         <x-juz-progress :memorized="$card['memorized']" :current="$card['current']" />
                     </div>
+
+                    <flux:button
+                        :href="$this->audience === 'guardian' ? route('personal.child', [$card['student']->uuid, 'attendance']) : route('personal.record', 'attendance')"
+                        wire:navigate
+                        icon="document-text"
+                    >السجل الكامل</flux:button>
                 </div>
             @empty
                 <flux:text>لا طلابَ مرتبطون بهذا الحساب.</flux:text>

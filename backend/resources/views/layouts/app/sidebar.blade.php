@@ -37,11 +37,40 @@
                         الصفحة الرئيسية
                     </flux:sidebar.item>
 
+                    @if (auth()->user()->student)
+                        <flux:sidebar.item icon="document-text" :href="route('personal.record', 'attendance')" :current="request()->routeIs('personal.record')" wire:navigate>
+                            سجلّي
+                        </flux:sidebar.item>
+                    @endif
+
+                    @if (auth()->user()->guardian)
+                        @foreach (auth()->user()->guardian->students()->get() as $ownChild)
+                            <flux:sidebar.item icon="user" :href="route('personal.child', [$ownChild->uuid, 'attendance'])" :current="request()->routeIs('personal.child') && request()->route('child') === $ownChild->uuid" wire:navigate>
+                                {{ $ownChild->first_name }}
+                            </flux:sidebar.item>
+                        @endforeach
+                        <flux:sidebar.item icon="envelope-open" :href="route('personal.excuses')" :current="request()->routeIs('personal.excuses')" wire:navigate>
+                            أعذار الغياب
+                        </flux:sidebar.item>
+                    @endif
+
+                    @if ((auth()->user()->student || auth()->user()->guardian || auth()->user()->teacher) && ! auth()->user()->can('announcements.manage'))
+                        <flux:sidebar.item icon="megaphone" :href="route('personal.announcements')" :current="request()->routeIs('personal.announcements')" wire:navigate>
+                            الإعلانات
+                        </flux:sidebar.item>
+                    @endif
+
                     @can('attendance.take')
                         <flux:sidebar.item icon="clipboard-document-check" :href="route('attendance.index')" :current="request()->routeIs('attendance.*')" wire:navigate>
                             التفقّد
                         </flux:sidebar.item>
                     @endcan
+
+                    @if (auth()->user()->can('attendance.take') && ! auth()->user()->can('circles.manage'))
+                        <flux:sidebar.item icon="squares-2x2" :href="route('circles.browse')" :current="request()->routeIs('circles.browse')" wire:navigate>
+                            {{ auth()->user()->can('attendance.amend') ? 'الحلقات' : 'حلقاتي' }}
+                        </flux:sidebar.item>
+                    @endif
 
                     @can('attendance.amend')
                         <flux:sidebar.item icon="user-group" :href="route('teacher-attendance.index')" :current="request()->routeIs('teacher-attendance.*')" wire:navigate>

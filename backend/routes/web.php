@@ -57,6 +57,15 @@ Route::post('register-mosque', [MosqueRegistrationController::class, 'store'])
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
+    /**
+     * سجلُّ الطالب له ولوليّ أمره، وإعلاناتُهما وأعذارُهما — نظيرُ شاشات التطبيق. بلا صلاحيةٍ لأن الحدَّ
+     * صلةُ الحساب نفسِه: طالبٌ أو وليُّ أمرٍ أو أستاذ، وغيرُهم 404.
+     */
+    Route::livewire('my/announcements', 'pages::personal.announcements')->name('personal.announcements');
+    Route::livewire('my/excuses', 'pages::personal.excuses')->name('personal.excuses');
+    Route::livewire('my/{section}', 'pages::personal.record')->name('personal.record');
+    Route::livewire('children/{child}/{section}', 'pages::personal.record')->whereUuid('child')->name('personal.child');
+
     // لوحة المعاهد للمشرف الأعلى ولمشرف المعاهد (على معاهده وحدها)؛ وإنشاءُ المعاهد للأول وحده.
     Route::middleware('permission:institutes.overview')->group(function () {
         Route::livewire('institutes/overview', 'pages::institutes.overview')->name('institutes.overview');
@@ -152,6 +161,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:attendance.take')->group(function () {
         Route::livewire('attendance', 'pages::attendance.index')->name('attendance.index');
         Route::livewire('attendance/{courseCircle}', 'pages::attendance.take')->name('attendance.take');
+        Route::livewire('attendance-log', 'pages::attendance.log')->name('attendance.log');
+        // الحلقاتُ للاطّلاع لمن لا يديرها: المشرفُ حلقاتِ المعهد، والأستاذُ حلقاتِه.
+        Route::livewire('circles-list', 'pages::circles.browse')->name('circles.browse');
     });
 
     /**
@@ -197,6 +209,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('students/{student}/edit', 'pages::students.form')->name('students.edit');
     });
 
+    Route::livewire('students-unassigned', 'pages::students.unassigned')
+        ->middleware('permission:enrollments.manage')
+        ->name('students.unassigned');
+
     // ملفُّ الطالب للأستاذ أيضاً: طلابُ حلقاته وحدهم، قراءةً بلا تعديل (TeacherCircles::ensureStudent).
     Route::livewire('students/{student}', 'pages::students.show')
         ->middleware('permission:students.manage|attendance.take')
@@ -215,9 +231,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:announcements.manage')
         ->name('announcements.index');
 
-    // م.10.3 — الشارات: الكتالوجُ لمن يديره، والسجلُّ وجدارُ الشرف لمن يمنح.
+    // م.10.3 — الشارات: الكتالوجُ يحرّره من يديره ويقرؤه من يمنح، والسجلُّ وجدارُ الشرف لمن يمنح.
     Route::livewire('badges', 'pages::badges.index')
-        ->middleware('permission:badges.manage')
+        ->middleware('permission:badges.manage|badges.award')
         ->name('badges.index');
 
     Route::middleware('permission:badges.manage|badges.award')->group(function () {
