@@ -26,6 +26,7 @@
 | [API.md](API.md) | عقدُ `/api/v1`: النقاطُ وحرّاسُها وأشكالُ الاستجابة ورموزُ الأخطاء |
 | [SYNC-PROTOCOL.md](SYNC-PROTOCOL.md) | المزامنةُ أوف-لاين: الطابور، `sync/pull` و`sync/push`، والتعارضات |
 | [CLIENTS.md](CLIENTS.md) | ما يفعله كلُّ تطبيقٍ وما يقرؤه من الخادم |
+| [parity/](parity/README.md) | ما في الموقع وما في التطبيق لكل دور، وخطةُ توحيدهما |
 | [APPS-FEATURES.md](APPS-FEATURES.md) | مزايا التطبيقات شاشةً شاشة لكل دور |
 | [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) | هويةُ «نزلاً» v3 في الويب وFlutter: الرموزُ والسمتان والخطوطُ والمكوّنات |
 
