@@ -180,7 +180,7 @@ class _CustomFieldEntriesCardState extends State<CustomFieldEntriesCard> {
   late Future<List<({String label, String value})>> _entries = _fetch();
 
   Future<List<({String label, String value})>> _fetch() =>
-      widget.load(entity: widget.entity, ownerUuid: widget.ownerUuid);
+      widget.load(entity: widget.entity, ownerUuid: widget.ownerUuid)..ignore();
 
   @override
   void didUpdateWidget(CustomFieldEntriesCard old) {

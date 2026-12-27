@@ -590,6 +590,25 @@ void main() {
 
       expect(log.map((entry) => entry.uuid), ['ses-mine']);
     });
+
+    test('counts each session by status, and none from another circle', () async {
+      await fixture.syncSession(id: 1, uuid: 'ses-1', day: day);
+      await fixture.syncSession(id: 2, uuid: 'ses-empty', day: day.add(const Duration(days: 1)));
+      await fixture.syncSession(id: 3, uuid: 'ses-other', day: day, courseCircleId: 2);
+
+      for (final (index, status) in ['present', 'present', 'late', 'absent', 'excused'].indexed) {
+        await fixture.syncAttendance(uuid: 'a$index', sessionId: 1, studentId: 100 + index, status: status);
+      }
+      await fixture.syncAttendance(uuid: 'other', sessionId: 3, studentId: 200, status: 'present');
+
+      final log = await repository.loadSessionLog(TestInstitute.teacherUuid);
+
+      expect(log.map((entry) => entry.uuid), ['ses-empty', 'ses-1']);
+      expect(
+        [for (final entry in log) (entry.present, entry.late, entry.absent, entry.excused)],
+        [(0, 0, 0, 0), (2, 1, 1, 1)],
+      );
+    });
   });
 
   group('recitation and points', () {

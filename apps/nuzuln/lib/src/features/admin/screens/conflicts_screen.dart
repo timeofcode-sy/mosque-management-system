@@ -46,9 +46,13 @@ class _ConflictsScreenState extends State<ConflictsScreen> {
   }
 
   Future<List<SyncConflict>> _load() =>
-      AppScope.of(context).conflicts.load(status: _status);
+      AppScope.of(context).conflicts.load(status: _status)..ignore();
 
-  void _reload() => setState(() => _conflicts = _load());
+  void _reload() {
+    setState(() {
+      _conflicts = _load();
+    });
+  }
 
   /// سحبُ القائمة إلى الأسفل يعيد قراءتها — على الهاتف بدل زرّ التحديث.
   Future<void> _pull() {

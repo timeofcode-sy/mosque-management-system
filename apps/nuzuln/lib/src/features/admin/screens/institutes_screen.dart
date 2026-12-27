@@ -39,7 +39,7 @@ class _InstitutesScreenState extends State<InstitutesScreen> {
     // بقوسين لا بسهم: الإسنادُ بالسهم يُرجع المستقبلَ نفسَه، و`setState` يرفض
     // دالّةً تُرجع Future.
     setState(() {
-      _future = deps.admin.loadInstitutes();
+      _future = deps.admin.loadInstitutes()..ignore();
     });
   }
 

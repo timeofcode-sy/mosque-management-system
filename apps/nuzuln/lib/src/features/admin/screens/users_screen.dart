@@ -72,7 +72,7 @@ class _UsersScreenState extends State<UsersScreen> {
         }
 
         return (users, policy.roles);
-      }();
+      }()..ignore();
     });
   }
 

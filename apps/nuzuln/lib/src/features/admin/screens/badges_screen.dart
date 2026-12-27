@@ -298,7 +298,7 @@ class _BadgeStaffScreenState extends State<BadgeStaffScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _awards ??= AppScope.of(context).library.awardsOf(widget.badge.uuid);
+    _awards ??= AppScope.of(context).library.awardsOf(widget.badge.uuid)..ignore();
   }
 
   Future<void> _edit() async {

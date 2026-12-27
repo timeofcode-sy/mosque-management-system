@@ -39,7 +39,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
       circles: deps.repository,
     );
     final teacherUuid = deps.session.teacherUuid;
-    _students = teacherUuid == null ? Future.value(const []) : _repository.students(teacherUuid);
+    _students = teacherUuid == null ? Future.value(const []) : (_repository.students(teacherUuid)..ignore());
   }
 
   Future<void> _newExam(List<ExamStudent> students) async {

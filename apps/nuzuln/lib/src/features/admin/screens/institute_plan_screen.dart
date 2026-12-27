@@ -42,7 +42,7 @@ class _InstitutePlanScreenState extends State<InstitutePlanScreen> {
 
   void _reload() {
     setState(() {
-      _future = AppScope.of(context).admin.loadInstitutePlan(widget.uuid).then(_fill);
+      _future = AppScope.of(context).admin.loadInstitutePlan(widget.uuid).then(_fill)..ignore();
     });
   }
 

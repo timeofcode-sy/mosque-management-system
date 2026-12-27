@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../db/database.dart';
+import '../db/watch_store.dart';
 import '../models/enums.dart';
 import '../models/points_settings.dart';
 import '../support/attendance_rate.dart';
@@ -919,13 +920,7 @@ class StatsRepository {
     return points;
   }
 
-  Stream<T> _watch<T>(Future<T> Function() read) async* {
-    yield await read();
-
-    await for (final _ in _db.tableUpdates()) {
-      yield await read();
-    }
-  }
+  Stream<T> _watch<T>(Future<T> Function() read) => watchStore(_db, read);
 
   static AttendanceStatus _status(String value) => AttendanceStatus.values
       .firstWhere(

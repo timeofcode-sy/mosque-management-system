@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../db/watch_store.dart';
 import '../media/image_preparation.dart';
 import '../models/juz_exam_entry.dart';
 import 'admin_views.dart';
@@ -423,13 +424,7 @@ class InstituteContentRepository {
 
   // ---------------------------------------------------------------- مساعدات
 
-  Stream<T> _watch<T>(Future<T> Function() read) async* {
-    yield await read();
-
-    await for (final _ in _db.tableUpdates()) {
-      yield await read();
-    }
-  }
+  Stream<T> _watch<T>(Future<T> Function() read) => watchStore(_db, read);
 }
 
 /// أستاذٌ في القائمة — أعمدةُ العرض المزامَنة وحدها.
