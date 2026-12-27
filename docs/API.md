@@ -886,6 +886,34 @@ address · hired_on · notes · photo_path · status · can_* · custom_fields{u
 
 **الأرقامُ العامة** — `PublicStats` (رئيسيّةُ nuzuln.com) لا يعدّ المعهدَ التجريبي (`TrialInstituteSeeder`) بشيء.
 
+### 3.15 نقاطُ التوحيد مع اللوحة ✅ 1.8.0
+
+ما كان في اللوحة وحدها. كلُّها تقرأ من استعلامات اللوحة نفسِها، وفحصُها في `PanelParityApiTest`.
+
+**الحساب** (كلُّ الأدوار):
+
+| النقطة | ما تفعل |
+|---|---|
+| `PUT /auth/account` | `first_name · last_name · email`، والبريدُ اختياريٌّ لمن له اسمُ مستخدم. تعيد شكلَ `GET /auth/me` |
+| `DELETE /auth/account` | `password` إلزاماً، و422 إن أخطأت، و5 محاولاتٍ كلَّ 15 دقيقة. تحذف الحسابَ وتوكناتِه ويبقى سجلُّ صاحبه في المعهد. 204 |
+
+والحسابُ التجريبيُّ المحميّ يُرفض فيهما بـ403.
+
+**الإدارة** — `/admin/*`:
+
+| النقطة | الصلاحية |
+|---|---|
+| `DELETE /students/{uuid}` | كحفظ الطالب |
+| `POST /courses/{uuid}/clone` · `DELETE /shifts/{uuid}` | كبنية الدورة. والدوامُ الذي له حلقاتٌ لا يُحذف |
+| `GET /credentials/export` | `credentials.export` · ملفُّ CSV |
+| `GET /teacher-attendance` · `GET /teacher-attendance/{uuid}` | `attendance.amend` |
+| `GET /institutes-overview` | `institutes.overview` · معاهدُ المشاهد وحدها |
+| `GET /contact-messages` · `PUT` و`DELETE /contact-messages/{id}` | `institutes.manage` |
+| `GET /system/devices` · `GET /system/change-log` · `GET /system/app-releases` · `PUT /system/app-releases/{uuid}` | `system.debug` |
+
+**الأوسمة**: كلُّ وسامٍ ممنوحٍ يحمل `revocable`، أي هل يحقّ للمشاهد سحبُه (`RevokeStudentBadge::allows`). والأستاذُ لا
+يرى في السجل إلا طلابَ حلقاته، ولا يسحب إلا ما منحه هو.
+
 ## 4. قواعد النطاق — `App\Support\ApiScope`
 
 النطاق يُحسم **من الحساب لا من الطلب**؛ لا معامل `institute_id` في أي مسار ولا في أي جسم:

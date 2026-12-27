@@ -53,6 +53,27 @@
 «نزلاً» من تطوير شركة Time of Code في دمشق.
 للتواصل: Contact@timeofcode.com
 
+## ملاحظات الإصدار — 1.8.0 (build 44) (حدّها 500 محرف لكل لغة)
+
+```text
+<ar>
+تحديث 1.8.0:
+• حسابي: تعديل الاسم والبريد وحذف الحساب
+• للإدارة: حذف طالب، ونسخ دورة، وسجل منح الأوسمة، وتفقد الأساتذة، وتصدير بيانات الدخول
+• للأستاذ: سجل أوسمة طلاب حلقاته
+• مقارنة المعاهد لمشرف المعاهد
+• تطبيق أسلس أثناء المزامنة، وإصلاحات عديدة
+</ar>
+<en-US>
+Update 1.8.0:
+• My account: edit your name and email, or delete the account
+• For staff: delete a student, copy a course, badge award log, teacher attendance, credentials export
+• For teachers: the badge log of their own students
+• Institute comparison for region supervisors
+• Smoother app while syncing, and many fixes
+</en-US>
+```
+
 ## ملاحظات الإصدار — 1.7.0 (build 43) (حدّها 500 محرف لكل لغة)
 
 ```text
