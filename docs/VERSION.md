@@ -16,6 +16,42 @@
 ## الإصدار (Release)
 <!-- release-entries -->
 
+### 1.8.0 - build 44 - 2026-12-28
+
+Commit `089a09f` - apps: mobile, windows, mobile_play
+
+- الموقع للطالب وولي الأمر: صفحات الحضور والحفظ والسلوك والإنجازات والمكتبة والدروس الجماعية والإعلانات، بعد أن كانت في التطبيق وحده
+- ولي الأمر يقدّم عذر الغياب من الموقع ويتابع جواب الإدارة عليه
+- سجل الجلسات في الموقع للأستاذ والإدارة، والحلقات والأوسمة للاطلاع، وقائمة الطلاب غير المسجلين في حلقة
+- حسابي في التطبيق لكل الأدوار: تعديل الاسم والبريد وحذف الحساب
+- التطبيق للإدارة: حذف طالب، وحذف وقت دوام غير مستعمل، ونسخ دورة، وسجل منح الأوسمة وسحبها، وتعيين أمين المكتبة، وتصدير بيانات الدخول، وتفقد الأساتذة، وتقارير الدروس الجماعية للمشرف
+- التطبيق للأستاذ: سجل أوسمة طلاب حلقاته وسحب ما منحه هو
+- التطبيق لمشرف المعاهد فما فوق: مقارنة المعاهد، ومعها رسائل التواصل والأجهزة وسجل التغييرات وإصدارات التطبيقات لفريق النظام
+- إلغاء إبراز الرقم الأهم في اللوحات وعودة البطاقات متساوية
+- أمان: الأستاذ في الموقع يرى حلقاته وطلابها وحدهم
+- أمان: تحديث حزم الخادم لسدّ ثغرات معلنة
+- سؤال تأكيد قبل كل حذف في الموقع، والتعارضات وسجل التغييرات بالعربية
+- نماذج التطبيق تنتقل إلى الحقل الناقص، ودقائق التأخر لا تتجاوز مدة الدوام
+- إصلاح: تجمّد التطبيق أثناء مزامنة كبيرة، ورسالة واضحة عند انقطاع الشبكة
+- إصلاح: شاشة سوداء بعد تبديل الخادم من شاشة البدء
+
+English:
+
+- Website for students and guardians: attendance, memorization, manners, achievements, library, group lessons and announcements pages, until now only in the app
+- Guardians can submit an absence excuse on the website and follow the answer to it
+- Session log on the website for teachers and staff, read-only circles and badges, and a list of students with no circle
+- My account in the app for every role: edit the name and email, or delete the account
+- App for staff: delete a student, delete an unused shift, copy a course, badge award log with revoking, appoint a librarian, export credentials, teacher attendance, and group lesson reports for supervisors
+- App for teachers: badge log of the students in their circles, and revoking the badges they awarded
+- App for region supervisors and above: institute comparison, along with contact messages, devices, change log and app releases for the system team
+- The highlighted key number on the dashboards is gone and the tiles are equal again
+- Security: teachers on the website see only their own circles and students
+- Security: server packages updated to close published vulnerabilities
+- The website asks before every delete, and conflicts and the change log are in Arabic
+- App forms jump to the missing field, and late minutes never exceed the shift length
+- Fix: the app froze during a large sync, and a network cut now shows a clear message
+- Fix: black screen after switching the server from the splash screen
+
 ### 1.7.0 - build 43 - 2026-12-23
 
 Commit `8c3a1dc` - apps: mobile, windows, mobile_play
