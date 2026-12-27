@@ -167,8 +167,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.all(context.gutter(24)),
+        child: FormBody(
           children: [
             if (_error != null)
               Padding(
@@ -735,7 +734,7 @@ class _StudentFormScreenState extends State<StudentFormScreen> {
   // ------------------------------------------------------------- الحفظ
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (!validateForm(context, _formKey)) {
       return;
     }
 

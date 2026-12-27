@@ -6,13 +6,17 @@ class LateMinutes {
 
   /// الدقائق، أو `null` حين لا مرجع يُقاس عليه.
   ///
-  /// ثلاث حالات تعود `null` قصداً:
+  /// حالاتٌ تعود `null` قصداً، فيكتب الأستاذُ الرقمَ بيده:
   /// 1. لا دوام للحلقة (`shiftStartsAt` فارغ) — لا مرجع أصلاً.
   /// 2. `recordedAt` من **يومٍ غير يوم الجلسة**: تفقّدٌ رجعي لتاريخ ماضٍ يُسجَّل
   ///    اليوم، فالفرق أيامٌ لا دقائق.
-  /// 3. الطالب وصل قبل بداية الدوام أو معها ⇒ صفر لا سالب (تُرجَع كـ 0 لا null).
+  /// 3. سُجّل بعد انتهاء الدوام ([shiftEndsAt]): الأستاذُ يُدخل تفقّدَه متأخراً لا
+  ///    الطالبُ جاء بعد انصراف الحلقة — كان الفرقُ يُكتب تأخيراً بمئات الدقائق.
+  ///
+  /// والطالب وصل قبل بداية الدوام أو معها ⇒ صفر لا سالب (تُرجَع كـ 0 لا null).
   static int? forSession({
     required String? shiftStartsAt,
+    String? shiftEndsAt,
     required DateTime sessionDate,
     DateTime? recordedAt,
   }) {
@@ -28,6 +32,14 @@ class LateMinutes {
 
     final start = _combine(sessionDate, shiftStartsAt);
     final diffMinutes = effectiveRecordedAt.difference(start).inMinutes;
+
+    if (shiftEndsAt != null && shiftEndsAt.isNotEmpty) {
+      final length = _combine(sessionDate, shiftEndsAt).difference(start).inMinutes;
+
+      if (length > 0 && diffMinutes > length) {
+        return null;
+      }
+    }
 
     return diffMinutes < 0 ? 0 : diffMinutes;
   }

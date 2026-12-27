@@ -174,7 +174,7 @@ class _ConflictCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final keys = conflict.differingKeys;
+    final differences = conflict.shownDifferences;
     // 🔄 1.6.5 — عمليةٌ رفضها الخادم: سببُها لا حمولتان، وحكمُها إعادةُ تطبيقها أو التخلّي عنها.
     final rejected = conflict.isRejectedOperation;
     final applyLabel = rejected
@@ -198,19 +198,23 @@ class _ConflictCard extends StatelessWidget {
           children: [
             Row(
               spacing: 8,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  rejected
-                      ? 'عمليةٌ مرفوضة · ${conflict.operationType ?? conflict.tableName}'
-                      : conflict.tableName,
-                  style: theme.textTheme.titleMedium,
-                ),
                 Expanded(
-                  child: Text(
-                    conflict.rowUuid,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        rejected
+                            ? 'عمليةٌ مرفوضة · ${conflict.title ?? conflict.operationType ?? conflict.tableName}'
+                            : conflict.title ?? conflict.tableName,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        conflict.subject ?? conflict.rowUuid,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                   ),
                 ),
                 if (conflict.isPending)
@@ -228,7 +232,7 @@ class _ConflictCard extends StatelessWidget {
             if (conflict.createdAt != null)
               Text(
                 'وقع في ${_moment(conflict.createdAt!)}'
-                '${conflict.deviceUuid == null ? '' : ' · من جهاز ${conflict.deviceUuid}'}',
+                '${conflict.deviceLabel == null ? '' : ' · من ${conflict.deviceLabel}'}',
                 style: theme.textTheme.bodySmall,
               ),
             // 🔑 المفاتيحُ المختلفةُ وحدها. حمولةُ صفِّ تفقّدٍ عشرون مفتاحاً
@@ -241,13 +245,13 @@ class _ConflictCard extends StatelessWidget {
                   color: theme.colorScheme.error,
                 ),
               )
-            else if (keys.isEmpty)
+            else if (differences.isEmpty)
               Text(
                 'لا فرقَ بين الحمولتين في هذا الصفّ.',
                 style: theme.textTheme.bodySmall,
               )
             else
-              _DiffTable(conflict: conflict, keys: keys),
+              _DiffTable(differences: differences),
             if (canReview && conflict.isPending && context.isCompact)
               // الهاتف: الحكمان زرّان بعرض الشاشة، والشرحُ فوقهما.
               Column(
@@ -336,10 +340,9 @@ class _ConflictCard extends StatelessWidget {
 }
 
 class _DiffTable extends StatelessWidget {
-  const _DiffTable({required this.conflict, required this.keys});
+  const _DiffTable({required this.differences});
 
-  final SyncConflict conflict;
-  final List<String> keys;
+  final List<ConflictDifference> differences;
 
   @override
   Widget build(BuildContext context) {
@@ -359,14 +362,14 @@ class _DiffTable extends StatelessWidget {
           DataColumn(label: Text('قيمةُ الجهاز')),
         ],
         rows: [
-          for (final key in keys)
+          for (final difference in differences)
             DataRow(
               cells: [
-                DataCell(Text(key, style: theme.textTheme.bodySmall)),
-                DataCell(Text(conflict.serverValueOf(key))),
+                DataCell(Text(difference.label, style: theme.textTheme.bodySmall)),
+                DataCell(Text(difference.server)),
                 DataCell(
                   Text(
-                    conflict.clientValueOf(key),
+                    difference.client,
                     style: TextStyle(color: scheme.primary),
                   ),
                 ),

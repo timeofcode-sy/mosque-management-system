@@ -24,6 +24,10 @@ class SyncConflict {
     required this.reviewedBy,
     required this.resolvedAt,
     required this.createdAt,
+    this.title,
+    this.subject,
+    this.deviceLabel,
+    this.differences,
   });
 
   final String uuid;
@@ -44,6 +48,25 @@ class SyncConflict {
   final String? reviewedBy;
   final DateTime? resolvedAt;
   final DateTime? createdAt;
+
+  /// ما يُعرض للناس كما كتبه الخادم (`ConflictPresenter`): «تفقّد طالب» وصاحبُه والفروقُ
+  /// بأسمائها العربية. و`null` من خادمٍ أقدم، فتبقى الشاشةُ على الحمولتين.
+  final String? title;
+  final String? subject;
+  final String? deviceLabel;
+  final List<ConflictDifference>? differences;
+
+  /// الفروقُ المعروضة: من الخادم إن أرسلها، وإلا فمن مقارنة الحمولتين.
+  List<ConflictDifference> get shownDifferences =>
+      differences ??
+      [
+        for (final key in differingKeys)
+          ConflictDifference(
+            label: key,
+            server: serverValueOf(key),
+            client: clientValueOf(key),
+          ),
+      ];
 
   /// 🔄 1.6.5 — عمليةٌ من جهازٍ رفضها الخادم فصارت تعارضاً (`SyncPush::REJECTED`): لا قيمتان تتنازعان،
   /// بل سببُ رفضٍ وعمليةٌ يعيد المشرفُ تطبيقَها بعد إصلاحه، أو يتخلّى عنها.
@@ -84,7 +107,11 @@ class SyncConflict {
 
   String clientValueOf(String key) => _render(clientPayload[key]);
 
-  factory SyncConflict.fromJson(Map<String, dynamic> json) => SyncConflict(
+  factory SyncConflict.fromJson(Map<String, dynamic> json) {
+    final presented = _map(json['presented']);
+    final differences = presented['differences'];
+
+    return SyncConflict(
     uuid: json['uuid']?.toString() ?? '',
     tableName: json['table_name']?.toString() ?? '',
     rowUuid: json['row_uuid']?.toString() ?? '',
@@ -95,13 +122,40 @@ class SyncConflict {
     reviewedBy: json['reviewed_by']?.toString(),
     resolvedAt: _date(json['resolved_at']),
     createdAt: _date(json['created_at']),
+    title: presented['title']?.toString(),
+    subject: presented['subject']?.toString(),
+    deviceLabel: presented['device']?.toString(),
+    differences: differences is List
+        ? [
+            for (final row in differences)
+              ConflictDifference(
+                label: _map(row)['label']?.toString() ?? '',
+                server: _map(row)['server']?.toString() ?? '—',
+                client: _map(row)['client']?.toString() ?? '—',
+              ),
+          ]
+        : null,
   );
+  }
 
   static Map<String, dynamic> _map(dynamic value) =>
       value is Map ? Map<String, dynamic>.from(value) : const {};
 
   static DateTime? _date(dynamic value) =>
       value == null ? null : DateTime.tryParse(value.toString());
+}
+
+/// حقلٌ اختلف بين القيمتين، باسمه وقيمتيه كما يُقرآن.
+class ConflictDifference {
+  const ConflictDifference({
+    required this.label,
+    required this.server,
+    required this.client,
+  });
+
+  final String label;
+  final String server;
+  final String client;
 }
 
 /// الحكمُ في تعارض — قيمتان لا أكثر، وهما نفسُ ما يقبله `POST .../resolve`.

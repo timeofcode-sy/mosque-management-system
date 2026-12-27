@@ -1763,6 +1763,7 @@ class CircleRepository {
     return LateMinutes.afterGrace(
       LateMinutes.forSession(
         shiftStartsAt: circle.shiftStartsOn(day),
+        shiftEndsAt: circle.shiftEndsOn(day),
         sessionDate: day,
         recordedAt: recordedAt,
       ),

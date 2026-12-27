@@ -179,8 +179,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.all(context.gutter(24)),
+        child: FormBody(
           children: [
             FormSection(
               title: 'البيانات الأساسية',
@@ -488,7 +487,7 @@ class _InstituteSettingsScreenState extends State<InstituteSettingsScreen> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (!validateForm(context, _formKey)) {
       return;
     }
 

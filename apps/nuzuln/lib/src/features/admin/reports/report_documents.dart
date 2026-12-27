@@ -122,9 +122,15 @@ class ReportDocuments {
             pw.SizedBox(height: 6),
             _attendanceTable(rows),
             pw.SizedBox(height: 14),
-            _namesBoxes(report),
-            pw.SizedBox(height: 28),
-            _signatures(),
+            // التوقيعان مع ما قبلهما: صفحةٌ ثانية فيها سطرا توقيعٍ وحدهما ورقةٌ ضائعة.
+            if (rows.length <= 40)
+              pw.Inseparable(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [_namesBoxes(report), pw.SizedBox(height: 20), _signatures()],
+                ),
+              )
+            else ...[_namesBoxes(report), pw.SizedBox(height: 20), _signatures()],
           ],
         ],
       ),

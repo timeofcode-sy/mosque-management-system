@@ -37,6 +37,18 @@ void main() {
       expect(minutes, isNull);
     });
 
+    test('a take recorded after the shift ended measures the entry, not the student', () {
+      int? at(int hour, int minute) => LateMinutes.forSession(
+        shiftStartsAt: '08:00',
+        shiftEndsAt: '10:00',
+        sessionDate: DateTime(2026, 9, 8),
+        recordedAt: DateTime(2026, 9, 8, hour, minute),
+      );
+
+      expect(at(9, 59), 119);
+      expect(at(23, 30), isNull);
+    });
+
     test('a session with no shift behind it yields no reference', () {
       final minutes = LateMinutes.forSession(
         shiftStartsAt: null,

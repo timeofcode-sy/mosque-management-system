@@ -74,6 +74,13 @@ class CircleView {
     return rule == null ? shiftStartsAt.split(':').take(2).join(':') : ShiftSchedule.startsOn(rule, day, prayerZone);
   }
 
+  /// نهايةُ الدوام ذلك اليوم — `null` في عرضٍ بُني بلا قاعدة الدوام.
+  String? shiftEndsOn(DateTime day) {
+    final rule = shiftRule;
+
+    return rule == null ? null : ShiftSchedule.endsOn(rule, day, prayerZone);
+  }
+
   /// وقتا الدوام ذلك اليوم: «19:27 – 20:27».
   String shiftTimesOn(DateTime day) {
     final rule = shiftRule;

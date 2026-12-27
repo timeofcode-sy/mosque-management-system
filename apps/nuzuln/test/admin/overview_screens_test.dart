@@ -412,6 +412,14 @@ void main() {
           'device_uuid': 'device-2',
           'reviewed_by': null,
           'resolved_at': resolvedAt,
+          'presented': {
+            'title': 'تفقّد طالب',
+            'subject': 'أحمد خالد',
+            'device': 'تطبيق نزولاً',
+            'differences': [
+              {'label': 'الحالة', 'server': 'غائب بعذر', 'client': 'غائب'},
+            ],
+          },
           'created_at': '2026-09-15T17:40:00+00:00',
         },
       ],
@@ -426,8 +434,10 @@ void main() {
       await pump(tester, const ConflictsScreen());
       await tester.pump();
 
-      expect(find.text('attendances'), findsOneWidget);
-      expect(find.text('status'), findsOneWidget);
+      expect(find.text('تفقّد طالب'), findsOneWidget);
+      expect(find.text('أحمد خالد'), findsOneWidget);
+      expect(find.text('الحالة'), findsOneWidget);
+      expect(find.text('attendances'), findsNothing);
       // 🔑 `student_id` و`note` متطابقان فلا يُعرضان: من يقرّر على عشرين مفتاحاً
       // متطابقاً يدفن الخلافَ الوحيد الذي وقع الحكمُ عليه.
       expect(find.text('student_id'), findsNothing);
@@ -451,7 +461,7 @@ void main() {
       await pump(tester, const ConflictsScreen());
       await tester.pump();
 
-      expect(find.text('status'), findsOneWidget);
+      expect(find.text('الحالة'), findsOneWidget);
       expect(find.text('اعتمِد قيمة الجهاز'), findsNothing);
 
       await settle(tester);

@@ -77,6 +77,13 @@ class _NoteDialogState extends State<NoteDialog> {
               onSelectionChanged: (values) =>
                   setState(() => _polarity = values.firstOrNull),
             ),
+            if (!_ready)
+              Text(
+                'اختر نوع الملاحظة لتُحفظ.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
           ],
         ),
       ),

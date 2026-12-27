@@ -193,6 +193,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             LateMinutes.forSession(
               // بدايةُ دوام ذلك اليوم: ساعةٌ ثابتة أو صلاةٌ بإزاحة.
               shiftStartsAt: widget.circle.shiftStartsOn(_date),
+              shiftEndsAt: widget.circle.shiftEndsOn(_date),
               sessionDate: _date,
               recordedAt: now,
             ),

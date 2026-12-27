@@ -6,7 +6,6 @@ import 'package:mousqe_ui/mousqe_ui.dart';
 
 import '../di/app_scope.dart';
 import '../media/image_picking.dart';
-import '../widgets/adaptive.dart';
 import '../widgets/custom_field_input.dart';
 import '../widgets/form_section.dart';
 import '../widgets/photo_field.dart';
@@ -146,8 +145,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: EdgeInsets.all(context.gutter(24)),
+        child: FormBody(
           children: [
             if (_error != null)
               Padding(
@@ -484,7 +482,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
   // ------------------------------------------------------------- الحفظ
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (!validateForm(context, _formKey)) {
       return;
     }
 
