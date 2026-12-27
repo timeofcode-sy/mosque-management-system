@@ -65,7 +65,7 @@ class DashboardScreen extends StatelessWidget {
                       '${overview.counters.students}|${overview.counters.circles}|${overview.counters.teachers}'
                       '|${overview.hasCurrentCourse}|${overview.todayRate == null}',
                 ),
-              _Counters(overview: overview),
+              _Counters(counters: overview.counters),
               const SizedBox(height: 16),
               if (!overview.hasCurrentCourse)
                 // معهدٌ بلا دورةٍ جارية لا كشفَ له — ولا معنى لرسم صفرٍ عنه.
@@ -284,17 +284,14 @@ class _OnboardingCardState extends State<OnboardingCard> {
 }
 
 class _Counters extends StatelessWidget {
-  const _Counters({required this.overview});
+  const _Counters({required this.counters});
 
-  final InstituteOverview overview;
+  final InstituteCounters counters;
 
   @override
   Widget build(BuildContext context) {
     final shell = ShellController.maybeOf(context);
     final deps = AppScope.of(context);
-    final counters = overview.counters;
-    final today = overview.todayRate;
-    final last = overview.trend.where((point) => point.rate != null).lastOrNull;
 
     /// 🔄 1.1.0 — البطاقةُ تفتح بابَها إن كان صاحبُ الحساب يراه، وإلا بقيت رقماً.
     VoidCallback? door(String id) {
@@ -308,22 +305,6 @@ class _Counters extends StatelessWidget {
 
     // أربعٌ في صفٍّ على الشاشة العريضة، واثنتان في صفٍّ على الهاتف.
     return StatGrid(
-      // حضورُ اليوم أهمُّ أرقام الإدارة تربوياً: به يُعرف أن الطلاب في حلقاتهم، وما عداه أعدادٌ لا تتبدّل كلَّ يوم.
-      featured: overview.hasCurrentCourse
-          ? StatCard(
-              key: const ValueKey('featured-attendance'),
-              featured: true,
-              value: today == null ? '—' : _percent(today),
-              label: 'نسبة حضور اليوم',
-              icon: NzIcons.attendance,
-              hint: today != null
-                  ? null
-                  : last == null
-                  ? 'لم يُسجَّل تفقّدٌ بعد'
-                  : 'لم يُسجَّل تفقّدُ اليوم بعد · آخرُ يوم ${last.date.day}/${last.date.month}: ${_percent(last.rate)}',
-              onTap: door('attendance'),
-            )
-          : null,
       children: [
         StatCard(
           value: '${counters.students}',

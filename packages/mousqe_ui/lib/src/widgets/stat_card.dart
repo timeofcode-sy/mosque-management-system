@@ -12,7 +12,6 @@ class StatCard extends StatelessWidget {
     this.icon,
     this.hint,
     this.onTap,
-    this.featured = false,
   });
 
   final String value;
@@ -26,9 +25,6 @@ class StatCard extends StatelessWidget {
 
   /// 🔄 1.1.0 — البطاقةُ تُفتح: «الطلاب» إلى بابهم، و«الحلقات» إلى بابها… ومعها سهمٌ يقول إنها تُضغط.
   final VoidCallback? onTap;
-
-  /// الرقمُ الأهمّ تربوياً في لوحته: أيقونتُه ورقمُه أكبرُ من جاراته وإطارُه بلون الهوية. واحدةٌ في اللوحة لا أكثر.
-  final bool featured;
 
   @override
   Widget build(BuildContext context) {
@@ -46,64 +42,11 @@ class StatCard extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: c.surfaceRaised,
-          border: featured ? Border.all(color: c.primary, width: 2) : Border.all(color: c.line),
+          border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(NzRadius.md),
         ),
-        child: featured ? _featured(c) : _regular(c),
-      ),
-    );
-
-    if (onTap == null) {
-      return card;
-    }
-
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(NzRadius.md),
-        child: card,
-      ),
-    );
-  }
-
-  Widget _featured(NzColorTokens c) => Row(
-        spacing: NzSpace.s4,
-        children: [
-          if (icon != null)
-            Container(
-              width: 72,
-              height: 72,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(NzRadius.md)),
-              child: NzIcon(icon!, size: 44, color: c.onPrimary),
-            ),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: NzType.body.copyWith(color: c.ink, fontWeight: FontWeight.w600)),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    style: NzType.display1.copyWith(color: c.primary, fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
-                ),
-                if (hint != null) Text(hint!, style: NzType.caption.copyWith(color: c.inkMuted)),
-              ],
-            ),
-          ),
-          if (onTap != null) NzIcon(NzIcons.chevronLeft, size: 20, color: c.inkMuted),
-        ],
-      );
-
-  Widget _regular(NzColorTokens c) =>
         // بين التسمية والرقم ما بقي: بطاقةٌ مُدّت لتساوي جارتَها يبقى رقمُها على خطّ رقم جارتها.
-        Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -150,7 +93,23 @@ class StatCard extends StatelessWidget {
               ),
             ),
           ],
-        );
+        ),
+      ),
+    );
+
+    if (onTap == null) {
+      return card;
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(NzRadius.md),
+        child: card,
+      ),
+    );
+  }
 }
 
 /// بطاقاتٌ متجاورة بارتفاعٍ واحد: تسميةٌ في سطرين بجانب تسميةٍ في سطرٍ لا تترك بطاقتين متفاوتتين.

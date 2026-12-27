@@ -77,13 +77,6 @@ class _Body extends StatelessWidget {
         // ستٌّ في صفٍّ على الشاشة العريضة، واثنتان في صفٍّ على الهاتف.
         StatGrid(
           spacing: 8,
-          featured: StatCard(
-            featured: true,
-            value: '${profile.details.memorizedJuz.length}',
-            label: 'الأجزاء المحفوظة',
-            icon: NzIcons.mushaf,
-            hint: profile.details.currentJuz == null ? 'من 30 جزءاً' : 'يحفظ الآن الجزء ${profile.details.currentJuz}',
-          ),
           children: [
             StatCard(
               value: rate == null ? '—' : '${rate.toStringAsFixed(1)}%',

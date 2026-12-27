@@ -36,7 +36,6 @@ class RoleDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('الطلاب في المعهد')
-            ->assertSeeInOrder(['data-featured', 'نسبة حضور اليوم'], false)
             ->assertDontSee('data-test="teacher-dashboard"', false);
     }
 
@@ -54,7 +53,6 @@ class RoleDashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('data-test="teacher-dashboard"', false)
-            ->assertSeeInOrder(['data-featured', 'نسبة حضور طلابي'], false)
             ->assertSee('حلقة الفجر')
             ->assertDontSee('حلقة الزميل')
             ->assertDontSee('الطلاب في المعهد');

@@ -132,15 +132,7 @@ class RowAction {
 
 /// بطاقةُ أرقامٍ متجاورة على الشاشة العريضة، وشبكةٌ من عمودين على الهاتف.
 class StatGrid extends StatelessWidget {
-  const StatGrid({
-    super.key,
-    required this.children,
-    this.featured,
-    this.spacing = 12,
-  });
-
-  /// بطاقةُ الرقم الأهمّ (`StatCard.featured`): بعرض خانتين على الشاشة العريضة، وبعرض السطر فوق الشبكة على الهاتف.
-  final Widget? featured;
+  const StatGrid({super.key, required this.children, this.spacing = 12});
 
   final List<Widget> children;
   final double spacing;
@@ -148,15 +140,9 @@ class StatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.isCompact) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: spacing,
-          children: [
-            if (featured != null) Expanded(flex: 2, child: featured!),
-            for (final child in children) Expanded(child: child),
-          ],
-        ),
+      return Row(
+        spacing: spacing,
+        children: [for (final child in children) Expanded(child: child)],
       );
     }
 
@@ -165,7 +151,6 @@ class StatGrid extends StatelessWidget {
     return Column(
       spacing: spacing,
       children: [
-        ?featured,
         for (var i = 0; i < children.length; i += 2)
           IntrinsicHeight(
             child: Row(
