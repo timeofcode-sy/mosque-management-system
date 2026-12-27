@@ -55,7 +55,7 @@ new #[Title('سجل الجلسات')] class extends Component {
 
         return AttendanceSession::query()
             // الحصرُ بالقائمة لا بالقيمة القادمة من المتصفّح: حلقةُ زميلٍ أو معهدٍ آخر لا تطابق شيئاً.
-            ->whereIn('course_circle_id', $this->circles->modelKeys())
+            ->whereIn('course_circle_id', $this->circles->pluck('id'))
             ->when($this->circle !== '', fn ($query) => $query->where('course_circle_id', (int) $this->circle))
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
             ->with('courseCircle.circle')

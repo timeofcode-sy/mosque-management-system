@@ -72,7 +72,7 @@ new #[Title('أعذار الغياب')] class extends Component {
             'from_date' => ['required', 'date'],
             'to_date' => ['required', 'date', 'after_or_equal:from_date'],
             'reason' => ['required', 'string', 'max:500'],
-        ], attributes: ['childUuid' => 'الابن', 'from_date' => 'من تاريخ', 'to_date' => 'إلى تاريخ', 'reason' => 'السبب']);
+        ], ['to_date.after_or_equal' => 'نهايةُ العذر لا تسبق بدايتَه.'], attributes: ['childUuid' => 'الابن', 'from_date' => 'من تاريخ', 'to_date' => 'إلى تاريخ', 'reason' => 'السبب']);
 
         $child = app(GuardianChildrenQuery::class)->child($this->guardian(), $validated['childUuid']);
 

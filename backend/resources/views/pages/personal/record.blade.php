@@ -357,7 +357,7 @@ new class extends Component {
                         <div class="flex items-center gap-3">
                             <x-badge-medal :badge="$next['badge']" size="sm" locked />
                             <div class="flex-1">
-                                <div class="flex justify-between gap-2"><span>{{ $next['badge']->name }}</span><span class="latin-numerals">{{ $number($next['current']) }} / {{ $number($next['threshold']) }}</span></div>
+                                <div class="flex justify-between gap-2"><span>{{ $next['badge']->name }}</span><span class="latin-numerals" dir="ltr">{{ $number($next['current']) }} / {{ $number($next['threshold']) }}</span></div>
                                 <div class="mt-1 h-2 overflow-hidden rounded-full bg-sunken"><div class="h-full bg-primary" style="width: {{ $next['percent'] }}%"></div></div>
                             </div>
                         </div>
