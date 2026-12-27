@@ -13,6 +13,7 @@ use App\Actions\ToggleUserActivation;
 use App\Actions\UpdateUser;
 use App\Enums\PanelRole;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\CredentialExportController;
 use App\Models\CourseCircle;
 use App\Models\Institute;
 use App\Models\User;
@@ -25,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\UnauthorizedException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * المستخدمون والأدوارُ وبياناتُ الدخول — سطحُ الإدارة في الـ API، ✅ م.6.2.
@@ -340,6 +342,24 @@ class UserAdminController extends Controller
                     : 0,
             ],
         ]);
+    }
+
+    /**
+     * كشفُ بيانات الدخول ملفَّ CSV — الملفُّ نفسُه في اللوحة، وبقيود CredentialQuery نفسِها.
+     */
+    public function exportCredentials(Request $request, CredentialQuery $query): StreamedResponse
+    {
+        $validated = $request->validate([
+            'role' => ['nullable', Rule::in(PanelRole::names())],
+            'q' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return CredentialExportController::download($query->rows(
+            ApiScope::for($request->user())->institute(),
+            $request->user(),
+            $validated['role'] ?? '',
+            $validated['q'] ?? '',
+        ));
     }
 
     /**

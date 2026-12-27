@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\Admin\BackupAdminController;
 use App\Http\Controllers\Api\V1\Admin\BadgeAdminController;
 use App\Http\Controllers\Api\V1\Admin\CatalogController;
+use App\Http\Controllers\Api\V1\Admin\ContactMessageAdminController;
 use App\Http\Controllers\Api\V1\Admin\CurriculumAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteAdminController;
 use App\Http\Controllers\Api\V1\Admin\InstituteContentController;
@@ -11,8 +13,10 @@ use App\Http\Controllers\Api\V1\Admin\InstituteWorkbookController;
 use App\Http\Controllers\Api\V1\Admin\LessonsAdminController;
 use App\Http\Controllers\Api\V1\Admin\LibraryAdminController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
+use App\Http\Controllers\Api\V1\Admin\OversightController;
 use App\Http\Controllers\Api\V1\Admin\RegistrationAdminController;
 use App\Http\Controllers\Api\V1\Admin\ReportController;
+use App\Http\Controllers\Api\V1\Admin\SystemAdminController;
 use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AppUpdateController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -46,6 +50,9 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+        // «حسابي»: تعديلُ الاسم والبريد، وحذفُ الحساب بكلمة المرور (والسقفُ يمنع تخمينَها بتوكنٍ مسروق).
+        Route::put('/auth/account', [AccountController::class, 'update']);
+        Route::delete('/auth/account', [AccountController::class, 'destroy'])->middleware('throttle:5,15');
         Route::post('/devices/register', [DeviceController::class, 'register']);
     });
 
@@ -107,6 +114,7 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:students.manage')->group(function (): void {
                 Route::post('/students/{uuid}/photo', [MediaController::class, 'storeStudentPhoto']);
                 Route::delete('/students/{uuid}/photo', [MediaController::class, 'destroyStudentPhoto']);
+                Route::delete('/students/{uuid}', [CatalogController::class, 'destroyStudent']);
             });
 
             Route::middleware('permission:institutes.manage')->group(function (): void {
@@ -122,6 +130,29 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('/registrations', [RegistrationAdminController::class, 'index']);
                 Route::put('/registrations/{registration}', [RegistrationAdminController::class, 'update']);
                 Route::delete('/registrations/{registration}', [RegistrationAdminController::class, 'destroy']);
+            });
+
+            // رسائلُ «تواصل معنا» — كطلبات التسجيل، لمن يُنشئ المعاهد.
+            Route::middleware('permission:institutes.manage')->group(function (): void {
+                Route::get('/contact-messages', [ContactMessageAdminController::class, 'index']);
+                Route::put('/contact-messages/{message}', [ContactMessageAdminController::class, 'update']);
+                Route::delete('/contact-messages/{message}', [ContactMessageAdminController::class, 'destroy']);
+            });
+
+            Route::middleware('permission:institutes.overview')
+                ->get('/institutes-overview', [OversightController::class, 'institutes']);
+
+            // سجلُّ تفقّد الأساتذة لمن فوق الأستاذ، كشاشته في اللوحة.
+            Route::middleware('permission:attendance.amend')->group(function (): void {
+                Route::get('/teacher-attendance', [OversightController::class, 'teachers']);
+                Route::get('/teacher-attendance/{uuid}', [OversightController::class, 'teacherLog']);
+            });
+
+            Route::middleware('permission:system.debug')->group(function (): void {
+                Route::get('/system/devices', [SystemAdminController::class, 'devices']);
+                Route::get('/system/change-log', [SystemAdminController::class, 'changeLog']);
+                Route::get('/system/app-releases', [SystemAdminController::class, 'releases']);
+                Route::put('/system/app-releases/{uuid}', [SystemAdminController::class, 'publishRelease']);
             });
 
             // تصديرُ قاعدة الخادم — أداةُ المبرمج، كشاشتها في اللوحة.
@@ -156,18 +187,22 @@ Route::prefix('v1')->group(function (): void {
             Route::middleware('permission:credentials.manage')
                 ->post('/credentials/issue-missing', [UserAdminController::class, 'issueMissingPasswords']);
 
-            Route::middleware('permission:credentials.export')
-                ->get('/credentials', [UserAdminController::class, 'credentials']);
+            Route::middleware('permission:credentials.export')->group(function (): void {
+                Route::get('/credentials', [UserAdminController::class, 'credentials']);
+                Route::get('/credentials/export', [UserAdminController::class, 'exportCredentials']);
+            });
 
             Route::middleware('permission:courses.manage')->group(function (): void {
                 Route::post('/courses', [CatalogController::class, 'storeCourse']);
                 Route::put('/courses/{uuid}', [CatalogController::class, 'updateCourse']);
                 Route::post('/courses/{uuid}/activate', [CatalogController::class, 'activateCourse']);
+                Route::post('/courses/{uuid}/clone', [CatalogController::class, 'cloneCourse']);
             });
 
             Route::middleware('permission:shifts.manage')->group(function (): void {
                 Route::post('/shifts', [CatalogController::class, 'storeShift']);
                 Route::put('/shifts/{uuid}', [CatalogController::class, 'updateShift']);
+                Route::delete('/shifts/{uuid}', [CatalogController::class, 'destroyShift']);
             });
 
             Route::middleware('permission:circles.manage')->group(function (): void {

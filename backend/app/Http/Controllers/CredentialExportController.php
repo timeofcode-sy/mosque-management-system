@@ -23,7 +23,16 @@ class CredentialExportController extends Controller
      */
     public function csv(Request $request, CredentialQuery $credentials): StreamedResponse
     {
-        $rows = $this->rows($request, $credentials);
+        return self::download($this->rows($request, $credentials));
+    }
+
+    /**
+     * الملفُّ نفسُه للّوحة والتطبيق.
+     *
+     * @param  Collection<int, array<string, mixed>>  $rows
+     */
+    public static function download(Collection $rows): StreamedResponse
+    {
         $name = 'credentials-'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($rows): void {
@@ -33,7 +42,7 @@ class CredentialExportController extends Controller
             fputcsv($handle, ['الاسم', 'الدور', 'اسم المستخدم', 'كلمة المرور', 'الحالة', 'رقم التسجيل']);
 
             foreach ($rows as $row) {
-                fputcsv($handle, array_map($this->cell(...), [
+                fputcsv($handle, array_map(self::cell(...), [
                     $row['name'],
                     $row['role'],
                     $row['username'],
@@ -60,7 +69,7 @@ class CredentialExportController extends Controller
      * اسمٌ يكتبه من يملك تسجيل طالب يصير رابطاً أو أمراً على جهاز من يطبع البطاقات. فتُسبق
      * بفاصلةٍ عليا تجعلها نصّاً، كما توصي OWASP.
      */
-    private function cell(mixed $value): string
+    private static function cell(mixed $value): string
     {
         $value = (string) $value;
 

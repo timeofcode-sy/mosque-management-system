@@ -29,6 +29,7 @@ class RouteAccessMatrixTest extends TestCase
     private const SELF_SCOPED = [
         'api/v1/auth/logout',
         'api/v1/auth/me',
+        'api/v1/auth/account',
         'api/v1/bootstrap',
         'api/v1/devices/register',
         'api/v1/institutes',

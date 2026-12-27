@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Actions\ActivateCourse;
 use App\Actions\AssignCircleTeacher;
+use App\Actions\CloneCourseCircles;
 use App\Actions\DeleteCircle;
+use App\Actions\EndEnrollment;
 use App\Actions\RunCircleInCourse;
 use App\Actions\SaveCircleWithRun;
 use App\Actions\SaveCourse;
@@ -21,11 +23,13 @@ use App\Models\CourseCircle;
 use App\Models\CourseCircleTeacher;
 use App\Models\Institute;
 use App\Models\Shift;
+use App\Models\Student;
 use App\Models\Teacher;
 use App\Support\ApiScope;
 use App\Support\ShiftForm;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -101,6 +105,53 @@ class CatalogController extends Controller
         [$attributes, $weekdays, $course] = $this->shiftInput($request, $shift->course);
 
         return response()->json(['data' => self::shiftPayload($saveShift->handle($course, $attributes, $weekdays, $shift))]);
+    }
+
+    /**
+     * دوامٌ تعمل فيه حلقاتٌ لا يُحذف — كاللوحة.
+     */
+    public function destroyShift(Request $request, string $uuid): JsonResponse
+    {
+        $shift = Shift::query()
+            ->where('uuid', $uuid)
+            ->whereHas('course', fn ($query) => $query->where('institute_id', $this->institute($request)->id))
+            ->firstOrFail();
+
+        if ($shift->courseCircles()->exists()) {
+            return response()->json(['message' => 'لا يمكن حذف دوام تعمل فيه حلقات.'], 422);
+        }
+
+        $shift->delete();
+
+        return response()->json(status: 204);
+    }
+
+    /**
+     * نسخُ دواماتِ دورةٍ سابقة وحلقاتِها وأساتذتها إلى هذه الدورة — بلا تسجيلاتٍ ولا تفقّد.
+     */
+    public function cloneCourse(Request $request, string $uuid, CloneCourseCircles $clone): JsonResponse
+    {
+        $institute = $this->institute($request);
+        $validated = $request->validate(['source_uuid' => ['required', 'uuid', Rule::notIn([$uuid])]], attributes: ['source_uuid' => 'الدورة المصدر']);
+
+        $result = $clone->handle($this->course($validated['source_uuid'], $institute), $this->course($uuid, $institute));
+
+        return response()->json(['data' => $result]);
+    }
+
+    /**
+     * حذفُ طالب: يخرج من حلقته أولاً ثم يُحذف، كزرّ اللوحة.
+     */
+    public function destroyStudent(Request $request, string $uuid, EndEnrollment $endEnrollment): JsonResponse
+    {
+        $student = Student::query()->where('uuid', $uuid)->where('institute_id', $this->institute($request)->id)->firstOrFail();
+
+        DB::transaction(function () use ($student, $endEnrollment): void {
+            $endEnrollment->allOf($student->id);
+            $student->delete();
+        });
+
+        return response()->json(status: 204);
     }
 
     /**
