@@ -195,8 +195,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::livewire('students', 'pages::students.index')->name('students.index');
         Route::livewire('students/create', 'pages::students.form')->name('students.create');
         Route::livewire('students/{student}/edit', 'pages::students.form')->name('students.edit');
-        Route::livewire('students/{student}', 'pages::students.show')->name('students.show');
     });
+
+    // ملفُّ الطالب للأستاذ أيضاً: طلابُ حلقاته وحدهم، قراءةً بلا تعديل (TeacherCircles::ensureStudent).
+    Route::livewire('students/{student}', 'pages::students.show')
+        ->middleware('permission:students.manage|attendance.take')
+        ->name('students.show');
 
     Route::livewire('teachers', 'pages::teachers.index')
         ->middleware('permission:teachers.manage')

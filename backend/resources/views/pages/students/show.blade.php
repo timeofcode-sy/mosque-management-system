@@ -17,6 +17,7 @@ use App\Queries\StudentProfileQuery;
 use App\Support\PanelScope;
 use App\Support\Quran;
 use App\Support\SabrSettings;
+use App\Support\TeacherCircles;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -46,6 +47,7 @@ new #[Title('ملف الطالب')] class extends Component
     public function mount(Student $student): void
     {
         PanelScope::ensureOwns($student);
+        TeacherCircles::ensureStudent($student);
 
         $this->student = $student->load('guardians', 'personalTraits', 'institute', 'customFieldValues.customField');
     }
@@ -171,6 +173,7 @@ new #[Title('ملف الطالب')] class extends Component
 
     public function editProgress(CurriculumItem $curriculumItem): void
     {
+        abort_unless((bool) auth()->user()?->can('students.manage'), 403);
         PanelScope::ensureOwns($curriculumItem, shared: true);
 
         $existing = $this->progressByItem->get($curriculumItem->id);
@@ -190,6 +193,8 @@ new #[Title('ملف الطالب')] class extends Component
 
     public function saveProgress(): void
     {
+        abort_unless((bool) auth()->user()?->can('students.manage'), 403);
+
         $item = $this->editingItem;
 
         if ($item === null) {
@@ -291,9 +296,13 @@ new #[Title('ملف الطالب')] class extends Component
 <div class="flex w-full flex-col gap-6">
     <x-page-header :heading="$student->full_name" :subheading="$student->institute->name">
         <x-slot name="actions">
-            <flux:button :href="route('students.index')" wire:navigate variant="ghost" icon="arrow-right">الطلاب</flux:button>
+            @can('students.manage')
+                <flux:button :href="route('students.index')" wire:navigate variant="ghost" icon="arrow-right">الطلاب</flux:button>
+            @endcan
             <flux:button :href="route('reports.print.student', $student)" target="_blank" variant="ghost" icon="printer" data-test="print-student-report">تقرير</flux:button>
-            <flux:button :href="route('students.edit', $student)" wire:navigate variant="primary" icon="pencil">تعديل</flux:button>
+            @can('students.manage')
+                <flux:button :href="route('students.edit', $student)" wire:navigate variant="primary" icon="pencil">تعديل</flux:button>
+            @endcan
         </x-slot>
     </x-page-header>
 
@@ -580,7 +589,7 @@ new #[Title('ملف الطالب')] class extends Component
                                 <button
                                     type="button"
                                     class="cursor-pointer"
-                                    wire:click="editProgress('{{ $item->uuid }}')"
+                                    @can('students.manage') wire:click="editProgress('{{ $item->uuid }}')" @endcan
                                     data-test="progress-item-{{ $item->id }}"
                                 >
                                     {{ $item->name }}

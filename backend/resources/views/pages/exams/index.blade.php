@@ -7,6 +7,7 @@ use App\Models\JuzExam;
 use App\Models\Student;
 use App\Queries\JuzExamQuery;
 use App\Support\SabrSettings;
+use App\Support\TeacherCircles;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
@@ -78,8 +79,7 @@ new #[Title('الاختبارات')] class extends Component
             return new Collection;
         }
 
-        return Student::query()
-            ->where('institute_id', $this->institute->id)
+        return TeacherCircles::constrain(Student::query()->where('institute_id', $this->institute->id), $this->ownCircleIds)
             ->orderBy('first_name')
             ->get(['id', 'first_name', 'father_name', 'family_name', 'registration_no']);
     }
@@ -114,9 +114,12 @@ new #[Title('الاختبارات')] class extends Component
             'examNotes' => 'الملاحظات',
         ]);
 
+        $student = $this->findOwned(Student::class, $validated['studentId']);
+        TeacherCircles::ensureStudent($student);
+
         try {
             $exam = app(RecordJuzExam::class)->handle(
-                $this->findOwned(Student::class, $validated['studentId']),
+                $student,
                 (int) $validated['examJuz'],
                 (int) $validated['examScore'],
                 $validated['examinedOn'],
@@ -151,6 +154,7 @@ new #[Title('الاختبارات')] class extends Component
             'circle' => $this->circle,
             'juz' => $this->juz,
             'result' => $this->result,
+            'only' => $this->ownCircleIds,
         ]);
     }
 
@@ -162,7 +166,7 @@ new #[Title('الاختبارات')] class extends Component
     {
         return $this->institute === null
             ? ['total' => 0, 'passed' => 0]
-            : app(JuzExamQuery::class)->totals($this->institute);
+            : app(JuzExamQuery::class)->totals($this->institute, $this->ownCircleIds);
     }
 
     #[Computed]
@@ -185,6 +189,7 @@ new #[Title('الاختبارات')] class extends Component
 
         return CourseCircle::query()
             ->where('course_id', $this->currentCourse->id)
+            ->when($this->ownCircleIds !== null, fn ($query) => $query->whereKey($this->ownCircleIds))
             ->with('circle', 'shift')
             ->get()
             ->sortBy(fn (CourseCircle $courseCircle): string => (string) $courseCircle->circle?->name)

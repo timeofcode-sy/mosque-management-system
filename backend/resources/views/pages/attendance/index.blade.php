@@ -77,6 +77,7 @@ new #[Title('التفقّد')] class extends Component {
             $this->currentCourse,
             $this->date,
             $this->shiftId === '' ? null : (int) $this->shiftId,
+            $this->ownCircleIds,
         );
     }
 

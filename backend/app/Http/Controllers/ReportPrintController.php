@@ -14,6 +14,7 @@ use App\Queries\ReportQuery;
 use App\Queries\StudentProfileQuery;
 use App\Support\DateRange;
 use App\Support\PanelScope;
+use App\Support\TeacherCircles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -32,6 +33,7 @@ class ReportPrintController extends Controller
     public function circleDaily(Request $request, CourseCircle $courseCircle, BuildCircleDailyReport $report): View
     {
         PanelScope::ensureOwns($courseCircle);
+        TeacherCircles::ensureCircle($courseCircle);
 
         $date = $this->date($request);
 
@@ -44,6 +46,7 @@ class ReportPrintController extends Controller
     public function circlePoints(Request $request, CourseCircle $courseCircle, BuildCirclePointsReport $report): View
     {
         PanelScope::ensureOwns($courseCircle);
+        TeacherCircles::ensureCircle($courseCircle);
 
         $range = DateRange::make(
             $request->string('range')->toString() ?: DateRange::WEEK,
@@ -92,6 +95,7 @@ class ReportPrintController extends Controller
             'sort' => $request->string('sort')->toString(),
             'group' => $request->string('group')->toString(),
             'shift_id' => $request->filled('shift') ? ($shift?->id ?? 0) : null,
+            'only' => TeacherCircles::ids(),
             'course_circle_id' => $request->filled('circle') ? ($courseCircle?->id ?? 0) : null,
         ]);
 
@@ -117,14 +121,15 @@ class ReportPrintController extends Controller
             'date' => $date,
             'mode' => $mode,
             'rows' => $mode === 'cumulative'
-                ? $ranking->cumulative($shift, $date)
-                : $ranking->daily($shift, $date),
+                ? $ranking->cumulative($shift, $date, TeacherCircles::ids())
+                : $ranking->daily($shift, $date, TeacherCircles::ids()),
         ]);
     }
 
     public function student(Student $student, StudentProfileQuery $profile, BuildStudentProgressMap $progress): View
     {
         PanelScope::ensureOwns($student);
+        TeacherCircles::ensureStudent($student);
 
         return view('reports.student', [
             'student' => $student->load('institute', 'guardians'),

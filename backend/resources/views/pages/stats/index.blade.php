@@ -48,7 +48,7 @@ new #[Title('الإحصائيات')] class extends Component {
     #[Computed]
     public function leaderboard(): Collection
     {
-        return app(StatsQuery::class)->leaderboard($this->entity, $this->metric, $this->dateRange, $this->currentCourse);
+        return app(StatsQuery::class)->leaderboard($this->entity, $this->metric, $this->dateRange, $this->currentCourse, $this->ownCircleIds);
     }
 
     /**
@@ -82,7 +82,7 @@ new #[Title('الإحصائيات')] class extends Component {
     {
         $days = max(1, Illuminate\Support\Carbon::parse($this->dateRange->from)->diffInDays($this->dateRange->to) + 1);
 
-        return app(DashboardOverviewQuery::class)->statusBreakdown($this->currentCourse, (int) $days);
+        return app(DashboardOverviewQuery::class)->statusBreakdown($this->currentCourse, (int) $days, $this->ownCircleIds);
     }
 
     /**
@@ -93,7 +93,7 @@ new #[Title('الإحصائيات')] class extends Component {
     {
         $days = max(1, Illuminate\Support\Carbon::parse($this->dateRange->from)->diffInDays($this->dateRange->to) + 1);
 
-        return app(DashboardOverviewQuery::class)->trend($this->currentCourse, min(60, (int) $days));
+        return app(DashboardOverviewQuery::class)->trend($this->currentCourse, min(60, (int) $days), $this->ownCircleIds);
     }
 
     public function unit(): string

@@ -8,6 +8,7 @@ use App\Models\AbsenceExcuse;
 use App\Models\Student;
 use App\Queries\AbsenceExcuseQuery;
 use App\Support\PanelScope;
+use App\Support\TeacherCircles;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -57,13 +58,13 @@ new #[Title('أعذار الغياب')] class extends Component {
     #[Computed]
     public function excuses(): LengthAwarePaginator
     {
-        return $this->query()->paginate($this->institute, $this->status, $this->search);
+        return $this->query()->paginate($this->institute, $this->status, $this->search, only: $this->ownCircleIds);
     }
 
     #[Computed]
     public function pendingCount(): int
     {
-        return $this->query()->pendingCount($this->institute);
+        return $this->query()->pendingCount($this->institute, $this->ownCircleIds);
     }
 
     /**
@@ -72,7 +73,7 @@ new #[Title('أعذار الغياب')] class extends Component {
     #[Computed]
     public function students(): Collection
     {
-        return $this->query()->selectableStudents($this->institute);
+        return $this->query()->selectableStudents($this->institute, $this->ownCircleIds);
     }
 
     public function updatedSearch(): void
@@ -107,8 +108,11 @@ new #[Title('أعذار الغياب')] class extends Component {
             'reason' => 'السبب',
         ]);
 
+        $student = $this->findOwned(Student::class, $validated['studentId']);
+        TeacherCircles::ensureStudent($student);
+
         app(SubmitAbsenceExcuse::class)->handle(
-            $this->findOwned(Student::class, $validated['studentId']),
+            $student,
             [
                 'from_date' => $validated['from_date'],
                 'to_date' => $validated['to_date'],
@@ -126,6 +130,7 @@ new #[Title('أعذار الغياب')] class extends Component {
     public function startReview(AbsenceExcuse $excuse): void
     {
         PanelScope::ensureOwns($excuse);
+        TeacherCircles::ensureStudent($excuse->student);
 
         $this->reviewingId = $excuse->id;
         $this->reviewNote = (string) $excuse->review_note;
@@ -142,8 +147,11 @@ new #[Title('أعذار الغياب')] class extends Component {
             return;
         }
 
+        $excuse = $this->findOwned(AbsenceExcuse::class, $this->reviewingId);
+        TeacherCircles::ensureStudent($excuse->student);
+
         app(ReviewAbsenceExcuse::class)->handle(
-            $this->findOwned(AbsenceExcuse::class, $this->reviewingId),
+            $excuse,
             $status,
             auth()->user(),
             $this->reviewNote ?: null,

@@ -77,9 +77,10 @@ class DashboardOverviewQuery
     /**
      * نسبة الحضور لكل يوم في آخر مدّة — مدخل المنحنى في اللوحة.
      *
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها (TeacherCircles::ids)
      * @return Collection<int, array{date: string, rate: float, sessions: int}>
      */
-    public function trend(?Course $course, int $days = 14): Collection
+    public function trend(?Course $course, int $days = 14, ?array $only = null): Collection
     {
         if ($course === null) {
             return new Collection;
@@ -89,6 +90,7 @@ class DashboardOverviewQuery
 
         $stats = CircleDailyStat::query()
             ->whereIn('course_circle_id', $course->courseCircles()->select('id'))
+            ->when($only !== null, fn ($query) => $query->whereIn('course_circle_id', $only))
             ->whereDate('date', '>=', $from->toDateString())
             ->get()
             ->groupBy(fn (CircleDailyStat $stat) => $stat->date->toDateString());
@@ -108,9 +110,10 @@ class DashboardOverviewQuery
     /**
      * توزيع حالات الحضور (حاضر/غائب/متأخّر/غائب بعذر) عبر آخر مدّة — لمخطط شريطي مكمّل للمنحنى.
      *
+     * @param  array<int, int>|null  $only
      * @return array{present: int, absent: int, late: int, excused: int}
      */
-    public function statusBreakdown(?Course $course, int $days = 14): array
+    public function statusBreakdown(?Course $course, int $days = 14, ?array $only = null): array
     {
         if ($course === null) {
             return ['present' => 0, 'absent' => 0, 'late' => 0, 'excused' => 0];
@@ -120,6 +123,7 @@ class DashboardOverviewQuery
 
         $stats = CircleDailyStat::query()
             ->whereIn('course_circle_id', $course->courseCircles()->select('id'))
+            ->when($only !== null, fn ($query) => $query->whereIn('course_circle_id', $only))
             ->whereDate('date', '>=', $from->toDateString())
             ->get();
 

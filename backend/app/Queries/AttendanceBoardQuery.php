@@ -48,9 +48,10 @@ class AttendanceBoardQuery
      * حين لا يقع اليوم في أي دوام تُعرض كل أوقات الدوام بدل قائمة فارغة — التفقّد
      * الاستدراكي في يوم عطلة وارد، وإخفاء الحلقات يجعل الشاشة تبدو معطوبة.
      *
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها (TeacherCircles::ids)
      * @return Collection<int, CourseCircle>
      */
-    public function rows(?Course $course, string $date, ?int $shiftId = null): Collection
+    public function rows(?Course $course, string $date, ?int $shiftId = null, ?array $only = null): Collection
     {
         if ($course === null) {
             return new Collection;
@@ -69,6 +70,7 @@ class AttendanceBoardQuery
 
         $courseCircles = $course->courseCircles()
             ->whereIn('shift_id', $shiftIds)
+            ->when($only !== null, fn ($query) => $query->whereKey($only))
             ->with(['circle', 'shift.days', 'currentTeachers'])
             ->withCount(['enrollments as active_enrollments_count' => fn ($query) => $query->where('status', EnrollmentStatus::Active)])
             ->get();

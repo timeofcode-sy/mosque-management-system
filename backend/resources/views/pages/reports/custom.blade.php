@@ -73,6 +73,7 @@ new #[Title('تقرير مخصّص')] class extends Component {
 
         return $this->currentCourse->courseCircles()
             ->with('circle')
+            ->when($this->ownCircleIds !== null, fn ($query) => $query->whereKey($this->ownCircleIds))
             ->when($this->shiftId !== '', fn ($query) => $query->where('shift_id', (int) $this->shiftId))
             ->get()
             ->sortBy(fn (CourseCircle $courseCircle) => $courseCircle->circle->name)
@@ -109,6 +110,7 @@ new #[Title('تقرير مخصّص')] class extends Component {
             'type' => $this->type,
             'sort' => $this->sort,
             'group' => $this->group,
+            'only' => $this->ownCircleIds,
             'shift_id' => $this->shiftId !== '' ? (int) $this->shiftId : null,
             'course_circle_id' => $this->courseCircleId !== '' ? (int) $this->courseCircleId : null,
         ];

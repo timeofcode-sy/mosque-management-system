@@ -6,6 +6,7 @@ use App\Contracts\Syncable;
 use App\Models\Course;
 use App\Models\Institute;
 use App\Support\PanelScope;
+use App\Support\TeacherCircles;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -45,6 +46,17 @@ trait InteractsWithInstitute
     public function currentCourse(): ?Course
     {
         return $this->institute?->courses()->current()->first();
+    }
+
+    /**
+     * حلقاتُ الأستاذ القائمة، و`null` لمن يرى المعهدَ كلَّه — حدُّ كل شاشةٍ يفتحها الأستاذ.
+     *
+     * @return array<int, int>|null
+     */
+    #[Computed]
+    public function ownCircleIds(): ?array
+    {
+        return TeacherCircles::ids();
     }
 
     /**

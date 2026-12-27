@@ -8,6 +8,7 @@ use App\Models\Badge;
 use App\Models\Student;
 use App\Models\StudentBadge;
 use App\Queries\HonourWallQuery;
+use App\Support\TeacherCircles;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -51,7 +52,7 @@ new #[Title('سجلّ الأوسمة')] class extends Component {
     public function awards(): LengthAwarePaginator
     {
         return StudentBadge::query()
-            ->whereHas('student', fn ($query) => $query->where('institute_id', $this->institute?->id))
+            ->whereHas('student', fn ($query) => TeacherCircles::constrain($query->where('institute_id', $this->institute?->id), $this->ownCircleIds))
             ->when($this->badgeFilter !== '', fn ($query) => $query->where('badge_id', (int) $this->badgeFilter))
             ->with(['badge', 'student', 'awardedBy'])
             ->orderByDesc('awarded_on')
@@ -89,8 +90,7 @@ new #[Title('سجلّ الأوسمة')] class extends Component {
             return new Collection;
         }
 
-        return Student::query()
-            ->where('institute_id', $this->institute?->id)
+        return TeacherCircles::constrain(Student::query()->where('institute_id', $this->institute?->id), $this->ownCircleIds)
             ->where(fn ($query) => $query->where('first_name', 'like', "%{$q}%")
                 ->orWhere('family_name', 'like', "%{$q}%")
                 ->orWhere('registration_no', 'like', "%{$q}%"))
@@ -156,7 +156,7 @@ new #[Title('سجلّ الأوسمة')] class extends Component {
     public function revoke(int $id): void
     {
         $award = StudentBadge::query()
-            ->whereHas('student', fn ($query) => $query->where('institute_id', $this->institute?->id))
+            ->whereHas('student', fn ($query) => TeacherCircles::constrain($query->where('institute_id', $this->institute?->id), $this->ownCircleIds))
             ->findOrFail($id);
 
         try {

@@ -22,11 +22,12 @@ use Illuminate\Support\Collection;
 class CircleRankingQuery
 {
     /**
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها، ورتبتُها رتبتُها في الدوام كلِّه
      * @return Collection<int, CourseCircle>
      */
-    public function daily(Shift $shift, string $date): Collection
+    public function daily(Shift $shift, string $date, ?array $only = null): Collection
     {
-        $courseCircles = $this->courseCircles($shift);
+        $courseCircles = $this->courseCircles($shift, $only);
 
         $stats = CircleDailyStat::query()
             ->whereIn('course_circle_id', $courseCircles->modelKeys())
@@ -43,11 +44,12 @@ class CircleRankingQuery
     }
 
     /**
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها، ورتبتُها رتبتُها في الدوام كلِّه
      * @return Collection<int, CourseCircle>
      */
-    public function cumulative(Shift $shift, ?string $asOf = null): Collection
+    public function cumulative(Shift $shift, ?string $asOf = null, ?array $only = null): Collection
     {
-        $courseCircles = $this->courseCircles($shift);
+        $courseCircles = $this->courseCircles($shift, $only);
 
         $query = CircleCumulativeStat::query()
             ->whereIn('course_circle_id', $courseCircles->modelKeys());
@@ -95,10 +97,11 @@ class CircleRankingQuery
     }
 
     /**
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها، ورتبتُها رتبتُها في الدوام كلِّه
      * @return Collection<int, CourseCircle>
      */
-    private function courseCircles(Shift $shift): Collection
+    private function courseCircles(Shift $shift, ?array $only): Collection
     {
-        return $shift->courseCircles()->with(['circle', 'currentTeachers'])->get();
+        return $shift->courseCircles()->when($only !== null, fn ($query) => $query->whereKey($only))->with(['circle', 'currentTeachers'])->get();
     }
 }

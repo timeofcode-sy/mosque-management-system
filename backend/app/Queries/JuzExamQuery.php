@@ -7,6 +7,7 @@ use App\Models\JuzExam;
 use App\Models\Student;
 use App\Support\ArabicSearch;
 use App\Support\SabrSettings;
+use App\Support\TeacherCircles;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -54,7 +55,7 @@ class JuzExamQuery
     /**
      * صفحةُ «الاختبارات» في اللوحة: بحثٌ باسم الطالب، والحلقة، والجزء، والنتيجة.
      *
-     * @param  array{search?: string, circle?: int|string|null, juz?: int|string|null, result?: string}  $filters
+     * @param  array{search?: string, circle?: int|string|null, juz?: int|string|null, result?: string, only?: array<int, int>|null}  $filters
      * @return LengthAwarePaginator<int, JuzExam>
      */
     public function paginate(Institute $institute, array $filters = [], int $perPage = 20): LengthAwarePaginator
@@ -64,7 +65,7 @@ class JuzExamQuery
         $juz = (int) ($filters['juz'] ?? 0);
         $passMark = SabrSettings::for($institute)->passMark();
 
-        $query = $this->ofInstitute($institute)
+        $query = $this->ofInstitute($institute, $filters['only'] ?? null)
             ->with('student', 'teacher', 'recordedBy', 'courseCircle.circle')
             ->when($circle > 0, fn (Builder $query) => $query->where('course_circle_id', $circle))
             ->when($juz > 0, fn (Builder $query) => $query->where('juz', $juz))
@@ -90,12 +91,13 @@ class JuzExamQuery
     /**
      * عددُ الاختبارات ومَن نجح منها — رأسُ صفحة اللوحة.
      *
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها (TeacherCircles::ids)
      * @return array{total: int, passed: int}
      */
-    public function totals(Institute $institute): array
+    public function totals(Institute $institute, ?array $only = null): array
     {
         $passMark = SabrSettings::for($institute)->passMark();
-        $row = $this->ofInstitute($institute)
+        $row = $this->ofInstitute($institute, $only)
             ->toBase()
             ->selectRaw('count(*) as total, sum(case when score >= ? then 1 else 0 end) as passed', [$passMark])
             ->first();
@@ -146,10 +148,11 @@ class JuzExamQuery
     }
 
     /**
+     * @param  array<int, int>|null  $only
      * @return Builder<JuzExam>
      */
-    private function ofInstitute(Institute $institute): Builder
+    private function ofInstitute(Institute $institute, ?array $only = null): Builder
     {
-        return JuzExam::query()->whereHas('student', fn (Builder $query) => $query->where('institute_id', $institute->id));
+        return JuzExam::query()->whereHas('student', fn (Builder $query) => TeacherCircles::constrain($query->where('institute_id', $institute->id), $only));
     }
 }

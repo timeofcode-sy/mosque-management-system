@@ -124,7 +124,7 @@ class ReportQuery
     }
 
     /**
-     * @param  array{entity?: string, type?: string, sort?: string, group?: string, shift_id?: ?int, course_circle_id?: ?int}  $criteria
+     * @param  array{entity?: string, type?: string, sort?: string, group?: string, shift_id?: ?int, course_circle_id?: ?int, only?: array<int, int>|null}  $criteria
      * @return array{
      *     entity: string, type: string, sort: string, group: string,
      *     from: string, to: string, range: string,
@@ -160,6 +160,8 @@ class ReportQuery
             ->with('circle', 'shift')
             ->when($criteria['shift_id'] ?? null, fn ($query, $shiftId) => $query->where('shift_id', $shiftId))
             ->when($criteria['course_circle_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
+            // حلقاتُ الأستاذ وحدها (TeacherCircles::ids).
+            ->when(($criteria['only'] ?? null) !== null, fn ($query) => $query->whereKey($criteria['only']))
             ->get()
             ->keyBy('id');
 

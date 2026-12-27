@@ -10,6 +10,7 @@ use App\Queries\ReportQuery;
 use App\Queries\StatsQuery;
 use App\Support\ApiScope;
 use App\Support\DateRange;
+use App\Support\TeacherCircles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,7 @@ class ReportController extends Controller
 
         $criteria = [
             ...$validated,
+            'only' => TeacherCircles::ids($request->user()),
             'shift_id' => isset($validated['shift_uuid']) && $course !== null
                 ? Shift::query()->where('course_id', $course->id)->where('uuid', $validated['shift_uuid'])->value('id') ?? 0
                 : null,
@@ -71,7 +73,8 @@ class ReportController extends Controller
         $range = $this->range($validated, $course);
         $metric = $validated['metric'] ?? StatsQuery::METRIC_ATTENDANCE;
 
-        $rows = $stats->leaderboard($validated['entity'] ?? StatsQuery::ENTITY_CIRCLES, $metric, $range, $course);
+        $only = TeacherCircles::ids($request->user());
+        $rows = $stats->leaderboard($validated['entity'] ?? StatsQuery::ENTITY_CIRCLES, $metric, $range, $course, $only);
 
         if (($validated['sort'] ?? 'desc') === 'asc') {
             $rows = $rows->reverse()->values();
@@ -84,8 +87,8 @@ class ReportController extends Controller
             'to' => $range->to,
             'unit' => trim(StatsQuery::unit($metric)),
             'rows' => $rows->map(fn (array $row) => ['name' => $row['name'], 'value' => $row['value']])->all(),
-            'breakdown' => $overview->statusBreakdown($course, $days),
-            'trend' => $overview->trend($course, min(60, $days))->values()->all(),
+            'breakdown' => $overview->statusBreakdown($course, $days, $only),
+            'trend' => $overview->trend($course, min(60, $days), $only)->values()->all(),
         ]]);
     }
 

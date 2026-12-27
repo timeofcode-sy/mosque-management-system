@@ -75,28 +75,33 @@ class StatsQuery
     /**
      * صفوف الترتيب كاملةً، نازلةً بالقيمة — تأخذ منها الشاشة رأسها وذيلها.
      *
+     * @param  array<int, int>|null  $only  حلقاتُ الأستاذ وحدها (TeacherCircles::ids)
      * @return Collection<int, array{id: int, name: string, value: float}>
      */
-    public function leaderboard(string $entity, string $metric, DateRange $range, ?Course $course): Collection
+    public function leaderboard(string $entity, string $metric, DateRange $range, ?Course $course, ?array $only = null): Collection
     {
         if ($course === null) {
             return new Collection;
         }
 
         $rows = $entity === self::ENTITY_CIRCLES
-            ? $this->forCircles($metric, $range, $course)
-            : $this->forStudents($metric, $range, $course);
+            ? $this->forCircles($metric, $range, $course, $only)
+            : $this->forStudents($metric, $range, $course, $only);
 
         return $rows->sortByDesc('value')->values();
     }
 
     /**
+     * @param  array<int, int>|null  $only
      * @return Collection<int, array{id: int, name: string, value: float}>
      */
-    private function forCircles(string $metric, DateRange $range, Course $course): Collection
+    private function forCircles(string $metric, DateRange $range, Course $course, ?array $only): Collection
     {
         /** @var Collection<int, CourseCircle> $courseCircles */
-        $courseCircles = $course->courseCircles()->with('circle')->get();
+        $courseCircles = $course->courseCircles()
+            ->when($only !== null, fn ($query) => $query->whereKey($only))
+            ->with('circle')
+            ->get();
 
         if ($courseCircles->isEmpty()) {
             return new Collection;
@@ -127,13 +132,14 @@ class StatsQuery
     }
 
     /**
+     * @param  array<int, int>|null  $only
      * @return Collection<int, array{id: int, name: string, value: float}>
      */
-    private function forStudents(string $metric, DateRange $range, Course $course): Collection
+    private function forStudents(string $metric, DateRange $range, Course $course, ?array $only): Collection
     {
         /** @var Collection<int, Student> $students */
         $students = Student::query()
-            ->whereIn('id', $this->activeStudentIds($course))
+            ->whereIn('id', $this->activeStudentIds($course, $only))
             ->get(['id', 'first_name', 'father_name', 'family_name']);
 
         if ($students->isEmpty()) {
@@ -281,13 +287,15 @@ class StatsQuery
     }
 
     /**
+     * @param  array<int, int>|null  $only
      * @return array<int, int>
      */
-    private function activeStudentIds(Course $course): array
+    private function activeStudentIds(Course $course, ?array $only): array
     {
         return Enrollment::query()
             ->where('status', EnrollmentStatus::Active)
             ->whereIn('course_circle_id', $course->courseCircles()->select('id'))
+            ->when($only !== null, fn ($query) => $query->whereIn('course_circle_id', $only))
             ->pluck('student_id')
             ->unique()
             ->values()

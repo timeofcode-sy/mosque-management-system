@@ -71,6 +71,7 @@ new #[Title('التقارير')] class extends Component {
 
         return $this->currentCourse->courseCircles()
             ->with('circle', 'shift')
+            ->when($this->ownCircleIds !== null, fn ($query) => $query->whereKey($this->ownCircleIds))
             ->when($this->shiftId !== '', fn ($query) => $query->where('shift_id', (int) $this->shiftId))
             ->get()
             ->sortBy(fn (CourseCircle $courseCircle) => $courseCircle->circle->sort_order)
@@ -144,8 +145,8 @@ new #[Title('التقارير')] class extends Component {
         $ranking = app(CircleRankingQuery::class);
 
         return $this->mode === 'cumulative'
-            ? $ranking->cumulative($shift, $this->date)
-            : $ranking->daily($shift, $this->date);
+            ? $ranking->cumulative($shift, $this->date, $this->ownCircleIds)
+            : $ranking->daily($shift, $this->date, $this->ownCircleIds);
     }
 }; ?>
 
