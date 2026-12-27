@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import '../db/watch_store.dart';
 import '../sync/sync_engine.dart';
 import 'admin_views.dart';
 
@@ -707,13 +708,7 @@ class StudentRepository {
   }
 
   /// نفسُ [CircleRepository._watch]: التغييرُ إشارة، والقراءةُ كاملةٌ بعده.
-  Stream<T> _watch<T>(Future<T> Function() read) async* {
-    yield await read();
-
-    await for (final _ in _db.tableUpdates()) {
-      yield await read();
-    }
-  }
+  Stream<T> _watch<T>(Future<T> Function() read) => watchStore(_db, read);
 
   static String _fullName(StudentRow student) => [
     student.firstName,

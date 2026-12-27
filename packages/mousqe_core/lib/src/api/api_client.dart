@@ -90,6 +90,9 @@ class _AuthInterceptor extends Interceptor {
   }
 }
 
+/// ما بلغه من الأجوبة يُفكّ ترميزه خارج خيط الواجهة؛ ودونه كلفةُ المعزل أكبرُ من كلفة الفكّ.
+const _backgroundDecodeBytes = 32 * 1024;
+
 /// عميل REST على `/api/v1` — نقاط 5.2 الكافية لنطاق تطبيق الأستاذ في 5.3،
 /// وسطحُ إدارة الديسكتوب مضافاً في م.6.2
 /// ([mousqe_core plan §2.3](../../../../.claude/plans/reactive-sauteeing-island.md)).
@@ -110,6 +113,8 @@ abstract class ApiClient {
     client.options.connectTimeout ??= const Duration(seconds: 15);
     client.options.sendTimeout ??= const Duration(seconds: 60);
     client.options.receiveTimeout ??= const Duration(seconds: 60);
+    // صفحةُ السحب خمسمئةُ صفٍّ بحمولاتها: فكُّ ترميزها على خيط الواجهة يوقفها مع كل صفحة، فما كبُر يُفكّ في معزلٍ جانبي.
+    client.transformer = FusedTransformer(contentLengthIsolateThreshold: _backgroundDecodeBytes);
     client.interceptors.add(
       _AuthInterceptor(tokenStore, instituteUuid, baseUrlReader),
     );

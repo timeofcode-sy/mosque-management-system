@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import '../db/watch_store.dart';
 import '../models/enums.dart';
 import '../models/student_behavior.dart';
 import '../support/late_minutes.dart';
@@ -1435,15 +1436,42 @@ class CircleRepository {
               ..orderBy([(t) => OrderingTerm.desc(t.sessionDate)]))
             .get();
 
+    // العدُّ في SQLite لا في Dart: سجلُّ شهرين مئاتُ الجلسات، واستعلامٌ لكلٍّ منها يعيد صفوفَ حضورها كلَّها كان يحمل
+    // حضورَ المعهد كلِّه إلى خيط الواجهة مع كل تحديث.
+    final total = _db.attendances.id.count();
+    final counts = <int, Map<String, int>>{};
+    final grouped =
+        _db.selectOnly(_db.attendances).join([
+            innerJoin(
+              _db.attendanceSessions,
+              _db.attendanceSessions.id.equalsExp(
+                _db.attendances.attendanceSessionId,
+              ),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([
+            _db.attendances.attendanceSessionId,
+            _db.attendances.status,
+            total,
+          ])
+          ..where(_db.attendanceSessions.courseCircleId.isIn(byId.keys))
+          ..groupBy([
+            _db.attendances.attendanceSessionId,
+            _db.attendances.status,
+          ]);
+
+    for (final row in await grouped.get()) {
+      counts.putIfAbsent(
+        row.read(_db.attendances.attendanceSessionId)!,
+        () => {},
+      )[row.read(_db.attendances.status)!] = row.read(total)!;
+    }
+
     final log = <SessionLogEntry>[];
 
     for (final session in sessions) {
-      final rows = await (_db.select(
-        _db.attendances,
-      )..where((t) => t.attendanceSessionId.equals(session.id))).get();
-
-      int count(String status) =>
-          rows.where((row) => row.status == status).length;
+      int count(String status) => counts[session.id]?[status] ?? 0;
 
       log.add(
         SessionLogEntry(
@@ -1736,18 +1764,8 @@ class CircleRepository {
 
   // ---------------------------------------------------------------- أدوات
 
-  /// تتبُّعٌ عامّ: أعِد بناء العرض على كل تغيّرٍ في المخزن.
-  ///
-  /// استعلاماتُ هذه الشاشات تلمس خمسة جداول أو ستة، ولا يُبنى أيٌّ منها من
-  /// `select` واحد يتتبّعه drift وحده. فالتغيير هو الإشارة، والقراءةُ كاملةٌ
-  /// بعده — رخيصةٌ على حجمٍ متوقَّعه ≤٢٠ حلقة × ≤٢٠ طالباً ([PLAN.md §13](../../../../../docs/PLAN.md)).
-  Stream<T> _watch<T>(Future<T> Function() read) async* {
-    yield await read();
-
-    await for (final _ in _db.tableUpdates()) {
-      yield await read();
-    }
-  }
+  /// تتبُّعٌ عامّ: أعِد بناء العرض حين يتغيّر المخزن — [watchStore].
+  Stream<T> _watch<T>(Future<T> Function() read) => watchStore(_db, read);
 
   int? _computedLateMinutes(
     CircleView circle,

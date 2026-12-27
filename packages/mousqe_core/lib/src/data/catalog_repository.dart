@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../api/api_client.dart';
 import '../db/database.dart';
+import '../db/watch_store.dart';
 import '../models/prayer_zone.dart';
 import 'admin_views.dart';
 
@@ -431,13 +432,7 @@ class CatalogRepository {
     return null;
   }
 
-  Stream<T> _watch<T>(Future<T> Function() read) async* {
-    yield await read();
-
-    await for (final _ in _db.tableUpdates()) {
-      yield await read();
-    }
-  }
+  Stream<T> _watch<T>(Future<T> Function() read) => watchStore(_db, read);
 
   /// 🔄 1.1.0 — إسنادُ أستاذٍ إلى الحلقة العاملة أو تغييرُ دوره (`main` · `assistant`). متّصلٌ كسائر الكتالوج، ويعود
   /// أثرُه في `sync/pull` فيظهر في صفحة الحلقة وكشفها.
