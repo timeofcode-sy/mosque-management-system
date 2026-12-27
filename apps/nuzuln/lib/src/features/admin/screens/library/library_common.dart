@@ -30,11 +30,14 @@ class LibraryOnline<T> extends StatefulWidget {
 }
 
 class _LibraryOnlineState<T> extends State<LibraryOnline<T>> {
-  late Future<T> _future = widget.load();
+  late Future<T> _future = _load();
+
+  // الخطأُ يعرضه FutureBuilder، ويُعلَّم مُعالَجاً هنا لأنه قد يصل قبل أن يستمع له في الإطار التالي.
+  Future<T> _load() => widget.load()..ignore();
 
   void _reload() {
     setState(() {
-      _future = widget.load();
+      _future = _load();
     });
   }
 

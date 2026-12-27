@@ -235,14 +235,19 @@ class _ExamsSectionState extends State<_ExamsSection> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _exams ??= AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid);
+    _exams ??= _load();
   }
+
+  Future<Snapshot<List<JuzExamEntry>>> _load() =>
+      AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid)..ignore();
 
   Future<void> _record() async {
     final saved = await showExamDialog(context, student: (uuid: widget.studentUuid, name: widget.studentName));
 
     if (saved && mounted) {
-      setState(() => _exams = AppScope.of(context).content.loadExams(studentUuid: widget.studentUuid));
+      setState(() {
+        _exams = _load();
+      });
     }
   }
 
@@ -365,7 +370,9 @@ class _BadgesCardState extends State<_BadgesCard> {
   }
 
   void _reload() {
-    final future = AppScope.of(context).library.cabinetOf(widget.studentUuid);
+    // انقطاعُ الشبكة قد يصل قبل أن يستمع FutureBuilder (تطبيقٌ عائدٌ من الخلفية بلا إطارٍ مرسوم)، فيُعلَّم
+    // مُعالَجاً هنا ولا يُعدّ خطأً طليقاً — والبنّاءُ يتلقّاه ويعرضه كما هو.
+    final future = AppScope.of(context).library.cabinetOf(widget.studentUuid)..ignore();
 
     setState(() {
       _future = future;

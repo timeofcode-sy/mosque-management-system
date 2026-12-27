@@ -49,7 +49,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<StatsBoard> _load() => AppScope.of(context).reports
-      .loadStats(entity: _entity, metric: _metric, range: _range, sort: _sort);
+      .loadStats(entity: _entity, metric: _metric, range: _range, sort: _sort)..ignore();
 
   void _set(void Function() change) {
     setState(() {

@@ -40,7 +40,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final deps = AppScope.of(context);
 
     setState(() {
-      _future = deps.content.loadAnnouncements();
+      _future = deps.content.loadAnnouncements()..ignore();
     });
   }
 

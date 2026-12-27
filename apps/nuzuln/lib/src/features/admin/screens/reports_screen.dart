@@ -491,7 +491,7 @@ class _CustomReportViewState extends State<_CustomReportView> {
   }
 
   Future<CustomReport> _load() =>
-      AppScope.of(context).reports.loadCustomReport(_criteria);
+      AppScope.of(context).reports.loadCustomReport(_criteria)..ignore();
 
   void _update(CustomReportCriteria next) {
     setState(() {
